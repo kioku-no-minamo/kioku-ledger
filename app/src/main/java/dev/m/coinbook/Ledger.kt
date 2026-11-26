@@ -125,6 +125,31 @@ object Ledger {
             Posting(fromId, -amountMinor)
         ))
 
+    /**
+     * 期初余额：把某账户余额建立（或调整）到目标值，差额进「期初权益」。
+     *
+     *   资产：借 账户 / 贷 权益  → 账户余额 +delta，净资产 +delta
+     *   负债：贷 负债 / 借 权益  → 负债余额 +delta，净资产 −delta
+     *
+     * 两种都满足平衡校验 Σ sign(type)·amount = 0。
+     */
+    fun opening(
+        date: String,
+        accountId: Long,
+        type: AccType,
+        deltaMinor: Long,
+        equityId: Long,
+        memo: String = ""
+    ): Entry? {
+        if (deltaMinor == 0L) return null
+        val equityLeg =
+            if (type == AccType.LIABILITY || type == AccType.EQUITY) -deltaMinor else deltaMinor
+        return Entry(
+            0, date, memo,
+            postings = listOf(Posting(accountId, deltaMinor), Posting(equityId, equityLeg))
+        )
+    }
+
     /** 红字冲销：金额全部取反，reversalOf 指向原件。 */
     fun reversal(original: Entry, newId: Long, now: Long): Entry = Entry(
         id = newId,

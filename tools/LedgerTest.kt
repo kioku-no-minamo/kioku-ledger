@@ -85,6 +85,21 @@ fun main() {
         Ledger.validate(Entry(0, "2026-13-40", postings = listOf(Posting(4, 1), Posting(1, -1))), acc) == "bad-date"
     )
 
+    // 期初余额：资产建立余额 → 净资产增加；负债建立余额 → 净资产减少
+    val openAsset = Ledger.opening("2026-11-01", 1, AccType.ASSET, 500000, 6, "期初")!!
+    ok("opening (asset) balances", Ledger.balanced(openAsset, acc))
+    ok(
+        "opening (asset) raises net assets",
+        Ledger.netAssets(acc.values, listOf(openAsset)) == 500000L
+    )
+    val openLiab = Ledger.opening("2026-11-01", 3, AccType.LIABILITY, 200000, 6, "期初")!!
+    ok("opening (liability) balances", Ledger.balanced(openLiab, acc))
+    ok(
+        "opening (liability) lowers net assets",
+        Ledger.netAssets(acc.values, listOf(openAsset, openLiab)) == 300000L
+    )
+    ok("opening of zero is a no-op", Ledger.opening("2026-11-01", 1, AccType.ASSET, 0, 6) == null)
+
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }
