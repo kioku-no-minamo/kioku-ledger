@@ -12,6 +12,20 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("3.0", "2026-11-27", listOf(
+            i(
+                "全部用户可见文本统一为「去人称、术语化」风格，规则见 docs/COPY_STYLE.md",
+                "All user-facing copy now follows one de-personalised, terminology-first style; rules live in docs/COPY_STYLE.md"
+            ),
+            i(
+                "操作文案由口语改为术语：新建记录、未配置、服务器端点",
+                "Interface wording moves from colloquial to terminology: new record, not configured, endpoint"
+            ),
+            i(
+                "分类名称更新：休闲 / 居住 / 医疗 / 教育；Leisure / Housing / Medical / Education",
+                "Category names updated to Leisure, Housing, Medical and Education"
+            )
+        )),
         Entry("2.9", "2026-11-27", listOf(
             i(
                 "「关于」文案去掉第二人称，英文改用被动语态",
