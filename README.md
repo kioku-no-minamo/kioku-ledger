@@ -77,8 +77,50 @@ cd ~/workspace/coinbook
 ./build.sh
 ```
 
-产物：`./Coinbook-<versionName>.apk`，例如当前为 `Coinbook-1.1.apk`（约 700 KB，debug 签名）。
+产物：`./Coinbook-<versionName>.apk`（文件名跟随 Manifest 里的 `versionName`，约 700 KB，debug 签名）。
 输出文件名和 `versionName` 都直接取自 `AndroidManifest.xml`，改一处即可。
+
+## Windows 构建（不依赖设备）
+
+设备侧 `build.sh` 照旧可用；Windows 侧用 `build.ps1`，**链路完全相同**（同样 8 步，同样不吃 Gradle）：
+
+```powershell
+cd coinbook
+.\build.ps1               # 产出 Coinbook-<versionName>.apk
+.\build.ps1 -KeepWork     # 保留 build/ 中间产物，便于排查
+```
+
+单次构建约 19 秒，产物与设备构建同为约 750 KB。
+
+### 工具链位置
+
+全部放在机器级目录 `C:\ProgramData\coinbook-toolchain`，**不需要管理员权限**、任何用户可读：
+
+| 路径 | 内容 | 来源 |
+| --- | --- | --- |
+| `kotlin\kotlinc\lib\*.jar` | Kotlin 2.4.21 编译器（含 `kotlinx-coroutines`） | 从设备 `$PREFIX/opt/kotlin/lib` 复制，**与设备同版本** |
+| `android-sdk\platforms\android-37.0\android.jar` | 编译用 platform（仅 41 MB） | Android SDK |
+| `android-sdk\build-tools\36.0.0\` | `aapt2` / `d8` / `zipalign` / `apksigner` | Android SDK |
+| `keystore\debug.keystore` | 签名密钥 | 从设备 `~/.android/debug.keystore` 复制 |
+
+查找顺序：工具链根目录可被 `COINBOOK_TOOLCHAIN` 覆盖；SDK 依次找
+`ANDROID_SDK_ROOT` → `ANDROID_HOME` → `C:\ProgramData\coinbook-toolchain\android-sdk`
+→ `%LOCALAPPDATA%\Android\Sdk`。platform 与 build-tools 版本可分别用
+`ANDROID_PLATFORM` / `ANDROID_BUILD_TOOLS` 覆盖。
+
+四个工具在 Windows 上都能原生执行（`aapt2` 与 Termux 版同为 2.20，`d8` 8.10.9，
+`apksigner` 0.9），只有 `kotlinc` 需要一份 JVM 实现——用的是设备同版本的编译器 jar。
+
+### 两个必须知道的点
+
+- **keystore 必须和装机包一致**：Android 只接受同签名覆盖安装。若在 Windows 上另生成
+  debug.keystore，`adb install -r` 会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`，
+  只能卸载重装、数据一起丢失。所以这里是复制的，不是新生成的。
+- **`build.sh` 与 `build.ps1` 需要同步维护**：改任一侧的编译参数（minSdk、`-jvm-target`、
+  压缩方式等）时，另一侧也要改，否则两边产物行为会漂移。
+
+`build.ps1` 里 `classes.dex` 用 Deflate 压缩（等价于 `zip -u`），所以产物大小与设备一致；
+若改用不压缩存储（可被 `mmap`，冷启动略快），APK 会涨到约 2.4 MB。
 
 ## 安装 / 调试
 
@@ -133,6 +175,7 @@ su -c "pm install -r $(pwd)/Coinbook-1.0.apk"
 ```
 coinbook/
 ├── build.sh                        # 构建脚本（80 行，无 Gradle）
+├── build.ps1                       # 同一套链路的 Windows 版（PowerShell）
 ├── .gitignore                      # 忽略 build/、*.apk、preview/*.png
 ├── .gitattributes                  # 统一换行符（LF）
 ├── README.md
