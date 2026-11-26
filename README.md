@@ -347,36 +347,51 @@ rsvg-convert -w 432 -h 432 preview/icon_safezone.svg -o preview/icon_safezone.pn
 
 ## 版本控制
 
-**远端**：两个，都是裸仓库。
+**远端**：两个裸仓库 + 一个设备侧工作副本。
 
 | 名称 | 地址 | 角色 |
 | --- | --- | --- |
 | `origin` | `git@8.133.191.135:/home/git/repositories/coinbook.git` | VPS，主远端 |
-| `backup` | `../remotes/coinbook.git` | 本机裸仓库，离线备份 |
+| `backup` | `../remotes/coinbook.git` | 本机裸仓库，离线备份（仅设备侧） |
+| `termux` | `ssh://u0_a484@192.168.1.1:8022/data/data/com.termux/files/home/workspace/coinbook` | 设备侧仓库，仅 Windows 工作区有，用来把改动同步给设备 |
 
 ```bash
 git push              # 推 VPS（origin）
 git push --tags       # 推版本标签
-git push backup       # 再推一份本机备份
+git push backup       # 再推一份本机备份（设备上执行）
+git push termux main  # Windows 上把改动同步到设备仓库
 ```
+
+**两个工作副本的分工**：Windows 工作区（本仓库）负责改代码、构建、装机验证；
+设备上的 `~/workspace/coinbook` 是同一仓库的另一份 working copy，用于在手机上构建、
+装机和抓日志。设备侧开了 `receive.denyCurrentBranch=updateInstead`，
+所以从 Windows `git push termux` 会直接更新设备的工作树，不用手动 checkout。
 
 服务器侧仓库由 `git` 用户持有（`/home/git/repositories/coinbook.git`，属主 `git:git`），
 本机 `admin` 对该目录没有权限，所以推送只能走 `git@` 账号。
 
-**密钥坑**：这台设备的默认密钥 `id_ed25519` 没登记在服务器上，实际可用的是
-`~/.ssh/id_ed25519_rikka_hub`。git 只认 `core.sshCommand`——**不支持**
+**密钥坑**：默认密钥 `id_ed25519` 没登记在服务器上，实际可用的两台机器不一样——
+
+| 机器 | 可用密钥 | 备注 |
+| --- | --- | --- |
+| 设备（Termux） | `~/.ssh/id_ed25519_rikka_hub` | 连设备用 `id_ed25519_agent` |
+| Windows 工作区 | `~/.ssh/id_ed25519_deepseek_harness` | 连设备用 `id_ed25519_agent` |
+
+git 只认 `core.sshCommand`——**不支持**
 `remote.<name>.sshCommand`（设了会被静默忽略，然后推送时莫名其妙地 Permission denied），
-所以本仓库里配置了：
+所以两边仓库各自配了（仓库级配置，**不会随 clone 带走**）：
 
 ```bash
+# 设备上
 git config core.sshCommand "ssh -i ~/.ssh/id_ed25519_rikka_hub -o IdentitiesOnly=yes"
+# Windows 上
+git config core.sshCommand 'ssh -i "C:/Users/Meng/.ssh/id_ed25519_deepseek_harness" -o IdentitiesOnly=yes'
 ```
 
-这是仓库级配置，**不会随 clone 带走**。换机器后要么重设，要么用环境变量：
+需要临时换密钥时用 `-c` 覆盖（`core.sshCommand` 的优先级高于 `GIT_SSH_COMMAND`）：
 
 ```bash
-GIT_SSH_COMMAND="ssh -i ~/.ssh/id_ed25519_rikka_hub" \
-  git clone git@8.133.191.135:/home/git/repositories/coinbook.git
+git -c core.sshCommand='ssh -i "C:/Users/Meng/.ssh/id_ed25519_agent"' push termux main
 ```
 
 **提交信息**用中文 + 前缀，一条提交做一件事：
@@ -394,10 +409,11 @@ GIT_SSH_COMMAND="ssh -i ~/.ssh/id_ed25519_rikka_hub" \
 ```bash
 # 1. 改 Manifest 的 versionCode / versionName
 # 2. CHANGELOG.md 和 Changelog.kt 各加一条
-./build.sh                                   # 3. 出包并装机自测
+./build.sh                                   # 3. 出包并装机自测（Windows 上换成 .\build.ps1）
 git commit -am "chore: 版本号 1.2 (3)"        # 4. 提交
 git tag -a v1.2 -m "1.2：<一句话小结>"         # 5. 打标签（与 versionName 一致）
 git push && git push --tags                  # 6. 推送
+git push termux main --tags                  # 7. Windows 上再同步给设备仓库
 ```
 
 标签名与 `versionName` 保持一致（`v1.1` ↔ `1.1`），这样 `git tag` 列表就是发版历史。
