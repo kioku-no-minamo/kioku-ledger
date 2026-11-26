@@ -210,9 +210,24 @@ rsvg-convert -w 432 -h 432 preview/icon_safezone.svg -o preview/icon_safezone.pn
 
 ## 版本控制
 
+**远端**：默认配置为本地裸仓库 `../remotes/coinbook.git`——离线可用，与工作区分开存放，
+可以当作「误删工作区也不丢历史」的备份。
+
 ```bash
-git clone <你的远端> coinbook     # 或已有目录：git init -b main
-./build.sh                        # 构建产物不入库，每次本地生成
+git remote -v            # 查看当前远端
+git push                 # 推 main
+git push --tags          # 推版本标签
+git clone ../remotes/coinbook.git ~/coinbook-restore   # 从远端克隆一份
+```
+
+想换成 Gitee / GitHub（两个站点 SSH 均可连通）：
+
+```bash
+# 1. 把 ~/.ssh/id_ed25519.pub 的内容登记到站点（Gitee：设置 → SSH 公钥）
+# 2. 在站点建一个空仓库，然后切 origin
+git remote set-url origin git@gitee.com:<用户名>/coinbook.git
+git push -u origin main && git push --tags
+# 想同时保留本地备份：git remote add backup ../remotes/coinbook.git
 ```
 
 **忽略规则**（`.gitignore`）：`build/`、`*.apk`、`*.apk.idsig`、`preview/*.png`、`*.log`。
