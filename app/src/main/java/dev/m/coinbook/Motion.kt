@@ -26,6 +26,7 @@ object Motion {
     val standardAccelerate: TimeInterpolator = PathInterpolator(0.3f, 0f, 1f, 1f)
 
     // ---- duration (ms) ----
+    const val SHORT1 = 50L
     const val SHORT2 = 100L
     const val SHORT3 = 150L
     const val SHORT4 = 200L
@@ -45,6 +46,12 @@ object Motion {
         true
     }
 
+    /**
+     * 调试用慢放系数。排查动效时临时改成 8~10f 慢慢看，
+     * 正常发布必须是 1f。
+     */
+    const val DEBUG_SLOWMO = 1f
+
     /** 时长按系统动画倍率缩放（部分 ROM 会调成 0.5x）。 */
     fun scaled(ctx: Context, duration: Long): Long = try {
         val scale = Settings.Global.getFloat(
@@ -52,8 +59,8 @@ object Motion {
             Settings.Global.ANIMATOR_DURATION_SCALE,
             1f
         )
-        (duration * scale).toLong().coerceAtLeast(1L)
+        (duration * scale * DEBUG_SLOWMO).toLong().coerceAtLeast(1L)
     } catch (e: Exception) {
-        duration
+        (duration * DEBUG_SLOWMO).toLong()
     }
 }

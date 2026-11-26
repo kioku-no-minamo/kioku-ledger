@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -228,6 +229,21 @@ class MainActivity : Activity() {
         elevation = dpf(3f)
         isClickable = true
         setOnClickListener { openEditor(null) }
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN ->
+                    v.animate().scaleX(0.94f).scaleY(0.94f)
+                        .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT1))
+                        .setInterpolator(Motion.standardAccelerate).start()
+
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL ->
+                    v.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT3))
+                        .setInterpolator(Motion.emphasizedDecelerate).start()
+            }
+            false
+        }
     }
 
     private fun updateNav() {
@@ -318,20 +334,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private var transforming = false
+
     /**
-     * M3 container transform：把起始元素的矩形/圆角"长"成全屏。
-     * 缩放 + 圆角 + 配色的三路插值，中途把真实页面换进去，再用淡出揭示。
+     * Container transform：目标内容按**最终尺寸**布局，被一个可动画的圆角矩形裁切着露出来。
+     *
+     * 前进：FAB / 记录行 → 编辑页（内容淡入，源元素淡出）
+     * 返回：编辑页 → FAB 位置（内容淡出，FAB 淡入）
+     *
+     * 与"缩放一个色块"的做法相比：没有非等比缩放导致的圆角变形，内容从第一帧就参与裁切。
      */
-    private fun containerTransform(origin: View?, closing: Boolean, swap: () -> Unit) {
-        val fail = {
-            swap()
-            showPage(
-                if (closing) 0 else 3,
-                if (closing) PageAnim.SLIDE_BACK else PageAnim.SLIDE_FORWARD
-            )
-        }
-        if (origin == null || !Motion.enabled(this) || host.width == 0) {
-            fail()
+    private fun containerTransform(origin: View?, closing: Boolean, prepare: () -> Unit) {
+        if (transforming) return
+        val destPage = if (closing) 0 else 3
+
+        val hostW = host.width.toFloat()
+        val hostH = host.height.toFloat()
+        if (origin == null || !Motion.enabled(this) || hostW <= 0f || hostH <= 0f) {
+            prepare()
+            showPage(destPage, if (closing) PageAnim.SLIDE_BACK else PageAnim.SLIDE_FORWARD)
             return
         }
 
@@ -339,82 +360,96 @@ class MainActivity : Activity() {
         host.getLocationInWindow(hostLoc)
         val oLoc = IntArray(2)
         origin.getLocationInWindow(oLoc)
+        val srcL = (oLoc[0] - hostLoc[0]).toFloat()
+        val srcT = (oLoc[1] - hostLoc[1]).toFloat()
+        val srcRect = RectF(srcL, srcT, srcL + origin.width, srcT + origin.height)
+        val fullRect = RectF(0f, 0f, hostW, hostH)
+        val corner = dpf(if (origin === fab) Shape.L else Shape.M)
 
-        val hostW = host.width.toFloat()
-        val hostH = host.height.toFloat()
-        val rectW = origin.width.toFloat().coerceAtLeast(1f)
-        val rectH = origin.height.toFloat().coerceAtLeast(1f)
-        val rectL = (oLoc[0] - hostLoc[0]).toFloat()
-        val rectT = (oLoc[1] - hostLoc[1]).toFloat()
+        prepare()
 
-        val radius = dpf(if (origin === fab) Shape.L else Shape.M)
-        val bg = GradientDrawable().apply {
-            setColor(if (closing) c.surface else c.primaryContainer)
-            cornerRadius = if (closing) 0f else radius
+        // 返回时要裁切的是"当前编辑页"，前进时是"新的编辑页"
+        val editor = if (closing) host.getChildAt(0) else null
+        if (closing && editor == null) {
+            showPage(0, PageAnim.SLIDE_BACK)
+            return
         }
-        val overlay = View(this).apply {
-            background = bg
-            elevation = dpf(2f)
+
+        transforming = true
+        val morph = MorphContainer(this)
+        val params = FrameLayout.LayoutParams(MATCH, MATCH)
+
+        val moving: View
+        if (closing) {
+            host.removeView(editor)
+            host.addView(buildPage(0), params)
+            moving = editor!!
+        } else {
+            moving = buildPage(3)
         }
-        host.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
-        overlay.pivotX = 0f
-        overlay.pivotY = 0f
+        morph.addView(moving, FrameLayout.LayoutParams(MATCH, MATCH))
+        host.addView(morph, params)
 
-        // 起始/结束的缩放与位移（closing 时反过来）
-        val sScaleX = if (closing) 1f else rectW / hostW
-        val sScaleY = if (closing) 1f else rectH / hostH
-        val sTx = if (closing) 0f else rectL
-        val sTy = if (closing) 0f else rectT
-        val eScaleX = if (closing) rectW / hostW else 1f
-        val eScaleY = if (closing) rectH / hostH else 1f
-        val eTx = if (closing) rectL else 0f
-        val eTy = if (closing) rectT else 0f
+        val startRect = if (closing) RectF(fullRect) else RectF(srcRect)
+        val endRect = if (closing) RectF(srcRect) else RectF(fullRect)
+        val startRadius = if (closing) 0f else corner
+        val endRadius = if (closing) corner else 0f
+        val startBg = if (closing) c.surface else c.primaryContainer
+        val endBg = if (closing) c.primaryContainer else c.surface
 
-        overlay.scaleX = sScaleX
-        overlay.scaleY = sScaleY
-        overlay.translationX = sTx
-        overlay.translationY = sTy
+        morph.setMorph(startRect, startRadius, startBg)
+        moving.alpha = if (closing) 1f else 0f
+        if (closing) {
+            fab.visibility = View.VISIBLE
+            fab.alpha = 0f
+        }
 
-        var swapped = false
+        val tmp = RectF()
         val anim = ValueAnimator.ofFloat(0f, 1f)
         anim.duration = Motion.scaled(this, Motion.MEDIUM4)
         anim.interpolator = Motion.emphasizedDecelerate
         anim.addUpdateListener {
             val t = it.animatedValue as Float
-            val sx = sScaleX + (eScaleX - sScaleX) * t
-            val sy = sScaleY + (eScaleY - sScaleY) * t
-            overlay.scaleX = sx
-            overlay.scaleY = sy
-            overlay.translationX = sTx + (eTx - sTx) * t
-            overlay.translationY = sTy + (eTy - sTy) * t
-            // 视觉半径 16/12dp → 0，除以当前缩放抵消 view 缩放对圆角的影响
-            val visual = radius * (if (closing) t else 1f - t)
-            bg.cornerRadius = visual / maxOf(sx, 0.01f)
-            bg.setColor(mix(c.surface, c.primaryContainer, if (closing) 1f - t else t))
-            if (!swapped) {
-                val flipAt = if (closing) 0.55f else 0.35f
-                if (t >= flipAt) {
-                    swapped = true
-                    swap()
-                    showPage(if (closing) 0 else 3, PageAnim.NONE)
-                }
-            }
-            if (swapped) {
-                val fadeFrom = if (closing) 0.55f else 0.35f
-                overlay.alpha = (1f - (t - fadeFrom) / (1f - fadeFrom)).coerceIn(0f, 1f)
+            tmp.set(
+                startRect.left + (endRect.left - startRect.left) * t,
+                startRect.top + (endRect.top - startRect.top) * t,
+                startRect.right + (endRect.right - startRect.right) * t,
+                startRect.bottom + (endRect.bottom - startRect.bottom) * t
+            )
+            morph.setMorph(
+                tmp,
+                startRadius + (endRadius - startRadius) * t,
+                mix(startBg, endBg, t)
+            )
+            if (closing) {
+                moving.alpha = 1f - ((t - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                fab.alpha = ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
+            } else {
+                moving.alpha = ((t - 0.15f) / 0.45f).coerceIn(0f, 1f)
+                origin.alpha = 1f - (t / 0.3f).coerceIn(0f, 1f)
             }
         }
         anim.addListener(object : AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: Animator) {
-                if (!swapped) {
-                    swap()
-                    showPage(if (closing) 0 else 3, PageAnim.NONE)
+                if (closing) {
+                    host.removeView(morph)          // 编辑页随之丢弃
+                } else {
+                    host.removeView(morph)
+                    host.removeAllViews()
+                    host.addView(moving, params)    // 把裁切中的页面"扶正"
+                    moving.alpha = 1f
                 }
-                if (overlay.parent === host) host.removeView(overlay)
+                origin.alpha = 1f
+                fab.alpha = 1f
+                page = destPage
+                fab.visibility = if (destPage == 3) View.INVISIBLE else View.VISIBLE
+                updateNav()
+                transforming = false
             }
         })
         anim.start()
     }
+
     override fun onBackPressed() {
         if (page == 3) {
             closeEditor()

@@ -12,6 +12,24 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.2", "2026-11-26", listOf(
+            i(
+                "container transform 重做：不再是缩放色块的障眼法，改为按最终尺寸布局目标页面、用可动画的圆角矩形路径裁切逐帧揭示",
+                "Container transform rebuilt: the destination page is laid out at final size and revealed by an animated rounded-rect clip path"
+            ),
+            i(
+                "消除非等比缩放：矩形四边与圆角独立插值，FAB（56dp 方形）长到全屏时圆角不再被压成椭圆",
+                "No more non-uniform scaling: edges and corner radius interpolate independently, so corners stay circular"
+            ),
+            i(
+                "目标内容在过渡中淡入参与裁切（t 0.25→0.70），源元素（FAB/记录行）同时淡出",
+                "Destination content fades in while clipped (t 0.25 to 0.70); the source element fades out"
+            ),
+            i(
+                "FAB 增加按压缩放反馈；动画期间重复点击会被忽略，避免图层叠加",
+                "FAB press feedback; taps during a transition are ignored so layers can't stack up"
+            )
+        )),
         Entry("2.1", "2026-11-26", listOf(
             i(
                 "动效换成 M3 motion tokens：规范的四条缓动曲线 + 时长阶梯，不再用\"感觉差不多\"的插值器",
