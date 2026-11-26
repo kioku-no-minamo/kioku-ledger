@@ -101,8 +101,11 @@ Invoke-Ssh "adb logcat -c < /dev/null; adb shell am force-stop $Package < /dev/n
 Start-Sleep -Seconds 3
 
 if ($Tap) {
-    Write-Host "==> tap $Tap" -ForegroundColor Cyan
-    Invoke-Ssh "adb shell input tap $Tap < /dev/null" -Quiet
+    # `input tap` wants two arguments, so accept "603,2520" as well as "603 2520".
+    $xy = @($Tap -split '[,;\s]+' | Where-Object { $_ -ne '' })
+    if ($xy.Count -lt 2) { throw "-Tap needs two coordinates, e.g. -Tap ""603,2520""" }
+    Write-Host "==> tap $($xy[0]) $($xy[1])" -ForegroundColor Cyan
+    Invoke-Ssh "adb shell input tap $($xy[0]) $($xy[1]) < /dev/null" -Quiet | Out-Null
     Start-Sleep -Seconds 2
 }
 
