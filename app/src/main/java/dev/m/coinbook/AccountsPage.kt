@@ -25,6 +25,7 @@ class AccountsPage(
     private val onReload: () -> Unit
 ) {
     private val ctx = act as android.content.Context
+    private var pendingFrom: Long? = null
 
     private fun dp(v: Float): Int = ctx.dp(v)
 
@@ -89,7 +90,7 @@ class AccountsPage(
             background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             setPadding(dp(6f), dp(12f), dp(6f), dp(12f))
             isClickable = true
-            setOnClickListener { menu(a) }
+            setOnClickListener { onAccountTap(a) }
         }
         val indent = if (a.parentId != null) dp(10f) else 0
         row.addView(
@@ -115,17 +116,76 @@ class AccountsPage(
     }
 
     private fun menu(a: Account) {
-        val items = arrayListOf(L.t("rename"))
+        val items = arrayListOf<String>()
+        if (a.isBalanceSide && a.leaf && !a.archived) items.add(L.t("transfer_to"))
+        items.add(L.t("rename"))
         items.add(if (a.archived) L.t("restore") else L.t("archive"))
         MdDialog(act, c)
             .title(a.name)
             .items(items, -1) { i ->
-                if (i == 0) askRename(a) else {
-                    store.db.setArchived(a.id, !a.archived)
-                    reload()
+                val offset = if (items.size == 3) 1 else 0
+                when {
+                    offset == 1 && i == 0 -> {
+                        pendingFrom = a.id
+                        reload()
+                    }
+                    i == offset -> askRename(a)
+                    else -> {
+                        store.db.setArchived(a.id, !a.archived)
+                        reload()
+                    }
                 }
             }
             .negative(L.t("cancel"))
+            .show()
+    }
+
+    /**
+     * 转账：先点「转账到…」记下转出账户，再点另一个资产/负债账户作为转入，
+     * 然后输金额。两步点击，避免嵌套对话框。
+     */
+    private fun onAccountTap(a: Account) {
+        val from = pendingFrom
+        if (from == null || !a.isBalanceSide || a.isGroup) {
+            menu(a)
+            return
+        }
+        if (from == a.id) {
+            pendingFrom = null
+            reload()
+            return
+        }
+        askTransferAmount(from, a.id)
+    }
+
+    private fun askTransferAmount(from: Long, to: Long) {
+        val input = EditText(ctx).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22f)
+            typeface = Font.of(ctx, 500)
+            setTextColor(c.onSurface)
+            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
+            hint = "0.00"
+            background = ctx.outlinedFieldBg(0x00000000, c.outline)
+            minHeight = dp(56f)
+            setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
+            includeFontPadding = false
+            setSingleLine(true)
+        }
+        MdDialog(act, c)
+            .title(L.t("transfer"))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val minor = Math.round((input.text.toString().trim().toDoubleOrNull() ?: 0.0) * 100.0)
+                if (minor > 0L) {
+                    val e = Ledger.transfer(java.time.LocalDate.now().toString(), minor, from, to, "")
+                    val err = Ledger.validate(e, store.accountMap())
+                    if (err == null) store.addEntry(e)
+                }
+                pendingFrom = null
+                reload()
+            }
             .show()
     }
 
