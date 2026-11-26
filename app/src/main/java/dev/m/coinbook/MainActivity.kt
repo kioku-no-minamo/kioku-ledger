@@ -377,7 +377,11 @@ class MainActivity : Activity() {
     }
 
     private fun updateNav() {
-        val hi = if (page == 3) 0 else page
+        val hi = when (page) {
+            3 -> 0
+            4 -> 2
+            else -> page
+        }
         for (i in 0..2) {
             val sel = i == hi
             navPills[i].background =
@@ -406,12 +410,14 @@ class MainActivity : Activity() {
             0 -> setAppBarTitle(L.t("app_name"), L.t("subtitle"))
             1 -> setAppBarTitle(L.t("tab_stats"), null)
             2 -> setAppBarTitle(L.t("tab_settings"), null)
+            4 -> setAppBarTitle(L.t("accounts"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
             0 -> homePage()
             1 -> statsPage()
             2 -> settingsPage()
+            4 -> accountsPage()
             else -> editorPage()
         }
     }
@@ -1076,6 +1082,10 @@ class MainActivity : Activity() {
         )
         col.addView(g1, lpw(top = 14f))
 
+        val g0 = cardBox()
+        g0.addView(settingRow(L.t("accounts"), "", iconRes = R.drawable.ui_budget) { showPage(4) })
+        col.addView(g0, lpw(top = 12f))
+
         val g2 = cardBox()
         g2.addView(settingRow(L.t("export"), "${store.live().size}", iconRes = R.drawable.ui_export) { exportCsv() })
         g2.addView(divider(36f))
@@ -1104,10 +1114,16 @@ class MainActivity : Activity() {
         g3.addView(
             settingRow(L.t("changelog"), "v" + Changelog.latest().version, iconRes = R.drawable.ui_history) { showChangelog() }
         )
-        g3.addView(
-            txt("${L.t("version")} ${AppInfo.versionName(this)}", 12f, c.onSurfaceVariant)
-                .apply { setPadding(dp(6f), dp(10f), 0, 0) }
-        )
+        val versionLabel = txt("${L.t("version")} ${AppInfo.versionName(this)}", 12f, c.onSurfaceVariant)
+            .apply { setPadding(dp(6f), dp(10f), 0, 0) }
+        // 长按版本号跑真机自检（adb logcat -s CoinbookSelfTest）
+        versionLabel.isClickable = true
+        versionLabel.setOnLongClickListener {
+            SelfTest.run(store)
+            toast(L.t("saved"))
+            true
+        }
+        g3.addView(versionLabel)
         col.addView(g3, lpw(top = 12f))
         return sv
     }
@@ -1185,6 +1201,8 @@ class MainActivity : Activity() {
         containerTransform(origin, closing = false) {}
         if (r == null) amountField?.postDelayed({ showKeyboardSoon() }, Motion.scaled(this, Motion.MEDIUM4))
     }
+
+    private fun accountsPage(): View = AccountsPage(this, c, store) { showPage(4) }.build()
 
     private fun closeEditor() {
         containerTransform(fab, closing = true) { editId = -1L }

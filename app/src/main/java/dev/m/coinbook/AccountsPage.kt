@@ -1,0 +1,196 @@
+package dev.m.coinbook
+
+import android.app.Activity
+import android.graphics.Typeface
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+
+/**
+ * 账户与科目管理页。
+ *
+ * 独立成文件（而不是继续塞进 MainActivity）：科目与账户共用一张 `accounts` 表、
+ * 五类 type，但**呈现层是两组独立的树**——支出/收入叫「科目」，资产/负债/权益叫「账户」。
+ *
+ * 规则：有分录引用时不允许物理删除，只能归档；归档后仍可用于历史查询。
+ */
+class AccountsPage(
+    private val act: Activity,
+    private val c: Colors,
+    private val store: Store,
+    private val onReload: () -> Unit
+) {
+    private val ctx = act as android.content.Context
+
+    private fun dp(v: Float): Int = ctx.dp(v)
+
+    fun build(): View {
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16f), dp(16f), dp(16f), dp(140f))
+        }
+        val sv = ScrollView(ctx).apply {
+            isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(col, ViewGroup.LayoutParams(MATCH, WRAP))
+        }
+
+        val accs = store.accounts()
+        val balances = store.balances()
+
+        section(col, ctx.txt(L.t("subjects"), 16f, c.onSurface, true))
+        card(col, accs.filter { it.type == AccType.EXPENSE || it.type == AccType.INCOME },
+            listOf(AccType.EXPENSE, AccType.INCOME), balances)
+        section(col, ctx.txt(L.t("accounts"), 16f, c.onSurface, true))
+        card(col, accs.filter { it.isBalanceSide },
+            listOf(AccType.ASSET, AccType.LIABILITY), balances)
+        return sv
+    }
+
+    private fun section(parent: LinearLayout, title: View) {
+        parent.addView(title, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            topMargin = dp(if (parent.childCount == 0) 0f else 20f)
+            bottomMargin = dp(6f)
+        })
+    }
+
+    private fun card(
+        parent: LinearLayout,
+        rows: List<Account>,
+        addTypes: List<AccType>,
+        balances: Map<Long, Long>
+    ) {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainer, Shape.L)
+            setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
+        }
+        for (a in rows) box.addView(row(a, balances))
+        box.addView(
+            ctx.txt("+ " + L.t("add"), 14f, c.primary, true).apply {
+                setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+                isClickable = true
+                setOnClickListener { askNewType(addTypes) }
+            }, LinearLayout.LayoutParams(MATCH, WRAP)
+        )
+        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    private fun row(a: Account, balances: Map<Long, Long>): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            setPadding(dp(6f), dp(12f), dp(6f), dp(12f))
+            isClickable = true
+            setOnClickListener { menu(a) }
+        }
+        val indent = if (a.parentId != null) dp(10f) else 0
+        row.addView(
+            ctx.txt(if (a.isGroup) a.name + " ·" else a.name, 14f,
+                if (a.archived) c.onSurfaceVariant else c.onSurface),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = indent }
+        )
+        when {
+            a.archived -> row.addView(ctx.txt(L.t("archived"), 12f, c.onSurfaceVariant))
+            a.isBalanceSide -> {
+                val v = (balances[a.id] ?: 0L) / 100.0
+                row.addView(ctx.txt(money(v), 13f, c.onSurfaceVariant))
+            }
+        }
+        return row
+    }
+
+    private fun money(v: Double): String {
+        val cur = store.currency
+        val neg = v < 0
+        val s = String.format(java.util.Locale.US, "%,.2f", Math.abs(v))
+        return (if (neg) "-" else "") + cur + s
+    }
+
+    private fun menu(a: Account) {
+        val items = arrayListOf(L.t("rename"))
+        items.add(if (a.archived) L.t("restore") else L.t("archive"))
+        MdDialog(act, c)
+            .title(a.name)
+            .items(items, -1) { i ->
+                if (i == 0) askRename(a) else {
+                    store.db.setArchived(a.id, !a.archived)
+                    reload()
+                }
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    private fun askRename(a: Account) {
+        val input = input(a.name)
+        MdDialog(act, c)
+            .title(L.t("rename"))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = input.text.toString().trim()
+                if (v.isNotEmpty()) {
+                    store.db.renameAccount(a.id, v)
+                    reload()
+                }
+            }
+            .show()
+    }
+
+    private fun askNewType(types: List<AccType>) {
+        val labels = types.map { typeName(it) }
+        MdDialog(act, c)
+            .title(L.t("add"))
+            .items(labels, -1) { i -> askNewName(types[i]) }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    private fun askNewName(type: AccType) {
+        val input = input("")
+        MdDialog(act, c)
+            .title(typeName(type))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = input.text.toString().trim()
+                if (v.isNotEmpty()) {
+                    store.db.insertAccount(v, type, null)
+                    reload()
+                }
+            }
+            .show()
+    }
+
+    private fun typeName(t: AccType): String = when (t) {
+        AccType.EXPENSE -> L.t("expense")
+        AccType.INCOME -> L.t("income")
+        AccType.ASSET -> L.t("asset")
+        AccType.LIABILITY -> L.t("liability")
+        AccType.EQUITY -> L.t("equity")
+    }
+
+    private fun input(initial: String): EditText = EditText(ctx).apply {
+        setText(initial)
+        inputType = InputType.TYPE_CLASS_TEXT
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+        typeface = Font.of(ctx, 400)
+        setTextColor(c.onSurface)
+        background = ctx.outlinedFieldBg(0x00000000, c.outline)
+        minHeight = dp(56f)
+        setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
+        includeFontPadding = false
+        setSingleLine(true)
+        setSelection(text.length)
+    }
+
+    /** 改动后重建整页（管理页数据量小，重建比局部刷新安全）。 */
+    private fun reload() = onReload()
+}
