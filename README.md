@@ -210,29 +210,37 @@ rsvg-convert -w 432 -h 432 preview/icon_safezone.svg -o preview/icon_safezone.pn
 
 ## 版本控制
 
-**远端**：默认配置为本地裸仓库 `../remotes/coinbook.git`——离线可用，与工作区分开存放，
-可以当作「误删工作区也不丢历史」的备份。
+**远端**：两个，都是裸仓库。
+
+| 名称 | 地址 | 角色 |
+| --- | --- | --- |
+| `origin` | `git@8.133.191.135:/home/git/repositories/coinbook.git` | VPS，主远端 |
+| `backup` | `../remotes/coinbook.git` | 本机裸仓库，离线备份 |
 
 ```bash
-git remote -v            # 查看当前远端
-git push                 # 推 main
-git push --tags          # 推版本标签
-git clone ../remotes/coinbook.git ~/coinbook-restore   # 从远端克隆一份
+git push              # 推 VPS（origin）
+git push --tags       # 推版本标签
+git push backup       # 再推一份本机备份
 ```
 
-想换成 Gitee / GitHub（两个站点 SSH 均可连通）：
+服务器侧仓库由 `git` 用户持有（`/home/git/repositories/coinbook.git`，属主 `git:git`），
+本机 `admin` 对该目录没有权限，所以推送只能走 `git@` 账号。
+
+**密钥坑**：这台设备的默认密钥 `id_ed25519` 没登记在服务器上，实际可用的是
+`~/.ssh/id_ed25519_rikka_hub`。git 只认 `core.sshCommand`——**不支持**
+`remote.<name>.sshCommand`（设了会被静默忽略，然后推送时莫名其妙地 Permission denied），
+所以本仓库里配置了：
 
 ```bash
-# 1. 把 ~/.ssh/id_ed25519.pub 的内容登记到站点（Gitee：设置 → SSH 公钥）
-# 2. 在站点建一个空仓库，然后切 origin
-git remote set-url origin git@gitee.com:<用户名>/coinbook.git
-git push -u origin main && git push --tags
-# 想同时保留本地备份：git remote add backup ../remotes/coinbook.git
+git config core.sshCommand "ssh -i ~/.ssh/id_ed25519_rikka_hub -o IdentitiesOnly=yes"
 ```
 
-**忽略规则**（`.gitignore`）：`build/`、`*.apk`、`*.apk.idsig`、`preview/*.png`、`*.log`。
-理由：APK 和截帧都能用 `./build.sh`、`rsvg-convert` 重新生成，二进制不进历史，
-入库的 30 个文件合计约 105 KB 纯文本（`.git` 目录约 500 KB）。
+这是仓库级配置，**不会随 clone 带走**。换机器后要么重设，要么用环境变量：
+
+```bash
+GIT_SSH_COMMAND="ssh -i ~/.ssh/id_ed25519_rikka_hub" \
+  git clone git@8.133.191.135:/home/git/repositories/coinbook.git
+```
 
 **提交信息**用中文 + 前缀，一条提交做一件事：
 
