@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-2.9-6750A4)
+![version](https://img.shields.io/badge/version-3.0-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,11 +31,11 @@
 
 ## 版本记录
 
-当前版本 **2.9**（versionCode 13）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前版本 **3.0**（versionCode 14）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 2.9 | 13 | 「关于」文案去掉第二人称，英文改被动语态 |，不再和光标叠在一起 |：选中段填充与描边贴齐，外框圆弧不再与填充圆弧重影 |：可收起 LargeTopAppBar、700 字重、hero XL(28dp)+AssistChip、收入/结余 tonal tile、三行列表 |（GB2312 子集，400/500）；设置页前置图标；launcher 名跟随系统语言；分段按钮圆角修正；首页列表改平铺 |：打包 Roboto 400/500、字重回到 500 规范、组件度量对齐（segmented button / 32dp chip / 72dp 列表行 / 56dp 输入框）、编辑页改全屏目的地、分类图标换 Material Symbols、分类色改容器色 |
+| 3.0 | 14 | 文案风格基线：全部用户可见文本改为「硬核克制、去人称、术语化」，规则见 docs/COPY_STYLE.md |，不再和光标叠在一起 |：选中段填充与描边贴齐，外框圆弧不再与填充圆弧重影 |：可收起 LargeTopAppBar、700 字重、hero XL(28dp)+AssistChip、收入/结余 tonal tile、三行列表 |（GB2312 子集，400/500）；设置页前置图标；launcher 名跟随系统语言；分段按钮圆角修正；首页列表改平铺 |：打包 Roboto 400/500、字重回到 500 规范、组件度量对齐（segmented button / 32dp chip / 72dp 列表行 / 56dp 输入框）、编辑页改全屏目的地、分类图标换 Material Symbols、分类色改容器色 |
 | 2.2 | 6 | container transform 换成真实现（路径裁切 + 四边/圆角独立插值，消除缩放失真）；FAB 按压反馈 |
 | 2.1 | 5 | 动效重做：M3 motion tokens、container transform（FAB/记录行 → 编辑页）、fade through、shared axis X、弹窗进出场、微交互、尊重系统「移除动画」 |
 | 2.0 | 4 | M3 一致性重做：真动态取色（读系统 Monet 色阶）、15 个排版角色、形状量表、5 级 surface、filter chip、矢量图标、页面切换动效 |
@@ -199,8 +199,9 @@ coinbook/
 ├── .gitignore                      # 忽略 build/、*.apk、preview/*.png
 ├── .gitattributes                  # 统一换行符（LF）
 ├── README.md
-├── Coinbook-2.5.apk                # 构建产物（文件名跟随 versionName）
+├── Coinbook-3.0.apk                # 构建产物（文件名跟随 versionName）
 ├── CHANGELOG.md                    # 更新日志（应用内也会显示）
+├── docs/COPY_STYLE.md              # 文案风格约定（所有用户可见文本）
 ├── preview/                        # 图标预览渲染（SVG/PNG，不打进 APK）
 └── app/src/main/
     ├── AndroidManifest.xml
@@ -317,6 +318,18 @@ t=1.00 rect=[0,0→1216,2384]      r=0.0         content=1.00   ← 全屏、圆
 ```
 
 正常速度下总时长 400ms（emphasized decelerate），帧间隔起步快、收尾慢。
+
+## 文案风格
+
+界面里所有用户可见文本（标签、空状态、Toast、对话框、更新日志、启动器名称）
+统一按 `docs/COPY_STYLE.md` 撰写：**硬核、克制、去人称、术语化**。
+
+- 不出现「你/您」「you/your」；操作提示用动词短语（`点击 + 新建记录` / `Tap + to create one`）
+- 术语替代口语：`新建记录`（不是「记一笔」）、`端点`（不是「地址」）、`未配置`（不是「没填」）
+- 中英文案句数一一对应，短句、名词化；不用感叹号
+- 错误提示陈述事实：`金额无效` / `Invalid amount`
+
+改文案前先读那份文档——里面的对照表和检查清单是判定标准。
 
 ## 数据与隐私
 
