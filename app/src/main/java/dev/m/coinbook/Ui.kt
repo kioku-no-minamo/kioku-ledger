@@ -6,8 +6,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.fonts.Font as AFont
+import android.graphics.fonts.FontFamily as AFontFamily
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
@@ -17,19 +20,49 @@ val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 /**
- * M3 的字体是 Roboto。只带 400 / 500 两档：M3 里"强调"就是 Medium(500)，
- * 没有 Bold——旧代码把 Title/Label 全渲染成 700，那是 Material 2 的观感。
- * 缺字（中文等）由系统按字形回退，不影响 CJK 显示。
+ * M3 的字体是 Roboto（拉丁）+ Noto Sans SC（中日韩）。只带 400 / 500 两档：
+ * M3 里"强调"就是 Medium(500)，没有 Bold——旧代码把 Title/Label 全渲染成 700，
+ * 那是 Material 2 的观感。
+ *
+ * 为什么要自带中文字体：Roboto 没有 CJK 字形，中文会回退到系统 `sans-serif`，
+ * 而那台设备的 fonts.xml 把它指向了 ROM 自带的 SysFont，于是中英文像两个 App。
+ *
+ * API 29+ 用 [Typeface.CustomFallbackBuilder] 串成「Roboto → Noto SC」：
+ * 拉丁取 Roboto，缺字回退到 Noto。API 26–28 没有多家族回退 API，
+ * 直接用 Noto SC（它本身含拉丁字形，至少前后一致）。
  */
 object Font {
     private val cache = HashMap<Int, Typeface>()
 
     fun of(ctx: Context, weight: Int): Typeface = cache.getOrPut(weight) {
-        try {
-            ctx.resources.getFont(if (weight >= 500) R.font.roboto_medium else R.font.roboto_regular)
-        } catch (e: Exception) {
-            Typeface.create(Typeface.SANS_SERIF, if (weight >= 500) Typeface.BOLD else Typeface.NORMAL)
+        val med = weight >= 500
+        val latinRes = if (med) R.font.roboto_medium else R.font.roboto_regular
+        val cjkRes = if (med) R.font.noto_sc_medium else R.font.noto_sc_regular
+
+        // API 29+：Roboto 打底，缺的 CJK 字形回退到 Noto Sans SC，
+        // 这样英文仍是 Roboto、中文不再落到 ROM 的 SysFont。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val latin = AFontFamily.Builder(AFont.Builder(ctx.resources, latinRes).build()).build()
+                val cjk = AFontFamily.Builder(AFont.Builder(ctx.resources, cjkRes).build()).build()
+                return@getOrPut Typeface.CustomFallbackBuilder(latin)
+                    .addCustomFallback(cjk)
+                    .build()
+            } catch (e: Exception) {
+                // 落到下面的单字体路径
+            }
         }
+
+        // API 26–28 没有多家族回退 API：直接全用 Noto Sans SC（它自带拉丁字形，
+        // 至少中英文出自同一套字）。
+        load(ctx, cjkRes) ?: load(ctx, latinRes)
+        ?: Typeface.create(Typeface.SANS_SERIF, if (med) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+    private fun load(ctx: Context, res: Int): Typeface? = try {
+        ctx.resources.getFont(res)
+    } catch (e: Exception) {
+        null
     }
 }
 
@@ -47,6 +80,19 @@ fun Context.roundBg(color: Int, radius: Float, strokeColor: Int? = null): Gradie
 
 fun Context.rippleBg(fill: Int, radius: Float, ripple: Int): RippleDrawable =
     RippleDrawable(ColorStateList.valueOf(ripple), roundBg(fill, radius), null)
+
+/**
+ * 每角独立圆角（单位 dp，顺序 TL,TR,BR,BL，每角 x/y 相同）。
+ * M3 的 segmented button 用得上：选中段只在外侧跟随胶囊，靠分隔线一侧是直角。
+ */
+fun Context.roundBgCorners(color: Int, radii: FloatArray, strokeColor: Int? = null): GradientDrawable {
+    val g = GradientDrawable()
+    g.shape = GradientDrawable.RECTANGLE
+    g.setColor(color)
+    g.cornerRadii = FloatArray(8) { dpf(radii.getOrElse(it / 2) { 0f }) }
+    if (strokeColor != null) g.setStroke(dp(1f).coerceAtLeast(1), strokeColor)
+    return g
+}
 
 /**
  * 统一入口：字号吸附到 M3 排版角色，套上该角色的行高与字距，字重用 400/500 两档。
