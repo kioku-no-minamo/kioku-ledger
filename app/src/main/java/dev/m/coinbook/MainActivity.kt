@@ -639,10 +639,10 @@ class MainActivity : Activity() {
             col.addView(emptyCard(L.t("no_records")), lpw(top = 8f))
         } else {
             for (group in sorted.groupBy { it.date }) {
-                col.addView(dayHeader(group.key, group.value), lpw(top = 12f, bottom = 2f))
+                col.addView(dayHeader(group.key, group.value), lpw(top = 20f, bottom = 2f))
                 for (r in group.value) {
                     val row = recordRow(r)
-                    col.addView(row, lpw(top = 4f))
+                    col.addView(row, lpw())
                     entrance.add(row)
                 }
             }
@@ -723,13 +723,14 @@ class MainActivity : Activity() {
     }
 
     private fun recordRow(r: Record): LinearLayout {
+        // M3 列表项：**不**给每行套容器，平铺在 surface 上，靠 72dp 行高和留白分隔。
+        // 之前每笔账都是一个圆角卡片，整页像一堆积木叠在一起，视觉上又碎又重。
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = rippleBg(c.surfaceContainerLow, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            // M3 双行列表项最小高度 72dp
+            background = rippleBg(0x00000000, 0f, withAlpha(c.onSurface, StateLayer.PRESSED))
             minimumHeight = dp(72f)
-            setPadding(dp(11f), dp(10f), dp(14f), dp(10f))
+            setPadding(0, dp(10f), 0, dp(10f))
             isClickable = true
             setOnClickListener { openEditor(r, this) }
             setOnLongClickListener {
@@ -893,31 +894,32 @@ class MainActivity : Activity() {
         col.addView(titleBlock(L.t("tab_settings")))
 
         val g1 = cardBox()
-        g1.addView(settingRow(L.t("language"), if (store.lang == "en") "English" else "中文") { askLanguage() })
-        g1.addView(divider())
-        g1.addView(settingRow(L.t("currency"), store.currency) { askCurrency() })
-        g1.addView(divider())
+        g1.addView(settingRow(L.t("language"), if (store.lang == "en") "English" else "中文", iconRes = R.drawable.ui_language) { askLanguage() })
+        g1.addView(divider(36f))
+        g1.addView(settingRow(L.t("currency"), store.currency, iconRes = R.drawable.ui_currency) { askCurrency() })
+        g1.addView(divider(36f))
         g1.addView(
             settingRow(
                 L.t("set_budget"),
-                if (store.budget > 0) money(store.budget) else "—"
+                if (store.budget > 0) money(store.budget) else "—",
+                iconRes = R.drawable.ui_budget
             ) { askBudget() }
         )
         col.addView(g1, lpw(top = 14f))
 
         val g2 = cardBox()
-        g2.addView(settingRow(L.t("export"), "${store.live().size}") { exportCsv() })
-        g2.addView(divider())
-        g2.addView(settingRow(L.t("import_csv"), "") { importCsv() })
-        g2.addView(divider())
-        g2.addView(settingRow(L.t("clear"), "", c.error) { confirmClear() })
+        g2.addView(settingRow(L.t("export"), "${store.live().size}", iconRes = R.drawable.ui_export) { exportCsv() })
+        g2.addView(divider(36f))
+        g2.addView(settingRow(L.t("import_csv"), "", iconRes = R.drawable.ui_import) { importCsv() })
+        g2.addView(divider(36f))
+        g2.addView(settingRow(L.t("clear"), "", c.error, iconRes = R.drawable.ui_delete) { confirmClear() })
         col.addView(g2, lpw(top = 12f))
 
         val g4 = cardBox()
         g4.addView(sectionLabel(L.t("dav_section")))
-        g4.addView(settingRow(L.t("dav_url"), davLabel()) { askDav() })
-        g4.addView(divider())
-        g4.addView(settingRow(L.t("dav_sync_now"), lastSyncText()) { runSync() })
+        g4.addView(settingRow(L.t("dav_url"), davLabel(), iconRes = R.drawable.ui_cloud) { askDav() })
+        g4.addView(divider(36f))
+        g4.addView(settingRow(L.t("dav_sync_now"), lastSyncText(), iconRes = R.drawable.ui_sync) { runSync() })
         col.addView(g4, lpw(top = 12f))
 
         val g3 = cardBox()
@@ -931,7 +933,7 @@ class MainActivity : Activity() {
         )
         g3.addView(divider())
         g3.addView(
-            settingRow(L.t("changelog"), "v" + Changelog.latest().version) { showChangelog() }
+            settingRow(L.t("changelog"), "v" + Changelog.latest().version, iconRes = R.drawable.ui_history) { showChangelog() }
         )
         g3.addView(
             txt("${L.t("version")} ${AppInfo.versionName(this)}", 12f, c.onSurfaceVariant)
@@ -947,16 +949,22 @@ class MainActivity : Activity() {
         setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
     }
 
-    private fun divider(): View = View(this).apply {
+    /** 分隔线；带前置图标的列表要传 inset，让线从文字起点开始（M3 的缩进分隔线）。 */
+    private fun divider(insetDp: Float = 0f): View = View(this).apply {
         setBackgroundColor(withAlpha(c.outlineVariant, 0.6f))
     }.also {
-        it.layoutParams = LinearLayout.LayoutParams(MATCH, dp(1f)).apply { topMargin = dp(2f); bottomMargin = dp(2f) }
+        it.layoutParams = LinearLayout.LayoutParams(MATCH, dp(1f)).apply {
+            topMargin = dp(2f)
+            bottomMargin = dp(2f)
+            marginStart = dp(insetDp)
+        }
     }
 
     private fun settingRow(
         title: String,
         value: String = "",
         titleColor: Int? = null,
+        iconRes: Int = 0,
         onClick: () -> Unit
     ): LinearLayout {
         val row = LinearLayout(this).apply {
@@ -966,6 +974,14 @@ class MainActivity : Activity() {
             setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
             isClickable = true
             setOnClickListener { onClick() }
+        }
+        // M3 的设置列表带前置图标：22dp、onSurfaceVariant、与文字间隔 14dp
+        if (iconRes != 0) {
+            val ic = ImageView(this).apply {
+                setImageResource(iconRes)
+                setColorFilter(titleColor ?: c.onSurfaceVariant)
+            }
+            row.addView(ic, LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { rightMargin = dp(14f) })
         }
         row.addView(
             txt(title, 14f, titleColor ?: c.onSurface),
@@ -1035,6 +1051,7 @@ class MainActivity : Activity() {
         val am = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 38f)
+            typeface = Font.of(context, 500)
             setTextColor(c.onSurface)
             hint = "0.00"
             setHintTextColor(withAlpha(c.onSurfaceVariant, 0.45f))
@@ -1095,6 +1112,7 @@ class MainActivity : Activity() {
             setText(draftNote)
             hint = L.t("note_hint")
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Font.of(context, 400)
             setTextColor(c.onSurface)
             setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
             background = null
@@ -1129,8 +1147,9 @@ class MainActivity : Activity() {
     }
 
     private fun segControl(): LinearLayout {
-        // M3 segmented button：1dp outline 包住整组，40dp 高，段间 1dp 分隔线，
-        // 选中段用 secondaryContainer 填充并取 20dp（半高）圆角。
+        // M3 segmented button：1dp outline 包住整组，40dp 高，选中段填 secondaryContainer。
+        // 选中段的圆角只在**外侧**跟随胶囊（19dp），靠分隔线一侧是直角——
+        // 之前两端都做圆角，胶囊看起来像浮在描边外面。
         val seg = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             background = roundBg(0x00000000, 20f, c.outline)
@@ -1156,24 +1175,25 @@ class MainActivity : Activity() {
                 refreshCats()
             }
         }
-        val divider = View(this).apply { setBackgroundColor(c.outline) }
         segExpense = e
         segIncome = i
         seg.addView(e, LinearLayout.LayoutParams(0, dp(40f), 1f))
-        seg.addView(divider, LinearLayout.LayoutParams(dp(1f), MATCH))
         seg.addView(i, LinearLayout.LayoutParams(0, dp(40f), 1f))
         refreshSeg()
         return seg
     }
 
     private fun refreshSeg() {
-        val r = 19f  // 圆角按 dp 传给 roundBg
+        val left = floatArrayOf(19f, 0f, 0f, 19f)    // TL,TR,BR,BL：靠分隔线一侧直角
+        val right = floatArrayOf(0f, 19f, 19f, 0f)
         segExpense?.let {
-            it.background = if (!draftIncome) roundBg(c.secondaryContainer, r) else null
+            it.background =
+                if (!draftIncome) roundBgCorners(c.secondaryContainer, left) else null
             it.setTextColor(if (!draftIncome) c.onSecondaryContainer else c.onSurface)
         }
         segIncome?.let {
-            it.background = if (draftIncome) roundBg(c.secondaryContainer, r) else null
+            it.background =
+                if (draftIncome) roundBgCorners(c.secondaryContainer, right) else null
             it.setTextColor(if (draftIncome) c.onSecondaryContainer else c.onSurface)
         }
     }
@@ -1329,6 +1349,7 @@ class MainActivity : Activity() {
         }
         setHint(hint)
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+        typeface = Font.of(context, 400)
         setTextColor(c.onSurface)
         setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
         background = outlinedFieldBg(0x00000000, c.outline)

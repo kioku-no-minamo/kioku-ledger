@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">记账本</string>
+    <!-- Launcher label follows the system language: English by default, 中文 in values-zh. -->
+    <string name="app_name">Coinbook</string>
 </resources>
