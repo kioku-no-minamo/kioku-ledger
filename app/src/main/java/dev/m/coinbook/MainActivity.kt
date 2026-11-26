@@ -1233,6 +1233,12 @@ class MainActivity : Activity() {
                     amountText = s?.toString() ?: ""
                 }
             })
+            // 光标进来时把 0.00 收掉：它是"该填什么格式"的提示，不是内容，
+            // 和闪烁的光标叠在一起会互相打架。失焦且仍为空时再放回来。
+            setOnFocusChangeListener { v, hasFocus ->
+                val et = v as EditText
+                et.hint = if (hasFocus || et.text.isNotEmpty()) null else "0.00"
+            }
         }
         amountField = am
         amountCard.addView(am, LinearLayout.LayoutParams(MATCH, WRAP))
