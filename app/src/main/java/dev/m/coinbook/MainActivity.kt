@@ -1239,7 +1239,7 @@ class MainActivity : Activity() {
         col.addView(amountCard, lpw(top = 16f))
 
         // 类型
-        col.addView(segControl(), lpw(top = 12f))
+        col.addView(segControl(), lpw(top = 12f, height = dp(40f)))
 
         // 分类
         val catCard = LinearLayout(this).apply {
@@ -1311,15 +1311,15 @@ class MainActivity : Activity() {
         return sv
     }
 
-    private fun segControl(): LinearLayout {
-        // M3 segmented button：1dp outline 包住整组，40dp 高，选中段填 secondaryContainer。
-        // 选中段的圆角只在**外侧**跟随胶囊（19dp），靠分隔线一侧是直角——
-        // 之前两端都做圆角，胶囊看起来像浮在描边外面。
-        val seg = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = roundBg(0x00000000, 20f, c.outline)
-            setPadding(dp(1f), dp(1f), dp(1f), dp(1f))
-        }
+    private fun segControl(): FrameLayout {
+        // M3 segmented button，两处细节决定了它"像不像"：
+        // 1) 选中段的填充必须和描边**贴齐**（不能内缩 1dp）。内缩会让外框的圆弧和
+        //    填充的圆弧变成两道同心弧，中间夹一条白缝——之前就是这里看着怪。
+        // 2) 描边要画在填充**之上**，所以填充贴到边也仍然有清晰的外框。
+        // 段的分界靠"选中段外侧圆角、靠中线一侧直角"来实现，不额外画分隔线。
+        val frame = FrameLayout(this)
+
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val e = txt(L.t("expense"), 14f, c.onSurface, true).apply {
             gravity = Gravity.CENTER
             isClickable = true
@@ -1342,15 +1342,24 @@ class MainActivity : Activity() {
         }
         segExpense = e
         segIncome = i
-        seg.addView(e, LinearLayout.LayoutParams(0, dp(40f), 1f))
-        seg.addView(i, LinearLayout.LayoutParams(0, dp(40f), 1f))
+        row.addView(e, LinearLayout.LayoutParams(0, MATCH, 1f))
+        row.addView(i, LinearLayout.LayoutParams(0, MATCH, 1f))
+        frame.addView(row, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        val stroke = View(this).apply {
+            background = roundBg(0x00000000, 20f, c.outline)
+            isClickable = false
+        }
+        frame.addView(stroke, FrameLayout.LayoutParams(MATCH, MATCH))
+
         refreshSeg()
-        return seg
+        return frame
     }
 
     private fun refreshSeg() {
-        val left = floatArrayOf(19f, 0f, 0f, 19f)    // TL,TR,BR,BL：靠分隔线一侧直角
-        val right = floatArrayOf(0f, 19f, 19f, 0f)
+        // 圆角与容器同值(20dp)：填充的圆弧和描边的圆弧是同一条线，只差 1dp 描边宽度
+        val left = floatArrayOf(20f, 0f, 0f, 20f)    // TL,TR,BR,BL：靠中线一侧直角
+        val right = floatArrayOf(0f, 20f, 20f, 0f)
         segExpense?.let {
             it.background =
                 if (!draftIncome) roundBgCorners(c.secondaryContainer, left) else null
