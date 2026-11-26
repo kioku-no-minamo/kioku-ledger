@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-1.1-6750A4)
+![version](https://img.shields.io/badge/version-1.2-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -23,16 +23,19 @@
 | 统计 | 环形占比图（自绘 Canvas）、分类金额与百分比、近 6 个月支出柱状趋势、日均支出与笔数 |
 | 预算 | 每月一个预算额度，进度条 + 剩余/超支提示，填 0 即关闭 |
 | 数据 | 一键导出 CSV（走系统「保存到」文件选择器，**不需要存储权限**），一键清空 |
+| 导入 | 兼容 Sprouts 的 CSV 导入，自动识别编码/分隔符，按出现次数去重（重复导入幂等） |
+| 同步 | WebDAV 双向同步：按修改时间取新、删除用墓碑（90 天）防旧设备复活，目录缺失自动 MKCOL |
 | 界面 | Material You 风格：动态取色（Android 12+ 读系统主题色，低版本回退紫色）、圆角卡片、底部导航 + FAB、自动深色模式 |
 | 图标 | 自适应图标（adaptive icon）：渐变背景 + 硬币前景；另含 Android 13+ 单色主题图标（monochrome） |
 | 语言 | 中文 / English 应用内实时切换（`recreate()` 生效） |
 
 ## 版本记录
 
-当前版本 **1.1**（versionCode 2）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前版本 **1.2**（versionCode 3）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 1.2 | 3 | CSV 兼容 Sprouts 格式（导入/导出）、WebDAV 双向同步（墓碑防复活）、MKCOL 自动建目录 |
 | 1.1 | 2 | 弹窗与日历改造为 Material You；修复保存按钮高度、深色切换不刷新、日历格子不显示；新增应用内更新日志 |
 | 1.0 | 1 | 首个版本：记账 / 分类 / 预算 / 统计图表 / CSV 导出 / 中英双语 / 自适应图标 |
 
@@ -137,6 +140,9 @@ coinbook/
     ├── AndroidManifest.xml
     ├── java/dev/m/coinbook/
     │   ├── AppInfo.kt              # 版本信息
+    │   ├── Model.kt                # Record 数据模型 + mergeRecords（纯逻辑，可单测）
+    │   ├── SproutsCsv.kt           # Sprouts 格式的 CSV 读写与分类映射
+    │   ├── Sync.kt                 # WebDAV 客户端（GET/PUT/裸 socket MKCOL）+ 同步编排
     │   ├── MainActivity.kt         # 全部页面：首页/统计/设置/记账表单
     │   ├── Palette.kt              # Material You 色板：种子色相 → 全套色调
     │   ├── Changelog.kt           # 更新日志数据（中英双语条目）
@@ -152,7 +158,7 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 2100 行，其中 `MainActivity.kt` 一个人扛了四个页面（约 1130 行）—— 对这个体量来说比拆四个 Fragment 更好读，但如果要继续长功能，应该先按页面拆开。
+代码量约 2900 行，其中 `MainActivity.kt` 一个人扛了四个页面（约 1300 行）—— 对这个体量来说比拆四个 Fragment 更好读，但如果要继续长功能，应该先按页面拆开。
 
 ## 界面实现
 
@@ -171,20 +177,39 @@ coinbook/
 
 - 记录存在**应用私有目录** `files/records.json`，纯文本 JSON，可直接拷走
 - 设置（语言、货币、预算）在 `SharedPreferences("coinbook")`
-- 无网络权限、无存储权限、无统计 SDK —— 数据只在这台设备上
+- 权限只有 `INTERNET`（仅用于你主动配置的 WebDAV 同步）；没有存储权限、没有统计 SDK
+- 默认完全离线：不配置 WebDAV 就永远不会发任何网络请求
 - 卸载 App 数据即消失，重要数据请定期导出 CSV
 
 ### CSV 格式
 
-导出文件带 UTF-8 BOM，Excel 直接双击不乱码：
+与 **Sprouts** 记账 App 的导出格式完全兼容，两边可以互导：
 
-```csv
-date,type,category,amount,note
-2026-11-26,expense,餐饮,32.50,"午饭"
-2026-11-26,income,工资,12000.00,""
+- **UTF-16LE + BOM**，**制表符**分隔，**LF** 换行
+- 19 列固定表头：`Type / Currency / Amount / Currency rate / Project / Category / Parent Category / Account / Payment account / Account receivable / Merchant / Address / Date time / Tags / Author / Note / Image 1~3`
+- 金额列带符号和货币符号：支出 `-¥14.90`，收入 `¥12000.00`
+- 导入时：`Transfer` 行跳过；分类按关键词映射（餐饮/交通/购物/…中英词表），认不出来归「其他」；
+  备注为空时用 `Merchant` 兜底；`Author` 列（Sprouts 里常是乱码）不参与解析
+
+导入**不去重掉真实重复**：同一天、同金额、同分类、同备注的多笔记录会按「第几次出现」逐条比对，
+所以「一天买两杯同样的奶茶」不会被吃掉；而重复导入同一个文件是幂等的。
+
+### WebDAV 同步
+
+`设置 → WebDAV 同步` 填地址（如 `https://dav.example.com/coinbook.json`）、账号、密码，点「立即同步」。
+
+- 单文件同步：整包 JSON（含墓碑），不是增量协议 —— 数据量在万级以内足够
+- 合并：同一 `id` 取 `updatedAt` 较新者；时间相同时墓碑优先
+- 删除：打 `deleted: true` 墓碑并保留 90 天，之后清理。这样离线设备重连也不会把删除的记录拉回来
+- 目录不存在（404/409）时自动逐级 `MKCOL`
+- 账号密码以 Basic 认证发送，密码明文存 `SharedPreferences`；**建议用配了 HTTPS 的 WebDAV，别用裸 http 公网地址**
+
+联调时可以用仓库里的最小 WebDAV 服务（只实现 GET/PUT/MKCOL/PROPFIND + Basic 认证）：
+
+```bash
+python3 tools/davserver.py 8765      # 账号 u / p，根目录 ~/davroot
+# App 里填 http://127.0.0.1:8765/dav/coinbook.json
 ```
-
-`type` 为 `expense` / `income`；`category` 是当前界面语言下的分类名；备注中的 `"` 已转义为 `""`。
 
 ## 自定义
 
@@ -271,14 +296,16 @@ git push && git push --tags                  # 6. 推送
 - 没有备份/恢复、没有多账本、没有周期账（房租这类固定支出要手动记）
 - 数字键盘是系统输入法，没有自绘九宫格；分类是固定表，不能在 App 内增删
 - 对话框与日历是手写组件，行为正确但没有 Material Components 那套完整无障碍语义
-- 没有数据迁移/导入，换机只能靠 CSV 手动搬运
 - `Changelog.kt` 与 `CHANGELOG.md` 是两份独立文案，发版时需要手动同步
+
+- WebDAV 密码明文存 `SharedPreferences`（仅本机私有目录）；同步仅支持整包，无增量协议
+- CSV 导出时「时间」取自记录 id；导入的历史数据无真实时刻，统一写 `00:00`
+- 同步冲突是「时间新者胜」，没有逐字段合并或冲突提示界面
 
 ## Roadmap
 
 - [ ] 记账页自绘数字键盘（单手输入更快，避免输入法遮挡）
 - [ ] 周期记账 / 固定支出模板
-- [ ] CSV 导入（形成完整备份恢复闭环）
 - [ ] 多账本、按标签筛选
 - [ ] 分类自定义排序与隐藏
 - [ ] 桌面小组件（本月支出 + 预算进度）

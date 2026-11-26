@@ -1,0 +1,70 @@
+package dev.m.coinbook
+
+import org.json.JSONObject
+import java.time.LocalDate
+import java.util.Locale
+
+data class Record(
+    var id: Long = 0L,
+    var income: Boolean = false,
+    var amount: Double = 0.0,
+    var category: String = "other",
+    var note: String = "",
+    var date: String = "",
+    /** 最后一次修改时间（毫秒）。合并时用它判定谁更新。 */
+    var updatedAt: Long = 0L,
+    /** 墓碑标记：删除不物理摘除，否则同步会把别的设备上的旧记录"复活"。 */
+    var deleted: Boolean = false
+) {
+    fun day(): LocalDate = try {
+        LocalDate.parse(date)
+    } catch (e: Exception) {
+        LocalDate.now()
+    }
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("income", income)
+        put("amount", amount)
+        put("category", category)
+        put("note", note)
+        put("date", date)
+        put("updatedAt", updatedAt)
+        put("deleted", deleted)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): Record = Record(
+            id = o.optLong("id", 0L),
+            income = o.optBoolean("income", false),
+            amount = o.optDouble("amount", 0.0),
+            category = o.optString("category", "other"),
+            note = o.optString("note", ""),
+            date = o.optString("date", ""),
+            updatedAt = o.optLong("updatedAt", 0L),
+            deleted = o.optBoolean("deleted", false)
+        )
+    }
+}
+
+/**
+ * 双向合并（纯函数，可直接单测）：
+ * 同一 id 取 updatedAt 更新的那份；时间相同则墓碑优先（删除不会被旧数据翻盘）。
+ */
+fun mergeRecords(local: List<Record>, remote: List<Record>): List<Record> {
+    val byId = LinkedHashMap<Long, Record>()
+    for (r in local) byId[r.id] = r
+    for (r in remote) {
+        val cur = byId[r.id]
+        if (cur == null) {
+            byId[r.id] = r
+            continue
+        }
+        if (r.updatedAt > cur.updatedAt) {
+            byId[r.id] = r
+        } else if (r.updatedAt == cur.updatedAt && r.deleted && !cur.deleted) {
+            byId[r.id] = r
+        }
+    }
+    return byId.values.toList()
+}

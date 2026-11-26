@@ -1,0 +1,255 @@
+package dev.m.coinbook
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Sprouts 记账 App 的导出格式：
+ *   UTF-16LE + BOM、制表符分隔、LF 换行，19 列固定表头，金额形如 "-¥14.9"。
+ *
+ * 这里只做纯文本转换，不依赖 Android API，方便用 kotlinc 单独跑测试。
+ */
+object SproutsCsv {
+
+    private val HEADER = arrayOf(
+        "Type", "Currency", "Amount", "Currency rate (Relative standard currency)",
+        "Project", "Category", "Parent Category", "Account", "Payment account",
+        "Account receivable", "Merchant", "Address", "Date time", "Tags", "Author",
+        "Note", "Image 1", "Image 2", "Image 3"
+    )
+
+    data class ParseResult(
+        val rows: List<Record>,
+        val transfers: Int,
+        val total: Int
+    )
+
+    private val TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+    fun isoCurrency(symbol: String): String = when (symbol) {
+        "¥" -> "CNY"
+        "\$" -> "USD"
+        "€" -> "EUR"
+        "£" -> "GBP"
+        "₩" -> "KRW"
+        else -> "CNY"
+    }
+
+    // ---------------------------------------------------------------- 导出
+
+    fun write(records: List<Record>, currencySymbol: String): ByteArray {
+        val sb = StringBuilder()
+        sb.append(HEADER.joinToString("\t")).append('\n')
+        val cur = isoCurrency(currencySymbol)
+        for (r in records.sortedWith(compareBy({ it.date }, { it.id }))) {
+            if (r.deleted) continue
+            val sign = if (r.income) "" else "-"
+            val amount = sign + currencySymbol + String.format(Locale.US, "%.2f", r.amount)
+            val cells = arrayOf(
+                if (r.income) "Income" else "Expense",
+                cur,
+                amount,
+                "1.0000",
+                "",
+                clean(L.cat(r.category)),
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                timeText(r),
+                "",
+                "",
+                clean(r.note),
+                "",
+                "",
+                ""
+            )
+            sb.append(cells.joinToString("\t")).append('\n')
+        }
+        val body = sb.toString().toByteArray(Charsets.UTF_16LE)
+        val out = ByteArray(body.size + 2)
+        out[0] = 0xFF.toByte()
+        out[1] = 0xFE.toByte()
+        System.arraycopy(body, 0, out, 2, body.size)
+        return out
+    }
+
+    /** 记录 id 是毫秒时间戳，能还原出真实时刻；导入的数据则退回日期 00:00。 */
+    private fun timeText(r: Record): String {
+        if (r.id > 1_600_000_000_000L) {
+            return try {
+                Instant.ofEpochMilli(r.id).atZone(ZoneId.systemDefault()).format(TIME_FMT)
+            } catch (e: Exception) {
+                r.date + " 00:00"
+            }
+        }
+        return r.date + " 00:00"
+    }
+
+    private fun clean(s: String): String =
+        s.replace("\t", " ").replace("\n", " ").replace("\r", " ").trim()
+
+    // ---------------------------------------------------------------- 导入
+
+    fun read(bytes: ByteArray): ParseResult {
+        val text = decode(bytes)
+        val lines = text.replace("\r\n", "\n").replace('\r', '\n')
+            .split('\n').filter { it.isNotBlank() }
+        if (lines.isEmpty()) return ParseResult(emptyList(), 0, 0)
+
+        val head = lines[0]
+        val sep = if (head.count { it == '\t' } >= head.count { it == ',' }) '\t' else ','
+        val header = head.split(sep).map { it.trim().lowercase(Locale.ROOT) }
+
+        fun idx(vararg names: String): Int {
+            for (n in names) {
+                val i = header.indexOf(n)
+                if (i >= 0) return i
+            }
+            return -1
+        }
+
+        val iType = idx("type")
+        val iAmount = idx("amount")
+        val iCat = idx("category")
+        val iParent = idx("parent category")
+        val iDate = idx("date time", "datetime", "date")
+        val iNote = idx("note")
+        val iMerchant = idx("merchant")
+        if (iAmount < 0) return ParseResult(emptyList(), 0, 0)
+
+        val rows = ArrayList<Record>()
+        var transfers = 0
+        var total = 0
+
+        for (li in 1 until lines.size) {
+            val cells = lines[li].split(sep)
+            val type = cell(cells, iType).lowercase(Locale.ROOT)
+            val rawAmount = cell(cells, iAmount)
+            val amount = parseAmount(rawAmount)
+            if (amount <= 0.0) continue
+            total++
+            if (type == "transfer") {
+                transfers++
+                continue
+            }
+            val income = type == "income" ||
+                (type.isEmpty() && rawAmount.trim().startsWith("¥") && !rawAmount.contains('-'))
+            val catText = cell(cells, iCat)
+            val parentText = cell(cells, iParent)
+            val noteText = cell(cells, iNote).ifBlank { cell(cells, iMerchant) }
+            rows.add(
+                Record(
+                    id = 0L,
+                    income = income,
+                    amount = amount,
+                    category = mapCategory(catText + " " + parentText, income),
+                    note = noteText.trim(),
+                    date = parseDate(cell(cells, iDate)),
+                    updatedAt = System.currentTimeMillis(),
+                    deleted = false
+                )
+            )
+        }
+        return ParseResult(rows, transfers, total)
+    }
+
+    private fun cell(cells: List<String>, i: Int): String =
+        if (i >= 0 && i < cells.size) cells[i].trim().trim('"') else ""
+
+    private fun decode(bytes: ByteArray): String {
+        if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+        }
+        if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+        }
+        if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() &&
+            bytes[2] == 0xBF.toByte()
+        ) {
+            return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+        }
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    /** "-¥14.9" / "¥24" / "1,234.50" → 绝对值 */
+    fun parseAmount(s: String): Double {
+        val sb = StringBuilder()
+        var dot = false
+        for (ch in s) {
+            when {
+                ch.isDigit() -> sb.append(ch)
+                ch == '.' && !dot -> {
+                    sb.append(ch)
+                    dot = true
+                }
+            }
+        }
+        return sb.toString().toDoubleOrNull() ?: 0.0
+    }
+
+    fun parseDate(s: String): String {
+        val t = s.trim()
+        if (t.length >= 10) {
+            val head = t.substring(0, 10).replace('/', '-')
+            try {
+                return LocalDate.parse(head).toString()
+            } catch (e: Exception) {
+            }
+        }
+        return LocalDate.now().toString()
+    }
+
+    // ---------------------------------------------------------------- 分类映射
+
+    private val RULES: List<Pair<String, List<String>>> = listOf(
+        "salary" to listOf("工资", "薪水", "salary", "wage", "payroll"),
+        "bonus" to listOf("奖金", "红包", "bonus", "gift"),
+        "invest" to listOf("理财", "利息", "收益", "分红", "基金", "股票", "invest", "interest", "dividend"),
+        "food" to listOf(
+            "餐", "饭", "吃", "食", "饮料", "奶茶", "咖啡", "夜宵", "早餐", "午餐", "晚餐",
+            "外卖", "零食", "水果", "菜", "food", "dining", "meal", "drink", "coffee", "lunch",
+            "dinner", "breakfast", "snack", "grocery"
+        ),
+        "transport" to listOf(
+            "交通", "地铁", "公交", "打车", "出租", "高铁", "火车", "机票", "加油", "停车", "滴滴",
+            "网约车", "单车", "骑行", "共享", "过路费",
+            "transport", "taxi", "bus", "metro", "subway", "train", "fuel", "parking", "flight", "bike"
+        ),
+        "shopping" to listOf(
+            "购物", "日用", "超市", "淘宝", "京东", "拼多多", "数码", "衣服", "鞋", "化妆",
+            "shopping", "shop", "store", "clothes", "digital"
+        ),
+        "fun" to listOf(
+            "娱乐", "游戏", "电影", "唱歌", "旅游", "门票", "fun", "game", "movie", "travel", "trip"
+        ),
+        "home" to listOf(
+            "居家", "房租", "水电", "燃气", "物业", "家居", "家具", "home", "rent", "utilities", "furniture"
+        ),
+        "health" to listOf(
+            "健康", "药", "医院", "医疗", "体检", "健身", "health", "medical", "hospital", "pharmacy", "gym"
+        ),
+        "edu" to listOf(
+            "学习", "书", "课程", "培训", "教育", "文具", "edu", "book", "course", "school", "tuition"
+        ),
+        "other_in" to listOf("其他收入", "other income")
+    )
+
+    /** 把外部 CSV 里的分类文本映射到内部 key；认不出来就归 other / other_in。 */
+    fun mapCategory(text: String, income: Boolean): String {
+        val t = text.lowercase(Locale.ROOT)
+        val incomeKeys = setOf("salary", "bonus", "invest", "other_in")
+        for ((key, words) in RULES) {
+            if (income != incomeKeys.contains(key)) continue
+            for (w in words) {
+                if (t.contains(w.lowercase(Locale.ROOT))) return key
+            }
+        }
+        return if (income) "other_in" else "other"
+    }
+}

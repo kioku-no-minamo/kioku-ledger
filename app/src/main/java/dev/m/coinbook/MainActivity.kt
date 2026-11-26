@@ -3,6 +3,7 @@ package dev.m.coinbook
 import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -23,7 +24,10 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.text.DecimalFormat
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.YearMonth
 import kotlin.math.abs
 
@@ -56,6 +60,7 @@ class MainActivity : Activity() {
     private var dateValue: TextView? = null
 
     private val REQ_CSV = 1701
+    private val REQ_IMPORT = 1702
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -646,10 +651,19 @@ class MainActivity : Activity() {
         col.addView(g1, lpw(top = 14f))
 
         val g2 = cardBox()
-        g2.addView(settingRow(L.t("export"), "${store.records.size}") { exportCsv() })
+        g2.addView(settingRow(L.t("export"), "${store.live().size}") { exportCsv() })
+        g2.addView(divider())
+        g2.addView(settingRow(L.t("import_csv"), "") { importCsv() })
         g2.addView(divider())
         g2.addView(settingRow(L.t("clear"), "", c.error) { confirmClear() })
         col.addView(g2, lpw(top = 12f))
+
+        val g4 = cardBox()
+        g4.addView(sectionLabel(L.t("dav_section")))
+        g4.addView(settingRow(L.t("dav_url"), davLabel()) { askDav() })
+        g4.addView(divider())
+        g4.addView(settingRow(L.t("dav_sync_now"), lastSyncText()) { runSync() })
+        col.addView(g4, lpw(top = 12f))
 
         val g3 = cardBox()
         val aboutTitle = txt(L.t("about"), 14f, c.onSurface, true)
@@ -1018,19 +1032,28 @@ class MainActivity : Activity() {
     }
 
     /** 对话框里的输入框：填充式（filled）圆角，不要系统那条下划线。 */
-    private fun fieldInput(initial: String): EditText =
-        EditText(this).apply {
-            setText(initial)
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTextColor(c.onSurface)
-            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
-            background = roundBg(c.surfaceContainer, 16f)
-            setPadding(dp(16f), dp(13f), dp(16f), dp(13f))
-            includeFontPadding = false
-            setSingleLine(true)
-            setSelection(text.length)
+    private fun fieldInput(
+        initial: String,
+        numeric: Boolean = true,
+        password: Boolean = false,
+        hint: String = ""
+    ): EditText = EditText(this).apply {
+        setText(initial)
+        inputType = when {
+            password -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            numeric -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            else -> InputType.TYPE_CLASS_TEXT
         }
+        setHint(hint)
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+        setTextColor(c.onSurface)
+        setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
+        background = roundBg(c.surfaceContainer, 16f)
+        setPadding(dp(16f), dp(13f), dp(16f), dp(13f))
+        includeFontPadding = false
+        setSingleLine(true)
+        setSelection(text.length)
+    }
 
     private fun askBudget() {
         val input = fieldInput(if (store.budget > 0) numText(store.budget) else "")
@@ -1142,8 +1165,69 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- csv
 
+    // ---------------------------------------------------------------- webdav
+
+    private fun askDav() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val urlField = fieldInput(store.davUrl, numeric = false, hint = "https://host/dav/coinbook.json")
+        val userField = fieldInput(store.davUser, numeric = false, hint = L.t("dav_user"))
+        val passField = fieldInput(store.davPass, numeric = false, password = true, hint = L.t("dav_pass"))
+        box.addView(urlField, lpw(bottom = 8f))
+        box.addView(userField, lpw(bottom = 8f))
+        box.addView(passField)
+        MdDialog(this, c)
+            .title(L.t("dav_section"))
+            .content(box)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                store.davUrl = urlField.text.toString().trim()
+                store.davUser = userField.text.toString().trim()
+                store.davPass = passField.text.toString()
+                showPage(page)
+            }
+            .show()
+    }
+
+    private fun runSync() {
+        if (store.davUrl.isBlank()) {
+            toast(L.t("no_url"))
+            askDav()
+            return
+        }
+        toast(L.t("syncing"))
+        Thread {
+            val r = SyncEngine.sync(store)
+            runOnUiThread {
+                if (r.ok) {
+                    toast(String.format(L.t("sync_ok"), r.pulled))
+                } else {
+                    toast(L.t("sync_fail") + "  (" + r.message + ")")
+                }
+                showPage(page)
+            }
+        }.start()
+    }
+
+    private fun lastSyncText(): String =
+        if (store.lastSync == 0L) L.t("never") else fmtDateTime(store.lastSync)
+
+    private fun fmtDateTime(ms: Long): String = try {
+        Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
+    } catch (e: Exception) {
+        "—"
+    }
+
+    private fun davLabel(): String {
+        val u = store.davUrl
+        if (u.isBlank()) return L.t("not_set")
+        val trimmed = u.substringAfter("://").removeSuffix("/")
+        return if (trimmed.length > 26) "…" + trimmed.takeLast(25) else trimmed
+    }
+
+
     private fun exportCsv() {
-        val name = "coinbook-" + LocalDate.now().toString() + ".csv"
+        val name = "Coinbook_" + LocalDate.now().toString() + ".csv"
         val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "text/csv"
@@ -1156,31 +1240,64 @@ class MainActivity : Activity() {
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQ_CSV || resultCode != RESULT_OK) return
-        val uri = data?.data ?: return
+    private fun importCsv() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
         try {
-            val sb = StringBuilder()
-            sb.append("date,type,category,amount,note\n")
-            for (r in store.records.sortedWith(compareBy({ it.date }, { it.id }))) {
-                val note = r.note.replace("\"", "\"\"")
-                val type = if (r.income) "income" else "expense"
-                sb.append(r.date).append(',')
-                    .append(type).append(',')
-                    .append(L.cat(r.category)).append(',')
-                    .append(String.format(java.util.Locale.US, "%.2f", r.amount)).append(',')
-                    .append('"').append(note).append('"').append('\n')
-            }
+            startActivityForResult(i, REQ_IMPORT)
+        } catch (e: Exception) {
+            toast(L.t("import_fail"))
+        }
+    }
+
+    private fun writeCsv(uri: Uri) {
+        try {
+            val bytes = SproutsCsv.write(store.live(), store.currency)
             contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
-                out.write(sb.toString().toByteArray(Charsets.UTF_8))
+                out.write(bytes)
                 out.flush()
             }
             toast(L.t("export_done"))
         } catch (e: Exception) {
             toast(L.t("export_fail"))
+        }
+    }
+
+    private fun readCsv(uri: Uri) {
+        try {
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes == null) {
+                toast(L.t("import_fail"))
+                return
+            }
+            val parsed = SproutsCsv.read(bytes)
+            if (parsed.rows.isEmpty()) {
+                toast(L.t("import_none"))
+                return
+            }
+            val counts = store.importRows(parsed.rows)
+            var msg = String.format(L.t("import_ok"), counts.first, counts.second)
+            if (parsed.transfers > 0) {
+                msg += " · " + String.format(L.t("import_skip_transfer"), parsed.transfers)
+            }
+            toast(msg)
+            month = YearMonth.now()
+            showPage(page)
+        } catch (e: Exception) {
+            toast(L.t("import_fail"))
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        when (requestCode) {
+            REQ_CSV -> writeCsv(uri)
+            REQ_IMPORT -> readCsv(uri)
         }
     }
 }

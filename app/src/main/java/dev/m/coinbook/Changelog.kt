@@ -12,6 +12,28 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("1.2", "2026-11-26", listOf(
+            i(
+                "CSV 导入/导出改为兼容 Sprouts 格式（UTF-16LE、制表符、19 列），两边可以互导",
+                "CSV import/export now compatible with Sprouts (UTF-16LE, tab-separated, 19 columns)"
+            ),
+            i(
+                "新增 WebDAV 双向同步：按修改时间取新，删除用墓碑防止旧设备复活",
+                "New two-way WebDAV sync: newest wins, deletions use tombstones so stale devices can't resurrect them"
+            ),
+            i(
+                "服务器目录不存在时自动 MKCOL 建目录（裸 socket 实现，绕开 HttpURLConnection 的方法限制）",
+                "Auto-creates missing folders via MKCOL (raw socket, bypassing HttpURLConnection's method whitelist)"
+            ),
+            i(
+                "修复导入时误吞真实重复记录：改为按出现次数去重，重复导入仍幂等",
+                "Fixed import dropping real duplicate entries: dedupe by occurrence count, still idempotent on re-import"
+            ),
+            i(
+                "记录新增修改时间与删除标记，老数据自动迁移",
+                "Records gained updatedAt/deleted fields; existing data migrates automatically"
+            )
+        )),
         Entry("1.1", "2026-11-26", listOf(
             i(
                 "全部弹窗改为 Material You 样式：28dp 圆角、色调容器、主色文字按钮，删除/清空等危险操作用红色",
