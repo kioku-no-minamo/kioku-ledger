@@ -12,6 +12,28 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.4", "2026-11-26", listOf(
+            i(
+                "字体换成打包进 APK 的 Roboto（原来用的是系统 sans-serif，这台机器上被 ROM 换成了别的字）",
+                "Typography now uses a bundled Roboto instead of the system sans-serif, which this ROM replaces"
+            ),
+            i(
+                "字重回到 M3 规范：标题/标签用 Medium(500)，正文/大数字用 Regular(400)，不再整片 Bold",
+                "Weights follow M3 again: Medium (500) for titles and labels, Regular (400) for body and display text"
+            ),
+            i(
+                "组件度量对齐：分段按钮、32dp filter chip、72dp 列表行、56dp 输入框、outlined 月份切换器",
+                "Component metrics aligned: segmented button, 32dp filter chips, 72dp list rows, 56dp text fields, outlined month switcher"
+            ),
+            i(
+                "编辑页改成全屏目的地，底部导航在编辑时收起",
+                "The editor is a full-screen destination now, so the bottom navigation hides while editing"
+            ),
+            i(
+                "分类图标换成 Material Symbols；徽章用不透明的容器色，图表用更亮的一档",
+                "Category icons are Material Symbols; badges use opaque container tones and charts a lighter step"
+            )
+        )),
         Entry("2.3", "2026-11-26", listOf(
             i(
                 "修复 2.2 的闪退：从 FAB 或记录行打开编辑页时，过渡动画结束那一刻会因「子 View 仍有父容器」抛异常，编辑页根本进不去",

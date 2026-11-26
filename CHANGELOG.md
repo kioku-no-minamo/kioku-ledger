@@ -2,6 +2,42 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [2.4] — 2026-11-26 · versionCode 8
+
+### 变更：一次「像不像 Material You」的返工
+
+2.0 说「按规格生成」，但实际只有颜色和形状对上了；**字体、组件度量、图标**这三处仍是"照着样子拼"。
+这版从观感层重做：
+
+- **字体**：把 Roboto 400/500 打进 APK（`res/font/`），不再依赖系统 `sans-serif`。
+  这台设备的 sans-serif 被 ROM 换成了 `SysFont`，跟 Google 手机上看到的不是同一套字，
+  M3 的观感有一半落在这里
+- **字重**：M3 的强调是 Medium(500)，不是 Bold(700)。原来 Title/Label 全渲染成 700，
+  那是 Material 2 的粗黑；现在只有 Title M/S 与 Label* 用 500，Display/Headline/Body 一律 400
+- **组件度量**：
+  - 类型切换 → 真正的 M3 segmented button（1dp 描边 + 段间分隔线 + `secondaryContainer` 选中，40dp 高）
+  - filter chip 36→**32dp**、标签改 LabelLarge(14/500)、图标 16→18dp、选中去掉描边
+  - 列表行最小高度 **72dp**；对话框输入框 **56dp**（原约 44dp）
+  - 月份切换从"自带底色的长胶囊"改成 **outlined** 容器，视觉焦点让给金额
+  - 图标按钮触摸区 38×34 → 40×40（图标 24dp）
+  - 底部导航选中标签改用 `onSurface`（M3 规范；`onSecondaryContainer` 是给指示器图标的）
+- **编辑页改成全屏目的地**：底部导航在编辑页收起——M3 里 bottom nav 只属于顶层目的地。
+  导航栏同时改为**叠在内容上的浮层**（原来占一行高度），因此隐藏它不会引起内容重排，
+  容器变换的几何也保持稳定
+- **图标**：12 个分类图标换成 **Material Symbols Outlined**，由
+  `tools/fetch_category_icons.py` 从官方仓库生成（960 网格 → Android vector）。
+  原来「学习」是个实心方块、「其他」是个四角星，一眼就是占位图
+- **分类色**：
+  - 徽章底色改成**不透明**的 tone 90/30 容器色。原来是前景色 14% 透明度叠上去，
+    在深色底上发灰发脏
+  - 图表（环形图 / 占比条）另取更亮的一档 tone 60/70：tone 40 的橙在 HSV 里就是棕色，
+    大面积填色会显得浑浊
+
+### 代价
+
+- APK 从 750 KB 涨到 **1.1 MB**，增量全部是字体（Roboto 两个静态字重）；
+  PyPI 不通，做不了字形子集，等有网了可以把中文/西里尔字形裁掉，能省 2/3
+
 ## [2.3] — 2026-11-26 · versionCode 7
 
 ### 修复

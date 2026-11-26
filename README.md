@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-2.3-6750A4)
+![version](https://img.shields.io/badge/version-2.4-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,11 +31,11 @@
 
 ## 版本记录
 
-当前版本 **2.3**（versionCode 7）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前版本 **2.4**（versionCode 8）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 2.3 | 7 | 修复 2.2 的闪退：编辑页 container transform 结束时「子 View 仍有父容器」，导致「加一笔」主流程完全不可用；新增 Windows 侧 `build.ps1` |
+| 2.4 | 8 | M3 观感返工：打包 Roboto 400/500、字重回到 500 规范、组件度量对齐（segmented button / 32dp chip / 72dp 列表行 / 56dp 输入框）、编辑页改全屏目的地、分类图标换 Material Symbols、分类色改容器色 |
 | 2.2 | 6 | container transform 换成真实现（路径裁切 + 四边/圆角独立插值，消除缩放失真）；FAB 按压反馈 |
 | 2.1 | 5 | 动效重做：M3 motion tokens、container transform（FAB/记录行 → 编辑页）、fade through、shared axis X、弹窗进出场、微交互、尊重系统「移除动画」 |
 | 2.0 | 4 | M3 一致性重做：真动态取色（读系统 Monet 色阶）、15 个排版角色、形状量表、5 级 surface、filter chip、矢量图标、页面切换动效 |
@@ -78,7 +78,7 @@ cd ~/workspace/coinbook
 ./build.sh
 ```
 
-产物：`./Coinbook-<versionName>.apk`（文件名跟随 Manifest 里的 `versionName`，约 700 KB，debug 签名）。
+产物：`./Coinbook-<versionName>.apk`（文件名跟随 Manifest 里的 `versionName`，约 1.1 MB，debug 签名）。
 输出文件名和 `versionName` 都直接取自 `AndroidManifest.xml`，改一处即可。
 
 ## Windows 构建（不依赖设备）
@@ -91,7 +91,7 @@ cd coinbook
 .\build.ps1 -KeepWork     # 保留 build/ 中间产物，便于排查
 ```
 
-单次构建约 19 秒，产物与设备构建同为约 750 KB。
+单次构建约 19 秒，产物与设备构建同为约 1.1 MB。
 
 ### 一键装机 + 截图
 
@@ -207,7 +207,7 @@ coinbook/
     ├── java/dev/m/coinbook/
     │   ├── AppInfo.kt              # 版本信息
     │   ├── Model.kt                # Record 数据模型 + mergeRecords（纯逻辑，可单测）
-    │   ├── Type.kt                 # M3 的 15 个排版角色 + 字号吸附
+    │   ├── Type.kt                 # M3 的 15 个排版角色 + 400/500 字重 + 字号吸附
     │   ├── Motion.kt               # M3 motion tokens（缓动曲线 + 时长 + 无障碍开关）
     │   ├── SproutsCsv.kt           # Sprouts 格式的 CSV 读写与分类映射
     │   ├── Sync.kt                 # WebDAV 客户端（GET/PUT/裸 socket MKCOL）+ 同步编排
@@ -217,10 +217,11 @@ coinbook/
     │   ├── Dialogs.kt             # 手搓的 M3 对话框（圆角 + 主色文字按钮）
     │   ├── DatePicker.kt          # 手搓的 M3 日历选择器（替代 DatePickerDialog）
     │   ├── Store.kt                # 数据层：JSON 持久化 + 偏好设置
-    │   ├── Ui.kt                   # 通用组件 + 自绘 BarView/DonutView/TrendView
+    │   ├── Ui.kt                   # 通用组件 + Roboto 字体入口 + 自绘 BarView/DonutView/TrendView
     │   └── L.kt                    # 中英文案表
     └── res/
-        ├── drawable/               # 前景 / 背景 / 单色三个图标层 + 导航图标（vector）
+        ├── drawable/               # 图标（分类图标为 Material Symbols 生成的 vector）
+        ├── font/                   # roboto_regular / roboto_medium（400 / 500）
         ├── mipmap-anydpi-v26/      # 自适应图标描述（adaptive-icon）
         ├── values/                 # 浅色主题 + app_name
         └── values-night/           # 深色主题
@@ -231,7 +232,7 @@ coinbook/
 ## 界面实现（Material 3 一致性）
 
 没有 AndroidX/Compose，全部是 framework View 手工拼装。1.x 的问题很具体：**照着 M3 的样子拼，而不是按规格生成**
-（21 种字号、7 种圆角、只借系统色相），2.0 按规格重做：
+（21 种字号、7 种圆角、只借系统色相）。2.0 按规格重做了颜色/排版/形状，2.4 又补了一轮
 
 ### 颜色：真动态取色
 
@@ -248,10 +249,19 @@ coinbook/
 
 验收方式：临时打日志确认 `tone 30 → #003FA4`，与 M3 蓝种子深色 `#00429B` 基本一致。
 
-### 排版：15 个角色，不是 21 种字号
+### 排版：15 个角色 + 打包 Roboto
 
 `Type.kt` 定义 `Display/Headline/Title/Body/Label × S/M/L`，含字号、行高、字重、字距。
 旧的 `txt(str, 15.5f, ...)` 这类调用点通过 `TypeRole.snap()` 一次吸附到位，不必逐个改。
+
+2.4 补上了两块之前漏掉的：
+
+- **字体**：Roboto 400/500 打进 `res/font/`。系统 `sans-serif` 不可靠——这台设备的
+  `fonts.xml` 把 sans-serif 指向 ROM 自带的 `SysFont`，跟 Google 手机上的观感差很远。
+  缺字（中文）由系统按字形回退，不影响 CJK
+- **字重**：M3 的强调是 **Medium(500)**，不是 Bold(700)。只有 Title M/S 与 Label\* 用 500，
+  Display/Headline/Body 一律 400；`txt(..., medium = true)` 就是"比正文强调一档"，
+  没有 700 这个选项（`Font.of()` 只会取到 400 或 500 两档）
 
 ### 形状：5 档
 
@@ -266,12 +276,16 @@ coinbook/
 
 | 组件 | 之前 | 现在 |
 | --- | --- | --- |
-| 分类选择 | 竖向色块 + emoji | 横向 **8dp filter chip**（24dp 图标 + 文字，选中 `secondaryContainer`） |
-| 输入框 | 四周 16dp 圆角 | **4dp outlined field**（1dp 描边） |
+| 分类选择 | 竖向色块 + emoji | **filter chip**：32dp 高、8dp 圆角、1dp `outlineVariant` 描边、18dp 图标、LabelLarge 标签，选中填 `secondaryContainer` 并去掉描边 |
+| 收支切换 | 带底色的胶囊 + 内部滑块 | **segmented button**：1dp `outline` 包整组、40dp 高、段间 1dp 分隔线、选中段 `secondaryContainer` |
+| 输入框 | 四周 16dp 圆角 | **4dp outlined field**，56dp 高，1dp 描边 |
 | 主按钮 | 52dp 全圆角 | **40dp 胶囊** |
 | 对话框 | 28dp 圆角（前两版手搓） | 28dp + 24sp 标题 + 主色文字按钮 |
-| 底部导航 | 58×30 指示器，选中加粗 | **64×32**，12sp 标签，不加粗 |
-| 图标 | emoji + `‹ › ✓` 文字 | 12 个分类矢量图标 + chevron/check 图标 |
+| 列表行 | — | 最小 **72dp**（双行），12dp 圆角 |
+| 月份切换 | 自带 `surfaceContainer` 底色的长胶囊 | **outlined** 容器（1dp `outlineVariant`），焦点让给金额 |
+| 底部导航 | 58×30 指示器，选中加粗 | **64×32** 指示器，12sp 标签，选中标签 `onSurface`；**编辑页收起**（bottom nav 只属于顶层目的地） |
+| 图标 | emoji + `‹ › ✓` 文字 | **Material Symbols Outlined**（12 个分类，`tools/fetch_category_icons.py` 生成）+ chevron/check |
+| 分类色 | HSV 随手取色 | 徽章 = 不透明 **tone 90/30** 容器色；图表 = 更亮的 **tone 60/70** 一档 |
 
 ### 动效
 
