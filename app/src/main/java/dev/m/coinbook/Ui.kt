@@ -31,14 +31,26 @@ fun Context.roundBg(color: Int, radius: Float, strokeColor: Int? = null): Gradie
 fun Context.rippleBg(fill: Int, radius: Float, ripple: Int): RippleDrawable =
     RippleDrawable(ColorStateList.valueOf(ripple), roundBg(fill, radius), null)
 
-fun Context.txt(s: CharSequence, sizeSp: Float, color: Int, bold: Boolean = false): TextView =
-    TextView(this).apply {
+/** 统一入口：字号吸附到 M3 排版角色，并套上该角色的行高与字距。 */
+fun Context.txt(s: CharSequence, sizeSp: Float, color: Int, bold: Boolean = false): TextView {
+    val role = TypeRole.snap(sizeSp)
+    return TextView(this).apply {
         text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, role.size)
         setTextColor(color)
-        if (bold) typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        typeface = Typeface.create(
+            Typeface.SANS_SERIF,
+            if (bold || role.bold) Typeface.BOLD else Typeface.NORMAL
+        )
         includeFontPadding = false
+        setLineSpacing(0f, role.line / role.size)
+        letterSpacing = role.letter / role.size
     }
+}
+
+/** M3 outlined text field：4dp 圆角 + 1dp 描边。 */
+fun Context.outlinedFieldBg(fill: Int, outline: Int): GradientDrawable =
+    roundBg(fill, Shape.XS, outline)
 
 /** 圆角进度条 */
 class BarView(ctx: Context) : View(ctx) {
@@ -172,4 +184,20 @@ class TrendView(ctx: Context) : View(ctx) {
             canvas.drawText(labels[i], cx, h - context.dpf(3f), p)
         }
     }
+}
+
+/** 分类 → 矢量图标（替代 emoji，emoji 会破坏 M3 的视觉一致性）。 */
+fun categoryIconRes(key: String): Int = when (key) {
+    "food" -> R.drawable.cat_food
+    "transport" -> R.drawable.cat_transport
+    "shopping" -> R.drawable.cat_shopping
+    "fun" -> R.drawable.cat_fun
+    "home" -> R.drawable.cat_home
+    "health" -> R.drawable.cat_health
+    "edu" -> R.drawable.cat_edu
+    "salary" -> R.drawable.cat_salary
+    "bonus" -> R.drawable.cat_bonus
+    "invest" -> R.drawable.cat_invest
+    "other_in" -> R.drawable.cat_other_in
+    else -> R.drawable.cat_other
 }

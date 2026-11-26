@@ -66,7 +66,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(act.dp(10f), act.dp(13f), act.dp(10f), act.dp(13f))
-                background = act.rippleBg(0x00000000, 16f, withAlpha(c.onSurface, 0.08f))
+                background = act.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
                 isClickable = true
                 setOnClickListener {
                     dlg?.dismiss()
@@ -78,7 +78,16 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             )
             if (i == selected) {
-                row.addView(act.txt("✓", 15f, c.primary, true))
+                val chk = android.widget.ImageView(act).apply {
+                    setImageResource(R.drawable.ic_check)
+                    setColorFilter(c.primary)
+                }
+                row.addView(
+                    chk,
+                    LinearLayout.LayoutParams(act.dp(18f), act.dp(18f)).apply {
+                        marginStart = act.dp(4f)
+                    }
+                )
             }
             col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 topMargin = act.dp(2f)
@@ -91,7 +100,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
     fun show(): Dialog {
         val root = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            background = act.roundBg(c.surfaceHigh, 28f)
+            background = act.roundBg(c.surfaceContainerHigh, Shape.XL)
             setPadding(act.dp(24f), act.dp(22f), act.dp(16f), act.dp(12f))
         }
 
@@ -159,7 +168,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         act.txt(label, 14f, color, true).apply {
             gravity = Gravity.CENTER
             setPadding(act.dp(16f), act.dp(11f), act.dp(16f), act.dp(11f))
-            background = act.rippleBg(0x00000000, 21f, withAlpha(color, 0.12f))
+            background = act.rippleBg(0x00000000, Shape.FULL, withAlpha(color, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { action() }
         }

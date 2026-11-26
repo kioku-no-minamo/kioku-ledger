@@ -12,6 +12,36 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.0", "2026-11-26", listOf(
+            i(
+                "色板改成真 Material You：Android 12+ 直接读系统 Monet 色阶（accent1/2/3、neutral1/2 共 65 档），按亮度反推 15 个 M3 角色，跟随壁纸",
+                "Real Material You palette: reads the system Monet ramps (65 tones) on Android 12+ and maps them to the 15 M3 roles, following your wallpaper"
+            ),
+            i(
+                "排版收口到 M3 的 15 个角色（原散落 21 种字号），补齐规范行高与字距",
+                "Type scale collapsed to the 15 M3 roles (was 21 ad-hoc sizes), with proper line heights and letter spacing"
+            ),
+            i(
+                "形状收口到 4/8/12/16/28：卡片 12、FAB 16、对话框 28，原先混用 7 种半径",
+                "Shape scale now 4/8/12/16/28: cards 12, FAB 16, dialogs 28 (was 7 mixed radii)"
+            ),
+            i(
+                "surface 扩成 5 级容器，层次靠色调差而不是阴影；状态层统一到规范值",
+                "Five surface container levels, hierarchy via tonal difference instead of shadows; state layers use spec opacities"
+            ),
+            i(
+                "组件按 M3 重做：分类改为 8dp filter chip、输入框改 4dp outlined、主按钮 40dp、导航指示器 64×32 且选中不再加粗",
+                "M3 component pass: filter chips, outlined fields, 40dp buttons, 64x32 nav indicator without bold labels"
+            ),
+            i(
+                "12 个分类 emoji 全部替换为 24dp 矢量图标，箭头不再用文字符号",
+                "All 12 category emoji replaced with 24dp vector icons; glyph arrows replaced with real icons"
+            ),
+            i(
+                "页面切换加入淡入 + 上移动效",
+                "Added fade + slide page transitions"
+            )
+        )),
         Entry("1.2", "2026-11-26", listOf(
             i(
                 "CSV 导入/导出改为兼容 Sprouts 格式（UTF-16LE、制表符、19 列），两边可以互导",

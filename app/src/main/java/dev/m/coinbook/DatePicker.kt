@@ -54,12 +54,12 @@ class MiniDatePicker(
         val label = act.txt(monthTitle(), 14.5f, c.onSurface, true).apply {
             gravity = Gravity.CENTER
         }
-        headerRow.addView(nav("‹") {
+        headerRow.addView(nav(R.drawable.ic_chevron_left) {
             shown = shown.minusMonths(1)
             rebuild()
         }, LayoutParams(act.dp(36f), act.dp(34f)))
         headerRow.addView(label, LayoutParams(0, WRAP, 1f))
-        headerRow.addView(nav("›") {
+        headerRow.addView(nav(R.drawable.ic_chevron_right) {
             shown = shown.plusMonths(1)
             rebuild()
         }, LayoutParams(act.dp(36f), act.dp(34f)))
@@ -71,10 +71,13 @@ class MiniDatePicker(
         "${shown.year}年${shown.monthValue}月"
     }
 
-    private fun nav(glyph: String, action: () -> Unit): TextView =
-        act.txt(glyph, 19f, c.onSurface).apply {
-            gravity = Gravity.CENTER
-            background = act.rippleBg(0x00000000, 17f, withAlpha(c.onSurface, 0.1f))
+    private fun nav(res: Int, action: () -> Unit): android.widget.ImageView =
+        android.widget.ImageView(act).apply {
+            setImageResource(res)
+            setColorFilter(c.onSurface)
+            val p = act.dp(7f)
+            setPadding(p, p, p, p)
+            background = act.rippleBg(0x00000000, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { action() }
         }
@@ -125,9 +128,9 @@ class MiniDatePicker(
         val tv = act.txt(date.dayOfMonth.toString(), 13.5f, if (isSel) c.onPrimary else c.onSurface, isSel)
         tv.gravity = Gravity.CENTER
         tv.background = when {
-            isSel -> act.roundBg(c.primary, 20f)
-            isToday -> act.roundBg(0x00000000, 20f, c.primary)
-            else -> act.rippleBg(0x00000000, 20f, withAlpha(c.onSurface, 0.08f))
+            isSel -> act.roundBg(c.primary, Shape.FULL)
+            isToday -> act.roundBg(0x00000000, Shape.FULL, c.primary)
+            else -> act.rippleBg(0x00000000, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
         }
         tv.isClickable = true
         tv.setOnClickListener {

@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-1.2-6750A4)
+![version](https://img.shields.io/badge/version-2.0-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,10 +31,11 @@
 
 ## 版本记录
 
-当前版本 **1.2**（versionCode 3）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前版本 **2.0**（versionCode 4）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 2.0 | 4 | M3 一致性重做：真动态取色（读系统 Monet 色阶）、15 个排版角色、形状量表、5 级 surface、filter chip、矢量图标、页面切换动效 |
 | 1.2 | 3 | CSV 兼容 Sprouts 格式（导入/导出）、WebDAV 双向同步（墓碑防复活）、MKCOL 自动建目录 |
 | 1.1 | 2 | 弹窗与日历改造为 Material You；修复保存按钮高度、深色切换不刷新、日历格子不显示；新增应用内更新日志 |
 | 1.0 | 1 | 首个版本：记账 / 分类 / 预算 / 统计图表 / CSV 导出 / 中英双语 / 自适应图标 |
@@ -141,6 +142,7 @@ coinbook/
     ├── java/dev/m/coinbook/
     │   ├── AppInfo.kt              # 版本信息
     │   ├── Model.kt                # Record 数据模型 + mergeRecords（纯逻辑，可单测）
+    │   ├── Type.kt                 # M3 的 15 个排版角色 + 字号吸附
     │   ├── SproutsCsv.kt           # Sprouts 格式的 CSV 读写与分类映射
     │   ├── Sync.kt                 # WebDAV 客户端（GET/PUT/裸 socket MKCOL）+ 同步编排
     │   ├── MainActivity.kt         # 全部页面：首页/统计/设置/记账表单
@@ -158,20 +160,57 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 2900 行，其中 `MainActivity.kt` 一个人扛了四个页面（约 1300 行）—— 对这个体量来说比拆四个 Fragment 更好读，但如果要继续长功能，应该先按页面拆开。
+代码量约 3100 行，其中 `MainActivity.kt` 一个人扛了四个页面（约 1300 行）—— 对这个体量来说比拆四个 Fragment 更好读，但如果要继续长功能，应该先按页面拆开。
 
-## 界面实现
+## 界面实现（Material 3 一致性）
 
-没有 AndroidX/Compose，全部是 framework View 手工拼装：
+没有 AndroidX/Compose，全部是 framework View 手工拼装。1.x 的问题很具体：**照着 M3 的样子拼，而不是按规格生成**
+（21 种字号、7 种圆角、只借系统色相），2.0 按规格重做：
 
-- **色板**：`Palette.kt` 用一个种子色相推导全套色调。Android 12+ 会先尝试读
-  `android.R.color.system_accent1_200` 取系统主题色相（跟随壁纸），失败则回退紫色 `262f`
-- **圆角/涟漪**：`Ui.kt` 里的 `roundBg()` / `rippleBg()` 生成 `GradientDrawable` 和 `RippleDrawable`
-- **图表**：`BarView`、`DonutView`、`TrendView` 都是 `onDraw` 里直接画 Canvas，不引图表库
-- **对话框**：`Dialogs.kt` 的 `MdDialog`，28dp 圆角 + surfaceHigh + 主色文字按钮，支持单选列表
-- **日历**：`DatePicker.kt` 的 `MiniDatePicker`，跟随系统 locale 决定每周起始日
-- **深浅色**：读 `Configuration.uiMode`，Manifest 里**不能**声明 `uiMode` 为
-  `configChanges`（否则系统切主题时页面不重建、颜色是旧的）
+### 颜色：真动态取色
+
+```
+壁纸 → 系统 Monet 色阶 → (亮度反推 tone) → 15 个 M3 角色
+```
+
+- Android 12+ 直接读 `system_accent1/2/3_*`、`system_neutral1/2_*` 共 **65 档**
+- 关键点：**不猜测资源名与 tone 编号的对应关系**，而是把目标 tone 换算成 CIE 亮度，
+  在色阶里找包夹它的两档做插值 —— 资源命名怎么变都不影响正确性
+- 角色映射：`primary=40/80`、`primaryContainer=90/30`、`onPrimaryContainer=10/90`、
+  `surface=98/6`、`surfaceContainerLow..Highest=96/94/92/90 · 10/12/17/22`
+- Android 11 及以下没有动态取色，用种子色相合成 17 档色阶兜底（`syntheticRamp`）
+
+验收方式：临时打日志确认 `tone 30 → #003FA4`，与 M3 蓝种子深色 `#00429B` 基本一致。
+
+### 排版：15 个角色，不是 21 种字号
+
+`Type.kt` 定义 `Display/Headline/Title/Body/Label × S/M/L`，含字号、行高、字重、字距。
+旧的 `txt(str, 15.5f, ...)` 这类调用点通过 `TypeRole.snap()` 一次吸附到位，不必逐个改。
+
+### 形状：5 档
+
+`Shape.XS(4) / S(8) / M(12) / L(16) / XL(28)`：输入框 4、chip 8、卡片 12、FAB 16、对话框 28。
+
+### 层次：5 级 surface + 规范状态层
+
+页面 `surface`、卡片 `surfaceContainer`、列表行 `surfaceContainerLow`、对话框 `surfaceContainerHigh`；
+`StateLayer.PRESSED = 0.10`，涟漪不再随手写 0.08/0.18。**靠色调差分层，不靠阴影。**
+
+### 组件
+
+| 组件 | 之前 | 现在 |
+| --- | --- | --- |
+| 分类选择 | 竖向色块 + emoji | 横向 **8dp filter chip**（24dp 图标 + 文字，选中 `secondaryContainer`） |
+| 输入框 | 四周 16dp 圆角 | **4dp outlined field**（1dp 描边） |
+| 主按钮 | 52dp 全圆角 | **40dp 胶囊** |
+| 对话框 | 28dp 圆角（前两版手搓） | 28dp + 24sp 标题 + 主色文字按钮 |
+| 底部导航 | 58×30 指示器，选中加粗 | **64×32**，12sp 标签，不加粗 |
+| 图标 | emoji + `‹ › ✓` 文字 | 12 个分类矢量图标 + chevron/check 图标 |
+
+### 动效
+
+页面切换：`alpha 0→1` + `translationY 10dp→0`，220ms `DecelerateInterpolator(1.6f)` —— 简易 shared axis。
+（真正的 container transform 需要 Compose 的 motion 或大量手写 transiton，这里只做了最划算的部分。）
 
 ## 数据与隐私
 
@@ -301,6 +340,8 @@ git push && git push --tags                  # 6. 推送
 - WebDAV 密码明文存 `SharedPreferences`（仅本机私有目录）；同步仅支持整包，无增量协议
 - CSV 导出时「时间」取自记录 id；导入的历史数据无真实时刻，统一写 `00:00`
 - 同步冲突是「时间新者胜」，没有逐字段合并或冲突提示界面
+- 动效是手写的简易版；没有 Compose 那套完整 motion 规范（container transform 等）
+- 无动态取色的旧系统（Android 11-）只能用种子近似色阶，颜色不会跟随壁纸
 
 ## Roadmap
 

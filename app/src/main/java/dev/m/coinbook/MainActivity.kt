@@ -200,9 +200,9 @@ class MainActivity : Activity() {
                 setColorFilter(c.onSurfaceVariant)
             }
             pill.addView(icon, FrameLayout.LayoutParams(dp(24f), dp(24f), Gravity.CENTER))
-            item.addView(pill, LinearLayout.LayoutParams(dp(58f), dp(30f)))
+            item.addView(pill, LinearLayout.LayoutParams(dp(64f), dp(32f)))
 
-            val label = txt(L.t(keys[i]), 11f, c.onSurfaceVariant)
+            val label = txt(L.t(keys[i]), 12f, c.onSurfaceVariant)
             label.gravity = Gravity.CENTER
             item.addView(label, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(3f) })
 
@@ -219,7 +219,7 @@ class MainActivity : Activity() {
         setColorFilter(c.onPrimaryContainer)
         val p = dp(16f)
         setPadding(p, p, p, p)
-        background = rippleBg(c.primaryContainer, 18f, withAlpha(c.onPrimaryContainer, 0.18f))
+        background = rippleBg(c.primaryContainer, Shape.L, withAlpha(c.onPrimaryContainer, StateLayer.PRESSED))
         elevation = dpf(3f)
         isClickable = true
         setOnClickListener { openEditor(null) }
@@ -230,13 +230,9 @@ class MainActivity : Activity() {
         for (i in 0..2) {
             val sel = i == hi
             navPills[i].background =
-                if (sel) roundBg(c.secondaryContainer, 15f) else null
+                if (sel) roundBg(c.secondaryContainer, Shape.FULL) else null
             navIcons[i].setColorFilter(if (sel) c.onSecondaryContainer else c.onSurfaceVariant)
             navLabels[i].setTextColor(if (sel) c.onSecondaryContainer else c.onSurfaceVariant)
-            navLabels[i].typeface = Typeface.create(
-                Typeface.SANS_SERIF,
-                if (sel) Typeface.BOLD else Typeface.NORMAL
-            )
         }
     }
 
@@ -250,7 +246,12 @@ class MainActivity : Activity() {
             2 -> settingsPage()
             else -> editorPage()
         }
+        v.alpha = 0f
+        v.translationY = dpf(10f)
         host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+        v.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(
+            android.view.animation.DecelerateInterpolator(1.6f)
+        ).start()
         fab.visibility = if (p == 3) View.INVISIBLE else View.VISIBLE
         updateNav()
     }
@@ -269,7 +270,7 @@ class MainActivity : Activity() {
     private fun pageScroll(): Pair<ScrollView, LinearLayout> {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18f), dp(16f), dp(18f), dp(110f))
+            setPadding(dp(16f), dp(16f), dp(16f), dp(140f))
         }
         val sv = ScrollView(this).apply {
             isFillViewport = true
@@ -295,14 +296,14 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundBg(c.surfaceContainer, 22f)
+            background = roundBg(c.surfaceContainer, Shape.FULL)
             setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
         }
-        val prev = chevron("‹") {
+        val prev = iconButton(R.drawable.ic_chevron_left) {
             month = month.minusMonths(1)
             showPage(page)
         }
-        val next = chevron("›") {
+        val next = iconButton(R.drawable.ic_chevron_right) {
             month = month.plusMonths(1)
             showPage(page)
         }
@@ -313,11 +314,14 @@ class MainActivity : Activity() {
         return row
     }
 
-    private fun chevron(glyph: String, action: () -> Unit): TextView =
-        txt(glyph, 20f, c.onSurface).apply {
-            gravity = Gravity.CENTER
+    private fun iconButton(res: Int, action: () -> Unit): ImageView =
+        ImageView(this).apply {
+            setImageResource(res)
+            setColorFilter(c.onSurface)
+            val p = dp(7f)
+            setPadding(p, p, p, p)
+            background = rippleBg(0x00000000, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
-            background = rippleBg(0x00000000, 17f, withAlpha(c.onSurface, 0.1f))
             setOnClickListener { action() }
         }
 
@@ -328,10 +332,9 @@ class MainActivity : Activity() {
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = roundBg(c.surfaceContainer, 24f)
+            background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(18f), dp(30f), dp(18f), dp(30f))
         }
-        v.addView(txt("🧾", 28f, c.onSurfaceVariant).apply { gravity = Gravity.CENTER })
         v.addView(
             txt(msg, 13f, c.onSurfaceVariant).apply {
                 gravity = Gravity.CENTER
@@ -353,7 +356,7 @@ class MainActivity : Activity() {
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.primaryContainer, 26f)
+            background = roundBg(c.primaryContainer, Shape.M)
             setPadding(dp(20f), dp(18f), dp(20f), dp(18f))
         }
         card.addView(txt(L.t("expense_month"), 12.5f, withAlpha(c.onPrimaryContainer, 0.75f)))
@@ -473,7 +476,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = rippleBg(c.surfaceContainer, 20f, withAlpha(c.onSurface, 0.08f))
+            background = rippleBg(c.surfaceContainerLow, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             setPadding(dp(11f), dp(9f), dp(14f), dp(9f))
             isClickable = true
             setOnClickListener { openEditor(r) }
@@ -483,11 +486,11 @@ class MainActivity : Activity() {
             }
         }
         val cc = categoryColor(this, r.category, c)
-        val badge = TextView(this).apply {
-            text = L.emoji(r.category)
-            textSize = 18f
-            gravity = Gravity.CENTER
-            background = roundBg(withAlpha(cc, 0.18f), 14f)
+        val badge = ImageView(this).apply {
+            setImageResource(categoryIconRes(r.category))
+            setColorFilter(cc)
+            background = roundBg(withAlpha(cc, 0.14f), Shape.FULL)
+            setPadding(dp(9f), dp(9f), dp(9f), dp(9f))
         }
         row.addView(badge, LinearLayout.LayoutParams(dp(40f), dp(40f)))
 
@@ -537,7 +540,7 @@ class MainActivity : Activity() {
 
         val donutCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, 26f)
+            background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(16f), dp(18f), dp(16f), dp(16f))
         }
         val donut = DonutView(this).apply {
@@ -564,7 +567,7 @@ class MainActivity : Activity() {
 
         val listCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, 26f)
+            background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(18f), dp(16f), dp(18f), dp(14f))
         }
         listCard.addView(sectionLabel(L.t("stats_by_cat")))
@@ -575,7 +578,7 @@ class MainActivity : Activity() {
 
         val trendCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, 26f)
+            background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(18f), dp(16f), dp(18f), dp(10f))
         }
         trendCard.addView(sectionLabel(L.t("stats_trend")))
@@ -611,7 +614,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val cc = categoryColor(this, key, c)
-        val dot = View(this).apply { background = roundBg(cc, 5f) }
+        val dot = View(this).apply { background = roundBg(cc, Shape.FULL) }
         top.addView(dot, LinearLayout.LayoutParams(dp(9f), dp(9f)))
         top.addView(
             txt(L.cat(key), 14f, c.onSurface).apply { setPadding(dp(9f), 0, 0, 0) },
@@ -688,7 +691,7 @@ class MainActivity : Activity() {
 
     private fun cardBox(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundBg(c.surfaceContainer, 24f)
+        background = roundBg(c.surfaceContainer, Shape.M)
         setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
     }
 
@@ -707,7 +710,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = rippleBg(0x00000000, 16f, withAlpha(c.onSurface, 0.08f))
+            background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
             isClickable = true
             setOnClickListener { onClick() }
@@ -717,7 +720,11 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         row.addView(txt(value, 13f, c.onSurfaceVariant))
-        row.addView(txt("  ›", 15f, c.onSurfaceVariant))
+        val chev = ImageView(this).apply {
+            setImageResource(R.drawable.ic_chevron_right)
+            setColorFilter(c.onSurfaceVariant)
+        }
+        row.addView(chev, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { leftMargin = dp(6f) })
         return row
     }
 
@@ -751,7 +758,7 @@ class MainActivity : Activity() {
             setColorFilter(c.onSurface)
             val p = dp(9f)
             setPadding(p, p, p, p)
-            background = rippleBg(c.surfaceContainer, 18f, withAlpha(c.onSurface, 0.1f))
+            background = rippleBg(c.surfaceContainer, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { showPage(0) }
         }
@@ -765,7 +772,7 @@ class MainActivity : Activity() {
         // 金额
         val amountCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, 26f)
+            background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(18f), dp(14f), dp(18f), dp(10f))
         }
         amountCard.addView(txt(L.t("amount"), 12f, c.onSurfaceVariant))
@@ -799,7 +806,7 @@ class MainActivity : Activity() {
         // 分类
         val catCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, 26f)
+            background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(12f), dp(14f), dp(12f), dp(10f))
         }
         catCard.addView(txt(L.t("category"), 12f, c.onSurfaceVariant).apply { setPadding(dp(6f), 0, 0, 0) })
@@ -811,7 +818,7 @@ class MainActivity : Activity() {
         // 日期 + 备注
         val metaCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, 26f)
+            background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(14f), dp(6f), dp(14f), dp(10f))
         }
         val dateRow = LinearLayout(this).apply {
@@ -850,7 +857,7 @@ class MainActivity : Activity() {
         col.addView(metaCard, lpw(top = 12f))
 
         // 保存
-        col.addView(saveButton(), LinearLayout.LayoutParams(MATCH, dp(52f)).apply { topMargin = dp(20f) })
+        col.addView(saveButton(), LinearLayout.LayoutParams(MATCH, dp(40f)).apply { topMargin = dp(20f) })
 
         if (editId >= 0) {
             col.addView(
@@ -868,7 +875,7 @@ class MainActivity : Activity() {
     private fun segControl(): LinearLayout {
         val seg = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = roundBg(c.surfaceContainer, 24f)
+            background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
         }
         val e = txt(L.t("expense"), 14f, c.onSurfaceVariant, true).apply {
@@ -901,12 +908,12 @@ class MainActivity : Activity() {
 
     private fun refreshSeg() {
         segExpense?.let {
-            it.background = if (!draftIncome) roundBg(c.primary, 20f) else null
-            it.setTextColor(if (!draftIncome) c.onPrimary else c.onSurfaceVariant)
+            it.background = if (!draftIncome) roundBg(c.secondaryContainer, Shape.FULL) else null
+            it.setTextColor(if (!draftIncome) c.onSecondaryContainer else c.onSurfaceVariant)
         }
         segIncome?.let {
-            it.background = if (draftIncome) roundBg(c.primary, 20f) else null
-            it.setTextColor(if (draftIncome) c.onPrimary else c.onSurfaceVariant)
+            it.background = if (draftIncome) roundBg(c.secondaryContainer, Shape.FULL) else null
+            it.setTextColor(if (draftIncome) c.onSecondaryContainer else c.onSurfaceVariant)
         }
     }
 
@@ -914,17 +921,17 @@ class MainActivity : Activity() {
         val grid = catGrid ?: return
         grid.removeAllViews()
         val cats = if (draftIncome) L.INCOME_CATS else L.EXPENSE_CATS
-        for (chunk in cats.chunked(4)) {
+        for (chunk in cats.chunked(3)) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (item in chunk) {
                 row.addView(
                     catChip(item.first, item.second),
-                    LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                    LinearLayout.LayoutParams(0, dp(36f), 1f).apply {
                         setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
                     }
                 )
             }
-            for (k in chunk.size until 4) {
+            for (k in chunk.size until 3) {
                 row.addView(View(this), LinearLayout.LayoutParams(0, dp(1f), 1f))
             }
             grid.addView(row)
@@ -933,26 +940,31 @@ class MainActivity : Activity() {
 
     private fun catChip(key: String, emoji: String): LinearLayout {
         val on = key == draftCat
-        val cc = categoryColor(this, key, c)
         val v = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(9f), 0, dp(7f))
-            background = if (on) roundBg(withAlpha(cc, 0.22f), 18f)
-            else 0x00000000.let { roundBg(it, 18f) }
+            setPadding(dp(6f), 0, dp(10f), 0)
+            background = if (on) roundBg(c.secondaryContainer, Shape.S)
+            else roundBg(0x00000000, Shape.S, c.outlineVariant)
             isClickable = true
             setOnClickListener {
                 draftCat = key
                 refreshCats()
             }
         }
-        v.addView(txt(emoji, 20f, cc).apply { gravity = Gravity.CENTER })
+        val tint = if (on) c.onSecondaryContainer else c.onSurfaceVariant
+        val ic = ImageView(this).apply {
+            setImageResource(categoryIconRes(key))
+            setColorFilter(tint)
+        }
+        v.addView(ic, LinearLayout.LayoutParams(dp(16f), dp(16f)))
         v.addView(
-            txt(L.cat(key), 11.5f, if (on) c.onSurface else c.onSurfaceVariant, on)
-                .apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(4f), 0, 0)
-                }
+            txt(L.cat(key), 13f, tint, on).apply {
+                setPadding(dp(6f), 0, 0, 0)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         return v
     }
@@ -974,7 +986,7 @@ class MainActivity : Activity() {
     private fun saveButton(): TextView {
         val b = txt(L.t("save"), 15.5f, c.onPrimary, true).apply {
             gravity = Gravity.CENTER
-            background = rippleBg(c.primary, 26f, withAlpha(c.onPrimary, 0.18f))
+            background = rippleBg(c.primary, Shape.FULL, withAlpha(c.onPrimary, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { saveEntry() }
         }
@@ -1048,7 +1060,7 @@ class MainActivity : Activity() {
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
         setTextColor(c.onSurface)
         setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
-        background = roundBg(c.surfaceContainer, 16f)
+        background = outlinedFieldBg(0x00000000, c.outline)
         setPadding(dp(16f), dp(13f), dp(16f), dp(13f))
         includeFontPadding = false
         setSingleLine(true)

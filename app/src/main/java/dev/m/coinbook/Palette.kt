@@ -3,20 +3,59 @@ package dev.m.coinbook
 import android.content.Context
 import android.graphics.Color as AColor
 import android.os.Build
+import kotlin.math.abs
+import kotlin.math.pow
 
-/** Material You 风格的运行时色板（用种子色相推导全部色调）。 */
+/** M3 的 15 个颜色角色 + 5 级 surface 容器。 */
 data class Colors(
     val primary: Int, val onPrimary: Int,
     val primaryContainer: Int, val onPrimaryContainer: Int,
+    val secondary: Int, val onSecondary: Int,
     val secondaryContainer: Int, val onSecondaryContainer: Int,
     val tertiary: Int, val onTertiary: Int,
     val tertiaryContainer: Int, val onTertiaryContainer: Int,
+    val error: Int, val onError: Int,
+    val errorContainer: Int, val onErrorContainer: Int,
     val surface: Int, val onSurface: Int,
-    val surfaceLow: Int, val surfaceContainer: Int, val surfaceHigh: Int,
-    val onSurfaceVariant: Int, val outline: Int, val outlineVariant: Int,
-    val error: Int, val errorContainer: Int, val onErrorContainer: Int,
+    val surfaceVariant: Int, val onSurfaceVariant: Int,
+    val surfaceContainerLowest: Int, val surfaceContainerLow: Int,
+    val surfaceContainer: Int, val surfaceContainerHigh: Int, val surfaceContainerHighest: Int,
+    val outline: Int, val outlineVariant: Int,
+    val inverseSurface: Int, val inverseOnSurface: Int,
     val dark: Boolean
 )
+
+/** M3 状态层不透明度（规范值，别再随手写 0.08/0.18）。 */
+object StateLayer {
+    const val HOVER = 0.08f
+    const val FOCUS = 0.10f
+    const val PRESSED = 0.10f
+    const val DRAG = 0.16f
+}
+
+/** M3 形状量表：全局只用这五档 + 胶囊。 */
+object Shape {
+    const val XS = 4f      // 文本框顶部
+    const val S = 8f       // chip
+    const val M = 12f      // 卡片
+    const val L = 16f      // FAB
+    const val XL = 28f     // 对话框
+    const val FULL = 999f  // 胶囊（按钮/导航指示器）
+}
+
+fun withAlpha(color: Int, alpha: Float): Int {
+    val a = (alpha.coerceIn(0f, 1f) * 255f).toInt()
+    return AColor.argb(a, AColor.red(color), AColor.green(color), AColor.blue(color))
+}
+
+fun mix(a: Int, b: Int, t: Float): Int {
+    val k = t.coerceIn(0f, 1f)
+    return AColor.rgb(
+        (AColor.red(a) + (AColor.red(b) - AColor.red(a)) * k).toInt(),
+        (AColor.green(a) + (AColor.green(b) - AColor.green(a)) * k).toInt(),
+        (AColor.blue(a) + (AColor.blue(b) - AColor.blue(a)) * k).toInt()
+    )
+}
 
 fun hsv(h: Float, s: Float, v: Float): Int =
     AColor.HSVToColor(floatArrayOf(((h % 360f) + 360f) % 360f, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f)))
@@ -27,87 +66,225 @@ fun hueOf(color: Int): Float {
     return a[0]
 }
 
-fun withAlpha(color: Int, alpha: Float): Int {
-    val a = (alpha.coerceIn(0f, 1f) * 255f).toInt()
-    return AColor.argb(a, AColor.red(color), AColor.green(color), AColor.blue(color))
+// ---------------------------------------------------------------- 亮度 / 色调
+
+private fun relLum(c: Int): Double {
+    fun ch(v: Int): Double {
+        val s = v / 255.0
+        return if (s <= 0.03928) s / 12.92 else ((s + 0.055) / 1.055).pow(2.4)
+    }
+    return 0.2126 * ch(AColor.red(c)) + 0.7152 * ch(AColor.green(c)) + 0.0722 * ch(AColor.blue(c))
 }
+
+/** CIE Lab 的 L*（即 M3 的 tone）→ 相对亮度。 */
+private fun yOfTone(tone: Float): Double {
+    val l = tone.toDouble()
+    return if (l > 8.0) ((l + 16.0) / 116.0).pow(3.0) else l / 903.3
+}
+
+/**
+ * 一条色阶（11 档，按亮度升序）。
+ * 取色时不做「资源名 ↔ tone」的硬编码猜测，而是把目标 tone 换算成亮度，
+ * 在色阶里找到包夹它的两档做插值 —— 这样不管命名怎么变都取得到。
+ */
+private class Ramp(colors: IntArray) {
+    private val cols = colors.sortedBy { relLum(it) }.toIntArray()
+    private val lums = DoubleArray(cols.size) { relLum(cols[it]) }
+
+    fun at(tone: Float): Int {
+        val target = yOfTone(tone)
+        if (target <= lums.first()) return cols.first()
+        if (target >= lums.last()) return cols.last()
+        for (i in 0 until cols.size - 1) {
+            if (target >= lums[i] && target <= lums[i + 1]) {
+                val span = lums[i + 1] - lums[i]
+                val t = if (span < 1e-7) 0f else ((target - lums[i]) / span).toFloat()
+                return mix(cols[i], cols[i + 1], t)
+            }
+        }
+        return cols.last()
+    }
+}
+
+private fun syntheticRamp(hue: Float, chroma: Float): Ramp {
+    val arr = IntArray(17) { i ->
+        val tone = i * 100f / 16f
+        val v = 0.04f + 0.94f * (tone / 100f).pow(0.92f)
+        val s = chroma * (0.35f + 0.65f * (1f - abs(tone - 55f) / 100f))
+        hsv(hue, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f))
+    }
+    return Ramp(arr)
+}
+
+private class Ramps(
+    val a1: Ramp, val a2: Ramp, val a3: Ramp, val n1: Ramp, val n2: Ramp
+)
 
 object AppTheme {
 
-    /** 优先取系统动态取色（Android 12+），否则用默认紫色种子。 */
-    private fun seedHue(ctx: Context): Float {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                val col = ctx.getColor(android.R.color.system_accent1_200)
-                val a = FloatArray(3)
-                AColor.colorToHSV(col, a)
-                if (a[1] > 0.06f) return a[0]
-            } catch (_: Throwable) {
+    private fun dynamicRamps(ctx: Context): Ramps? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+
+        fun ramp(vararg ids: Int): Ramp? {
+            val cs = ArrayList<Int>(ids.size)
+            for (id in ids) {
+                try {
+                    cs.add(ctx.getColor(id))
+                } catch (e: Exception) {
+                }
             }
+            return if (cs.size >= 5) Ramp(cs.toIntArray()) else null
         }
-        return 262f
+
+        val a1 = ramp(
+            android.R.color.system_accent1_0,
+            android.R.color.system_accent1_10,
+            android.R.color.system_accent1_50,
+            android.R.color.system_accent1_100,
+            android.R.color.system_accent1_200,
+            android.R.color.system_accent1_300,
+            android.R.color.system_accent1_400,
+            android.R.color.system_accent1_500,
+            android.R.color.system_accent1_600,
+            android.R.color.system_accent1_700,
+            android.R.color.system_accent1_800,
+            android.R.color.system_accent1_900,
+            android.R.color.system_accent1_1000
+        ) ?: return null
+        val a2 = ramp(
+            android.R.color.system_accent2_0,
+            android.R.color.system_accent2_10,
+            android.R.color.system_accent2_50,
+            android.R.color.system_accent2_100,
+            android.R.color.system_accent2_200,
+            android.R.color.system_accent2_300,
+            android.R.color.system_accent2_400,
+            android.R.color.system_accent2_500,
+            android.R.color.system_accent2_600,
+            android.R.color.system_accent2_700,
+            android.R.color.system_accent2_800,
+            android.R.color.system_accent2_900,
+            android.R.color.system_accent2_1000
+        ) ?: return null
+        val a3 = ramp(
+            android.R.color.system_accent3_0,
+            android.R.color.system_accent3_10,
+            android.R.color.system_accent3_50,
+            android.R.color.system_accent3_100,
+            android.R.color.system_accent3_200,
+            android.R.color.system_accent3_300,
+            android.R.color.system_accent3_400,
+            android.R.color.system_accent3_500,
+            android.R.color.system_accent3_600,
+            android.R.color.system_accent3_700,
+            android.R.color.system_accent3_800,
+            android.R.color.system_accent3_900,
+            android.R.color.system_accent3_1000
+        ) ?: return null
+        val n1 = ramp(
+            android.R.color.system_neutral1_0,
+            android.R.color.system_neutral1_10,
+            android.R.color.system_neutral1_50,
+            android.R.color.system_neutral1_100,
+            android.R.color.system_neutral1_200,
+            android.R.color.system_neutral1_300,
+            android.R.color.system_neutral1_400,
+            android.R.color.system_neutral1_500,
+            android.R.color.system_neutral1_600,
+            android.R.color.system_neutral1_700,
+            android.R.color.system_neutral1_800,
+            android.R.color.system_neutral1_900,
+            android.R.color.system_neutral1_1000
+        ) ?: return null
+        val n2 = ramp(
+            android.R.color.system_neutral2_0,
+            android.R.color.system_neutral2_10,
+            android.R.color.system_neutral2_50,
+            android.R.color.system_neutral2_100,
+            android.R.color.system_neutral2_200,
+            android.R.color.system_neutral2_300,
+            android.R.color.system_neutral2_400,
+            android.R.color.system_neutral2_500,
+            android.R.color.system_neutral2_600,
+            android.R.color.system_neutral2_700,
+            android.R.color.system_neutral2_800,
+            android.R.color.system_neutral2_900,
+            android.R.color.system_neutral2_1000
+        ) ?: return null
+        return Ramps(a1, a2, a3, n1, n2)
     }
 
     fun of(ctx: Context, dark: Boolean): Colors {
-        val h = seedHue(ctx)
+        val sys = dynamicRamps(ctx)
+        val ramps: Ramps = sys ?: run {
+            // 兜底：Android 11 及以下没有动态取色，用种子色相合成色阶
+            val hue = 262f
+            Ramps(
+                syntheticRamp(hue, 0.55f),
+                syntheticRamp(hue + 12f, 0.28f),
+                syntheticRamp(hue + 96f, 0.42f),
+                syntheticRamp(hue, 0.06f),
+                syntheticRamp(hue, 0.12f)
+            )
+        }
+        val a1 = ramps.a1
+        val a2 = ramps.a2
+        val a3 = ramps.a3
+        val n1 = ramps.n1
+        val n2 = ramps.n2
+
         return if (!dark) Colors(
-            primary = hsv(h, 0.55f, 0.50f),
-            onPrimary = 0xFFFFFFFF.toInt(),
-            primaryContainer = hsv(h, 0.42f, 0.93f),
-            onPrimaryContainer = hsv(h, 0.62f, 0.24f),
-            secondaryContainer = hsv(h, 0.26f, 0.92f),
-            onSecondaryContainer = hsv(h, 0.52f, 0.24f),
-            tertiary = hsv(h + 128f, 0.48f, 0.40f),
-            onTertiary = 0xFFFFFFFF.toInt(),
-            tertiaryContainer = hsv(h + 128f, 0.30f, 0.93f),
-            onTertiaryContainer = hsv(h + 128f, 0.55f, 0.22f),
-            surface = hsv(h, 0.045f, 0.988f),
-            onSurface = hsv(h, 0.16f, 0.11f),
-            surfaceLow = hsv(h, 0.05f, 0.968f),
-            surfaceContainer = hsv(h, 0.065f, 0.946f),
-            surfaceHigh = hsv(h, 0.075f, 0.912f),
-            onSurfaceVariant = hsv(h, 0.09f, 0.40f),
-            outline = hsv(h, 0.07f, 0.60f),
-            outlineVariant = hsv(h, 0.08f, 0.86f),
-            error = 0xFFB3261E.toInt(),
-            errorContainer = 0xFFF9DEDC.toInt(),
-            onErrorContainer = 0xFF410E0B.toInt(),
+            primary = a1.at(40f), onPrimary = a1.at(100f),
+            primaryContainer = a1.at(90f), onPrimaryContainer = a1.at(10f),
+            secondary = a2.at(40f), onSecondary = a2.at(100f),
+            secondaryContainer = a2.at(90f), onSecondaryContainer = a2.at(10f),
+            tertiary = a3.at(40f), onTertiary = a3.at(100f),
+            tertiaryContainer = a3.at(90f), onTertiaryContainer = a3.at(10f),
+            error = 0xFFB3261E.toInt(), onError = 0xFFFFFFFF.toInt(),
+            errorContainer = 0xFFF9DEDC.toInt(), onErrorContainer = 0xFF410E0B.toInt(),
+            surface = n1.at(98f), onSurface = n1.at(10f),
+            surfaceVariant = n2.at(90f), onSurfaceVariant = n2.at(30f),
+            surfaceContainerLowest = n1.at(100f), surfaceContainerLow = n1.at(96f),
+            surfaceContainer = n1.at(94f), surfaceContainerHigh = n1.at(92f),
+            surfaceContainerHighest = n1.at(90f),
+            outline = n2.at(50f), outlineVariant = n2.at(80f),
+            inverseSurface = n1.at(20f), inverseOnSurface = n1.at(95f),
             dark = false
         ) else Colors(
-            primary = hsv(h, 0.42f, 0.82f),
-            onPrimary = hsv(h, 0.70f, 0.16f),
-            primaryContainer = hsv(h, 0.40f, 0.34f),
-            onPrimaryContainer = hsv(h, 0.32f, 0.93f),
-            secondaryContainer = hsv(h, 0.22f, 0.28f),
-            onSecondaryContainer = hsv(h, 0.24f, 0.92f),
-            tertiary = hsv(h + 128f, 0.40f, 0.78f),
-            onTertiary = hsv(h + 128f, 0.80f, 0.14f),
-            tertiaryContainer = hsv(h + 128f, 0.35f, 0.26f),
-            onTertiaryContainer = hsv(h + 128f, 0.28f, 0.90f),
-            surface = hsv(h, 0.12f, 0.072f),
-            onSurface = hsv(h, 0.05f, 0.93f),
-            surfaceLow = hsv(h, 0.11f, 0.118f),
-            surfaceContainer = hsv(h, 0.10f, 0.155f),
-            surfaceHigh = hsv(h, 0.09f, 0.195f),
-            onSurfaceVariant = hsv(h, 0.06f, 0.74f),
-            outline = hsv(h, 0.06f, 0.55f),
-            outlineVariant = hsv(h, 0.07f, 0.30f),
-            error = 0xFFF2B8B5.toInt(),
-            errorContainer = 0xFF8C1D18.toInt(),
-            onErrorContainer = 0xFFF9DEDC.toInt(),
+            primary = a1.at(80f), onPrimary = a1.at(20f),
+            primaryContainer = a1.at(30f), onPrimaryContainer = a1.at(90f),
+            secondary = a2.at(80f), onSecondary = a2.at(20f),
+            secondaryContainer = a2.at(30f), onSecondaryContainer = a2.at(90f),
+            tertiary = a3.at(80f), onTertiary = a3.at(20f),
+            tertiaryContainer = a3.at(30f), onTertiaryContainer = a3.at(90f),
+            error = 0xFFF2B8B5.toInt(), onError = 0xFF601410.toInt(),
+            errorContainer = 0xFF8C1D18.toInt(), onErrorContainer = 0xFFF9DEDC.toInt(),
+            surface = n1.at(6f), onSurface = n1.at(90f),
+            surfaceVariant = n2.at(30f), onSurfaceVariant = n2.at(80f),
+            surfaceContainerLowest = n1.at(4f), surfaceContainerLow = n1.at(10f),
+            surfaceContainer = n1.at(12f), surfaceContainerHigh = n1.at(17f),
+            surfaceContainerHighest = n1.at(22f),
+            outline = n2.at(60f), outlineVariant = n2.at(30f),
+            inverseSurface = n1.at(90f), inverseOnSurface = n1.at(20f),
             dark = true
         )
     }
 }
 
-/** 每个分类固定一个色相，保证同一分类颜色稳定。 */
+// ---------------------------------------------------------------- 分类色
+
 private val CAT_HUE = mapOf(
-    "food" to 18f, "transport" to 200f, "shopping" to 320f, "fun" to 268f,
-    "home" to 145f, "health" to 45f, "edu" to 235f, "other" to 0f,
-    "salary" to 128f, "bonus" to 88f, "invest" to 170f, "other_in" to 300f
+    "food" to 25f, "transport" to 210f, "shopping" to 330f, "fun" to 275f,
+    "home" to 150f, "health" to 45f, "edu" to 240f, "other" to 200f,
+    "salary" to 145f, "bonus" to 85f, "invest" to 170f, "other_in" to 300f
 )
 
+/** 分类色用 tone 40（浅）/ 80（深），跟 M3 的强调色同一个明度带。 */
 fun categoryColor(ctx: Context, key: String, colors: Colors): Int {
     val h = CAT_HUE[key] ?: 262f
-    return if (colors.dark) hsv(h, 0.45f, 0.78f) else hsv(h, 0.52f, 0.62f)
+    return if (colors.dark) {
+        hsv(h, 0.42f, 0.80f)
+    } else {
+        hsv(h, 0.55f, 0.52f)
+    }
 }
