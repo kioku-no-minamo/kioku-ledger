@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-2.0-6750A4)
+![version](https://img.shields.io/badge/version-2.1-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,10 +31,11 @@
 
 ## 版本记录
 
-当前版本 **2.0**（versionCode 4）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前版本 **2.1**（versionCode 5）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 2.1 | 5 | 动效重做：M3 motion tokens、container transform（FAB/记录行 → 编辑页）、fade through、shared axis X、弹窗进出场、微交互、尊重系统「移除动画」 |
 | 2.0 | 4 | M3 一致性重做：真动态取色（读系统 Monet 色阶）、15 个排版角色、形状量表、5 级 surface、filter chip、矢量图标、页面切换动效 |
 | 1.2 | 3 | CSV 兼容 Sprouts 格式（导入/导出）、WebDAV 双向同步（墓碑防复活）、MKCOL 自动建目录 |
 | 1.1 | 2 | 弹窗与日历改造为 Material You；修复保存按钮高度、深色切换不刷新、日历格子不显示；新增应用内更新日志 |
@@ -143,6 +144,7 @@ coinbook/
     │   ├── AppInfo.kt              # 版本信息
     │   ├── Model.kt                # Record 数据模型 + mergeRecords（纯逻辑，可单测）
     │   ├── Type.kt                 # M3 的 15 个排版角色 + 字号吸附
+    │   ├── Motion.kt               # M3 motion tokens（缓动曲线 + 时长 + 无障碍开关）
     │   ├── SproutsCsv.kt           # Sprouts 格式的 CSV 读写与分类映射
     │   ├── Sync.kt                 # WebDAV 客户端（GET/PUT/裸 socket MKCOL）+ 同步编排
     │   ├── MainActivity.kt         # 全部页面：首页/统计/设置/记账表单
@@ -209,8 +211,25 @@ coinbook/
 
 ### 动效
 
-页面切换：`alpha 0→1` + `translationY 10dp→0`，220ms `DecelerateInterpolator(1.6f)` —— 简易 shared axis。
-（真正的 container transform 需要 Compose 的 motion 或大量手写 transiton，这里只做了最划算的部分。）
+`Motion.kt` 定义 M3 的四条缓动曲线与时长阶梯，四种过渡各用一套组合：
+
+| 场景 | M3 过渡类型 | 实现 |
+| --- | --- | --- |
+| FAB / 记录行 → 编辑页 | **container transform** | 覆盖一层圆角矩形，对「缩放 + 圆角 + 配色」三路插值，中途换入真实页面再淡出揭示；返回时缩回 FAB |
+| Tab 切换 | **fade through** | 旧页 90ms 淡出 → 新页 92%→100% 放大淡入（300ms） |
+| 前进 / 后退 | **shared axis X** | 新页 24dp 横向进入（300ms emphasized decelerate），旧页反向退 16dp |
+| 弹窗 | fade + scale | 淡入 + 90%→100% 放大 300ms，退出 150ms 加速淡出 |
+| 微交互 | — | 导航指示器 0.6→1 缩放、chip 选中脉冲、列表 22ms 级联淡入 |
+
+两个容易忽略的点：
+
+- **圆角要除以当前缩放**：container transform 用 `scaleX/scaleY` 动画尺寸，若只对 `cornerRadius` 做插值，
+  视觉圆角会被缩放放大。所以每帧设 `radius / max(scale, 0.01)`，让视觉半径真实地 16dp → 0
+- **必须尊重无障碍设置**：读 `Settings.Global.ANIMATOR_DURATION_SCALE`，为 0 时全部退化为瞬切，
+  非 0 时按时长倍率缩放（ROM 的 0.5x / 2x 会生效）
+
+实测（`ValueAnimator` 打点）：container transform `t` 0 → 1 用时 427ms（目标 400ms），
+缩放 0.137 → 1.0，圆角 346px → 0，帧间隔呈现起步快、收尾慢。
 
 ## 数据与隐私
 
@@ -340,7 +359,7 @@ git push && git push --tags                  # 6. 推送
 - WebDAV 密码明文存 `SharedPreferences`（仅本机私有目录）；同步仅支持整包，无增量协议
 - CSV 导出时「时间」取自记录 id；导入的历史数据无真实时刻，统一写 `00:00`
 - 同步冲突是「时间新者胜」，没有逐字段合并或冲突提示界面
-- 动效是手写的简易版；没有 Compose 那套完整 motion 规范（container transform 等）
+- container transform 是手写近似（缩放 + 圆角插值），不是 Compose 的完整实现；也没有跨 Activity 的共享元素
 - 无动态取色的旧系统（Android 11-）只能用种子近似色阶，颜色不会跟随壁纸
 
 ## Roadmap

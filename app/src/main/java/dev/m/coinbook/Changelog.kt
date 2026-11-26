@@ -12,6 +12,36 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.1", "2026-11-26", listOf(
+            i(
+                "动效换成 M3 motion tokens：规范的四条缓动曲线 + 时长阶梯，不再用\"感觉差不多\"的插值器",
+                "Motion now uses M3 motion tokens: the four spec easing curves plus the duration ladder"
+            ),
+            i(
+                "新增 container transform：FAB / 记录行 → 编辑页会从那个矩形\"长\"成全屏，返回时缩回去（缩放 + 圆角 + 配色三路插值）",
+                "Container transform: FAB / list rows grow into the editor and shrink back on return (scale + corner radius + color interpolation)"
+            ),
+            i(
+                "Tab 切换改成 fade through（旧页 90ms 淡出，新页 92%→100% 放大淡入）",
+                "Tab switching is now fade through (90ms fade out, new page scales 92% to 100%)"
+            ),
+            i(
+                "前进/后退改成 shared axis X（24dp 横向位移）",
+                "Forward/back navigation uses shared axis X (24dp horizontal shift)"
+            ),
+            i(
+                "弹窗改成淡入 + 90%→100% 放大，退出更快",
+                "Dialogs fade in with a 90% to 100% scale and exit faster"
+            ),
+            i(
+                "导航指示器、分类 chip、记录列表加入微交互（缩放入场/级联淡入）",
+                "Micro-interactions: nav indicator scale-in, chip feedback, staggered list entrance"
+            ),
+            i(
+                "尊重系统「移除动画」设置：关闭后所有过渡退化为瞬切，时长也跟随系统倍率",
+                "Respects the system remove-animations setting; durations follow the system scale"
+            )
+        )),
         Entry("2.0", "2026-11-26", listOf(
             i(
                 "色板改成真 Material You：Android 12+ 直接读系统 Monet 色阶（accent1/2/3、neutral1/2 共 65 档），按亮度反推 15 个 M3 角色，跟随壁纸",

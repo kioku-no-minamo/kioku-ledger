@@ -29,6 +29,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
     private var onPositive: (() -> Unit)? = null
     private var negativeLabel: String? = null
     private var dlg: Dialog? = null
+    private var rootView: View? = null
 
     fun title(s: String): MdDialog {
         titleText = s
@@ -69,8 +70,8 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                 background = act.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
                 isClickable = true
                 setOnClickListener {
-                    dlg?.dismiss()
                     onPick(i)
+                    dismissAnimated()
                 }
             }
             row.addView(
@@ -131,12 +132,12 @@ class MdDialog(private val act: Activity, private val c: Colors) {
             setPadding(0, act.dp(8f), act.dp(8f), 0)
         }
         negativeLabel?.let { label ->
-            actions.addView(textButton(label, c.primary) { dlg?.dismiss() })
+            actions.addView(textButton(label, c.primary) { dismissAnimated() })
         }
         positiveLabel?.let { label ->
             actions.addView(textButton(label, positiveColor ?: c.primary) {
                 onPositive?.invoke()
-                dlg?.dismiss()
+                dismissAnimated()
             })
         }
         if (actions.childCount > 0) root.addView(actions)
@@ -156,12 +157,38 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         }
 
         dlg = d
+        rootView = root
         d.show()
+
+        // M3 dialog：淡入 + 90%→100% 放大，退出更快
+        if (Motion.enabled(act)) {
+            root.alpha = 0f
+            root.scaleX = 0.9f
+            root.scaleY = 0.9f
+            root.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(Motion.scaled(act, Motion.MEDIUM2))
+                .setInterpolator(Motion.emphasizedDecelerate)
+                .start()
+        }
 
         // Material 3：左右各 24dp 边距，最大宽度 400dp
         val avail = act.resources.displayMetrics.widthPixels - act.dp(48f)
         w?.setLayout(minOf(avail, act.dp(400f)), WRAP)
         return d
+    }
+
+    fun dismissAnimated() {
+        val d = dlg ?: return
+        val r = rootView
+        if (r == null || !Motion.enabled(act)) {
+            d.dismiss()
+            return
+        }
+        r.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f)
+            .setDuration(Motion.scaled(act, Motion.SHORT3))
+            .setInterpolator(Motion.emphasizedAccelerate)
+            .withEndAction { d.dismiss() }
+            .start()
     }
 
     private fun textButton(label: String, color: Int, action: () -> Unit): TextView =

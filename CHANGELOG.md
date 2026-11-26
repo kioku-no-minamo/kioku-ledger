@@ -2,6 +2,27 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [2.1] — 2026-11-26 · versionCode 5
+
+### 新增
+
+- **M3 motion tokens**（`Motion.kt`）：四条规范缓动曲线
+  （`emphasized` / `emphasizedDecelerate` / `emphasizedAccelerate` / `standard*`）
+  + 时长阶梯（100/150/200/250/300/400ms），替换掉原来 `DecelerateInterpolator(1.6f)` + 220ms 这种估出来的值
+- **Container transform**：FAB 或记录行 → 编辑页，从该矩形"长"成全屏；返回时缩回 FAB。
+  三路插值：缩放、圆角（16/12dp → 0，并除以当前缩放抵消 view 缩放对圆角的影响）、配色（primaryContainer → surface）
+- **Fade through**（Tab 切换）：旧页 90ms 淡出，新页延后 90ms 以 92% → 100% 放大淡入
+- **Shared axis X**（前进/后退）：新页 24dp 横向进入，旧页反向退 16dp
+- **对话框**：淡入 + 90% → 100% 放大（300ms emphasized decelerate），退出 150ms 加速淡出
+- **微交互**：导航指示器 0.6 → 1 缩放入场、分类 chip 选中脉冲、记录列表 22ms 级联淡入（上限 240ms）
+- **无障碍**：尊重系统「移除动画」开关（`ANIMATOR_DURATION_SCALE = 0` 时全部退化为瞬切），
+  时长也按系统倍率缩放（部分 ROM 的 0.5x/2x 会生效）
+
+### 验证
+
+用 `ValueAnimator` 打点实测 container transform：`t` 从 0 → 1 用时 **427ms**（目标 400ms），
+缩放 0.137 → 1.0，圆角 346px（视觉 16dp）→ 0，帧间隔呈现"起步快、收尾慢"，符合 emphasizedDecelerate。
+
 ## [2.0] — 2026-11-26 · versionCode 4
 
 一次「M3 一致性」重做。1.x 的问题是：**照着 Material You 的样子拼，而不是按规格生成**。

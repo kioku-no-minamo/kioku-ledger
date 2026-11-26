@@ -1,10 +1,14 @@
 package dev.m.coinbook
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
@@ -46,6 +50,7 @@ class MainActivity : Activity() {
     private val navPills = ArrayList<FrameLayout>()
     private val navIcons = ArrayList<ImageView>()
     private val navLabels = ArrayList<TextView>()
+    private var navSel = -1
 
     private var editId: Long = -1L
     private var draftIncome = false
@@ -192,7 +197,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(0, dp(6f), 0, dp(4f))
                 isClickable = true
-                setOnClickListener { showPage(i) }
+                setOnClickListener { showPage(i, PageAnim.FADE_THROUGH) }
             }
             val pill = FrameLayout(this)
             val icon = ImageView(this).apply {
@@ -232,33 +237,191 @@ class MainActivity : Activity() {
             navPills[i].background =
                 if (sel) roundBg(c.secondaryContainer, Shape.FULL) else null
             navIcons[i].setColorFilter(if (sel) c.onSecondaryContainer else c.onSurfaceVariant)
+            if (sel && navSel != hi && Motion.enabled(this)) {
+                navPills[i].scaleX = 0.6f
+                navPills[i].scaleY = 0.6f
+                navPills[i].alpha = 0.4f
+                navPills[i].animate().scaleX(1f).scaleY(1f).alpha(1f)
+                    .setDuration(Motion.scaled(this, Motion.SHORT4))
+                    .setInterpolator(Motion.emphasizedDecelerate).start()
+            }
             navLabels[i].setTextColor(if (sel) c.onSecondaryContainer else c.onSurfaceVariant)
         }
+        navSel = hi
     }
 
-    private fun showPage(p: Int) {
+    /** 页面过渡类型：Tab 切换走 fade through，前后导航走 shared axis X。 */
+    private enum class PageAnim { NONE, FADE_THROUGH, SLIDE_FORWARD, SLIDE_BACK }
+
+    private fun buildPage(p: Int): View = when (p) {
+        0 -> homePage()
+        1 -> statsPage()
+        2 -> settingsPage()
+        else -> editorPage()
+    }
+
+    private fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
+        val old = if (host.childCount > 0) host.getChildAt(0) else null
         page = p
         hideKeyboard()
-        host.removeAllViews()
-        val v = when (p) {
-            0 -> homePage()
-            1 -> statsPage()
-            2 -> settingsPage()
-            else -> editorPage()
-        }
-        v.alpha = 0f
-        v.translationY = dpf(10f)
-        host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
-        v.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(
-            android.view.animation.DecelerateInterpolator(1.6f)
-        ).start()
+        val v = buildPage(p)
         fab.visibility = if (p == 3) View.INVISIBLE else View.VISIBLE
         updateNav()
+
+        if (!Motion.enabled(this) || anim == PageAnim.NONE || old == null) {
+            host.removeAllViews()
+            host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+            return
+        }
+
+        when (anim) {
+            // 淡出 90ms → 新页淡入并从 92% 放大（M3 fade through）
+            PageAnim.FADE_THROUGH -> {
+                val outMs = Motion.scaled(this, 90)
+                old.animate().alpha(0f).setDuration(outMs)
+                    .setInterpolator(Motion.standardAccelerate).start()
+                v.alpha = 0f
+                v.scaleX = 0.92f
+                v.scaleY = 0.92f
+                host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+                v.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .setStartDelay(outMs)
+                    .setDuration(Motion.scaled(this, Motion.MEDIUM2))
+                    .setInterpolator(Motion.standardDecelerate).start()
+                host.postDelayed({
+                    if (old.parent === host) host.removeView(old)
+                }, outMs + Motion.scaled(this, 40))
+            }
+
+            // 新页从右侧 24dp 进入，旧页向左退 16dp（M3 shared axis X）
+            PageAnim.SLIDE_FORWARD, PageAnim.SLIDE_BACK -> {
+                val dir = if (anim == PageAnim.SLIDE_FORWARD) 1f else -1f
+                old.animate()
+                    .alpha(0f)
+                    .translationX(-dir * dpf(16f))
+                    .setDuration(Motion.scaled(this, Motion.MEDIUM1))
+                    .setInterpolator(Motion.emphasizedAccelerate).start()
+                v.alpha = 0f
+                v.translationX = dir * dpf(24f)
+                host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+                v.animate()
+                    .alpha(1f)
+                    .translationX(0f)
+                    .setDuration(Motion.scaled(this, Motion.MEDIUM2))
+                    .setInterpolator(Motion.emphasizedDecelerate).start()
+                host.postDelayed({
+                    if (old.parent === host) host.removeView(old)
+                }, Motion.scaled(this, Motion.MEDIUM1) + Motion.scaled(this, 40))
+            }
+
+            PageAnim.NONE -> Unit
+        }
     }
 
+    /**
+     * M3 container transform：把起始元素的矩形/圆角"长"成全屏。
+     * 缩放 + 圆角 + 配色的三路插值，中途把真实页面换进去，再用淡出揭示。
+     */
+    private fun containerTransform(origin: View?, closing: Boolean, swap: () -> Unit) {
+        val fail = {
+            swap()
+            showPage(
+                if (closing) 0 else 3,
+                if (closing) PageAnim.SLIDE_BACK else PageAnim.SLIDE_FORWARD
+            )
+        }
+        if (origin == null || !Motion.enabled(this) || host.width == 0) {
+            fail()
+            return
+        }
+
+        val hostLoc = IntArray(2)
+        host.getLocationInWindow(hostLoc)
+        val oLoc = IntArray(2)
+        origin.getLocationInWindow(oLoc)
+
+        val hostW = host.width.toFloat()
+        val hostH = host.height.toFloat()
+        val rectW = origin.width.toFloat().coerceAtLeast(1f)
+        val rectH = origin.height.toFloat().coerceAtLeast(1f)
+        val rectL = (oLoc[0] - hostLoc[0]).toFloat()
+        val rectT = (oLoc[1] - hostLoc[1]).toFloat()
+
+        val radius = dpf(if (origin === fab) Shape.L else Shape.M)
+        val bg = GradientDrawable().apply {
+            setColor(if (closing) c.surface else c.primaryContainer)
+            cornerRadius = if (closing) 0f else radius
+        }
+        val overlay = View(this).apply {
+            background = bg
+            elevation = dpf(2f)
+        }
+        host.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
+        overlay.pivotX = 0f
+        overlay.pivotY = 0f
+
+        // 起始/结束的缩放与位移（closing 时反过来）
+        val sScaleX = if (closing) 1f else rectW / hostW
+        val sScaleY = if (closing) 1f else rectH / hostH
+        val sTx = if (closing) 0f else rectL
+        val sTy = if (closing) 0f else rectT
+        val eScaleX = if (closing) rectW / hostW else 1f
+        val eScaleY = if (closing) rectH / hostH else 1f
+        val eTx = if (closing) rectL else 0f
+        val eTy = if (closing) rectT else 0f
+
+        overlay.scaleX = sScaleX
+        overlay.scaleY = sScaleY
+        overlay.translationX = sTx
+        overlay.translationY = sTy
+
+        var swapped = false
+        val anim = ValueAnimator.ofFloat(0f, 1f)
+        anim.duration = Motion.scaled(this, Motion.MEDIUM4)
+        anim.interpolator = Motion.emphasizedDecelerate
+        anim.addUpdateListener {
+            val t = it.animatedValue as Float
+            val sx = sScaleX + (eScaleX - sScaleX) * t
+            val sy = sScaleY + (eScaleY - sScaleY) * t
+            overlay.scaleX = sx
+            overlay.scaleY = sy
+            overlay.translationX = sTx + (eTx - sTx) * t
+            overlay.translationY = sTy + (eTy - sTy) * t
+            // 视觉半径 16/12dp → 0，除以当前缩放抵消 view 缩放对圆角的影响
+            val visual = radius * (if (closing) t else 1f - t)
+            bg.cornerRadius = visual / maxOf(sx, 0.01f)
+            bg.setColor(mix(c.surface, c.primaryContainer, if (closing) 1f - t else t))
+            if (!swapped) {
+                val flipAt = if (closing) 0.55f else 0.35f
+                if (t >= flipAt) {
+                    swapped = true
+                    swap()
+                    showPage(if (closing) 0 else 3, PageAnim.NONE)
+                }
+            }
+            if (swapped) {
+                val fadeFrom = if (closing) 0.55f else 0.35f
+                overlay.alpha = (1f - (t - fadeFrom) / (1f - fadeFrom)).coerceIn(0f, 1f)
+            }
+        }
+        anim.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (!swapped) {
+                    swap()
+                    showPage(if (closing) 0 else 3, PageAnim.NONE)
+                }
+                if (overlay.parent === host) host.removeView(overlay)
+            }
+        })
+        anim.start()
+    }
     override fun onBackPressed() {
+        if (page == 3) {
+            closeEditor()
+            return
+        }
         if (page != 0) {
-            showPage(0)
+            showPage(0, PageAnim.SLIDE_BACK)
             return
         }
         @Suppress("DEPRECATION")
@@ -386,6 +549,7 @@ class MainActivity : Activity() {
         col.addView(card, lpw(top = 12f))
 
         val recs = store.monthRecords(month)
+        val entrance = ArrayList<View>()
         val sorted = recs.sortedWith(
             compareByDescending<Record> { it.date }.thenByDescending { it.id }
         )
@@ -404,8 +568,21 @@ class MainActivity : Activity() {
             for (group in sorted.groupBy { it.date }) {
                 col.addView(dayHeader(group.key, group.value), lpw(top = 12f, bottom = 2f))
                 for (r in group.value) {
-                    col.addView(recordRow(r), lpw(top = 4f))
+                    val row = recordRow(r)
+                    col.addView(row, lpw(top = 4f))
+                    entrance.add(row)
                 }
+            }
+        }
+        if (Motion.enabled(this)) {
+            entrance.forEachIndexed { i, row ->
+                row.alpha = 0f
+                row.translationY = dpf(12f)
+                row.animate().alpha(1f).translationY(0f)
+                    .setStartDelay((i * 22L).coerceAtMost(240L))
+                    .setDuration(Motion.scaled(this, Motion.MEDIUM1))
+                    .setInterpolator(Motion.standardDecelerate)
+                    .start()
             }
         }
         return sv
@@ -479,7 +656,7 @@ class MainActivity : Activity() {
             background = rippleBg(c.surfaceContainerLow, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             setPadding(dp(11f), dp(9f), dp(14f), dp(9f))
             isClickable = true
-            setOnClickListener { openEditor(r) }
+            setOnClickListener { openEditor(r, this) }
             setOnLongClickListener {
                 confirmDelete(r)
                 true
@@ -730,15 +907,19 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- editor
 
-    private fun openEditor(r: Record?) {
+    private fun openEditor(r: Record?, origin: View? = fab) {
         editId = r?.id ?: -1L
         draftIncome = r?.income ?: false
         draftCat = r?.category ?: "food"
         draftDate = r?.day() ?: LocalDate.now()
         amountText = r?.let { numText(it.amount) } ?: ""
         draftNote = r?.note ?: ""
-        showPage(3)
-        if (r == null) showKeyboardSoon()
+        containerTransform(origin, closing = false) {}
+        if (r == null) amountField?.postDelayed({ showKeyboardSoon() }, Motion.scaled(this, Motion.MEDIUM4))
+    }
+
+    private fun closeEditor() {
+        containerTransform(fab, closing = true) { editId = -1L }
     }
 
     private fun numText(v: Double): String {
@@ -760,7 +941,7 @@ class MainActivity : Activity() {
             setPadding(p, p, p, p)
             background = rippleBg(c.surfaceContainer, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
-            setOnClickListener { showPage(0) }
+            setOnClickListener { closeEditor() }
         }
         head.addView(back, LinearLayout.LayoutParams(dp(38f), dp(38f)))
         head.addView(
@@ -951,6 +1132,13 @@ class MainActivity : Activity() {
                 draftCat = key
                 refreshCats()
             }
+            if (on && Motion.enabled(this@MainActivity)) {
+                scaleX = 0.94f
+                scaleY = 0.94f
+                animate().scaleX(1f).scaleY(1f)
+                    .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT3))
+                    .setInterpolator(Motion.standardDecelerate).start()
+            }
         }
         val tint = if (on) c.onSecondaryContainer else c.onSurfaceVariant
         val ic = ImageView(this).apply {
@@ -1014,7 +1202,8 @@ class MainActivity : Activity() {
         draftNote = ""
         editId = -1L
         month = YearMonth.from(draftDate)
-        showPage(0)
+        editId = -1L
+        showPage(0, PageAnim.FADE_THROUGH)
     }
 
     // ---------------------------------------------------------------- dialogs

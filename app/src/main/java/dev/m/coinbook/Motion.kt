@@ -1,0 +1,59 @@
+package dev.m.coinbook
+
+import android.content.Context
+import android.provider.Settings
+import android.view.animation.PathInterpolator
+import android.animation.TimeInterpolator
+
+/**
+ * M3 motion tokens（缓动曲线 + 时长）。
+ *
+ * 之前用的是 `DecelerateInterpolator(1.6f)` 加 220ms 这种"感觉差不多"的值，
+ * 这里换成规范里那几条 cubic-bezier。M3 的四类过渡（container transform /
+ * shared axis / fade through / fade）都靠这组曲线组合出来。
+ */
+object Motion {
+
+    // ---- easing ----
+    /** 强调：进入快、收尾长，用于主要过渡。 */
+    val emphasized: TimeInterpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+    val emphasizedDecelerate: TimeInterpolator = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+    val emphasizedAccelerate: TimeInterpolator = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+
+    /** 标准：短距离、小范围变化。 */
+    val standard: TimeInterpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+    val standardDecelerate: TimeInterpolator = PathInterpolator(0f, 0f, 0f, 1f)
+    val standardAccelerate: TimeInterpolator = PathInterpolator(0.3f, 0f, 1f, 1f)
+
+    // ---- duration (ms) ----
+    const val SHORT2 = 100L
+    const val SHORT3 = 150L
+    const val SHORT4 = 200L
+    const val MEDIUM1 = 250L
+    const val MEDIUM2 = 300L
+    const val MEDIUM4 = 400L
+    const val LONG2 = 500L
+
+    /** 无障碍设置里关掉动画后，所有过渡退化为瞬切。 */
+    fun enabled(ctx: Context): Boolean = try {
+        Settings.Global.getFloat(
+            ctx.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) != 0f
+    } catch (e: Exception) {
+        true
+    }
+
+    /** 时长按系统动画倍率缩放（部分 ROM 会调成 0.5x）。 */
+    fun scaled(ctx: Context, duration: Long): Long = try {
+        val scale = Settings.Global.getFloat(
+            ctx.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+        (duration * scale).toLong().coerceAtLeast(1L)
+    } catch (e: Exception) {
+        duration
+    }
+}
