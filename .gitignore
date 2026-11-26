@@ -14,3 +14,6 @@ shots/
 *.swp
 *.tmp
 .DS_Store
+
+# ---- Python 缓存（tools/*.py）----
+__pycache__/

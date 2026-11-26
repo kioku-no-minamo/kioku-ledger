@@ -12,6 +12,28 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.5", "2026-11-26", listOf(
+            i(
+                "中文有了自己的字体：打包 Noto Sans SC，不再回退到 ROM 自带的系统字体，中英文终于是一套字",
+                "Chinese now uses a bundled Noto Sans SC instead of the ROM's system font, so Chinese and Latin finally match"
+            ),
+            i(
+                "设置页加上前置图标，分隔线按 M3 习惯从文字起点缩进",
+                "Settings rows have leading icons, with M3-style inset dividers"
+            ),
+            i(
+                "修复：桌面图标的名字不跟随系统语言（之前无论系统语言都是「记账本」）",
+                "Fixed: the launcher label ignored the system language and was always Chinese"
+            ),
+            i(
+                "修复：收支切换按钮的圆角只在最外侧，不再像浮在描边外面",
+                "Fixed: the expense/income segmented button is rounded only on the outer edge"
+            ),
+            i(
+                "首页列表改成平铺：不再每笔账一个卡片，页面不再是「一堆积木」",
+                "The recent list is flat now instead of one rounded card per entry"
+            )
+        )),
         Entry("2.4", "2026-11-26", listOf(
             i(
                 "字体换成打包进 APK 的 Roboto（原来用的是系统 sans-serif，这台机器上被 ROM 换成了别的字）",

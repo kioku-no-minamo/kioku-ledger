@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-2.4-6750A4)
+![version](https://img.shields.io/badge/version-2.5-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,11 +31,11 @@
 
 ## 版本记录
 
-当前版本 **2.4**（versionCode 8）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前版本 **2.5**（versionCode 9）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 2.4 | 8 | M3 观感返工：打包 Roboto 400/500、字重回到 500 规范、组件度量对齐（segmented button / 32dp chip / 72dp 列表行 / 56dp 输入框）、编辑页改全屏目的地、分类图标换 Material Symbols、分类色改容器色 |
+| 2.5 | 9 | 中文改用打包的 Noto Sans SC（GB2312 子集，400/500）；设置页前置图标；launcher 名跟随系统语言；分段按钮圆角修正；首页列表改平铺 |：打包 Roboto 400/500、字重回到 500 规范、组件度量对齐（segmented button / 32dp chip / 72dp 列表行 / 56dp 输入框）、编辑页改全屏目的地、分类图标换 Material Symbols、分类色改容器色 |
 | 2.2 | 6 | container transform 换成真实现（路径裁切 + 四边/圆角独立插值，消除缩放失真）；FAB 按压反馈 |
 | 2.1 | 5 | 动效重做：M3 motion tokens、container transform（FAB/记录行 → 编辑页）、fade through、shared axis X、弹窗进出场、微交互、尊重系统「移除动画」 |
 | 2.0 | 4 | M3 一致性重做：真动态取色（读系统 Monet 色阶）、15 个排版角色、形状量表、5 级 surface、filter chip、矢量图标、页面切换动效 |
@@ -78,7 +78,7 @@ cd ~/workspace/coinbook
 ./build.sh
 ```
 
-产物：`./Coinbook-<versionName>.apk`（文件名跟随 Manifest 里的 `versionName`，约 1.1 MB，debug 签名）。
+产物：`./Coinbook-<versionName>.apk`（文件名跟随 Manifest 里的 `versionName`，约 2.7 MB，debug 签名）。
 输出文件名和 `versionName` 都直接取自 `AndroidManifest.xml`，改一处即可。
 
 ## Windows 构建（不依赖设备）
@@ -91,7 +91,7 @@ cd coinbook
 .\build.ps1 -KeepWork     # 保留 build/ 中间产物，便于排查
 ```
 
-单次构建约 19 秒，产物与设备构建同为约 1.1 MB。
+单次构建约 19 秒，产物与设备构建同为约 2.7 MB。
 
 ### 一键装机 + 截图
 
@@ -199,7 +199,7 @@ coinbook/
 ├── .gitignore                      # 忽略 build/、*.apk、preview/*.png
 ├── .gitattributes                  # 统一换行符（LF）
 ├── README.md
-├── Coinbook-1.1.apk                # 构建产物（文件名跟随 versionName）
+├── Coinbook-2.5.apk                # 构建产物（文件名跟随 versionName）
 ├── CHANGELOG.md                    # 更新日志（应用内也会显示）
 ├── preview/                        # 图标预览渲染（SVG/PNG，不打进 APK）
 └── app/src/main/
@@ -221,7 +221,7 @@ coinbook/
     │   └── L.kt                    # 中英文案表
     └── res/
         ├── drawable/               # 图标（分类图标为 Material Symbols 生成的 vector）
-        ├── font/                   # roboto_regular / roboto_medium（400 / 500）
+        ├── font/                   # Roboto + Noto Sans SC，各 400 / 500 两档
         ├── mipmap-anydpi-v26/      # 自适应图标描述（adaptive-icon）
         ├── values/                 # 浅色主题 + app_name
         └── values-night/           # 深色主题
@@ -284,7 +284,7 @@ coinbook/
 | 列表行 | — | 最小 **72dp**（双行），12dp 圆角 |
 | 月份切换 | 自带 `surfaceContainer` 底色的长胶囊 | **outlined** 容器（1dp `outlineVariant`），焦点让给金额 |
 | 底部导航 | 58×30 指示器，选中加粗 | **64×32** 指示器，12sp 标签，选中标签 `onSurface`；**编辑页收起**（bottom nav 只属于顶层目的地） |
-| 图标 | emoji + `‹ › ✓` 文字 | **Material Symbols Outlined**（12 个分类，`tools/fetch_category_icons.py` 生成）+ chevron/check |
+| 图标 | emoji + `‹ › ✓` 文字 | **Material Symbols Outlined**（分类 + 设置页图标，`tools/fetch_material_icons.py` 生成）+ chevron/check |
 | 分类色 | HSV 随手取色 | 徽章 = 不透明 **tone 90/30** 容器色；图表 = 更亮的 **tone 60/70** 一档 |
 
 ### 动效

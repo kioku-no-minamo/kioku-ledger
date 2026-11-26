@@ -2,6 +2,39 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [2.5] — 2026-11-26 · versionCode 9
+
+### 新增
+
+- **中文界面有了自己的字体**：打包 Noto Sans SC（GB2312 一级字库 3755 字 + 标点 + 货币符号，
+  400/500 两档）。之前 Roboto 没有 CJK 字形，中文会回退到系统 `sans-serif`，
+  而这台设备的 `fonts.xml` 把它指向 ROM 自带的 `SysFont`——中英文像两个 App 拼在一起。
+  实现上 API 29+ 用 `Typeface.CustomFallbackBuilder` 串成「Roboto → Noto Sans SC」，
+  拉丁取 Roboto、缺字回退 Noto；API 26–28 没有多家族回退 API，直接用 Noto
+- **设置页加上前置图标**（语言 / 货币 / 预算 / 导出 / 导入 / 清空 / 服务器 / 同步 / 更新日志），
+  全部来自 Material Symbols Outlined，分隔线按 M3 习惯从文字起点缩进
+
+### 修复
+
+- **launcher 上的应用名不跟随系统语言**：`values/strings.xml` 里 `app_name` 直接写死
+  了「记账本」，系统语言是 en 时拿到的仍是中文。现在默认 `Coinbook`，
+  `values-zh` 提供「记账本」
+- **分段按钮的圆角不对**：选中段的胶囊两端都做了圆角，还骑在 1dp 描边外面，看起来"糊了一层"。
+  M3 的规矩是只在外侧跟随胶囊、靠分隔线一侧是直角，且整体内缩在描边里
+
+### 变更
+
+- **首页列表改成平铺**：原来每笔账都是一个圆角卡片，整页像一堆积木叠在一起，
+  又碎又重。现在不给单行套容器，靠 72dp 行高 + 留白分隔，颜色只留在分类徽章上
+- APK 1.1 MB → **2.7 MB**，增量基本是中文子集字体（2.3 MB）
+
+### 工具
+
+- `tools/subset_cjk_font.py`：用 fontTools 把 Noto Sans SC 变量字体实例化 + 子集化
+  （字符集 = GB2312；`--full` 可带上二级字库）。只在改字表时需要跑一次
+- `tools/fetch_material_icons.py`：分类图标与 UI 图标统一从 Material Symbols 生成
+- `tools/crop_region.py`：截图局部放大，用来核对 1dp 级别的渲染细节
+
 ## [2.4] — 2026-11-26 · versionCode 8
 
 ### 变更：一次「像不像 Material You」的返工
