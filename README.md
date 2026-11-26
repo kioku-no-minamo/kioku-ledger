@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-2.2-6750A4)
+![version](https://img.shields.io/badge/version-2.3-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,10 +31,11 @@
 
 ## 版本记录
 
-当前版本 **2.2**（versionCode 6）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前版本 **2.3**（versionCode 7）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 2.3 | 7 | 修复 2.2 的闪退：编辑页 container transform 结束时「子 View 仍有父容器」，导致「加一笔」主流程完全不可用；新增 Windows 侧 `build.ps1` |
 | 2.2 | 6 | container transform 换成真实现（路径裁切 + 四边/圆角独立插值，消除缩放失真）；FAB 按压反馈 |
 | 2.1 | 5 | 动效重做：M3 motion tokens、container transform（FAB/记录行 → 编辑页）、fade through、shared axis X、弹窗进出场、微交互、尊重系统「移除动画」 |
 | 2.0 | 4 | M3 一致性重做：真动态取色（读系统 Monet 色阶）、15 个排版角色、形状量表、5 级 surface、filter chip、矢量图标、页面切换动效 |

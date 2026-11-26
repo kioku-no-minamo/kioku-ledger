@@ -12,6 +12,16 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.3", "2026-11-26", listOf(
+            i(
+                "修复 2.2 的闪退：从 FAB 或记录行打开编辑页时，过渡动画结束那一刻会因「子 View 仍有父容器」抛异常，编辑页根本进不去",
+                "Fixes the 2.2 crash on opening the editor: the transition threw an exception at the end because the moving view still had a parent, so the editor never appeared"
+            ),
+            i(
+                "修复后「加一笔」恢复可用：FAB / 记录行 → 编辑页的 container transform 正常播完并停在编辑页",
+                "Adding an entry works again: the container transform from FAB or a record row completes and settles on the editor"
+            )
+        )),
         Entry("2.2", "2026-11-26", listOf(
             i(
                 "container transform 重做：不再是缩放色块的障眼法，改为按最终尺寸布局目标页面、用可动画的圆角矩形路径裁切逐帧揭示",

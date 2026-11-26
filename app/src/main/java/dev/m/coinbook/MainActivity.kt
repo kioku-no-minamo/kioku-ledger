@@ -434,6 +434,9 @@ class MainActivity : Activity() {
                 if (closing) {
                     host.removeView(morph)          // 编辑页随之丢弃
                 } else {
+                    // moving 的父容器仍是 morph，摘掉 morph 不会自动解除父子关系，
+                    // 直接 addView 会抛 "The specified child already has a parent"。
+                    (moving.parent as? ViewGroup)?.removeView(moving)
                     host.removeView(morph)
                     host.removeAllViews()
                     host.addView(moving, params)    // 把裁切中的页面"扶正"

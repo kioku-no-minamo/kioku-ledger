@@ -2,6 +2,33 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [2.3] — 2026-11-26 · versionCode 7
+
+### 修复
+
+- **2.2 的致命崩溃（编辑页进不去）**：从 FAB 或记录行打开编辑页，过渡动画播完那一刻必崩：
+
+  ```
+  java.lang.IllegalStateException: The specified child already has a parent.
+  You must call removeView() on the child's parent first.
+      at dev.m.coinbook.MainActivity$containerTransform$2.onAnimationEnd(MainActivity.kt:439)
+  ```
+
+  原因：`containerTransform` 结束时先把 `MorphContainer` 从 `host` 摘下，但被裁切的页面
+  （`moving`）仍是 `morph` 的子 View，父子关系没解除；紧接着 `host.addView(moving)` 就抛异常。
+  结果是 2.2 里**「加一笔」这个主流程完全不可用**（长按删除、点记录编辑同样走这条路径）。
+
+  修复：重新挂载前先把自己从 `morph` 上摘下来（`(moving.parent as? ViewGroup)?.removeView(moving)`）。
+
+  验证：装机后 FAB 打开编辑页、返回，进程 PID 不变、`logcat -s AndroidRuntime:E` 无输出。
+
+### 其他
+
+- **新增 Windows 侧构建链**（`build.ps1`）：与 `build.sh` 同一套 8 步（aapt2 → javac →
+  kotlinc → d8 → zip → zipalign → apksigner），产物同为约 750 KB，单次约 19 秒；
+  工具链放在机器级目录 `C:\ProgramData\coinbook-toolchain`（无需管理员，所有用户可用），
+  详见 README「Windows 构建」
+
 ## [2.2] — 2026-11-26 · versionCode 6
 
 ### 变更：container transform 重做
