@@ -279,12 +279,31 @@ private val CAT_HUE = mapOf(
     "salary" to 145f, "bonus" to 85f, "invest" to 170f, "other_in" to 300f
 )
 
-/** 分类色用 tone 40（浅）/ 80（深），跟 M3 的强调色同一个明度带。 */
+/**
+ * 分类色的前景（图标 / 环形图 / 柱状图）用 tone 40（浅）/ 80（深），
+ * 彩度拉到接近 M3 accent 色阶的水平——之前的 0.55/0.42 饱和度偏低，
+ * 12 个分类看起来是一堆"灰扑扑"的土色，不像 Material You。
+ */
 fun categoryColor(ctx: Context, key: String, colors: Colors): Int {
     val h = CAT_HUE[key] ?: 262f
-    return if (colors.dark) {
-        hsv(h, 0.42f, 0.80f)
-    } else {
-        hsv(h, 0.55f, 0.52f)
-    }
+    return if (colors.dark) hsv(h, 0.58f, 0.86f) else hsv(h, 0.70f, 0.55f)
+}
+
+/**
+ * 分类徽章的底色：M3 的容器色是**不透明**的 tone 90（浅）/ 30（深），
+ * 而不是把前景色按 14% 透明度叠上去——后者在深色底上会发灰、发脏。
+ */
+fun categoryContainer(ctx: Context, key: String, colors: Colors): Int {
+    val h = CAT_HUE[key] ?: 262f
+    return if (colors.dark) hsv(h, 0.42f, 0.26f) else hsv(h, 0.26f, 0.94f)
+}
+
+/**
+ * 图表（环形图 / 占比条）用色：比徽章前景**亮一档**（约 tone 60 / 70）。
+ * tone 40 的橙在 HSV 里就是棕色，大面积填色会显得发脏；
+ * 小面积图标用 40 没问题，图形填充得提亮。
+ */
+fun categoryColorChart(ctx: Context, key: String, colors: Colors): Int {
+    val h = CAT_HUE[key] ?: 262f
+    return if (colors.dark) hsv(h, 0.45f, 0.84f) else hsv(h, 0.62f, 0.76f)
 }

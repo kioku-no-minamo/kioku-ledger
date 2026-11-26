@@ -1,12 +1,12 @@
 package dev.m.coinbook
 
 /**
- * M3 的 15 个排版角色。字段：字号 / 行高 / 是否加粗 / 字距（sp）。
+ * M3 的 15 个排版角色。字段：字号 / 行高 / 是否 Medium(500) / 字距（sp）。
  *
  * 历史遗留：旧代码里散落了 21 种字号（9/11.5/12.5/13.5/14.5/15.5…）。
  * `snap()` 把它们吸附到最近的 role，从而一次性收敛，不必逐个改调用点。
  */
-enum class TypeRole(val size: Float, val line: Float, val bold: Boolean, val letter: Float) {
+enum class TypeRole(val size: Float, val line: Float, val medium: Boolean, val letter: Float) {
     DisplayLarge(57f, 64f, false, -0.25f),
     DisplayMedium(45f, 52f, false, 0f),
     DisplaySmall(36f, 44f, false, 0f),

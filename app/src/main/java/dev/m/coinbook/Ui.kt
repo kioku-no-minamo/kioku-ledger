@@ -16,6 +16,23 @@ import android.widget.TextView
 val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
+/**
+ * M3 的字体是 Roboto。只带 400 / 500 两档：M3 里"强调"就是 Medium(500)，
+ * 没有 Bold——旧代码把 Title/Label 全渲染成 700，那是 Material 2 的观感。
+ * 缺字（中文等）由系统按字形回退，不影响 CJK 显示。
+ */
+object Font {
+    private val cache = HashMap<Int, Typeface>()
+
+    fun of(ctx: Context, weight: Int): Typeface = cache.getOrPut(weight) {
+        try {
+            ctx.resources.getFont(if (weight >= 500) R.font.roboto_medium else R.font.roboto_regular)
+        } catch (e: Exception) {
+            Typeface.create(Typeface.SANS_SERIF, if (weight >= 500) Typeface.BOLD else Typeface.NORMAL)
+        }
+    }
+}
+
 fun Context.dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 fun Context.dpf(v: Float): Float = v * resources.displayMetrics.density
 
@@ -31,17 +48,17 @@ fun Context.roundBg(color: Int, radius: Float, strokeColor: Int? = null): Gradie
 fun Context.rippleBg(fill: Int, radius: Float, ripple: Int): RippleDrawable =
     RippleDrawable(ColorStateList.valueOf(ripple), roundBg(fill, radius), null)
 
-/** 统一入口：字号吸附到 M3 排版角色，并套上该角色的行高与字距。 */
-fun Context.txt(s: CharSequence, sizeSp: Float, color: Int, bold: Boolean = false): TextView {
+/**
+ * 统一入口：字号吸附到 M3 排版角色，套上该角色的行高与字距，字重用 400/500 两档。
+ * `medium` 表示"要比正文更强调"，落到 500；粗体(700)在 M3 里没有对应角色，不用。
+ */
+fun Context.txt(s: CharSequence, sizeSp: Float, color: Int, medium: Boolean = false): TextView {
     val role = TypeRole.snap(sizeSp)
     return TextView(this).apply {
         text = s
         setTextSize(TypedValue.COMPLEX_UNIT_SP, role.size)
         setTextColor(color)
-        typeface = Typeface.create(
-            Typeface.SANS_SERIF,
-            if (bold || role.bold) Typeface.BOLD else Typeface.NORMAL
-        )
+        typeface = Font.of(this@txt, if (medium || role.medium) 500 else 400)
         includeFontPadding = false
         setLineSpacing(0f, role.line / role.size)
         letterSpacing = role.letter / role.size
@@ -131,7 +148,7 @@ class DonutView(ctx: Context) : View(ctx) {
         val tp = Paint(Paint.ANTI_ALIAS_FLAG)
         tp.color = cTop
         tp.textAlign = Paint.Align.CENTER
-        tp.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        tp.typeface = Font.of(context, 500)
         tp.textSize = context.dpf(21f)
         canvas.drawText(centerTop, w / 2f, h / 2f + tp.textSize * 0.34f, tp)
 

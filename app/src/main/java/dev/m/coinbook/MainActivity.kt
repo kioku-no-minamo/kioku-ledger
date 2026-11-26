@@ -157,13 +157,13 @@ class MainActivity : Activity() {
         val root = FrameLayout(this)
         root.setBackgroundColor(c.surface)
 
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // host 铺满全屏，导航栏叠在它上面（而不是占一行高度）：
+        // 这样编辑页隐藏导航时不会引起内容重排，容器变换的几何也保持稳定。
         host = FrameLayout(this)
-        col.addView(host, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        root.addView(host, FrameLayout.LayoutParams(MATCH, MATCH))
 
         navRow = buildNav()
-        col.addView(navRow, LinearLayout.LayoutParams(MATCH, WRAP))
-        root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+        root.addView(navRow, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
 
         fab = buildFab()
         val flp = FrameLayout.LayoutParams(dp(56f), dp(56f), Gravity.BOTTOM or Gravity.END)
@@ -177,10 +177,38 @@ class MainActivity : Activity() {
             val top = insets.systemWindowInsetTop
             val bottom = insets.systemWindowInsetBottom
             host.setPadding(0, top, 0, 0)
-            navRow.setPadding(0, dp(6f), 0, dp(6f) + bottom)
+            navRow.setPadding(0, dp(5f), 0, dp(5f) + bottom)
             (fab.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(86f) + bottom
             fab.requestLayout()
             insets
+        }
+    }
+
+    /**
+     * 底部导航显隐：编辑页是全屏目的地，M3 的 bottom nav 只属于顶层目的地。
+     * 导航是叠在内容上的浮层，所以隐藏它不会引起内容重排。
+     */
+    private fun setNavVisible(visible: Boolean) {
+        navRow.animate().cancel()
+        if (!Motion.enabled(this)) {
+            navRow.visibility = if (visible) View.VISIBLE else View.GONE
+            navRow.alpha = 1f
+            navRow.translationY = 0f
+            return
+        }
+        val drop = if (navRow.height > 0) navRow.height.toFloat() else dpf(72f)
+        val ms = Motion.scaled(this, Motion.MEDIUM2)
+        if (visible) {
+            navRow.visibility = View.VISIBLE
+            navRow.alpha = 0f
+            navRow.translationY = drop
+            navRow.animate().alpha(1f).translationY(0f).setDuration(ms)
+                .setInterpolator(Motion.emphasizedDecelerate).start()
+        } else {
+            navRow.animate().alpha(0f).translationY(drop).setDuration(ms)
+                .setInterpolator(Motion.emphasizedAccelerate)
+                .withEndAction { navRow.visibility = View.GONE }
+                .start()
         }
     }
 
@@ -196,7 +224,7 @@ class MainActivity : Activity() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(6f), 0, dp(4f))
+                setPadding(0, dp(10f), 0, dp(8f))
                 isClickable = true
                 setOnClickListener { showPage(i, PageAnim.FADE_THROUGH) }
             }
@@ -210,7 +238,7 @@ class MainActivity : Activity() {
 
             val label = txt(L.t(keys[i]), 12f, c.onSurfaceVariant)
             label.gravity = Gravity.CENTER
-            item.addView(label, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(3f) })
+            item.addView(label, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4f) })
 
             navPills.add(pill)
             navIcons.add(icon)
@@ -261,7 +289,7 @@ class MainActivity : Activity() {
                     .setDuration(Motion.scaled(this, Motion.SHORT4))
                     .setInterpolator(Motion.emphasizedDecelerate).start()
             }
-            navLabels[i].setTextColor(if (sel) c.onSecondaryContainer else c.onSurfaceVariant)
+            navLabels[i].setTextColor(if (sel) c.onSurface else c.onSurfaceVariant)
         }
         navSel = hi
     }
@@ -282,6 +310,7 @@ class MainActivity : Activity() {
         hideKeyboard()
         val v = buildPage(p)
         fab.visibility = if (p == 3) View.INVISIBLE else View.VISIBLE
+        if (p == 3) setNavVisible(false) else setNavVisible(true)
         updateNav()
 
         if (!Motion.enabled(this) || anim == PageAnim.NONE || old == null) {
@@ -367,6 +396,7 @@ class MainActivity : Activity() {
         val corner = dpf(if (origin === fab) Shape.L else Shape.M)
 
         prepare()
+        if (!closing) setNavVisible(false)
 
         // 返回时要裁切的是"当前编辑页"，前进时是"新的编辑页"
         val editor = if (closing) host.getChildAt(0) else null
@@ -444,6 +474,7 @@ class MainActivity : Activity() {
                 }
                 origin.alpha = 1f
                 fab.alpha = 1f
+                if (closing) setNavVisible(true)
                 page = destPage
                 fab.visibility = if (destPage == 3) View.INVISIBLE else View.VISIBLE
                 updateNav()
@@ -484,21 +515,24 @@ class MainActivity : Activity() {
 
     private fun titleBlock(title: String, sub: String? = null): LinearLayout {
         val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        v.addView(txt(title, 25f, c.onSurface, true))
+        // M3 large top app bar：标题 HeadlineMedium(28/500)，副标题 BodyMedium(14/400)。
+        v.addView(txt(title, 28f, c.onSurface, true))
         if (sub != null) {
             v.addView(
-                txt(sub, 12f, c.onSurfaceVariant).apply { setPadding(0, dp(4f), 0, 0) }
+                txt(sub, 14f, c.onSurfaceVariant).apply { setPadding(0, dp(4f), 0, 0) }
             )
         }
         return v
     }
 
     private fun monthSwitcher(): LinearLayout {
+        // M3 里月份切换不是一个自带底色的长胶囊：用 1dp 描边的 outlined 容器，
+        // 让它在页面上"退后"，视觉焦点留给金额。
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundBg(c.surfaceContainer, Shape.FULL)
-            setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
+            background = roundBg(0x00000000, Shape.FULL, c.outlineVariant)
+            setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
         }
         val prev = iconButton(R.drawable.ic_chevron_left) {
             month = month.minusMonths(1)
@@ -509,9 +543,9 @@ class MainActivity : Activity() {
             showPage(page)
         }
         val label = txt(L.monthLabel(month), 15f, c.onSurface, true).apply { gravity = Gravity.CENTER }
-        row.addView(prev, LinearLayout.LayoutParams(dp(38f), dp(34f)))
+        row.addView(prev, LinearLayout.LayoutParams(dp(40f), dp(40f)))
         row.addView(label, LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(next, LinearLayout.LayoutParams(dp(38f), dp(34f)))
+        row.addView(next, LinearLayout.LayoutParams(dp(40f), dp(40f)))
         return row
     }
 
@@ -519,7 +553,8 @@ class MainActivity : Activity() {
         ImageView(this).apply {
             setImageResource(res)
             setColorFilter(c.onSurface)
-            val p = dp(7f)
+            // M3 icon button：24dp 图标 + 48dp 触摸区（这里受容器高度约束取 40dp）。
+            val p = dp(8f)
             setPadding(p, p, p, p)
             background = rippleBg(0x00000000, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
@@ -560,7 +595,7 @@ class MainActivity : Activity() {
             background = roundBg(c.primaryContainer, Shape.M)
             setPadding(dp(20f), dp(18f), dp(20f), dp(18f))
         }
-        card.addView(txt(L.t("expense_month"), 12.5f, withAlpha(c.onPrimaryContainer, 0.75f)))
+        card.addView(txt(L.t("expense_month"), 14f, c.onPrimaryContainer))
         card.addView(
             txt(money(exp), 33f, c.onPrimaryContainer, true).apply { setPadding(0, dp(4f), 0, 0) }
         )
@@ -628,7 +663,7 @@ class MainActivity : Activity() {
 
     private fun statChip(label: String, value: String): LinearLayout {
         val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        v.addView(txt(label, 11.5f, withAlpha(c.onPrimaryContainer, 0.7f)))
+        v.addView(txt(label, 12f, withAlpha(c.onPrimaryContainer, 0.75f)))
         v.addView(
             txt(value, 15f, c.onPrimaryContainer, true).apply { setPadding(0, dp(3f), 0, 0) }
         )
@@ -692,7 +727,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = rippleBg(c.surfaceContainerLow, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            setPadding(dp(11f), dp(9f), dp(14f), dp(9f))
+            // M3 双行列表项最小高度 72dp
+            minimumHeight = dp(72f)
+            setPadding(dp(11f), dp(10f), dp(14f), dp(10f))
             isClickable = true
             setOnClickListener { openEditor(r, this) }
             setOnLongClickListener {
@@ -704,7 +741,7 @@ class MainActivity : Activity() {
         val badge = ImageView(this).apply {
             setImageResource(categoryIconRes(r.category))
             setColorFilter(cc)
-            background = roundBg(withAlpha(cc, 0.14f), Shape.FULL)
+            background = roundBg(categoryContainer(this@MainActivity, r.category, c), Shape.FULL)
             setPadding(dp(9f), dp(9f), dp(9f), dp(9f))
         }
         row.addView(badge, LinearLayout.LayoutParams(dp(40f), dp(40f)))
@@ -765,7 +802,7 @@ class MainActivity : Activity() {
             centerTop = money(total)
             centerSub = L.t("total")
         }
-        donut.setData(byCat.map { it.second.toFloat() to categoryColor(this, it.first, c) })
+        donut.setData(byCat.map { it.second.toFloat() to categoryColorChart(this, it.first, c) })
         donutCard.addView(donut, LinearLayout.LayoutParams(MATCH, dp(210f)))
 
         val avgRow = LinearLayout(this).apply {
@@ -828,7 +865,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val cc = categoryColor(this, key, c)
+        val cc = categoryColorChart(this, key, c)
         val dot = View(this).apply { background = roundBg(cc, Shape.FULL) }
         top.addView(dot, LinearLayout.LayoutParams(dp(9f), dp(9f)))
         top.addView(
@@ -1092,12 +1129,14 @@ class MainActivity : Activity() {
     }
 
     private fun segControl(): LinearLayout {
+        // M3 segmented button：1dp outline 包住整组，40dp 高，段间 1dp 分隔线，
+        // 选中段用 secondaryContainer 填充并取 20dp（半高）圆角。
         val seg = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
+            background = roundBg(0x00000000, 20f, c.outline)
+            setPadding(dp(1f), dp(1f), dp(1f), dp(1f))
         }
-        val e = txt(L.t("expense"), 14f, c.onSurfaceVariant, true).apply {
+        val e = txt(L.t("expense"), 14f, c.onSurface, true).apply {
             gravity = Gravity.CENTER
             isClickable = true
             setOnClickListener {
@@ -1107,7 +1146,7 @@ class MainActivity : Activity() {
                 refreshCats()
             }
         }
-        val i = txt(L.t("income"), 14f, c.onSurfaceVariant, true).apply {
+        val i = txt(L.t("income"), 14f, c.onSurface, true).apply {
             gravity = Gravity.CENTER
             isClickable = true
             setOnClickListener {
@@ -1117,22 +1156,25 @@ class MainActivity : Activity() {
                 refreshCats()
             }
         }
+        val divider = View(this).apply { setBackgroundColor(c.outline) }
         segExpense = e
         segIncome = i
-        seg.addView(e, LinearLayout.LayoutParams(0, dp(42f), 1f))
-        seg.addView(i, LinearLayout.LayoutParams(0, dp(42f), 1f))
+        seg.addView(e, LinearLayout.LayoutParams(0, dp(40f), 1f))
+        seg.addView(divider, LinearLayout.LayoutParams(dp(1f), MATCH))
+        seg.addView(i, LinearLayout.LayoutParams(0, dp(40f), 1f))
         refreshSeg()
         return seg
     }
 
     private fun refreshSeg() {
+        val r = 19f  // 圆角按 dp 传给 roundBg
         segExpense?.let {
-            it.background = if (!draftIncome) roundBg(c.secondaryContainer, Shape.FULL) else null
-            it.setTextColor(if (!draftIncome) c.onSecondaryContainer else c.onSurfaceVariant)
+            it.background = if (!draftIncome) roundBg(c.secondaryContainer, r) else null
+            it.setTextColor(if (!draftIncome) c.onSecondaryContainer else c.onSurface)
         }
         segIncome?.let {
-            it.background = if (draftIncome) roundBg(c.secondaryContainer, Shape.FULL) else null
-            it.setTextColor(if (draftIncome) c.onSecondaryContainer else c.onSurfaceVariant)
+            it.background = if (draftIncome) roundBg(c.secondaryContainer, r) else null
+            it.setTextColor(if (draftIncome) c.onSecondaryContainer else c.onSurface)
         }
     }
 
@@ -1145,7 +1187,7 @@ class MainActivity : Activity() {
             for (item in chunk) {
                 row.addView(
                     catChip(item.first, item.second),
-                    LinearLayout.LayoutParams(0, dp(36f), 1f).apply {
+                    LinearLayout.LayoutParams(0, dp(32f), 1f).apply {
                         setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
                     }
                 )
@@ -1158,11 +1200,13 @@ class MainActivity : Activity() {
     }
 
     private fun catChip(key: String, emoji: String): LinearLayout {
+        // M3 filter chip：32dp 高、8dp 圆角、1dp outline，选中改用 secondaryContainer
+        // 且去掉描边；标签是 LabelLarge(14/500)，图标 18dp。
         val on = key == draftCat
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(6f), 0, dp(10f), 0)
+            setPadding(dp(8f), 0, dp(10f), 0)
             background = if (on) roundBg(c.secondaryContainer, Shape.S)
             else roundBg(0x00000000, Shape.S, c.outlineVariant)
             isClickable = true
@@ -1183,9 +1227,9 @@ class MainActivity : Activity() {
             setImageResource(categoryIconRes(key))
             setColorFilter(tint)
         }
-        v.addView(ic, LinearLayout.LayoutParams(dp(16f), dp(16f)))
+        v.addView(ic, LinearLayout.LayoutParams(dp(18f), dp(18f)))
         v.addView(
-            txt(L.cat(key), 13f, tint, on).apply {
+            txt(L.cat(key), 14f, tint, on).apply {
                 setPadding(dp(6f), 0, 0, 0)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -1288,7 +1332,9 @@ class MainActivity : Activity() {
         setTextColor(c.onSurface)
         setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
         background = outlinedFieldBg(0x00000000, c.outline)
-        setPadding(dp(16f), dp(13f), dp(16f), dp(13f))
+        // M3 outlined text field：56dp 高、16dp 内边距
+        minHeight = dp(56f)
+        setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
         includeFontPadding = false
         setSingleLine(true)
         setSelection(text.length)
