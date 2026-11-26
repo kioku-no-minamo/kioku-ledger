@@ -12,6 +12,12 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.7", "2026-11-26", listOf(
+            i(
+                "修复收支切换按钮的“双弧”：选中段的填充原来缩在描边里，两端各出现两圈线，现在填充与描边贴齐",
+                "Fixed the expense/income switch showing two concentric arcs at both ends; the selected fill now sits flush with the outline"
+            )
+        )),
         Entry("2.6", "2026-11-26", listOf(
             i(
                 "顶部改成可收起的大标题栏：滚动时大标题收成小标题，副标题先淡出",
