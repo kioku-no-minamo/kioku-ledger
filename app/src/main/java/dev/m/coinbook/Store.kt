@@ -3,17 +3,25 @@ package dev.m.coinbook
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.time.YearMonth
 import java.util.Locale
+import kotlin.math.abs
 
+/**
+ * 门面：设置项仍在 SharedPreferences，账务数据走 SQLite（[Db]）。
+ *
+ * 第 1 步的策略是**存储换掉、界面行为不变**：旧界面要 `Record`，这里把凭证
+ * 投影成 `Record`（一条两腿凭证 ↔ 一行旧记录），所以首页/统计/CSV 不用重写。
+ * 第 2、3 步再逐步让界面直接消费凭证与账户。
+ */
 class Store(ctx: Context) {
 
-    private val file = File(ctx.filesDir, "records.json")
-    private val prefs = ctx.getSharedPreferences("coinbook", Context.MODE_PRIVATE)
+    private val app = ctx.applicationContext
+    private val prefs = app.getSharedPreferences("coinbook", Context.MODE_PRIVATE)
+    val db = Db(app)
 
-    /** 含墓碑，UI 层请用 [live]。 */
-    val records = ArrayList<Record>()
+    /** 首次启动时把 v1 的 records.json 迁进来；返回迁移报告（无迁移时为 null）。 */
+    fun migrateIfNeeded(): Migration.Result? = Migration.run(app, db)
 
     var lang: String
         get() {
@@ -27,11 +35,10 @@ class Store(ctx: Context) {
         get() = prefs.getString("currency", "¥") ?: "¥"
         set(v) = prefs.edit().putString("currency", v).apply()
 
+    /** 第 5 步会换成按科目预算；这一步仍是单一月度总额（元）。 */
     var budget: Double
         get() = prefs.getString("budget", "0")?.toDoubleOrNull() ?: 0.0
         set(v) = prefs.edit().putString("budget", v.toString()).apply()
-
-    // ---- WebDAV 设置 ----
 
     var davUrl: String
         get() = prefs.getString("dav_url", "") ?: ""
@@ -49,128 +56,205 @@ class Store(ctx: Context) {
         get() = prefs.getLong("last_sync", 0L)
         set(v) = prefs.edit().putLong("last_sync", v).apply()
 
-    // ---- 持久化 ----
+    // ---------------------------------------------------------------- 读取
 
-    fun load() {
-        records.clear()
-        if (file.exists()) {
-            try {
-                val arr = JSONArray(file.readText(Charsets.UTF_8))
-                for (i in 0 until arr.length()) {
-                    val o = arr.optJSONObject(i) ?: continue
-                    val r = Record.fromJson(o)
-                    if (r.updatedAt == 0L) r.updatedAt = r.id // 老数据迁移：用 id 当时间
-                    records.add(r)
-                }
-            } catch (e: Exception) {
-            }
-        }
-        purgeTombstones()
+    fun accounts(): List<Account> = db.accounts()
+
+    fun accountMap(): Map<Long, Account> = accounts().associateBy { it.id }
+
+    /** 全部凭证（含红字）。 */
+    fun entries(): List<Entry> = db.entries()
+
+    /** 界面上显示的凭证：被冲销的原件与原红字都不单独出现。 */
+    fun visibleEntries(): List<Entry> = Ledger.visible(entries())
+
+    fun monthEntries(ym: YearMonth): List<Entry> =
+        visibleEntries().filter { it.month() == ym }
+
+    fun expenseOf(ym: YearMonth): Double =
+        Ledger.monthTotal(accounts(), visibleEntries(), ym, AccType.EXPENSE) / 100.0
+
+    fun incomeOf(ym: YearMonth): Double =
+        Ledger.monthTotal(accounts(), visibleEntries(), ym, AccType.INCOME) / 100.0
+
+    fun netAssets(): Double =
+        Ledger.netAssets(accounts(), visibleEntries()) / 100.0
+
+    /** 账户余额（分），只含叶子。 */
+    fun balances(): Map<Long, Long> = Ledger.balances(visibleEntries())
+
+    /**
+     * 兼容投影：一条两腿凭证 → 一条旧版 `Record`。
+     * 转账等没有费用/收入腿的凭证不出现在旧视图里（它们本来也不该算进支出）。
+     */
+    fun monthRecords(ym: YearMonth): List<Record> {
+        val acc = accountMap()
+        return monthEntries(ym).mapNotNull { project(it, acc) }
     }
 
-    fun save() {
-        val arr = JSONArray()
-        for (r in records) arr.put(r.toJson())
-        try {
-            file.writeText(arr.toString(), Charsets.UTF_8)
+    fun live(): List<Record> {
+        val acc = accountMap()
+        return visibleEntries().mapNotNull { project(it, acc) }
+    }
+
+    private fun project(e: Entry, acc: Map<Long, Account>): Record? {
+        val leg = e.postings.firstOrNull { acc[it.accountId]?.isExpenseSide == true } ?: return null
+        val a = acc[leg.accountId] ?: return null
+        return Record(
+            id = e.id,
+            income = a.type == AccType.INCOME,
+            amount = abs(leg.amountMinor) / 100.0,
+            category = a.legacyKey ?: "other",
+            note = e.memo,
+            date = e.date,
+            updatedAt = e.updatedAt
+        )
+    }
+
+    // ---------------------------------------------------------------- 写入
+
+    fun addExpense(date: String, amountMinor: Long, categoryId: Long, accountId: Long, memo: String): Long =
+        db.insertEntry(Ledger.expense(date, amountMinor, categoryId, accountId, memo))
+
+    fun addIncome(date: String, amountMinor: Long, categoryId: Long, accountId: Long, memo: String): Long =
+        db.insertEntry(Ledger.income(date, amountMinor, categoryId, accountId, memo))
+
+    fun addEntry(e: Entry): Long = db.insertEntry(e)
+
+    /** 删除 = 红字冲销。 */
+    fun deleteEntry(id: Long): Boolean = db.reverseEntry(id) != null
+
+    /** 清空：物理删除全部凭证（账户与科目保留）。 */
+    fun clear() = db.deleteAllEntries()
+
+    // ---------------------------------------------------------------- 同步
+
+    /** v2 快照：账户 + 凭证（含分录）。entries 是原子单位。 */
+    fun bundleJson(): String {
+        val acc = JSONArray()
+        for (a in accounts()) {
+            acc.put(JSONObject().apply {
+                put("id", a.id)
+                put("name", a.name)
+                put("type", a.type.name)
+                if (a.parentId != null) put("parentId", a.parentId)
+                put("isGroup", a.isGroup)
+                put("archived", a.archived)
+                put("sortOrder", a.sortOrder)
+                if (a.legacyKey != null) put("legacyKey", a.legacyKey)
+            })
+        }
+        val ent = JSONArray()
+        for (e in entries()) {
+            ent.put(JSONObject().apply {
+                put("id", e.id)
+                put("date", e.date)
+                put("memo", e.memo)
+                if (e.reversalOf != null) put("reversalOf", e.reversalOf)
+                put("updatedAt", e.updatedAt)
+                put("postings", JSONArray().apply {
+                    for (p in e.postings) put(JSONObject().apply {
+                        put("accountId", p.accountId)
+                        put("amountMinor", p.amountMinor)
+                        if (p.projectId != null) put("projectId", p.projectId)
+                        if (p.merchantId != null) put("merchantId", p.merchantId)
+                    })
+                })
+            })
+        }
+        return JSONObject().apply {
+            put("app", "coinbook")
+            put("schema", Ledger.SCHEMA)
+            put("exportedAt", System.currentTimeMillis())
+            put("accounts", acc)
+            put("entries", ent)
+        }.toString()
+    }
+
+    /** 合并远端的 v2 快照：按 id 取 updatedAt 较新者，凭证整体替换。返回变化条数。 */
+    fun importBundle(text: String): Int {
+        val root = try {
+            JSONObject(text)
         } catch (e: Exception) {
+            return 0
         }
-    }
+        val schema = root.optInt("schema", 1)
+        if (schema != Ledger.SCHEMA) return 0      // 版本不匹配：拒绝写入
 
-    /** 界面上可见的记录（不含墓碑）。 */
-    fun live(): List<Record> = records.filter { !it.deleted }
-
-    fun upsert(r: Record) {
-        r.updatedAt = System.currentTimeMillis()
-        val i = records.indexOfFirst { it.id == r.id }
-        if (i >= 0) records[i] = r else records.add(r)
-        save()
-    }
-
-    fun delete(id: Long) {
-        val i = records.indexOfFirst { it.id == id }
-        if (i < 0) return
-        records[i].deleted = true
-        records[i].updatedAt = System.currentTimeMillis()
-        save()
-    }
-
-    /** 清空 = 全部打墓碑，这样同步到其它设备时不会把数据拉回来。 */
-    fun clear() {
-        val now = System.currentTimeMillis()
-        for (r in records) {
-            if (!r.deleted) {
-                r.deleted = true
-                r.updatedAt = now
+        var changed = 0
+        val localAcc = accountMap().toMutableMap()
+        val accArr = root.optJSONArray("accounts") ?: JSONArray()
+        for (i in 0 until accArr.length()) {
+            val o = accArr.optJSONObject(i) ?: continue
+            val id = o.optLong("id", 0L)
+            if (id == 0L) continue
+            val a = Account(
+                id = id,
+                name = o.optString("name", ""),
+                type = AccType.of(o.optString("type")),
+                parentId = if (o.has("parentId")) o.optLong("parentId") else null,
+                isGroup = o.optBoolean("isGroup", false),
+                archived = o.optBoolean("archived", false),
+                sortOrder = o.optInt("sortOrder", 0),
+                legacyKey = if (o.has("legacyKey")) o.optString("legacyKey") else null
+            )
+            if (localAcc[id] == null) {
+                db.upsertAccount(a)
+                localAcc[id] = a
+                changed++
+            } else if (localAcc[id]!!.name != a.name || localAcc[id]!!.archived != a.archived) {
+                db.upsertAccount(a)
+                localAcc[id] = a
+                changed++
             }
         }
-        save()
-    }
 
-    /** 墓碑保留 90 天，够覆盖离线设备重连的窗口。 */
-    fun purgeTombstones() {
-        val cutoff = System.currentTimeMillis() - 90L * 24 * 3600 * 1000
-        val before = records.size
-        records.removeAll { it.deleted && it.updatedAt < cutoff }
-        if (records.size != before) save()
-    }
-
-    fun monthRecords(ym: YearMonth): List<Record> =
-        live().filter {
-            val d = it.day()
-            YearMonth.of(d.year, d.monthValue) == ym
+        val localEnt = entries().associateBy { it.id }
+        val entArr = root.optJSONArray("entries") ?: JSONArray()
+        for (i in 0 until entArr.length()) {
+            val o = entArr.optJSONObject(i) ?: continue
+            val id = o.optLong("id", 0L)
+            if (id == 0L) continue
+            val remote = Entry(
+                id = id,
+                date = o.optString("date", ""),
+                memo = o.optString("memo", ""),
+                reversalOf = if (o.has("reversalOf")) o.optLong("reversalOf") else null,
+                updatedAt = o.optLong("updatedAt", 0L),
+                postings = parsePostings(o.optJSONArray("postings"))
+            )
+            if (Ledger.validate(remote, localAcc) != null) continue
+            val cur = localEnt[id]
+            if (cur == null || remote.updatedAt > cur.updatedAt) {
+                db.upsertEntry(remote)
+                changed++
+            }
         }
-
-    fun expenseOf(ym: YearMonth): Double = monthRecords(ym).filter { !it.income }.sumOf { it.amount }
-
-    fun incomeOf(ym: YearMonth): Double = monthRecords(ym).filter { it.income }.sumOf { it.amount }
-
-    // ---- 合并 / 同步包 ----
-
-    /** 把远端的记录并进来，返回发生变化的条数。 */
-    fun applyMerge(remote: List<Record>): Int {
-        val before = HashMap<Long, Record>()
-        for (r in records) before[r.id] = r
-
-        val merged = mergeRecords(records, remote)
-        var changed = 0
-        for (r in merged) {
-            val b = before[r.id]
-            if (b == null || b.updatedAt != r.updatedAt || b.deleted != r.deleted ||
-                b.amount != r.amount || b.note != r.note || b.category != r.category
-            ) changed++
-        }
-        records.clear()
-        records.addAll(merged)
-        save()
         return changed
     }
 
-    /** 同步用的整包 JSON（含墓碑）。 */
-    fun bundleJson(): String = JSONObject().apply {
-        put("app", "coinbook")
-        put("schema", 1)
-        put("exportedAt", System.currentTimeMillis())
-        put("records", JSONArray().apply { for (r in records) put(r.toJson()) })
-    }.toString()
-
-    fun importBundle(text: String): Int {
-        val root = JSONObject(text)
-        val arr = root.optJSONArray("records") ?: return 0
-        val list = ArrayList<Record>()
+    private fun parsePostings(arr: JSONArray?): List<Posting> {
+        if (arr == null) return emptyList()
+        val out = ArrayList<Posting>(arr.length())
         for (i in 0 until arr.length()) {
-            arr.optJSONObject(i)?.let { list.add(Record.fromJson(it)) }
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(
+                Posting(
+                    accountId = o.optLong("accountId"),
+                    amountMinor = o.optLong("amountMinor"),
+                    projectId = if (o.has("projectId")) o.optLong("projectId") else null,
+                    merchantId = if (o.has("merchantId")) o.optLong("merchantId") else null
+                )
+            )
         }
-        return applyMerge(list)
+        return out
     }
 
+    // ---------------------------------------------------------------- CSV
+
     /**
-     * CSV 导入：按 (日期, 金额, 分类, 备注) 计数去重。
-     *
-     * 不能简单地「键存在就跳过」——同一天买两杯同样的奶茶是两笔真实记录，
-     * 那样会把它们吃掉。所以按「第几次出现」比对：本地已有 n 条同键记录，
-     * 则本次前 n 条同键行判为重复，第 n+1 条起才是新增。
-     * 这样重复导入同一文件是幂等的，又不会丢真实重复。
+     * CSV 导入：每条旧格式记录 → 一条两腿凭证（走默认现金账户）。
+     * 去重口径沿用旧规则（同键按出现次数比对），保证重复导入幂等。
      */
     fun importRows(rows: List<Record>): Pair<Int, Int> {
         val existing = HashMap<String, Int>()
@@ -179,9 +263,14 @@ class Store(ctx: Context) {
             existing[k] = (existing[k] ?: 0) + 1
         }
         val seen = HashMap<String, Int>()
+        val acc = accountMap()
+        val byLegacy = acc.values.filter { it.legacyKey != null }.associateBy { it.legacyKey!! }
+        val cash = acc.values.firstOrNull { it.name == "现金" && it.leaf }
+            ?: acc.values.firstOrNull { it.type == AccType.ASSET && it.leaf }
+            ?: return 0 to rows.size
+
         var added = 0
         var dup = 0
-        var seq = System.currentTimeMillis()
         for (r in rows) {
             val k = keyOf(r)
             val idx = seen[k] ?: 0
@@ -190,12 +279,17 @@ class Store(ctx: Context) {
                 dup++
                 continue
             }
-            r.id = seq++
-            r.updatedAt = System.currentTimeMillis()
-            records.add(r)
+            val cat = byLegacy[r.category] ?: byLegacy[if (r.income) "other_in" else "other"] ?: continue
+            val minor = Math.round(r.amount * 100.0)
+            if (minor <= 0L) continue
+            val e = if (r.income) {
+                Ledger.income(r.date, minor, cat.id, cash.id, r.note)
+            } else {
+                Ledger.expense(r.date, minor, cat.id, cash.id, r.note)
+            }
+            db.insertEntry(e.copy(updatedAt = System.currentTimeMillis()))
             added++
         }
-        if (added > 0) save()
         return added to dup
     }
 

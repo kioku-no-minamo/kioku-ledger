@@ -1,0 +1,194 @@
+package dev.m.coinbook
+
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * 复式记账的核心类型与不变式。**纯 Kotlin，不依赖 Android**，
+ * 这样可以用 `tools/test_ledger.ps1` 直接编译跑断言。
+ *
+ * 符号约定（全部按「该账户的正常方向为正」记）：
+ *   EXPENSE / ASSET 借记为正；LIABILITY / EQUITY / INCOME 贷记为正。
+ *
+ * 于是每个账户的余额直接可读：资产余额正=有钱，负债余额正=欠钱，收入正=本期收入。
+ * 平衡校验必须按账户类型带符号求和：`Σ sign(type) · amount == 0`。
+ * （早期版本误用「全部借记为正」配这套符号，导致收入合计变负——已修正。）
+ */
+enum class AccType {
+    EXPENSE, INCOME, ASSET, LIABILITY, EQUITY;
+
+    /** 该类账户是否借记为正。 */
+    val debitPositive: Boolean get() = this == EXPENSE || this == ASSET
+
+    /** 平衡校验时的符号：借记为正记 +1，贷记为正记 −1。 */
+    val balanceSign: Long get() = if (debitPositive) 1L else -1L
+
+    companion object {
+        fun of(s: String?): AccType =
+            entries.firstOrNull { it.name == s?.trim()?.uppercase() } ?: EXPENSE
+    }
+}
+
+data class Account(
+    val id: Long,
+    val name: String,
+    val type: AccType,
+    val parentId: Long? = null,
+    /** 分组节点：只用于归类，不能挂分录。 */
+    val isGroup: Boolean = false,
+    val archived: Boolean = false,
+    val sortOrder: Int = 0,
+    /** 旧分类键（food / transport …），用于复用图标与配色；用户自建科目为 null。 */
+    val legacyKey: String? = null
+) {
+    val leaf: Boolean get() = !isGroup
+    val isExpenseSide: Boolean get() = type == AccType.EXPENSE || type == AccType.INCOME
+    val isBalanceSide: Boolean get() = type == AccType.ASSET || type == AccType.LIABILITY
+}
+
+data class Posting(
+    val accountId: Long,
+    val amountMinor: Long,
+    val projectId: Long? = null,
+    val merchantId: Long? = null
+)
+
+data class Entry(
+    val id: Long,
+    val date: String,
+    val memo: String = "",
+    /** 非空 = 这是一条红字冲销凭证，指向被冲销的凭证。 */
+    val reversalOf: Long? = null,
+    val updatedAt: Long = 0L,
+    val postings: List<Posting> = emptyList()
+) {
+    fun total(): Long = postings.sumOf { it.amountMinor }
+
+    fun day(): LocalDate = try {
+        LocalDate.parse(date)
+    } catch (e: Exception) {
+        LocalDate.now()
+    }
+
+    fun month(): YearMonth = YearMonth.from(day())
+
+    fun isReversal(): Boolean = reversalOf != null
+}
+
+/** 校验结果：null 表示通过。 */
+object Ledger {
+
+    const val SCHEMA = 2
+
+    fun validate(e: Entry, accounts: Map<Long, Account>): String? {
+        if (e.postings.size < 2) return "postings<2"
+        if (e.postings.any { it.amountMinor == 0L }) return "zero-amount"
+        if (!balanced(e, accounts)) return "unbalanced"
+        if (e.date.isEmpty()) return "no-date"
+        try {
+            LocalDate.parse(e.date)
+        } catch (ex: Exception) {
+            return "bad-date"
+        }
+        for (p in e.postings) {
+            val a = accounts[p.accountId] ?: return "missing-account"
+            if (a.isGroup) return "group-account"
+        }
+        return null
+    }
+
+    /** 借贷平衡：按账户类型的正常方向带符号后求和为 0。 */
+    fun balanced(e: Entry, accounts: Map<Long, Account>): Boolean =
+        e.postings.sumOf { p ->
+            val a = accounts[p.accountId] ?: return@sumOf Long.MAX_VALUE / 4
+            a.type.balanceSign * p.amountMinor
+        } == 0L
+
+    /** 支出：借 科目 / 贷 账户。 */
+    fun expense(date: String, amountMinor: Long, categoryId: Long, accountId: Long, memo: String = ""): Entry =
+        Entry(0, date, memo, postings = listOf(
+            Posting(categoryId, amountMinor),
+            Posting(accountId, -amountMinor)
+        ))
+
+    /** 收入：借 账户 / 贷 科目。 */
+    fun income(date: String, amountMinor: Long, categoryId: Long, accountId: Long, memo: String = ""): Entry =
+        Entry(0, date, memo, postings = listOf(
+            Posting(accountId, amountMinor),      // 资产 +（借）
+            Posting(categoryId, amountMinor)      // 收入 +（贷，该账户的贷方为正）
+        ))
+
+    /** 转账：借 转入 / 贷 转出。 */
+    fun transfer(date: String, amountMinor: Long, fromId: Long, toId: Long, memo: String = ""): Entry =
+        Entry(0, date, memo, postings = listOf(
+            Posting(toId, amountMinor),
+            Posting(fromId, -amountMinor)
+        ))
+
+    /** 红字冲销：金额全部取反，reversalOf 指向原件。 */
+    fun reversal(original: Entry, newId: Long, now: Long): Entry = Entry(
+        id = newId,
+        date = LocalDate.now().toString(),
+        memo = if (original.memo.isEmpty()) "" else "冲销：" + original.memo,
+        reversalOf = original.id,
+        updatedAt = now,
+        postings = original.postings.map { it.copy(amountMinor = -it.amountMinor) }
+    )
+
+    /**
+     * 账户余额（仅叶子节点）。符号沿用约定：
+     * 资产为正 = 有钱，负债为正 = 欠钱，费用/收入为当期发生额。
+     */
+    fun balances(entries: List<Entry>): Map<Long, Long> {
+        val out = HashMap<Long, Long>()
+        for (e in entries) {
+            for (p in e.postings) {
+                out[p.accountId] = (out[p.accountId] ?: 0L) + p.amountMinor
+            }
+        }
+        return out
+    }
+
+    /** 净资产 = Σ资产 − Σ负债（只算叶子）。 */
+    fun netAssets(accounts: Collection<Account>, entries: List<Entry>): Long {
+        val bal = balances(entries)
+        val leafOf = accounts.filter { it.leaf }.associateBy { it.id }
+        var assets = 0L
+        var liabilities = 0L
+        for ((id, v) in bal) {
+            when (leafOf[id]?.type) {
+                AccType.ASSET -> assets += v
+                AccType.LIABILITY -> liabilities += v
+                else -> Unit
+            }
+        }
+        return assets - liabilities
+    }
+
+    /** 某类账户的全期合计（迁移自检用）。 */
+    fun monthTotalAll(accounts: Collection<Account>, entries: List<Entry>, type: AccType): Long {
+        val ids = accounts.filter { it.type == type && it.leaf }.map { it.id }.toSet()
+        return entries.sumOf { e ->
+            e.postings.filter { it.accountId in ids }.sumOf { it.amountMinor }
+        }
+    }
+
+    /** 某类账户在某月的发生额（费用为正、收入为正，取绝对值方向由 type 决定）。 */
+    fun monthTotal(accounts: Collection<Account>, entries: List<Entry>, ym: YearMonth, type: AccType): Long {
+        val ids = accounts.filter { it.type == type && it.leaf }.map { it.id }.toSet()
+        var sum = 0L
+        for (e in entries) {
+            if (e.month() != ym) continue
+            for (p in e.postings) {
+                if (p.accountId in ids) sum += p.amountMinor
+            }
+        }
+        return sum
+    }
+
+    /** 把「凭证集合」折叠成列表视图：被冲销的原件与其红字凭证都不单独显示。 */
+    fun visible(entries: List<Entry>): List<Entry> {
+        val reversedIds = entries.filter { it.reversalOf != null }.mapNotNull { it.reversalOf }.toSet()
+        return entries.filter { it.reversalOf == null && it.id !in reversedIds }
+    }
+}

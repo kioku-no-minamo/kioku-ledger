@@ -1,0 +1,366 @@
+package dev.m.coinbook
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import java.util.concurrent.atomic.AtomicInteger
+
+/** 本地主键：毫秒时间戳 + 三位序号，跨设备碰撞概率极低，且天然递增。 */
+object Ids {
+    private val seq = AtomicInteger(0)
+    fun next(): Long = System.currentTimeMillis() * 1000L + (seq.getAndIncrement() % 1000)
+}
+
+/**
+ * SQLite 存储：`accounts` 一张表五类（科目与账户共用），`entries` 凭证头，
+ * `postings` 分录行（一行一账户）。聚合查询交给 SQL，业务规则在 [Ledger]。
+ */
+class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
+
+    companion object {
+        const val NAME = "coinbook.db"
+
+        // 旧分类键 → 名称/图标/配色沿用，迁移时按这些 key 建默认科目
+        val DEFAULT_CATEGORIES = listOf(
+            "food" to "餐饮", "transport" to "交通", "shopping" to "购物",
+            "fun" to "休闲", "home" to "居住", "health" to "医疗",
+            "edu" to "教育", "other" to "其他",
+            "salary" to "工资", "bonus" to "奖金", "invest" to "理财",
+            "other_in" to "其他"
+        )
+        val DEFAULT_ACCOUNTS = listOf("现金", "微信", "支付宝", "银行卡")
+        val DEFAULT_LIABILITIES = listOf("信用卡", "借入款")
+    }
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)"""
+        )
+        db.execSQL(
+            """CREATE TABLE accounts(
+                 id INTEGER PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
+                 parent_id INTEGER, is_group INTEGER NOT NULL DEFAULT 0,
+                 archived INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0,
+                 sort_order INTEGER NOT NULL DEFAULT 0, legacy_key TEXT,
+                 updated_at INTEGER NOT NULL)"""
+        )
+        db.execSQL(
+            """CREATE TABLE entries(
+                 id INTEGER PRIMARY KEY, date TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '',
+                 reversal_of INTEGER, updated_at INTEGER NOT NULL)"""
+        )
+        db.execSQL(
+            """CREATE TABLE postings(
+                 id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INTEGER NOT NULL,
+                 account_id INTEGER NOT NULL, amount_minor INTEGER NOT NULL,
+                 project_id INTEGER, merchant_id INTEGER)"""
+        )
+        db.execSQL("CREATE INDEX idx_postings_entry ON postings(entry_id)")
+        db.execSQL("CREATE INDEX idx_postings_acct ON postings(account_id)")
+        db.execSQL("CREATE INDEX idx_entries_date ON entries(date)")
+        seed(db)
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "2") })
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldV: Int, newV: Int) {
+        // v2 是第一个 SQLite 版本；后续版本在这里逐级 ALTER，不做破坏性重建。
+    }
+
+    /** 建默认树：权益>期初余额、资产组、负债组、支出科目组、收入科目组。 */
+    private fun seed(db: SQLiteDatabase) {
+        val now = System.currentTimeMillis()
+
+        fun ins(name: String, type: AccType, parent: Long?, group: Boolean, order: Int, legacy: String? = null): Long {
+            val cv = ContentValues().apply {
+                put("name", name)
+                put("type", type.name)
+                if (parent != null) put("parent_id", parent)
+                put("is_group", if (group) 1 else 0)
+                put("sort_order", order)
+                if (legacy != null) put("legacy_key", legacy)
+                put("updated_at", now)
+            }
+            return db.insert("accounts", null, cv)
+        }
+
+        ins("期初余额", AccType.EQUITY, null, false, 0)
+
+        val assetGroup = ins("资产", AccType.ASSET, null, true, 1)
+        DEFAULT_ACCOUNTS.forEachIndexed { i, n -> ins(n, AccType.ASSET, assetGroup, false, i) }
+
+        val liabGroup = ins("负债", AccType.LIABILITY, null, true, 2)
+        DEFAULT_LIABILITIES.forEachIndexed { i, n -> ins(n, AccType.LIABILITY, liabGroup, false, i) }
+
+        val expenseGroup = ins("支出", AccType.EXPENSE, null, true, 3)
+        DEFAULT_CATEGORIES.take(8).forEachIndexed { i, (key, name) ->
+            ins(name, AccType.EXPENSE, expenseGroup, false, i, key)
+        }
+
+        val incomeGroup = ins("收入", AccType.INCOME, null, true, 4)
+        DEFAULT_CATEGORIES.drop(8).forEachIndexed { i, (key, name) ->
+            ins(name, AccType.INCOME, incomeGroup, false, i, key)
+        }
+    }
+
+    // ---------------------------------------------------------------- accounts
+
+    fun accounts(): List<Account> = readableDatabase.rawQuery(
+        "SELECT id,name,type,parent_id,is_group,archived,sort_order,legacy_key FROM accounts " +
+            "WHERE deleted=0 ORDER BY type, sort_order, id", null
+    ).use { c ->
+        val out = ArrayList<Account>(c.count)
+        while (c.moveToNext()) {
+            out.add(
+                Account(
+                    id = c.getLong(0),
+                    name = c.getString(1),
+                    type = AccType.of(c.getString(2)),
+                    parentId = if (c.isNull(3)) null else c.getLong(3),
+                    isGroup = c.getInt(4) == 1,
+                    archived = c.getInt(5) == 1,
+                    sortOrder = c.getInt(6),
+                    legacyKey = if (c.isNull(7)) null else c.getString(7)
+                )
+            )
+        }
+        out
+    }
+
+    fun account(id: Long): Account? = accounts().firstOrNull { it.id == id }
+
+    fun insertAccount(name: String, type: AccType, parentId: Long?): Long {
+        val cv = ContentValues().apply {
+            put("name", name)
+            put("type", type.name)
+            if (parentId != null) put("parent_id", parentId)
+            put("is_group", 0)
+            put("sort_order", 99)
+            put("updated_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("accounts", null, cv)
+    }
+
+    fun renameAccount(id: Long, name: String) {
+        writableDatabase.update(
+            "accounts",
+            ContentValues().apply {
+                put("name", name)
+                put("updated_at", System.currentTimeMillis())
+            }, "id=?", arrayOf(id.toString())
+        )
+    }
+
+    fun setArchived(id: Long, archived: Boolean) {
+        writableDatabase.update(
+            "accounts",
+            ContentValues().apply {
+                put("archived", if (archived) 1 else 0)
+                put("updated_at", System.currentTimeMillis())
+            }, "id=?", arrayOf(id.toString())
+        )
+    }
+
+    /** 有分录引用时禁止物理删除，只能归档。 */
+    fun referenced(id: Long): Boolean = readableDatabase.rawQuery(
+        "SELECT 1 FROM postings WHERE account_id=? LIMIT 1", arrayOf(id.toString())
+    ).use { it.moveToFirst() }
+
+    // ---------------------------------------------------------------- entries
+
+    fun insertEntry(e: Entry): Long {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val id = if (e.id != 0L) e.id else Ids.next()
+            val cv = ContentValues().apply {
+                put("id", id)
+                put("date", e.date)
+                put("memo", e.memo)
+                if (e.reversalOf != null) put("reversal_of", e.reversalOf)
+                put("updated_at", if (e.updatedAt != 0L) e.updatedAt else System.currentTimeMillis())
+            }
+            db.insertOrThrow("entries", null, cv)
+            for (p in e.postings) {
+                db.insertOrThrow("postings", null, ContentValues().apply {
+                    put("entry_id", id)
+                    put("account_id", p.accountId)
+                    put("amount_minor", p.amountMinor)
+                    if (p.projectId != null) put("project_id", p.projectId)
+                    if (p.merchantId != null) put("merchant_id", p.merchantId)
+                })
+            }
+            db.setTransactionSuccessful()
+            return id
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun entries(): List<Entry> = queryEntries("1=1", null)
+
+    fun entriesBetween(from: String, to: String): List<Entry> =
+        queryEntries("date>=? AND date<=?", arrayOf(from, to))
+
+    fun entry(id: Long): Entry? = queryEntries("id=?", arrayOf(id.toString())).firstOrNull()
+
+    private fun queryEntries(where: String, args: Array<String>?): List<Entry> {
+        val heads = ArrayList<Entry>()
+        readableDatabase.rawQuery(
+            "SELECT id,date,memo,reversal_of,updated_at FROM entries WHERE $where ORDER BY date DESC, id DESC",
+            args
+        ).use { c ->
+            while (c.moveToNext()) {
+                heads.add(
+                    Entry(
+                        id = c.getLong(0),
+                        date = c.getString(1),
+                        memo = c.getString(2),
+                        reversalOf = if (c.isNull(3)) null else c.getLong(3),
+                        updatedAt = c.getLong(4)
+                    )
+                )
+            }
+        }
+        if (heads.isEmpty()) return heads
+
+        val byId = HashMap<Long, MutableList<Posting>>(heads.size)
+        val ids = heads.joinToString(",") { it.id.toString() }
+        readableDatabase.rawQuery(
+            "SELECT entry_id,account_id,amount_minor,project_id,merchant_id FROM postings WHERE entry_id IN ($ids)",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                byId.getOrPut(c.getLong(0)) { ArrayList() }.add(
+                    Posting(
+                        accountId = c.getLong(1),
+                        amountMinor = c.getLong(2),
+                        projectId = if (c.isNull(3)) null else c.getLong(3),
+                        merchantId = if (c.isNull(4)) null else c.getLong(4)
+                    )
+                )
+            }
+        }
+        return heads.map { it.copy(postings = byId[it.id] ?: emptyList()) }
+    }
+
+    /** 删除 = 红字冲销。返回冲销凭证 id；原件不存在或已被冲销时返回 null。 */
+    fun reverseEntry(id: Long): Long? {
+        val original = entry(id) ?: return null
+        if (original.isReversal()) return null
+        val already = entries().any { it.reversalOf == id }
+        if (already) return null
+        val rev = Ledger.reversal(original, Ids.next(), System.currentTimeMillis())
+        return insertEntry(rev)
+    }
+
+    fun deleteAllEntries() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("postings", null, null)
+            db.delete("entries", null, null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** 编辑：同一 id 原地替换内容与分录（仍须平衡）。 */
+    fun updateEntry(e: Entry) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.update(
+                "entries",
+                ContentValues().apply {
+                    put("date", e.date)
+                    put("memo", e.memo)
+                    put("updated_at", e.updatedAt)
+                }, "id=?", arrayOf(e.id.toString())
+            )
+            db.delete("postings", "entry_id=?", arrayOf(e.id.toString()))
+            for (p in e.postings) {
+                db.insertOrThrow("postings", null, ContentValues().apply {
+                    put("entry_id", e.id)
+                    put("account_id", p.accountId)
+                    put("amount_minor", p.amountMinor)
+                    if (p.projectId != null) put("project_id", p.projectId)
+                    if (p.merchantId != null) put("merchant_id", p.merchantId)
+                })
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** 同步用：整条凭证替换（含分录），不破坏平衡。 */
+    fun upsertEntry(e: Entry) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val exists = readableDatabase.rawQuery(
+                "SELECT 1 FROM entries WHERE id=?", arrayOf(e.id.toString())
+            ).use { it.moveToFirst() }
+            val cv = ContentValues().apply {
+                put("date", e.date)
+                put("memo", e.memo)
+                if (e.reversalOf != null) put("reversal_of", e.reversalOf) else putNull("reversal_of")
+                put("updated_at", e.updatedAt)
+            }
+            if (exists) {
+                db.update("entries", cv, "id=?", arrayOf(e.id.toString()))
+                db.delete("postings", "entry_id=?", arrayOf(e.id.toString()))
+            } else {
+                db.insertOrThrow("entries", null, cv.apply { put("id", e.id) })
+            }
+            for (p in e.postings) {
+                db.insertOrThrow("postings", null, ContentValues().apply {
+                    put("entry_id", e.id)
+                    put("account_id", p.accountId)
+                    put("amount_minor", p.amountMinor)
+                    if (p.projectId != null) put("project_id", p.projectId)
+                    if (p.merchantId != null) put("merchant_id", p.merchantId)
+                })
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun upsertAccount(a: Account) {
+        val cv = ContentValues().apply {
+            put("name", a.name)
+            put("type", a.type.name)
+            if (a.parentId != null) put("parent_id", a.parentId) else putNull("parent_id")
+            put("is_group", if (a.isGroup) 1 else 0)
+            put("archived", if (a.archived) 1 else 0)
+            put("sort_order", a.sortOrder)
+            if (a.legacyKey != null) put("legacy_key", a.legacyKey) else putNull("legacy_key")
+            put("updated_at", System.currentTimeMillis())
+        }
+        if (accounts().any { it.id == a.id }) {
+            writableDatabase.update("accounts", cv, "id=?", arrayOf(a.id.toString()))
+        } else {
+            writableDatabase.insertWithOnConflict(
+                "accounts", null, cv.apply { put("id", a.id) }, SQLiteDatabase.CONFLICT_REPLACE
+            )
+        }
+    }
+
+    // ---------------------------------------------------------------- meta
+
+    fun meta(key: String): String? = readableDatabase.rawQuery(
+        "SELECT value FROM meta WHERE key=?", arrayOf(key)
+    ).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    fun setMeta(key: String, value: String) {
+        writableDatabase.insertWithOnConflict(
+            "meta", null,
+            ContentValues().apply { put("key", key); put("value", value) },
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+}

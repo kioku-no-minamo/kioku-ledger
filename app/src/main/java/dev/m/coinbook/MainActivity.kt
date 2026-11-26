@@ -23,6 +23,7 @@ import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -62,8 +63,10 @@ class MainActivity : Activity() {
     private var navSel = -1
 
     private var editId: Long = -1L
+    private var migrationReport: Migration.Result? = null
     private var draftIncome = false
-    private var draftCat = "food"
+    private var draftCatId: Long = 0L
+    private var draftAccountId: Long = 0L
     private var draftDate: LocalDate = LocalDate.now()
     private var amountText = ""
     private var draftNote = ""
@@ -81,7 +84,8 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         store = Store(this)
-        store.load()
+        val migrated = store.migrateIfNeeded()
+        migrationReport = migrated
         L.lang = store.lang
         month = YearMonth.now()
         c = AppTheme.of(this, isDark())
@@ -1166,10 +1170,18 @@ class MainActivity : Activity() {
     private fun openEditor(r: Record?, origin: View? = fab) {
         editId = r?.id ?: -1L
         draftIncome = r?.income ?: false
-        draftCat = r?.category ?: "food"
         draftDate = r?.day() ?: LocalDate.now()
         amountText = r?.let { numText(it.amount) } ?: ""
         draftNote = r?.note ?: ""
+
+        val accs = store.accounts()
+        val type = if (draftIncome) AccType.INCOME else AccType.EXPENSE
+        draftCatId = accs.firstOrNull { it.legacyKey == r?.category && it.type == type }?.id
+            ?: accs.firstOrNull { it.leaf && it.type == type }?.id ?: 0L
+        val cash = accs.firstOrNull { it.name == "现金" && it.leaf }
+            ?: accs.firstOrNull { it.type == AccType.ASSET && it.leaf }
+        draftAccountId = if (draftAccountId != 0L && accs.any { it.id == draftAccountId }) draftAccountId
+        else cash?.id ?: 0L
         containerTransform(origin, closing = false) {}
         if (r == null) amountField?.postDelayed({ showKeyboardSoon() }, Motion.scaled(this, Motion.MEDIUM4))
     }
@@ -1259,6 +1271,16 @@ class MainActivity : Activity() {
         refreshCats()
         col.addView(catCard, lpw(top = 12f))
 
+        // 账户（复式的贷方落点）：支出从哪个账户扣、收入进哪个账户
+        val payCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, Shape.M)
+            setPadding(dp(12f), dp(14f), dp(12f), dp(10f))
+        }
+        payCard.addView(txt(L.t("account"), 12f, c.onSurfaceVariant).apply { setPadding(dp(6f), 0, 0, 0) })
+        payCard.addView(accountRow(), lpw(top = 8f))
+        col.addView(payCard, lpw(top = 12f))
+
         // 日期 + 备注
         val metaCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1331,7 +1353,7 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener {
                 draftIncome = false
-                draftCat = "food"
+                draftCatId = store.accounts().firstOrNull { it.leaf && it.type == AccType.EXPENSE }?.id ?: 0L
                 refreshSeg()
                 refreshCats()
             }
@@ -1341,7 +1363,7 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener {
                 draftIncome = true
-                draftCat = "salary"
+                draftCatId = store.accounts().firstOrNull { it.leaf && it.type == AccType.INCOME }?.id ?: 0L
                 refreshSeg()
                 refreshCats()
             }
@@ -1378,15 +1400,49 @@ class MainActivity : Activity() {
         }
     }
 
+    /** 账户 chip 行：资产 / 负债的叶子节点，横向可滚动。 */
+    private fun accountRow(): HorizontalScrollView {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
+        if (accs.isNotEmpty() && accs.none { it.id == draftAccountId }) draftAccountId = accs.first().id
+        for (a in accs) {
+            val on = a.id == draftAccountId
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(dp(12f), 0, dp(14f), 0)
+                background = if (on) roundBg(c.primaryContainer, Shape.S)
+                else roundBg(0x00000000, Shape.S, c.outlineVariant)
+                isClickable = true
+                setOnClickListener {
+                    draftAccountId = a.id
+                    showPage(3, PageAnim.NONE)
+                }
+            }
+            val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
+            chip.addView(txt(a.name, 14f, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
+            row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)).apply {
+                setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
+            })
+        }
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row, ViewGroup.LayoutParams(WRAP, WRAP))
+        }
+    }
+
+    /** 科目 chip 行：数据来自 accounts（EXPENSE / INCOME 的叶子节点）。 */
     private fun refreshCats() {
         val grid = catGrid ?: return
         grid.removeAllViews()
-        val cats = if (draftIncome) L.INCOME_CATS else L.EXPENSE_CATS
+        val type = if (draftIncome) AccType.INCOME else AccType.EXPENSE
+        val cats = store.accounts().filter { it.leaf && !it.archived && it.type == type }
+        if (cats.isNotEmpty() && cats.none { it.id == draftCatId }) draftCatId = cats.first().id
         for (chunk in cats.chunked(3)) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (item in chunk) {
+            for (a in chunk) {
                 row.addView(
-                    catChip(item.first, item.second),
+                    catChip(a),
                     LinearLayout.LayoutParams(0, dp(32f), 1f).apply {
                         setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
                     }
@@ -1399,10 +1455,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun catChip(key: String, emoji: String): LinearLayout {
+    private fun catChip(a: Account): LinearLayout {
         // M3 filter chip：32dp 高、8dp 圆角、1dp outline，选中改用 secondaryContainer
         // 且去掉描边；标签是 LabelLarge(14/500)，图标 18dp。
-        val on = key == draftCat
+        val on = a.id == draftCatId
+        val key = a.legacyKey ?: "other"
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -1411,7 +1468,7 @@ class MainActivity : Activity() {
             else roundBg(0x00000000, Shape.S, c.outlineVariant)
             isClickable = true
             setOnClickListener {
-                draftCat = key
+                draftCatId = a.id
                 refreshCats()
             }
             if (on && Motion.enabled(this@MainActivity)) {
@@ -1429,7 +1486,7 @@ class MainActivity : Activity() {
         }
         v.addView(ic, LinearLayout.LayoutParams(dp(18f), dp(18f)))
         v.addView(
-            txt(L.cat(key), 14f, tint, on).apply {
+            txt(a.name, 14f, tint, on).apply {
                 setPadding(dp(6f), 0, 0, 0)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -1470,21 +1527,32 @@ class MainActivity : Activity() {
             toast(L.t("invalid_amount"))
             return
         }
-        val rec = Record(
-            id = if (editId >= 0) editId else System.currentTimeMillis(),
-            income = draftIncome,
-            amount = amt,
-            category = draftCat,
-            note = draftNote.trim(),
-            date = draftDate.toString()
-        )
-        store.upsert(rec)
+        val minor = Math.round(amt * 100.0)
+        if (draftCatId == 0L || draftAccountId == 0L) {
+            toast(L.t("invalid_amount"))
+            return
+        }
+        // 编辑 = 整条凭证原地替换（保证仍然平衡）；新增 = 两腿凭证
+        val draft = if (draftIncome) {
+            Ledger.income(draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim())
+        } else {
+            Ledger.expense(draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim())
+        }
+        val err = Ledger.validate(draft, store.accountMap())
+        if (err != null) {
+            toast(L.t("invalid_amount"))
+            return
+        }
+        if (editId >= 0) {
+            store.db.updateEntry(draft.copy(id = editId, updatedAt = System.currentTimeMillis()))
+        } else {
+            store.addEntry(draft)
+        }
         toast(L.t("saved"))
         amountText = ""
         draftNote = ""
         editId = -1L
         month = YearMonth.from(draftDate)
-        editId = -1L
         showPage(0, PageAnim.FADE_THROUGH)
     }
 
@@ -1564,7 +1632,7 @@ class MainActivity : Activity() {
             .title(L.t("delete_q"))
             .negative(L.t("cancel"))
             .positive(L.t("delete"), c.error) {
-                store.delete(r.id)
+                store.deleteEntry(r.id)
                 toast(L.t("deleted"))
                 showPage(page)
             }
@@ -1576,7 +1644,7 @@ class MainActivity : Activity() {
             .title(L.t("delete_q"))
             .negative(L.t("cancel"))
             .positive(L.t("delete"), c.error) {
-                store.delete(id)
+                store.deleteEntry(id)
                 toast(L.t("deleted"))
                 editId = -1L
                 showPage(0)
