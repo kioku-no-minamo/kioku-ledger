@@ -12,6 +12,12 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.8", "2026-11-27", listOf(
+            i(
+                "金额输入框获得焦点时收起“0.00”提示，不再和光标叠在一起；失焦且为空时再显示",
+                "The 0.00 placeholder in the amount field now hides while the field is focused and comes back when it is empty and unfocused"
+            )
+        )),
         Entry("2.7", "2026-11-26", listOf(
             i(
                 "修复收支切换按钮的“双弧”：选中段的填充原来缩在描边里，两端各出现两圈线，现在填充与描边贴齐",
