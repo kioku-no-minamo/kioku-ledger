@@ -1,0 +1,141 @@
+package dev.m.coinbook
+
+import android.app.Activity
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
+
+/**
+ * 手搓的 Material 3 风格日历选择器。
+ *
+ * 不用框架的 DatePickerDialog：那个出来是方角灰底 + 大写 CANCEL/OK，
+ * 跟 App 内其它组件不是一个语言。
+ */
+class MiniDatePicker(
+    private val act: Activity,
+    private val c: Colors,
+    initial: LocalDate,
+    private val onSelect: (LocalDate) -> Unit
+) : LinearLayout(act) {
+
+    var selected: LocalDate = initial
+        private set
+
+    private var shown: YearMonth = YearMonth.from(initial)
+    private val headerRow = LinearLayout(act)
+    private val gridBox = LinearLayout(act).apply { orientation = VERTICAL }
+
+    init {
+        orientation = VERTICAL
+        addView(headerRow, LayoutParams(MATCH, WRAP))
+        addView(gridBox, LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(10f) })
+        rebuild()
+    }
+
+    fun rebuild() {
+        buildHeader()
+        buildGrid()
+    }
+
+    private fun buildHeader() {
+        headerRow.removeAllViews()
+        headerRow.orientation = HORIZONTAL
+        headerRow.gravity = Gravity.CENTER_VERTICAL
+
+        val label = act.txt(monthTitle(), 14.5f, c.onSurface, true).apply {
+            gravity = Gravity.CENTER
+        }
+        headerRow.addView(nav("‹") {
+            shown = shown.minusMonths(1)
+            rebuild()
+        }, LayoutParams(act.dp(36f), act.dp(34f)))
+        headerRow.addView(label, LayoutParams(0, WRAP, 1f))
+        headerRow.addView(nav("›") {
+            shown = shown.plusMonths(1)
+            rebuild()
+        }, LayoutParams(act.dp(36f), act.dp(34f)))
+    }
+
+    private fun monthTitle(): String = if (L.lang == "en") {
+        shown.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + shown.year
+    } else {
+        "${shown.year}年${shown.monthValue}月"
+    }
+
+    private fun nav(glyph: String, action: () -> Unit): TextView =
+        act.txt(glyph, 19f, c.onSurface).apply {
+            gravity = Gravity.CENTER
+            background = act.rippleBg(0x00000000, 17f, withAlpha(c.onSurface, 0.1f))
+            isClickable = true
+            setOnClickListener { action() }
+        }
+
+    private fun buildGrid() {
+        gridBox.removeAllViews()
+        val locale = Locale.getDefault()
+        val firstDow: DayOfWeek = WeekFields.of(locale).firstDayOfWeek
+
+        // 星期表头（窄名，跟随系统语言的第一天）
+        val wkRow = LinearLayout(act).apply { orientation = HORIZONTAL }
+        for (i in 0 until 7) {
+            val d = firstDow.plus(i.toLong())
+            wkRow.addView(
+                act.txt(d.getDisplayName(TextStyle.NARROW, locale), 11.5f, c.onSurfaceVariant)
+                    .apply { gravity = Gravity.CENTER },
+                LayoutParams(0, act.dp(26f), 1f)
+            )
+        }
+        gridBox.addView(wkRow, LayoutParams(MATCH, WRAP))
+
+        val first = shown.atDay(1)
+        val offset = ((first.dayOfWeek.value - firstDow.value) + 7) % 7
+        val len = shown.lengthOfMonth()
+        val rows = (offset + len + 6) / 7
+        var day = 1
+
+        for (r in 0 until rows) {
+            val row = LinearLayout(act).apply { orientation = HORIZONTAL }
+            for (col in 0 until 7) {
+                val idx = r * 7 + col
+                if (idx < offset || day > len) {
+                    row.addView(View(act), LayoutParams(0, act.dp(42f), 1f))
+                } else {
+                    row.addView(dayCell(shown.atDay(day)), LayoutParams(0, act.dp(42f), 1f))
+                    day++
+                }
+            }
+            gridBox.addView(row, LayoutParams(MATCH, WRAP))
+        }
+    }
+
+    private fun dayCell(date: LocalDate): FrameLayout {
+        val isSel = date == selected
+        val isToday = date == LocalDate.now()
+
+        val cell = FrameLayout(act)
+        val tv = act.txt(date.dayOfMonth.toString(), 13.5f, if (isSel) c.onPrimary else c.onSurface, isSel)
+        tv.gravity = Gravity.CENTER
+        tv.background = when {
+            isSel -> act.roundBg(c.primary, 20f)
+            isToday -> act.roundBg(0x00000000, 20f, c.primary)
+            else -> act.rippleBg(0x00000000, 20f, withAlpha(c.onSurface, 0.08f))
+        }
+        tv.isClickable = true
+        tv.setOnClickListener {
+            selected = date
+            onSelect(date)
+            rebuild()
+        }
+        cell.addView(tv, FrameLayout.LayoutParams(act.dp(40f), act.dp(40f), Gravity.CENTER))
+        return cell
+    }
+}

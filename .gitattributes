@@ -1,0 +1,4 @@
+# 统一换行符，避免在 Windows 上编辑后整文件 diff
+* text=auto eol=lf
+*.png binary
+*.apk binary

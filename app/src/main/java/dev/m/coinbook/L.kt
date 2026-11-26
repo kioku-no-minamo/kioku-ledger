@@ -1,0 +1,183 @@
+package dev.m.coinbook
+
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** 极简 i18n：中英双语，运行时切换。 */
+object L {
+    var lang: String = "zh"
+
+    private fun en() = lang == "en"
+
+    private val zh = mapOf(
+        "app_name" to "记账本",
+        "tab_home" to "首页",
+        "tab_stats" to "统计",
+        "tab_settings" to "设置",
+        "subtitle" to "把每一笔都记下来",
+        "expense_month" to "本月支出",
+        "income_month" to "本月收入",
+        "balance" to "结余",
+        "budget" to "月度预算",
+        "budget_left" to "剩余可用",
+        "budget_over" to "已超支",
+        "budget_hint" to "点这里设置预算",
+        "recent" to "最近记录",
+        "no_records" to "还没有记录\n点右下角 + 记第一笔",
+        "no_records_month" to "这个月还没有记录",
+        "new_entry" to "记一笔",
+        "edit_entry" to "编辑记录",
+        "expense" to "支出",
+        "income" to "收入",
+        "amount" to "金额",
+        "category" to "分类",
+        "date" to "日期",
+        "note" to "备注",
+        "note_hint" to "记点什么…",
+        "save" to "保存",
+        "delete" to "删除",
+        "cancel" to "取消",
+        "ok" to "确定",
+        "saved" to "已保存",
+        "deleted" to "已删除",
+        "invalid_amount" to "请输入有效的金额",
+        "delete_q" to "删除这条记录？",
+        "clear_q" to "清空所有记录？此操作不可撤销。",
+        "clear" to "清空数据",
+        "clear_done" to "已清空",
+        "export" to "导出 CSV",
+        "export_title" to "选择保存位置",
+        "export_done" to "已导出",
+        "export_fail" to "导出失败",
+        "language" to "语言 / Language",
+        "currency" to "货币符号",
+        "set_budget" to "设置月度预算",
+        "budget_zero_tip" to "填 0 表示关闭预算提醒",
+        "stats_by_cat" to "分类占比",
+        "stats_trend" to "近 6 个月支出",
+        "stats_avg" to "日均支出",
+        "stats_count" to "笔数",
+        "stats_no_data" to "本月暂无支出记录",
+        "total" to "合计",
+        "about" to "关于",
+        "about_text" to "一个极简的本地记账 App。\n所有数据只保存在这台设备上，不联网、不上传。",
+        "version" to "版本",
+        "changelog" to "更新日志",
+        "close" to "关闭",
+        "today" to "今天",
+        "yesterday" to "昨天",
+        "week_1" to "周一", "week_2" to "周二", "week_3" to "周三", "week_4" to "周四",
+        "week_5" to "周五", "week_6" to "周六", "week_7" to "周日",
+        "cat_food" to "餐饮", "cat_transport" to "交通", "cat_shopping" to "购物",
+        "cat_fun" to "娱乐", "cat_home" to "居家", "cat_health" to "健康",
+        "cat_edu" to "学习", "cat_other" to "其他",
+        "cat_salary" to "工资", "cat_bonus" to "奖金", "cat_invest" to "理财",
+        "cat_other_in" to "其他"
+    )
+
+    private val eng = mapOf(
+        "app_name" to "Coinbook",
+        "tab_home" to "Home",
+        "tab_stats" to "Stats",
+        "tab_settings" to "Settings",
+        "subtitle" to "Track every coin",
+        "expense_month" to "Spent this month",
+        "income_month" to "Income this month",
+        "balance" to "Balance",
+        "budget" to "Monthly budget",
+        "budget_left" to "Left",
+        "budget_over" to "Over budget",
+        "budget_hint" to "Tap to set a budget",
+        "recent" to "Recent",
+        "no_records" to "No entries yet\nTap + to add your first one",
+        "no_records_month" to "Nothing recorded this month",
+        "new_entry" to "New entry",
+        "edit_entry" to "Edit entry",
+        "expense" to "Expense",
+        "income" to "Income",
+        "amount" to "Amount",
+        "category" to "Category",
+        "date" to "Date",
+        "note" to "Note",
+        "note_hint" to "Add a note…",
+        "save" to "Save",
+        "delete" to "Delete",
+        "cancel" to "Cancel",
+        "ok" to "OK",
+        "saved" to "Saved",
+        "deleted" to "Deleted",
+        "invalid_amount" to "Enter a valid amount",
+        "delete_q" to "Delete this entry?",
+        "clear_q" to "Clear all records? This cannot be undone.",
+        "clear" to "Clear data",
+        "clear_done" to "Cleared",
+        "export" to "Export CSV",
+        "export_title" to "Choose a location",
+        "export_done" to "Exported",
+        "export_fail" to "Export failed",
+        "language" to "Language / 语言",
+        "currency" to "Currency",
+        "set_budget" to "Monthly budget",
+        "budget_zero_tip" to "Use 0 to turn the reminder off",
+        "stats_by_cat" to "By category",
+        "stats_trend" to "Last 6 months",
+        "stats_avg" to "Daily average",
+        "stats_count" to "Entries",
+        "stats_no_data" to "No expenses this month",
+        "total" to "Total",
+        "about" to "About",
+        "about_text" to "A tiny offline ledger.\nAll data stays on this device. No network, no uploads.",
+        "version" to "Version",
+        "changelog" to "Changelog",
+        "close" to "Close",
+        "today" to "Today",
+        "yesterday" to "Yesterday",
+        "week_1" to "Mon", "week_2" to "Tue", "week_3" to "Wed", "week_4" to "Thu",
+        "week_5" to "Fri", "week_6" to "Sat", "week_7" to "Sun",
+        "cat_food" to "Food", "cat_transport" to "Transport", "cat_shopping" to "Shopping",
+        "cat_fun" to "Fun", "cat_home" to "Home", "cat_health" to "Health",
+        "cat_edu" to "Learning", "cat_other" to "Other",
+        "cat_salary" to "Salary", "cat_bonus" to "Bonus", "cat_invest" to "Invest",
+        "cat_other_in" to "Other"
+    )
+
+    fun t(k: String): String = (if (en()) eng[k] else zh[k]) ?: k
+
+    fun cat(key: String): String = t("cat_$key")
+
+    private val enMonths = arrayOf(
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    )
+
+    fun monthLabel(ym: YearMonth): String =
+        if (en()) "${enMonths[ym.monthValue - 1]} ${ym.year}" else "${ym.year}年${ym.monthValue}月"
+
+    fun shortMonth(ym: YearMonth): String =
+        if (en()) enMonths[ym.monthValue - 1] else "${ym.monthValue}月"
+
+    fun dayLabel(d: LocalDate): String {
+        val today = LocalDate.now()
+        return when {
+            d == today -> t("today")
+            d == today.minusDays(1) -> t("yesterday")
+            else -> if (en()) "${enMonths[d.monthValue - 1]} ${d.dayOfMonth}, ${t("week_${d.dayOfWeek.value}")}"
+            else "${d.monthValue}月${d.dayOfMonth}日 ${t("week_${d.dayOfWeek.value}")}"
+        }
+    }
+
+    val EXPENSE_CATS = listOf(
+        "food" to "🍜", "transport" to "🚌", "shopping" to "🛍️", "fun" to "🎮",
+        "home" to "🏠", "health" to "💊", "edu" to "📚", "other" to "✨"
+    )
+
+    val INCOME_CATS = listOf(
+        "salary" to "💰", "bonus" to "🎁", "invest" to "📈", "other_in" to "🪙"
+    )
+
+    fun emoji(key: String): String {
+        EXPENSE_CATS.forEach { if (it.first == key) return it.second }
+        INCOME_CATS.forEach { if (it.first == key) return it.second }
+        return "✨"
+    }
+}

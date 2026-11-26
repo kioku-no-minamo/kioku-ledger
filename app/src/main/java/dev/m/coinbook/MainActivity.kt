@@ -1,0 +1,1186 @@
+package dev.m.coinbook
+
+import android.app.Activity
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.text.Editable
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.text.DecimalFormat
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.math.abs
+
+class MainActivity : Activity() {
+
+    private lateinit var store: Store
+    private lateinit var c: Colors
+
+    private var page = 0
+    private var month: YearMonth = YearMonth.now()
+
+    private lateinit var host: FrameLayout
+    private lateinit var navRow: LinearLayout
+    private lateinit var fab: ImageView
+
+    private val navPills = ArrayList<FrameLayout>()
+    private val navIcons = ArrayList<ImageView>()
+    private val navLabels = ArrayList<TextView>()
+
+    private var editId: Long = -1L
+    private var draftIncome = false
+    private var draftCat = "food"
+    private var draftDate: LocalDate = LocalDate.now()
+    private var amountText = ""
+    private var draftNote = ""
+    private var amountField: EditText? = null
+    private var catGrid: LinearLayout? = null
+    private var segExpense: TextView? = null
+    private var segIncome: TextView? = null
+    private var dateValue: TextView? = null
+
+    private val REQ_CSV = 1701
+
+    // ---------------------------------------------------------------- lifecycle
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        store = Store(this)
+        store.load()
+        L.lang = store.lang
+        month = YearMonth.now()
+        c = AppTheme.of(this, isDark())
+        applySystemBars()
+        buildShell()
+        showPage(0)
+    }
+
+    private fun isDark(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    private fun applySystemBars() {
+        window.statusBarColor = 0x00000000
+        window.navigationBarColor = 0x00000000
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        }
+        var flags = window.decorView.systemUiVisibility
+        flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            flags or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        } else {
+            flags or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
+        if (!c.dark) {
+            flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            }
+        }
+        window.decorView.systemUiVisibility = flags
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private fun dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+    private fun dpf(v: Float): Float = v * resources.displayMetrics.density
+
+    private fun money(v: Double): String {
+        val f = DecimalFormat("#,##0.00")
+        return store.currency + f.format(v)
+    }
+
+    private fun lpw(top: Float = 0f, bottom: Float = 0f, height: Int = WRAP): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(MATCH, height).apply {
+            topMargin = dp(top)
+            bottomMargin = dp(bottom)
+        }
+
+    private fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        val f = currentFocus ?: return
+        imm.hideSoftInputFromWindow(f.windowToken, 0)
+    }
+
+    private fun showKeyboardSoon() {
+        amountField?.postDelayed({
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            amountField?.requestFocus()
+            imm.showSoftInput(amountField, InputMethodManager.SHOW_IMPLICIT)
+        }, 160)
+    }
+
+    // ---------------------------------------------------------------- shell
+
+    private fun buildShell() {
+        val root = FrameLayout(this)
+        root.setBackgroundColor(c.surface)
+
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        host = FrameLayout(this)
+        col.addView(host, LinearLayout.LayoutParams(MATCH, 0, 1f))
+
+        navRow = buildNav()
+        col.addView(navRow, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        fab = buildFab()
+        val flp = FrameLayout.LayoutParams(dp(56f), dp(56f), Gravity.BOTTOM or Gravity.END)
+        flp.rightMargin = dp(18f)
+        flp.bottomMargin = dp(86f)
+        root.addView(fab, flp)
+
+        setContentView(root)
+
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            val top = insets.systemWindowInsetTop
+            val bottom = insets.systemWindowInsetBottom
+            host.setPadding(0, top, 0, 0)
+            navRow.setPadding(0, dp(6f), 0, dp(6f) + bottom)
+            (fab.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(86f) + bottom
+            fab.requestLayout()
+            insets
+        }
+    }
+
+    private fun buildNav(): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(c.surfaceContainer)
+        }
+        val icons = intArrayOf(R.drawable.ic_home, R.drawable.ic_stats, R.drawable.ic_settings)
+        val keys = arrayOf("tab_home", "tab_stats", "tab_settings")
+
+        for (i in 0..2) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(0, dp(6f), 0, dp(4f))
+                isClickable = true
+                setOnClickListener { showPage(i) }
+            }
+            val pill = FrameLayout(this)
+            val icon = ImageView(this).apply {
+                setImageResource(icons[i])
+                setColorFilter(c.onSurfaceVariant)
+            }
+            pill.addView(icon, FrameLayout.LayoutParams(dp(24f), dp(24f), Gravity.CENTER))
+            item.addView(pill, LinearLayout.LayoutParams(dp(58f), dp(30f)))
+
+            val label = txt(L.t(keys[i]), 11f, c.onSurfaceVariant)
+            label.gravity = Gravity.CENTER
+            item.addView(label, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(3f) })
+
+            navPills.add(pill)
+            navIcons.add(icon)
+            navLabels.add(label)
+            row.addView(item, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        return row
+    }
+
+    private fun buildFab(): ImageView = ImageView(this).apply {
+        setImageResource(R.drawable.ic_add)
+        setColorFilter(c.onPrimaryContainer)
+        val p = dp(16f)
+        setPadding(p, p, p, p)
+        background = rippleBg(c.primaryContainer, 18f, withAlpha(c.onPrimaryContainer, 0.18f))
+        elevation = dpf(3f)
+        isClickable = true
+        setOnClickListener { openEditor(null) }
+    }
+
+    private fun updateNav() {
+        val hi = if (page == 3) 0 else page
+        for (i in 0..2) {
+            val sel = i == hi
+            navPills[i].background =
+                if (sel) roundBg(c.secondaryContainer, 15f) else null
+            navIcons[i].setColorFilter(if (sel) c.onSecondaryContainer else c.onSurfaceVariant)
+            navLabels[i].setTextColor(if (sel) c.onSecondaryContainer else c.onSurfaceVariant)
+            navLabels[i].typeface = Typeface.create(
+                Typeface.SANS_SERIF,
+                if (sel) Typeface.BOLD else Typeface.NORMAL
+            )
+        }
+    }
+
+    private fun showPage(p: Int) {
+        page = p
+        hideKeyboard()
+        host.removeAllViews()
+        val v = when (p) {
+            0 -> homePage()
+            1 -> statsPage()
+            2 -> settingsPage()
+            else -> editorPage()
+        }
+        host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+        fab.visibility = if (p == 3) View.INVISIBLE else View.VISIBLE
+        updateNav()
+    }
+
+    override fun onBackPressed() {
+        if (page != 0) {
+            showPage(0)
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
+    }
+
+    // ---------------------------------------------------------------- common bits
+
+    private fun pageScroll(): Pair<ScrollView, LinearLayout> {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18f), dp(16f), dp(18f), dp(110f))
+        }
+        val sv = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(col, ViewGroup.LayoutParams(MATCH, WRAP))
+        }
+        return sv to col
+    }
+
+    private fun titleBlock(title: String, sub: String? = null): LinearLayout {
+        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        v.addView(txt(title, 25f, c.onSurface, true))
+        if (sub != null) {
+            v.addView(
+                txt(sub, 12f, c.onSurfaceVariant).apply { setPadding(0, dp(4f), 0, 0) }
+            )
+        }
+        return v
+    }
+
+    private fun monthSwitcher(): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundBg(c.surfaceContainer, 22f)
+            setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
+        }
+        val prev = chevron("‹") {
+            month = month.minusMonths(1)
+            showPage(page)
+        }
+        val next = chevron("›") {
+            month = month.plusMonths(1)
+            showPage(page)
+        }
+        val label = txt(L.monthLabel(month), 15f, c.onSurface, true).apply { gravity = Gravity.CENTER }
+        row.addView(prev, LinearLayout.LayoutParams(dp(38f), dp(34f)))
+        row.addView(label, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(next, LinearLayout.LayoutParams(dp(38f), dp(34f)))
+        return row
+    }
+
+    private fun chevron(glyph: String, action: () -> Unit): TextView =
+        txt(glyph, 20f, c.onSurface).apply {
+            gravity = Gravity.CENTER
+            isClickable = true
+            background = rippleBg(0x00000000, 17f, withAlpha(c.onSurface, 0.1f))
+            setOnClickListener { action() }
+        }
+
+    private fun sectionLabel(s: String): TextView =
+        txt(s, 12f, c.onSurfaceVariant, true)
+
+    private fun emptyCard(msg: String): LinearLayout {
+        val v = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = roundBg(c.surfaceContainer, 24f)
+            setPadding(dp(18f), dp(30f), dp(18f), dp(30f))
+        }
+        v.addView(txt("🧾", 28f, c.onSurfaceVariant).apply { gravity = Gravity.CENTER })
+        v.addView(
+            txt(msg, 13f, c.onSurfaceVariant).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10f), 0, 0)
+            }
+        )
+        return v
+    }
+
+    // ---------------------------------------------------------------- home
+
+    private fun homePage(): View {
+        val (sv, col) = pageScroll()
+        col.addView(titleBlock(L.t("app_name"), L.t("subtitle")))
+        col.addView(monthSwitcher(), lpw(top = 14f))
+
+        val exp = store.expenseOf(month)
+        val inc = store.incomeOf(month)
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.primaryContainer, 26f)
+            setPadding(dp(20f), dp(18f), dp(20f), dp(18f))
+        }
+        card.addView(txt(L.t("expense_month"), 12.5f, withAlpha(c.onPrimaryContainer, 0.75f)))
+        card.addView(
+            txt(money(exp), 33f, c.onPrimaryContainer, true).apply { setPadding(0, dp(4f), 0, 0) }
+        )
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(14f), 0, 0)
+        }
+        row.addView(statChip(L.t("income_month"), money(inc)), LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(statChip(L.t("balance"), money(inc - exp)), LinearLayout.LayoutParams(0, WRAP, 1f))
+        card.addView(row)
+
+        if (store.budget > 0) {
+            card.addView(budgetBlock(exp))
+        } else {
+            card.addView(
+                txt(L.t("budget_hint"), 12f, withAlpha(c.onPrimaryContainer, 0.85f)).apply {
+                    setPadding(0, dp(16f), 0, 0)
+                    isClickable = true
+                    setOnClickListener { askBudget() }
+                }
+            )
+        }
+        col.addView(card, lpw(top = 12f))
+
+        val recs = store.monthRecords(month)
+        val sorted = recs.sortedWith(
+            compareByDescending<Record> { it.date }.thenByDescending { it.id }
+        )
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(sectionLabel(L.t("recent")), LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(txt("${sorted.size}", 12f, c.onSurfaceVariant))
+        col.addView(head, lpw(top = 22f, bottom = 2f))
+
+        if (sorted.isEmpty()) {
+            col.addView(emptyCard(L.t("no_records")), lpw(top = 8f))
+        } else {
+            for (group in sorted.groupBy { it.date }) {
+                col.addView(dayHeader(group.key, group.value), lpw(top = 12f, bottom = 2f))
+                for (r in group.value) {
+                    col.addView(recordRow(r), lpw(top = 4f))
+                }
+            }
+        }
+        return sv
+    }
+
+    private fun statChip(label: String, value: String): LinearLayout {
+        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        v.addView(txt(label, 11.5f, withAlpha(c.onPrimaryContainer, 0.7f)))
+        v.addView(
+            txt(value, 15f, c.onPrimaryContainer, true).apply { setPadding(0, dp(3f), 0, 0) }
+        )
+        return v
+    }
+
+    private fun budgetBlock(exp: Double): View {
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(16f), 0, 0)
+            isClickable = true
+            setOnClickListener { askBudget() }
+        }
+        val over = exp > store.budget
+        val left = store.budget - exp
+
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        top.addView(
+            txt("${L.t("budget")} ${money(store.budget)}", 11.5f, withAlpha(c.onPrimaryContainer, 0.75f)),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        top.addView(
+            txt(
+                "${if (over) L.t("budget_over") else L.t("budget_left")} ${money(abs(left))}",
+                11.5f,
+                if (over) c.error else c.onPrimaryContainer,
+                true
+            )
+        )
+        wrap.addView(top)
+
+        val bar = BarView(this).apply {
+            trackColor = withAlpha(c.onPrimaryContainer, 0.22f)
+            fillColor = if (over) c.error else c.onPrimaryContainer
+            ratio = if (store.budget > 0) (exp / store.budget).toFloat() else 0f
+        }
+        wrap.addView(bar, LinearLayout.LayoutParams(MATCH, dp(8f)).apply { topMargin = dp(8f) })
+        return wrap
+    }
+
+    private fun dayHeader(dateKey: String, list: List<Record>): View {
+        val v = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val d = try {
+            LocalDate.parse(dateKey)
+        } catch (e: Exception) {
+            LocalDate.now()
+        }
+        v.addView(txt(L.dayLabel(d), 12f, c.onSurfaceVariant, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+        val dayExp = list.filter { !it.income }.sumOf { it.amount }
+        val dayInc = list.filter { it.income }.sumOf { it.amount }
+        val txtRight = if (dayExp > 0) "-" + money(dayExp) else if (dayInc > 0) "+" + money(dayInc) else ""
+        v.addView(txt(txtRight, 12f, c.onSurfaceVariant))
+        return v
+    }
+
+    private fun recordRow(r: Record): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rippleBg(c.surfaceContainer, 20f, withAlpha(c.onSurface, 0.08f))
+            setPadding(dp(11f), dp(9f), dp(14f), dp(9f))
+            isClickable = true
+            setOnClickListener { openEditor(r) }
+            setOnLongClickListener {
+                confirmDelete(r)
+                true
+            }
+        }
+        val cc = categoryColor(this, r.category, c)
+        val badge = TextView(this).apply {
+            text = L.emoji(r.category)
+            textSize = 18f
+            gravity = Gravity.CENTER
+            background = roundBg(withAlpha(cc, 0.18f), 14f)
+        }
+        row.addView(badge, LinearLayout.LayoutParams(dp(40f), dp(40f)))
+
+        val mid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12f), 0, dp(8f), 0)
+        }
+        mid.addView(txt(L.cat(r.category), 15f, c.onSurface, true))
+        if (r.note.isNotEmpty()) {
+            mid.addView(
+                txt(r.note, 12f, c.onSurfaceVariant).apply {
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+            )
+        }
+        row.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
+
+        row.addView(
+            txt(
+                (if (r.income) "+" else "-") + money(r.amount),
+                15f,
+                if (r.income) c.tertiary else c.onSurface,
+                true
+            )
+        )
+        return row
+    }
+
+    // ---------------------------------------------------------------- stats
+
+    private fun statsPage(): View {
+        val (sv, col) = pageScroll()
+        col.addView(titleBlock(L.t("tab_stats")))
+        col.addView(monthSwitcher(), lpw(top = 14f))
+
+        val exp = store.monthRecords(month).filter { !it.income }
+        val total = exp.sumOf { it.amount }
+        if (exp.isEmpty()) {
+            col.addView(emptyCard(L.t("stats_no_data")), lpw(top = 16f))
+            return sv
+        }
+
+        val byCat = exp.groupBy { it.category }
+            .map { it.key to it.value.sumOf { r -> r.amount } }
+            .sortedByDescending { it.second }
+
+        val donutCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, 26f)
+            setPadding(dp(16f), dp(18f), dp(16f), dp(16f))
+        }
+        val donut = DonutView(this).apply {
+            emptyColor = withAlpha(c.onSurfaceVariant, 0.12f)
+            cTop = c.onSurface
+            cSub = c.onSurfaceVariant
+            centerTop = money(total)
+            centerSub = L.t("total")
+        }
+        donut.setData(byCat.map { it.second.toFloat() to categoryColor(this, it.first, c) })
+        donutCard.addView(donut, LinearLayout.LayoutParams(MATCH, dp(210f)))
+
+        val avgRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(12f), 0, 0)
+        }
+        val days = LocalDate.now().let { now ->
+            if (YearMonth.from(now) == month) now.dayOfMonth else month.lengthOfMonth()
+        }
+        avgRow.addView(statLine(L.t("stats_avg"), money(total / days.coerceAtLeast(1))), LinearLayout.LayoutParams(0, WRAP, 1f))
+        avgRow.addView(statLine(L.t("stats_count"), "${exp.size}"), LinearLayout.LayoutParams(0, WRAP, 1f))
+        donutCard.addView(avgRow)
+        col.addView(donutCard, lpw(top = 14f))
+
+        val listCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, 26f)
+            setPadding(dp(18f), dp(16f), dp(18f), dp(14f))
+        }
+        listCard.addView(sectionLabel(L.t("stats_by_cat")))
+        for (item in byCat) {
+            listCard.addView(catRow(item.first, item.second, total))
+        }
+        col.addView(listCard, lpw(top = 12f))
+
+        val trendCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, 26f)
+            setPadding(dp(18f), dp(16f), dp(18f), dp(10f))
+        }
+        trendCard.addView(sectionLabel(L.t("stats_trend")))
+        val trend = TrendView(this).apply {
+            barColor = withAlpha(c.primary, 0.45f)
+            barColorCurrent = c.primary
+            labelColor = c.onSurfaceVariant
+        }
+        for (i in 0..5) {
+            val m = month.minusMonths((5 - i).toLong())
+            trend.labels.add(L.shortMonth(m))
+            trend.values.add(store.expenseOf(m).toFloat())
+        }
+        trendCard.addView(trend, LinearLayout.LayoutParams(MATCH, dp(150f)).apply { topMargin = dp(10f) })
+        col.addView(trendCard, lpw(top = 12f))
+        return sv
+    }
+
+    private fun statLine(label: String, value: String): LinearLayout {
+        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        v.addView(txt(label, 11.5f, c.onSurfaceVariant))
+        v.addView(txt(value, 14f, c.onSurface, true).apply { setPadding(0, dp(3f), 0, 0) })
+        return v
+    }
+
+    private fun catRow(key: String, value: Double, total: Double): View {
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(11f), 0, 0)
+        }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val cc = categoryColor(this, key, c)
+        val dot = View(this).apply { background = roundBg(cc, 5f) }
+        top.addView(dot, LinearLayout.LayoutParams(dp(9f), dp(9f)))
+        top.addView(
+            txt(L.cat(key), 14f, c.onSurface).apply { setPadding(dp(9f), 0, 0, 0) },
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        top.addView(txt(money(value), 14f, c.onSurface, true))
+        val pct = if (total > 0) (value / total * 100).toInt() else 0
+        top.addView(txt("  $pct%", 12f, c.onSurfaceVariant))
+        wrap.addView(top)
+
+        val bar = BarView(this).apply {
+            trackColor = withAlpha(c.onSurfaceVariant, 0.14f)
+            fillColor = cc
+            ratio = if (total > 0) (value / total).toFloat() else 0f
+        }
+        wrap.addView(bar, LinearLayout.LayoutParams(MATCH, dp(6f)).apply { topMargin = dp(7f) })
+        return wrap
+    }
+
+    // ---------------------------------------------------------------- settings
+
+    private fun settingsPage(): View {
+        val (sv, col) = pageScroll()
+        col.addView(titleBlock(L.t("tab_settings")))
+
+        val g1 = cardBox()
+        g1.addView(settingRow(L.t("language"), if (store.lang == "en") "English" else "中文") { askLanguage() })
+        g1.addView(divider())
+        g1.addView(settingRow(L.t("currency"), store.currency) { askCurrency() })
+        g1.addView(divider())
+        g1.addView(
+            settingRow(
+                L.t("set_budget"),
+                if (store.budget > 0) money(store.budget) else "—"
+            ) { askBudget() }
+        )
+        col.addView(g1, lpw(top = 14f))
+
+        val g2 = cardBox()
+        g2.addView(settingRow(L.t("export"), "${store.records.size}") { exportCsv() })
+        g2.addView(divider())
+        g2.addView(settingRow(L.t("clear"), "", c.error) { confirmClear() })
+        col.addView(g2, lpw(top = 12f))
+
+        val g3 = cardBox()
+        val aboutTitle = txt(L.t("about"), 14f, c.onSurface, true)
+        g3.addView(aboutTitle, lpw())
+        g3.addView(
+            txt(L.t("about_text"), 12.5f, c.onSurfaceVariant).apply {
+                setPadding(0, dp(8f), 0, 0)
+                setLineSpacing(dpf(4f), 1f)
+            }
+        )
+        g3.addView(divider())
+        g3.addView(
+            settingRow(L.t("changelog"), "v" + Changelog.latest().version) { showChangelog() }
+        )
+        g3.addView(
+            txt("${L.t("version")} ${AppInfo.versionName(this)}", 12f, c.onSurfaceVariant)
+                .apply { setPadding(dp(6f), dp(10f), 0, 0) }
+        )
+        col.addView(g3, lpw(top = 12f))
+        return sv
+    }
+
+    private fun cardBox(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = roundBg(c.surfaceContainer, 24f)
+        setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
+    }
+
+    private fun divider(): View = View(this).apply {
+        setBackgroundColor(withAlpha(c.outlineVariant, 0.6f))
+    }.also {
+        it.layoutParams = LinearLayout.LayoutParams(MATCH, dp(1f)).apply { topMargin = dp(2f); bottomMargin = dp(2f) }
+    }
+
+    private fun settingRow(
+        title: String,
+        value: String = "",
+        titleColor: Int? = null,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rippleBg(0x00000000, 16f, withAlpha(c.onSurface, 0.08f))
+            setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        row.addView(
+            txt(title, 14f, titleColor ?: c.onSurface),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        row.addView(txt(value, 13f, c.onSurfaceVariant))
+        row.addView(txt("  ›", 15f, c.onSurfaceVariant))
+        return row
+    }
+
+    // ---------------------------------------------------------------- editor
+
+    private fun openEditor(r: Record?) {
+        editId = r?.id ?: -1L
+        draftIncome = r?.income ?: false
+        draftCat = r?.category ?: "food"
+        draftDate = r?.day() ?: LocalDate.now()
+        amountText = r?.let { numText(it.amount) } ?: ""
+        draftNote = r?.note ?: ""
+        showPage(3)
+        if (r == null) showKeyboardSoon()
+    }
+
+    private fun numText(v: Double): String {
+        val i = v.toLong()
+        return if (v == i.toDouble()) i.toString() else v.toString()
+    }
+
+    private fun editorPage(): View {
+        val (sv, col) = pageScroll()
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val back = ImageView(this).apply {
+            setImageResource(R.drawable.ic_back)
+            setColorFilter(c.onSurface)
+            val p = dp(9f)
+            setPadding(p, p, p, p)
+            background = rippleBg(c.surfaceContainer, 18f, withAlpha(c.onSurface, 0.1f))
+            isClickable = true
+            setOnClickListener { showPage(0) }
+        }
+        head.addView(back, LinearLayout.LayoutParams(dp(38f), dp(38f)))
+        head.addView(
+            txt(if (editId >= 0) L.t("edit_entry") else L.t("new_entry"), 18f, c.onSurface, true)
+                .apply { setPadding(dp(12f), 0, 0, 0) }
+        )
+        col.addView(head)
+
+        // 金额
+        val amountCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, 26f)
+            setPadding(dp(18f), dp(14f), dp(18f), dp(10f))
+        }
+        amountCard.addView(txt(L.t("amount"), 12f, c.onSurfaceVariant))
+        val am = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 38f)
+            setTextColor(c.onSurface)
+            hint = "0.00"
+            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.45f))
+            background = null
+            gravity = Gravity.CENTER_HORIZONTAL
+            includeFontPadding = false
+            setPadding(0, dp(6f), 0, dp(6f))
+            setText(amountText)
+            setSelection(text.length)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, count: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    amountText = s?.toString() ?: ""
+                }
+            })
+        }
+        amountField = am
+        amountCard.addView(am, LinearLayout.LayoutParams(MATCH, WRAP))
+        col.addView(amountCard, lpw(top = 16f))
+
+        // 类型
+        col.addView(segControl(), lpw(top = 12f))
+
+        // 分类
+        val catCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, 26f)
+            setPadding(dp(12f), dp(14f), dp(12f), dp(10f))
+        }
+        catCard.addView(txt(L.t("category"), 12f, c.onSurfaceVariant).apply { setPadding(dp(6f), 0, 0, 0) })
+        catGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8f), 0, 0) }
+        catCard.addView(catGrid, LinearLayout.LayoutParams(MATCH, WRAP))
+        refreshCats()
+        col.addView(catCard, lpw(top = 12f))
+
+        // 日期 + 备注
+        val metaCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, 26f)
+            setPadding(dp(14f), dp(6f), dp(14f), dp(10f))
+        }
+        val dateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4f), dp(12f), dp(4f), dp(12f))
+            isClickable = true
+            setOnClickListener { pickDate() }
+        }
+        dateRow.addView(txt(L.t("date"), 13.5f, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
+        dateValue = txt(L.dayLabel(draftDate), 13.5f, c.onSurface)
+        dateRow.addView(dateValue)
+        metaCard.addView(dateRow)
+        metaCard.addView(View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
+            LinearLayout.LayoutParams(MATCH, dp(1f)))
+
+        val note = EditText(this).apply {
+            setText(draftNote)
+            hint = L.t("note_hint")
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(c.onSurface)
+            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
+            background = null
+            includeFontPadding = false
+            maxLines = 3
+            setPadding(dp(4f), dp(12f), dp(4f), dp(12f))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, count: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    draftNote = s?.toString() ?: ""
+                }
+            })
+        }
+        metaCard.addView(note, LinearLayout.LayoutParams(MATCH, WRAP))
+        col.addView(metaCard, lpw(top = 12f))
+
+        // 保存
+        col.addView(saveButton(), LinearLayout.LayoutParams(MATCH, dp(52f)).apply { topMargin = dp(20f) })
+
+        if (editId >= 0) {
+            col.addView(
+                txt(L.t("delete"), 14f, c.error, true).apply {
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    setPadding(0, dp(18f), 0, dp(8f))
+                    setOnClickListener { confirmDeleteById(editId) }
+                }
+            )
+        }
+        return sv
+    }
+
+    private fun segControl(): LinearLayout {
+        val seg = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = roundBg(c.surfaceContainer, 24f)
+            setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
+        }
+        val e = txt(L.t("expense"), 14f, c.onSurfaceVariant, true).apply {
+            gravity = Gravity.CENTER
+            isClickable = true
+            setOnClickListener {
+                draftIncome = false
+                draftCat = "food"
+                refreshSeg()
+                refreshCats()
+            }
+        }
+        val i = txt(L.t("income"), 14f, c.onSurfaceVariant, true).apply {
+            gravity = Gravity.CENTER
+            isClickable = true
+            setOnClickListener {
+                draftIncome = true
+                draftCat = "salary"
+                refreshSeg()
+                refreshCats()
+            }
+        }
+        segExpense = e
+        segIncome = i
+        seg.addView(e, LinearLayout.LayoutParams(0, dp(42f), 1f))
+        seg.addView(i, LinearLayout.LayoutParams(0, dp(42f), 1f))
+        refreshSeg()
+        return seg
+    }
+
+    private fun refreshSeg() {
+        segExpense?.let {
+            it.background = if (!draftIncome) roundBg(c.primary, 20f) else null
+            it.setTextColor(if (!draftIncome) c.onPrimary else c.onSurfaceVariant)
+        }
+        segIncome?.let {
+            it.background = if (draftIncome) roundBg(c.primary, 20f) else null
+            it.setTextColor(if (draftIncome) c.onPrimary else c.onSurfaceVariant)
+        }
+    }
+
+    private fun refreshCats() {
+        val grid = catGrid ?: return
+        grid.removeAllViews()
+        val cats = if (draftIncome) L.INCOME_CATS else L.EXPENSE_CATS
+        for (chunk in cats.chunked(4)) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (item in chunk) {
+                row.addView(
+                    catChip(item.first, item.second),
+                    LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                        setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
+                    }
+                )
+            }
+            for (k in chunk.size until 4) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(1f), 1f))
+            }
+            grid.addView(row)
+        }
+    }
+
+    private fun catChip(key: String, emoji: String): LinearLayout {
+        val on = key == draftCat
+        val cc = categoryColor(this, key, c)
+        val v = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(9f), 0, dp(7f))
+            background = if (on) roundBg(withAlpha(cc, 0.22f), 18f)
+            else 0x00000000.let { roundBg(it, 18f) }
+            isClickable = true
+            setOnClickListener {
+                draftCat = key
+                refreshCats()
+            }
+        }
+        v.addView(txt(emoji, 20f, cc).apply { gravity = Gravity.CENTER })
+        v.addView(
+            txt(L.cat(key), 11.5f, if (on) c.onSurface else c.onSurfaceVariant, on)
+                .apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(4f), 0, 0)
+                }
+        )
+        return v
+    }
+
+    private fun pickDate() {
+        var chosen = draftDate
+        val picker = MiniDatePicker(this, c, draftDate) { d -> chosen = d }
+        MdDialog(this, c)
+            .title(L.t("date"))
+            .content(picker)
+            .negative(L.t("cancel"))
+            .positive(L.t("ok")) {
+                draftDate = chosen
+                dateValue?.text = L.dayLabel(draftDate)
+            }
+            .show()
+    }
+
+    private fun saveButton(): TextView {
+        val b = txt(L.t("save"), 15.5f, c.onPrimary, true).apply {
+            gravity = Gravity.CENTER
+            background = rippleBg(c.primary, 26f, withAlpha(c.onPrimary, 0.18f))
+            isClickable = true
+            setOnClickListener { saveEntry() }
+        }
+        return b
+    }
+
+    private fun saveEntry() {
+        val raw = amountText.trim().replace(",", "")
+        val amt = raw.toDoubleOrNull()
+        if (amt == null || amt <= 0.0) {
+            toast(L.t("invalid_amount"))
+            return
+        }
+        val rec = Record(
+            id = if (editId >= 0) editId else System.currentTimeMillis(),
+            income = draftIncome,
+            amount = amt,
+            category = draftCat,
+            note = draftNote.trim(),
+            date = draftDate.toString()
+        )
+        store.upsert(rec)
+        toast(L.t("saved"))
+        amountText = ""
+        draftNote = ""
+        editId = -1L
+        month = YearMonth.from(draftDate)
+        showPage(0)
+    }
+
+    // ---------------------------------------------------------------- dialogs
+
+    private fun askLanguage() {
+        MdDialog(this, c)
+            .title(L.t("language"))
+            .items(listOf("中文", "English"), if (store.lang == "en") 1 else 0) { i ->
+                store.lang = if (i == 0) "zh" else "en"
+                L.lang = store.lang
+                recreate()
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    private fun askCurrency() {
+        val list = listOf("¥", "\$", "€", "£", "₩")
+        MdDialog(this, c)
+            .title(L.t("currency"))
+            .items(list, list.indexOf(store.currency)) { i ->
+                store.currency = list[i]
+                showPage(page)
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    /** 对话框里的输入框：填充式（filled）圆角，不要系统那条下划线。 */
+    private fun fieldInput(initial: String): EditText =
+        EditText(this).apply {
+            setText(initial)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(c.onSurface)
+            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
+            background = roundBg(c.surfaceContainer, 16f)
+            setPadding(dp(16f), dp(13f), dp(16f), dp(13f))
+            includeFontPadding = false
+            setSingleLine(true)
+            setSelection(text.length)
+        }
+
+    private fun askBudget() {
+        val input = fieldInput(if (store.budget > 0) numText(store.budget) else "")
+        MdDialog(this, c)
+            .title(L.t("set_budget"))
+            .body(L.t("budget_zero_tip"))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                store.budget = input.text.toString().trim().toDoubleOrNull() ?: 0.0
+                showPage(page)
+            }
+            .show()
+        input.post {
+            input.requestFocus()
+            input.setSelection(input.text.length)
+        }
+    }
+
+    private fun confirmDelete(r: Record) {
+        MdDialog(this, c)
+            .title(L.t("delete_q"))
+            .negative(L.t("cancel"))
+            .positive(L.t("delete"), c.error) {
+                store.delete(r.id)
+                toast(L.t("deleted"))
+                showPage(page)
+            }
+            .show()
+    }
+
+    private fun confirmDeleteById(id: Long) {
+        MdDialog(this, c)
+            .title(L.t("delete_q"))
+            .negative(L.t("cancel"))
+            .positive(L.t("delete"), c.error) {
+                store.delete(id)
+                toast(L.t("deleted"))
+                editId = -1L
+                showPage(0)
+            }
+            .show()
+    }
+
+    private fun confirmClear() {
+        MdDialog(this, c)
+            .title(L.t("clear"))
+            .body(L.t("clear_q"))
+            .negative(L.t("cancel"))
+            .positive(L.t("clear"), c.error) {
+                store.clear()
+                toast(L.t("clear_done"))
+                showPage(page)
+            }
+            .show()
+    }
+
+    private fun showChangelog() {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, dp(8f), 0)
+        }
+        Changelog.entries.forEachIndexed { idx, e ->
+            if (idx > 0) col.addView(View(this), LinearLayout.LayoutParams(MATCH, dp(16f)))
+            val head = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            head.addView(txt("v" + e.version, 15f, c.onSurface, true))
+            head.addView(txt("   " + e.date, 11.5f, c.onSurfaceVariant))
+            if (idx == 0) {
+                head.addView(
+                    txt("NEW", 9f, c.onPrimary, true).apply {
+                        setPadding(dp(7f), dp(2f), dp(7f), dp(2f))
+                        background = roundBg(c.primary, 9f)
+                    },
+                    LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8f) }
+                )
+            }
+            col.addView(head)
+            for (item in e.items) {
+                // 悬挂缩进：圆点单独占一列，折行后与文字左缘对齐
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(0, dp(6f), 0, 0)
+                }
+                row.addView(
+                    txt("·", 12.5f, c.onSurfaceVariant).apply { gravity = Gravity.TOP },
+                    LinearLayout.LayoutParams(dp(12f), WRAP)
+                )
+                row.addView(
+                    txt(item.text(), 12.5f, c.onSurfaceVariant).apply {
+                        setLineSpacing(dpf(3f), 1f)
+                    },
+                    LinearLayout.LayoutParams(0, WRAP, 1f)
+                )
+                col.addView(row)
+            }
+        }
+        val scroller = ScrollView(this).apply {
+            addView(col, ViewGroup.LayoutParams(MATCH, WRAP))
+        }
+        MdDialog(this, c)
+            .title(L.t("changelog"))
+            .content(scroller, 330f)
+            .positive(L.t("close")) { }
+            .show()
+    }
+
+    // ---------------------------------------------------------------- csv
+
+    private fun exportCsv() {
+        val name = "coinbook-" + LocalDate.now().toString() + ".csv"
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/csv"
+            putExtra(Intent.EXTRA_TITLE, name)
+        }
+        try {
+            startActivityForResult(i, REQ_CSV)
+        } catch (e: Exception) {
+            toast(L.t("export_fail"))
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_CSV || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            val sb = StringBuilder()
+            sb.append("date,type,category,amount,note\n")
+            for (r in store.records.sortedWith(compareBy({ it.date }, { it.id }))) {
+                val note = r.note.replace("\"", "\"\"")
+                val type = if (r.income) "income" else "expense"
+                sb.append(r.date).append(',')
+                    .append(type).append(',')
+                    .append(L.cat(r.category)).append(',')
+                    .append(String.format(java.util.Locale.US, "%.2f", r.amount)).append(',')
+                    .append('"').append(note).append('"').append('\n')
+            }
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+                out.write(sb.toString().toByteArray(Charsets.UTF_8))
+                out.flush()
+            }
+            toast(L.t("export_done"))
+        } catch (e: Exception) {
+            toast(L.t("export_fail"))
+        }
+    }
+}
