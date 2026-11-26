@@ -2,6 +2,27 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [2.6] — 2026-11-26 · versionCode 10
+
+### 变更：层级与形状语法
+
+2.5 解决了「字体对不对」，这一版解决「层级够不够」——上一版整页只有一种字号重量、
+一种容器色、一种圆角，看起来平。
+
+- **可收起的 LargeTopAppBar**：展开 148dp（带副标题）/ 112dp（仅标题），收起 64dp；
+  标题 DisplaySmall 36 → 22，副标题在前 40% 淡出。AppBar 与底部导航一样是
+  叠在内容上的浮层，收起时不会引起重排（滚动 72dp 完成收合）
+- **补回 700 字重**：`txt(..., heavy = true)`；hero 金额 45/700、列表金额 16/700、
+  大标题 700。M3 的正文角色里没有 700，所以做成显式开关而非默认
+- **首页 hero 卡片**：M(12) → **XL(28)** 圆角、内边距 24dp、金额升到 DisplayMedium；
+  「设置预算」从一段正文改成 **AssistChip**（32dp、8dp 圆角、1dp 描边、按下缩放反馈）
+- **动态色多用了两族**：收入 / 结余拆成两块 tonal tile
+  （`secondaryContainer` / `tertiaryContainer`）。之前全 App 只有 primary 与 secondary
+- **列表三行结构**：88dp 行高（headline 16/500、supporting 14/400、trailing 16/700），
+  日期栏 12→14 且从 `onSurfaceVariant` 提到 `onSurface`
+- **形状梯度**：月份切换器 FULL→M(12)、设置卡片 M(12)→L(16)，
+  与 chip S(8)、FAB L(16)、对话框 XL(28) 形成可辨的五档
+
 ## [2.5] — 2026-11-26 · versionCode 9
 
 ### 新增

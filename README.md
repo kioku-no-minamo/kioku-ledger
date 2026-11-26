@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-2.5-6750A4)
+![version](https://img.shields.io/badge/version-2.6-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,11 +31,11 @@
 
 ## 版本记录
 
-当前版本 **2.5**（versionCode 9）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前版本 **2.6**（versionCode 10）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 2.5 | 9 | 中文改用打包的 Noto Sans SC（GB2312 子集，400/500）；设置页前置图标；launcher 名跟随系统语言；分段按钮圆角修正；首页列表改平铺 |：打包 Roboto 400/500、字重回到 500 规范、组件度量对齐（segmented button / 32dp chip / 72dp 列表行 / 56dp 输入框）、编辑页改全屏目的地、分类图标换 Material Symbols、分类色改容器色 |
+| 2.6 | 10 | 层级与形状语法：可收起 LargeTopAppBar、700 字重、hero XL(28dp)+AssistChip、收入/结余 tonal tile、三行列表 |（GB2312 子集，400/500）；设置页前置图标；launcher 名跟随系统语言；分段按钮圆角修正；首页列表改平铺 |：打包 Roboto 400/500、字重回到 500 规范、组件度量对齐（segmented button / 32dp chip / 72dp 列表行 / 56dp 输入框）、编辑页改全屏目的地、分类图标换 Material Symbols、分类色改容器色 |
 | 2.2 | 6 | container transform 换成真实现（路径裁切 + 四边/圆角独立插值，消除缩放失真）；FAB 按压反馈 |
 | 2.1 | 5 | 动效重做：M3 motion tokens、container transform（FAB/记录行 → 编辑页）、fade through、shared axis X、弹窗进出场、微交互、尊重系统「移除动画」 |
 | 2.0 | 4 | M3 一致性重做：真动态取色（读系统 Monet 色阶）、15 个排版角色、形状量表、5 级 surface、filter chip、矢量图标、页面切换动效 |
@@ -221,7 +221,7 @@ coinbook/
     │   └── L.kt                    # 中英文案表
     └── res/
         ├── drawable/               # 图标（分类图标为 Material Symbols 生成的 vector）
-        ├── font/                   # Roboto + Noto Sans SC，各 400 / 500 两档
+        ├── font/                   # Roboto 400/500/700 + Noto Sans SC 400/500
         ├── mipmap-anydpi-v26/      # 自适应图标描述（adaptive-icon）
         ├── values/                 # 浅色主题 + app_name
         └── values-night/           # 深色主题
@@ -259,7 +259,7 @@ coinbook/
 - **字体**：Roboto 400/500 打进 `res/font/`。系统 `sans-serif` 不可靠——这台设备的
   `fonts.xml` 把 sans-serif 指向 ROM 自带的 `SysFont`，跟 Google 手机上的观感差很远。
   缺字（中文）由系统按字形回退，不影响 CJK
-- **字重**：M3 的强调是 **Medium(500)**，不是 Bold(700)。只有 Title M/S 与 Label\* 用 500，
+- **字重**：M3 的强调是 **Medium(500)**；700 只在"要被一眼抓住"的地方用（大标题、\n  hero 金额、列表金额）——`txt(..., heavy = true)`，因为 M3 的正文角色里没有 700。\n  其余：只有 Title M/S 与 Label\* 用 500，
   Display/Headline/Body 一律 400；`txt(..., medium = true)` 就是"比正文强调一档"，
   没有 700 这个选项（`Font.of()` 只会取到 400 或 500 两档）
 

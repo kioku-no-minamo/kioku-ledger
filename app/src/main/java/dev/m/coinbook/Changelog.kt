@@ -12,6 +12,28 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.6", "2026-11-26", listOf(
+            i(
+                "顶部改成可收起的大标题栏：滚动时大标题收成小标题，副标题先淡出",
+                "A collapsing large top app bar: the big title shrinks into a small one as you scroll, subtitle fades out first"
+            ),
+            i(
+                "金额和大标题用上了 700 字重，数字更抓眼",
+                "Amounts and the big title use a 700 weight so the numbers grab the eye"
+            ),
+            i(
+                "首页 hero 卡片圆角改成 28dp、留白加大，「设置预算」变成可点的 chip",
+                "The hero card uses 28dp corners with more breathing room, and setting a budget is now a tappable chip"
+            ),
+            i(
+                "收入与结余拆成两张独立的色块，动态配色多用了两族颜色",
+                "Income and balance are two separate tonal surfaces, so the dynamic palette gets more roles in play"
+            ),
+            i(
+                "列表改成三行结构，日期栏加大加深，形状不再是清一色胶囊",
+                "List rows follow the three-line structure, day headers are larger, and shapes are no longer all capsules"
+            )
+        )),
         Entry("2.5", "2026-11-26", listOf(
             i(
                 "中文有了自己的字体：打包 Noto Sans SC，不再回退到 ROM 自带的系统字体，中英文终于是一套字",
