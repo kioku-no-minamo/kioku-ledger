@@ -52,6 +52,13 @@ $Work = Join-Path $Proj "build"
 $MinSdk = 26
 $TargetSdk = 36
 
+# Tools that exit 0 but still chatter: d8 in build-tools 36.0.0 only understands
+# kotlin.Metadata up to 2.2.0, while the compiler here is 2.4.21, so it prints
+# "malformed kotlin.Metadata" + a stack trace for every Kotlin class. Without
+# minification that is harmless (the dex is valid and the app runs), but it buries
+# the real output. Failures still print everything through the branch above.
+$NoisePattern = '^(WARNING|warning:)|malformed kotlin\.Metadata|Should never be called|com\.android\.tools\.r8\.internal|^\s+at '
+
 # ------------------------------------------------------------------ helpers
 function Write-Step([string]$msg) {
     Write-Host "==> $msg" -ForegroundColor Cyan
@@ -97,7 +104,7 @@ function Invoke-Tool {
     if ($EchoOnSuccess) {
         foreach ($f in @($logOut, $logErr)) {
             if ((Test-Path $f) -and (Get-Item $f).Length -gt 0) {
-                Get-Content $f | Where-Object { $_ -notmatch '^(WARNING|warning:)' } |
+                Get-Content $f | Where-Object { $_ -notmatch $NoisePattern -and $_.Trim() -ne '' } |
                     Select-Object -Last 20 | ForEach-Object { Write-Host $_ }
             }
         }

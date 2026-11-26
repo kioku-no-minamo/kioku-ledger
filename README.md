@@ -93,6 +93,24 @@ cd coinbook
 
 单次构建约 19 秒，产物与设备构建同为约 750 KB。
 
+### 一键装机 + 截图
+
+改完代码想立刻在手机上看效果，用 `deploy.ps1`——它把「构建 → 推 APK → `adb install -r` →
+启动 → 截图拉回 → 查 PID 与 logcat」串起来：
+
+```powershell
+.\deploy.ps1                   # 全流程，截图落在 shots\deploy.png
+.\deploy.ps1 -SkipBuild         # 只装已有的 APK（改的都是 shell 之外的东西时快很多）
+.\deploy.ps1 -Tap "603,2520"    # 装完额外点一下（例如切到统计页再截图）
+.\deploy.ps1 -NoShot            # 只要构建 + 装机
+```
+
+最后会打印进程 PID 和 `AndroidRuntime` 错误摘要，**空输出才算验证通过**。
+
+为什么走 SSH 而不是 `adb connect`：手机上的 adb server 只监听 Termux 内部的
+`localhost:9999`，Windows 侧连不上。所以 `deploy.ps1` 把 APK 用 scp 推上去，
+再通过 SSH 在 Termux 里驱动 adb——不需要无线调试配对。
+
 ### 工具链位置
 
 全部放在机器级目录 `C:\ProgramData\coinbook-toolchain`，**不需要管理员权限**、任何用户可读：
@@ -177,6 +195,7 @@ su -c "pm install -r $(pwd)/Coinbook-1.0.apk"
 coinbook/
 ├── build.sh                        # 构建脚本（80 行，无 Gradle）
 ├── build.ps1                       # 同一套链路的 Windows 版（PowerShell）
+├── deploy.ps1                      # Windows 一键装机：构建 → scp → adb install → 截图
 ├── .gitignore                      # 忽略 build/、*.apk、preview/*.png
 ├── .gitattributes                  # 统一换行符（LF）
 ├── README.md
