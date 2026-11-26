@@ -12,6 +12,12 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("2.9", "2026-11-27", listOf(
+            i(
+                "「关于」文案去掉第二人称，英文改用被动语态",
+                "The About copy no longer addresses the reader in the second person; English uses passive voice"
+            )
+        )),
         Entry("2.8", "2026-11-27", listOf(
             i(
                 "金额输入框获得焦点时收起“0.00”提示，不再和光标叠在一起；失焦且为空时再显示",

@@ -2,6 +2,16 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [2.9] — 2026-11-27 · versionCode 13
+
+### 变更
+
+- **「关于」文案去掉第二人称**：中文改为「数据默认只存在这台设备上；只有配置 WebDAV
+  同步后才会联网，且只连填写的地址。」；英文改成被动语态、不出现 you
+  （`Networking is enabled only when WebDAV sync is set up, and only to the address
+  that was entered.`）。空状态里的 `Tap + to add your first one` 一并改为
+  `Tap + to add the first one`
+
 ## [2.8] — 2026-11-27 · versionCode 12
 
 ### 变更
