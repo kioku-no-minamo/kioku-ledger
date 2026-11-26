@@ -42,11 +42,19 @@ class MainActivity : Activity() {
     private lateinit var c: Colors
 
     private var page = 0
+    private var buildingPage = 0
+    private var statusInset = 0
+    private var lastScrollY = 0
+    private var abExpanded = 112f   // 由 setAppBarTitle 按有无副标题修正
     private var month: YearMonth = YearMonth.now()
 
     private lateinit var host: FrameLayout
     private lateinit var navRow: LinearLayout
     private lateinit var fab: ImageView
+    private lateinit var appBar: FrameLayout
+    private lateinit var abBig: TextView
+    private lateinit var abSmall: TextView
+    private lateinit var abSub: TextView
 
     private val navPills = ArrayList<FrameLayout>()
     private val navIcons = ArrayList<ImageView>()
@@ -157,10 +165,13 @@ class MainActivity : Activity() {
         val root = FrameLayout(this)
         root.setBackgroundColor(c.surface)
 
-        // host 铺满全屏，导航栏叠在它上面（而不是占一行高度）：
-        // 这样编辑页隐藏导航时不会引起内容重排，容器变换的几何也保持稳定。
+        // host 铺满全屏，顶部 AppBar 与底部导航都叠在它上面（不占布局高度）：
+        // 这样收起 AppBar / 隐藏导航时不会引起内容重排，容器变换的几何也保持稳定。
         host = FrameLayout(this)
         root.addView(host, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        appBar = buildAppBar()
+        root.addView(appBar, FrameLayout.LayoutParams(MATCH, dp(AB_EXPANDED), Gravity.TOP))
 
         navRow = buildNav()
         root.addView(navRow, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
@@ -177,11 +188,98 @@ class MainActivity : Activity() {
             val top = insets.systemWindowInsetTop
             val bottom = insets.systemWindowInsetBottom
             host.setPadding(0, top, 0, 0)
+            statusInset = top
+            appBar.setPadding(dp(16f), top, dp(16f), 0)
+            applyAppBarHeight(lastScrollY)
             navRow.setPadding(0, dp(5f), 0, dp(5f) + bottom)
             (fab.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(86f) + bottom
             fab.requestLayout()
             insets
         }
+    }
+
+    // ---------------------------------------------------------------- top app bar
+
+    /** LargeTopAppBar：展开 148dp（标题 36 + 副标题），收起 64dp（标题 22）。 */
+    private val AB_EXPANDED = 148f   // 带副标题（首页）
+    private val AB_COMPACT = 112f    // 只有标题（统计 / 设置）
+    private val AB_COLLAPSED = 64f
+
+    private fun buildAppBar(): FrameLayout {
+        val bar = FrameLayout(this)
+        bar.setBackgroundColor(c.surface)
+
+        // 展开态标题：DisplaySmall 36sp + Bold，字距收紧——这是"力量感"的来源
+        abBig = txt("", 36f, c.onSurface, heavy = true).apply {
+            letterSpacing = -0.5f / 36f
+            includeFontPadding = false
+            gravity = Gravity.BOTTOM
+        }
+        bar.addView(abBig, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START).apply {
+            bottomMargin = dp(AB_COLLAPSED - 20f + 8f)
+        })
+
+        // 收起态标题
+        abSmall = txt("", 22f, c.onSurface, heavy = true).apply {
+            includeFontPadding = false
+            alpha = 0f
+        }
+        bar.addView(abSmall, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START).apply {
+            bottomMargin = dp(20f)
+        })
+
+        abSub = txt("", 14f, c.onSurfaceVariant)
+        bar.addView(abSub, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START).apply {
+            bottomMargin = dp(16f)
+        })
+        return bar
+    }
+
+    private fun setAppBarTitle(title: String, sub: String?) {
+        abExpanded = if (sub.isNullOrEmpty()) AB_COMPACT else AB_EXPANDED
+        (abBig.layoutParams as FrameLayout.LayoutParams).bottomMargin =
+            dp(if (sub.isNullOrEmpty()) 20f else 44f)
+        abBig.text = title
+        abSmall.text = title
+        abSub.text = sub ?: ""
+        abSub.visibility = if (sub.isNullOrEmpty()) View.GONE else View.VISIBLE
+        applyAppBarHeight(0)
+        setAppBarVisible(true)
+    }
+
+    /** 编辑页是全屏目的地：进入时 AppBar 淡出，返回时淡入。 */
+    private fun setAppBarVisible(visible: Boolean) {
+        appBar.animate().cancel()
+        if (!Motion.enabled(this)) {
+            appBar.visibility = if (visible) View.VISIBLE else View.GONE
+            appBar.alpha = 1f
+            return
+        }
+        val ms = Motion.scaled(this, Motion.SHORT4)
+        if (visible) {
+            appBar.visibility = View.VISIBLE
+            appBar.alpha = 1f
+        } else {
+            appBar.animate().alpha(0f).setDuration(ms).withEndAction {
+                if (page == 3) appBar.visibility = View.GONE
+            }.start()
+        }
+    }
+
+    /** 滚动 0..72dp 之间把大标题栏收成 64dp 的小标题栏。 */
+    private fun applyAppBarHeight(scrollY: Int) {
+        lastScrollY = scrollY
+        val range = dpf(abExpanded - AB_COLLAPSED)
+        val t = if (range <= 0f) 1f else (scrollY / range).coerceIn(0f, 1f)
+        val lp = appBar.layoutParams
+        // 栏高 = 内容高度 + 状态栏 inset：否则收起后 64dp 里只剩 16dp，标题会被裁掉
+        lp.height = dp(abExpanded - (abExpanded - AB_COLLAPSED) * t) + statusInset
+        appBar.layoutParams = lp
+        // 大标题向上退场、小标题淡入；副标题在前 40% 先淡出
+        abBig.alpha = 1f - (t * 1.6f).coerceIn(0f, 1f)
+        abBig.translationY = -dpf(8f) * t
+        abSmall.alpha = ((t - 0.35f) / 0.65f).coerceIn(0f, 1f)
+        abSub.alpha = 1f - (t / 0.4f).coerceIn(0f, 1f)
     }
 
     /**
@@ -297,11 +395,21 @@ class MainActivity : Activity() {
     /** 页面过渡类型：Tab 切换走 fade through，前后导航走 shared axis X。 */
     private enum class PageAnim { NONE, FADE_THROUGH, SLIDE_FORWARD, SLIDE_BACK }
 
-    private fun buildPage(p: Int): View = when (p) {
-        0 -> homePage()
-        1 -> statsPage()
-        2 -> settingsPage()
-        else -> editorPage()
+    /** 构建页面时顺带把 AppBar 的标题切过来（标题只在 AppBar 里出现，页面内不再重复）。 */
+    private fun buildPage(p: Int): View {
+        buildingPage = p
+        when (p) {
+            0 -> setAppBarTitle(L.t("app_name"), L.t("subtitle"))
+            1 -> setAppBarTitle(L.t("tab_stats"), null)
+            2 -> setAppBarTitle(L.t("tab_settings"), null)
+            else -> setAppBarVisible(false)
+        }
+        return when (p) {
+            0 -> homePage()
+            1 -> statsPage()
+            2 -> settingsPage()
+            else -> editorPage()
+        }
     }
 
     private fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
@@ -500,9 +608,12 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- common bits
 
     private fun pageScroll(): Pair<ScrollView, LinearLayout> {
+        // 内容从 AppBar 展开高度之下开始；内边距在滚动区内，所以向上滚时会被 AppBar 吃掉，
+        // 这正是 LargeTopAppBar "收起" 的视觉效果。
+        val topPad = if (buildingPage == 3) 16f else abExpanded
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16f), dp(16f), dp(16f), dp(140f))
+            setPadding(dp(16f), dp(topPad), dp(16f), dp(140f))
         }
         val sv = ScrollView(this).apply {
             isFillViewport = true
@@ -510,19 +621,10 @@ class MainActivity : Activity() {
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(col, ViewGroup.LayoutParams(MATCH, WRAP))
         }
-        return sv to col
-    }
-
-    private fun titleBlock(title: String, sub: String? = null): LinearLayout {
-        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        // M3 large top app bar：标题 HeadlineMedium(28/500)，副标题 BodyMedium(14/400)。
-        v.addView(txt(title, 28f, c.onSurface, true))
-        if (sub != null) {
-            v.addView(
-                txt(sub, 14f, c.onSurfaceVariant).apply { setPadding(0, dp(4f), 0, 0) }
-            )
+        sv.setOnScrollChangeListener { _, _, y, _, _ ->
+            if (page == buildingPage) applyAppBarHeight(y)
         }
-        return v
+        return sv to col
     }
 
     private fun monthSwitcher(): LinearLayout {
@@ -531,7 +633,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundBg(0x00000000, Shape.FULL, c.outlineVariant)
+            background = roundBg(0x00000000, Shape.M, c.outlineVariant)
             setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
         }
         val prev = iconButton(R.drawable.ic_chevron_left) {
@@ -584,42 +686,52 @@ class MainActivity : Activity() {
 
     private fun homePage(): View {
         val (sv, col) = pageScroll()
-        col.addView(titleBlock(L.t("app_name"), L.t("subtitle")))
-        col.addView(monthSwitcher(), lpw(top = 14f))
+        col.addView(monthSwitcher(), lpw(top = 4f))
 
         val exp = store.expenseOf(month)
         val inc = store.incomeOf(month)
 
+        // Hero 卡片：XL(28dp) 圆角 + primaryContainer，数字用 700 字重压住版面。
+        // 预算从正文里挪出来，做成 AssistChip——它是个操作，不是一段说明。
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.primaryContainer, Shape.M)
-            setPadding(dp(20f), dp(18f), dp(20f), dp(18f))
+            background = roundBg(c.primaryContainer, Shape.XL)
+            setPadding(dp(24f), dp(22f), dp(24f), dp(22f))
         }
-        card.addView(txt(L.t("expense_month"), 14f, c.onPrimaryContainer))
+        card.addView(txt(L.t("expense_month"), 14f, withAlpha(c.onPrimaryContainer, 0.78f), true))
         card.addView(
-            txt(money(exp), 33f, c.onPrimaryContainer, true).apply { setPadding(0, dp(4f), 0, 0) }
+            txt(money(exp), 45f, c.onPrimaryContainer, heavy = true)
+                .apply { setPadding(0, dp(6f), 0, 0) }
         )
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(14f), 0, 0)
-        }
-        row.addView(statChip(L.t("income_month"), money(inc)), LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(statChip(L.t("balance"), money(inc - exp)), LinearLayout.LayoutParams(0, WRAP, 1f))
-        card.addView(row)
 
         if (store.budget > 0) {
             card.addView(budgetBlock(exp))
+            card.addView(
+                assistChip(L.t("set_budget"), R.drawable.ic_add) { askBudget() },
+                LinearLayout.LayoutParams(WRAP, dp(32f)).apply { topMargin = dp(14f) }
+            )
         } else {
             card.addView(
-                txt(L.t("budget_hint"), 12f, withAlpha(c.onPrimaryContainer, 0.85f)).apply {
-                    setPadding(0, dp(16f), 0, 0)
-                    isClickable = true
-                    setOnClickListener { askBudget() }
-                }
+                assistChip(L.t("budget_hint"), R.drawable.ic_add) { askBudget() },
+                LinearLayout.LayoutParams(WRAP, dp(32f)).apply { topMargin = dp(18f) }
             )
         }
         col.addView(card, lpw(top = 12f))
+
+        // 收入 / 结余做成两块 tonal tile：给动态色多两个角色（secondary / tertiary），
+        // 也让 hero 卡片不再塞三行信息。
+        val tiles = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        tiles.addView(
+            statTile(L.t("income_month"), money(inc), c.secondaryContainer, c.onSecondaryContainer),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(6f) }
+        )
+        tiles.addView(
+            statTile(L.t("balance"), money(inc - exp), c.tertiaryContainer, c.onTertiaryContainer),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6f) }
+        )
+        col.addView(tiles, lpw(top = 12f))
 
         val recs = store.monthRecords(month)
         val entrance = ArrayList<View>()
@@ -631,9 +743,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        head.addView(sectionLabel(L.t("recent")), LinearLayout.LayoutParams(0, WRAP, 1f))
-        head.addView(txt("${sorted.size}", 12f, c.onSurfaceVariant))
-        col.addView(head, lpw(top = 22f, bottom = 2f))
+        head.addView(
+            txt(L.t("recent"), 16f, c.onSurface, true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        head.addView(txt("${sorted.size}", 14f, c.onSurfaceVariant))
+        col.addView(head, lpw(top = 26f, bottom = 2f))
 
         if (sorted.isEmpty()) {
             col.addView(emptyCard(L.t("no_records")), lpw(top = 8f))
@@ -661,12 +776,63 @@ class MainActivity : Activity() {
         return sv
     }
 
-    private fun statChip(label: String, value: String): LinearLayout {
-        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        v.addView(txt(label, 12f, withAlpha(c.onPrimaryContainer, 0.75f)))
+    /**
+     * 收入 / 结余的小卡片：L(16dp) 圆角 + tonal 容器色。
+     * 这块存在的意义是让动态色用上 secondary / tertiary 两个角色——
+     * 之前全 App 只有 primary 与 secondary 两族颜色，层级自然拉不开。
+     */
+    private fun statTile(label: String, value: String, container: Int, on: Int): LinearLayout {
+        val v = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(container, Shape.L)
+            setPadding(dp(18f), dp(16f), dp(18f), dp(16f))
+        }
+        v.addView(txt(label, 12f, withAlpha(on, 0.8f), true))
         v.addView(
-            txt(value, 15f, c.onPrimaryContainer, true).apply { setPadding(0, dp(3f), 0, 0) }
+            txt(value, 20f, on, heavy = true).apply { setPadding(0, dp(6f), 0, 0) }
         )
+        return v
+    }
+
+    /**
+     * M3 AssistChip：32dp 高、8dp 圆角、1dp 描边 + 前置图标，按下有缩放反馈。
+     * 预算设置从"一段正文"改成"一个可点的 chip"，因为它本来就是个操作。
+     */
+    private fun assistChip(label: String, iconRes: Int, onClick: () -> Unit): LinearLayout {
+        val fg = c.onPrimaryContainer
+        val v = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12f), 0, dp(14f), 0)
+            background = rippleOutlineBg(
+                Shape.S,
+                withAlpha(fg, StateLayer.PRESSED),
+                withAlpha(fg, 0.35f)
+            )
+            isClickable = true
+            setOnClickListener { onClick() }
+            setOnTouchListener { view, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN ->
+                        view.animate().scaleX(0.96f).scaleY(0.96f)
+                            .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT2))
+                            .setInterpolator(Motion.standardAccelerate).start()
+
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL ->
+                        view.animate().scaleX(1f).scaleY(1f)
+                            .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT4))
+                            .setInterpolator(Motion.emphasizedDecelerate).start()
+                }
+                false
+            }
+        }
+        val ic = ImageView(this).apply {
+            setImageResource(iconRes)
+            setColorFilter(fg)
+        }
+        v.addView(ic, LinearLayout.LayoutParams(dp(16f), dp(16f)).apply { rightMargin = dp(6f) })
+        v.addView(txt(label, 14f, fg, true))
         return v
     }
 
@@ -714,11 +880,11 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             LocalDate.now()
         }
-        v.addView(txt(L.dayLabel(d), 12f, c.onSurfaceVariant, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+        v.addView(txt(L.dayLabel(d), 14f, c.onSurface, true), LinearLayout.LayoutParams(0, WRAP, 1f))
         val dayExp = list.filter { !it.income }.sumOf { it.amount }
         val dayInc = list.filter { it.income }.sumOf { it.amount }
         val txtRight = if (dayExp > 0) "-" + money(dayExp) else if (dayInc > 0) "+" + money(dayInc) else ""
-        v.addView(txt(txtRight, 12f, c.onSurfaceVariant))
+        v.addView(txt(txtRight, 14f, c.onSurfaceVariant, true))
         return v
     }
 
@@ -729,8 +895,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = rippleBg(0x00000000, 0f, withAlpha(c.onSurface, StateLayer.PRESSED))
-            minimumHeight = dp(72f)
-            setPadding(0, dp(10f), 0, dp(10f))
+            minimumHeight = dp(88f)
+            setPadding(0, dp(12f), 0, dp(12f))
             isClickable = true
             setOnClickListener { openEditor(r, this) }
             setOnLongClickListener {
@@ -751,10 +917,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12f), 0, dp(8f), 0)
         }
-        mid.addView(txt(L.cat(r.category), 15f, c.onSurface, true))
+        mid.addView(txt(L.cat(r.category), 16f, c.onSurface, true))
         if (r.note.isNotEmpty()) {
             mid.addView(
-                txt(r.note, 12f, c.onSurfaceVariant).apply {
+                txt(r.note, 14f, c.onSurfaceVariant).apply {
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                 }
@@ -765,9 +931,10 @@ class MainActivity : Activity() {
         row.addView(
             txt(
                 (if (r.income) "+" else "-") + money(r.amount),
-                15f,
+                16f,
                 if (r.income) c.tertiary else c.onSurface,
-                true
+                medium = true,
+                heavy = true
             )
         )
         return row
@@ -777,7 +944,6 @@ class MainActivity : Activity() {
 
     private fun statsPage(): View {
         val (sv, col) = pageScroll()
-        col.addView(titleBlock(L.t("tab_stats")))
         col.addView(monthSwitcher(), lpw(top = 14f))
 
         val exp = store.monthRecords(month).filter { !it.income }
@@ -891,7 +1057,6 @@ class MainActivity : Activity() {
 
     private fun settingsPage(): View {
         val (sv, col) = pageScroll()
-        col.addView(titleBlock(L.t("tab_settings")))
 
         val g1 = cardBox()
         g1.addView(settingRow(L.t("language"), if (store.lang == "en") "English" else "中文", iconRes = R.drawable.ui_language) { askLanguage() })
@@ -945,7 +1110,7 @@ class MainActivity : Activity() {
 
     private fun cardBox(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundBg(c.surfaceContainer, Shape.M)
+        background = roundBg(c.surfaceContainer, Shape.L)
         setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
     }
 

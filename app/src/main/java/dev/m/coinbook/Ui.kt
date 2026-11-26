@@ -35,9 +35,18 @@ object Font {
     private val cache = HashMap<Int, Typeface>()
 
     fun of(ctx: Context, weight: Int): Typeface = cache.getOrPut(weight) {
-        val med = weight >= 500
-        val latinRes = if (med) R.font.roboto_medium else R.font.roboto_regular
-        val cjkRes = if (med) R.font.noto_sc_medium else R.font.noto_sc_regular
+        val w = when {
+            weight >= 600 -> 700
+            weight >= 500 -> 500
+            else -> 400
+        }
+        val latinRes = when (w) {
+            700 -> R.font.roboto_bold
+            500 -> R.font.roboto_medium
+            else -> R.font.roboto_regular
+        }
+        // 中文只有 400 / 500 两档，700 时中文落到 500（CJK 的"粗"用 500 已经够）
+        val cjkRes = if (w >= 500) R.font.noto_sc_medium else R.font.noto_sc_regular
 
         // API 29+：Roboto 打底，缺的 CJK 字形回退到 Noto Sans SC，
         // 这样英文仍是 Roboto、中文不再落到 ROM 的 SysFont。
@@ -56,7 +65,7 @@ object Font {
         // API 26–28 没有多家族回退 API：直接全用 Noto Sans SC（它自带拉丁字形，
         // 至少中英文出自同一套字）。
         load(ctx, cjkRes) ?: load(ctx, latinRes)
-        ?: Typeface.create(Typeface.SANS_SERIF, if (med) Typeface.BOLD else Typeface.NORMAL)
+        ?: Typeface.create(Typeface.SANS_SERIF, if (w >= 500) Typeface.BOLD else Typeface.NORMAL)
     }
 
     private fun load(ctx: Context, res: Int): Typeface? = try {
@@ -81,6 +90,10 @@ fun Context.roundBg(color: Int, radius: Float, strokeColor: Int? = null): Gradie
 fun Context.rippleBg(fill: Int, radius: Float, ripple: Int): RippleDrawable =
     RippleDrawable(ColorStateList.valueOf(ripple), roundBg(fill, radius), null)
 
+/** 只有 1dp 描边、没有填充的 ripple 容器（M3 outlined chip / 描边按钮用）。 */
+fun Context.rippleOutlineBg(radius: Float, ripple: Int, stroke: Int): RippleDrawable =
+    RippleDrawable(ColorStateList.valueOf(ripple), roundBg(0x00000000, radius, stroke), null)
+
 /**
  * 每角独立圆角（单位 dp，顺序 TL,TR,BR,BL，每角 x/y 相同）。
  * M3 的 segmented button 用得上：选中段只在外侧跟随胶囊，靠分隔线一侧是直角。
@@ -95,16 +108,28 @@ fun Context.roundBgCorners(color: Int, radii: FloatArray, strokeColor: Int? = nu
 }
 
 /**
- * 统一入口：字号吸附到 M3 排版角色，套上该角色的行高与字距，字重用 400/500 两档。
- * `medium` 表示"要比正文更强调"，落到 500；粗体(700)在 M3 里没有对应角色，不用。
+ * 统一入口：字号吸附到 M3 排版角色，套上该角色的行高与字距。
+ * `medium` = 比正文强调一档（500）；`heavy` = 700，只给"要被一眼抓住"的数字用
+ * （金额、hero 数字、展开态的大标题）——M3 的正文角色里没有 700，所以是显式开关。
  */
-fun Context.txt(s: CharSequence, sizeSp: Float, color: Int, medium: Boolean = false): TextView {
+fun Context.txt(
+    s: CharSequence,
+    sizeSp: Float,
+    color: Int,
+    medium: Boolean = false,
+    heavy: Boolean = false
+): TextView {
     val role = TypeRole.snap(sizeSp)
+    val weight = when {
+        heavy -> 700
+        medium || role.medium -> 500
+        else -> 400
+    }
     return TextView(this).apply {
         text = s
         setTextSize(TypedValue.COMPLEX_UNIT_SP, role.size)
         setTextColor(color)
-        typeface = Font.of(this@txt, if (medium || role.medium) 500 else 400)
+        typeface = Font.of(this@txt, weight)
         includeFontPadding = false
         setLineSpacing(0f, role.line / role.size)
         letterSpacing = role.letter / role.size
