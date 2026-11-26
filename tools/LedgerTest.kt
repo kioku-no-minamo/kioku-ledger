@@ -1,0 +1,90 @@
+package dev.m.coinbook
+
+/**
+ * 纯逻辑断言：不依赖 Android，由 `tools/test_ledger.ps1` 用 kotlinc 编译后执行。
+ * 覆盖符号约定、平衡、反冲、净资产、月度口径——账务重构必须有这一层。
+ */
+private var passed = 0
+private var failed = 0
+
+private fun ok(name: String, cond: Boolean, detail: String = "") {
+    if (cond) {
+        passed++
+        println("  PASS  $name")
+    } else {
+        failed++
+        println("  FAIL  $name  $detail")
+    }
+}
+
+private fun accounts(): Map<Long, Account> = listOf(
+    Account(1, "现金", AccType.ASSET),
+    Account(2, "银行卡", AccType.ASSET),
+    Account(3, "信用卡", AccType.LIABILITY),
+    Account(4, "餐饮", AccType.EXPENSE, legacyKey = "food"),
+    Account(5, "工资", AccType.INCOME, legacyKey = "salary"),
+    Account(6, "期初余额", AccType.EQUITY),
+    Account(7, "支出", AccType.EXPENSE, isGroup = true)
+).associateBy { it.id }
+
+fun main() {
+    val acc = accounts()
+
+    println("ledger tests")
+
+    val exp = Ledger.expense("2026-11-21", 1490, 4, 1, "午饭")
+    ok("expense balances", Ledger.balanced(exp, acc), exp.postings.toString())
+    ok("expense valid", Ledger.validate(exp, acc) == null)
+
+    val inc = Ledger.income("2026-11-20", 120000, 5, 2, "工资")
+    ok("income balances", Ledger.balanced(inc, acc), inc.postings.toString())
+    ok(
+        "income leg is positive",
+        inc.postings.first { it.accountId == 5L }.amountMinor == 120000L
+    )
+
+    val transfer = Ledger.transfer("2026-11-20", 50000, 2, 1, "取现")
+    ok("transfer balances", Ledger.balanced(transfer, acc))
+
+    // 净资产：资产 +，负债 −
+    val all = listOf(exp, inc, transfer)
+    val net = Ledger.netAssets(acc.values, all)
+    ok("net assets = income - expense", net == 120000L - 1490L, "got $net")
+
+    // 月度口径只算当月
+    val prev = Ledger.expense("2026-10-01", 1000, 4, 1)
+    ok(
+        "month total isolates the month",
+        Ledger.monthTotal(acc.values, all + prev, java.time.YearMonth.of(2026, 11), AccType.EXPENSE) == 1490L
+    )
+    ok(
+        "income total positive",
+        Ledger.monthTotalAll(acc.values, all, AccType.INCOME) == 120000L
+    )
+
+    // 反冲：金额取反、仍平衡、净额归零
+    val rev = Ledger.reversal(exp, 99, 0)
+    ok("reversal balances", Ledger.balanced(rev, acc))
+    ok("reversal links back", rev.reversalOf == exp.id)
+    ok(
+        "reversal nets to zero",
+        Ledger.monthTotal(acc.values, all + rev, java.time.YearMonth.of(2026, 11), AccType.EXPENSE) == 0L
+    )
+    ok("reversed entry hidden", Ledger.visible(listOf(exp, rev)).isEmpty())
+    ok("reversal itself hidden", Ledger.visible(listOf(exp, rev)).none { it.id == 99L })
+
+    // 非法凭证
+    val bad = Entry(0, "2026-11-21", postings = listOf(Posting(4, 1000), Posting(1, -900)))
+    ok("unbalanced rejected", Ledger.validate(bad, acc) == "unbalanced")
+    val group = Entry(0, "2026-11-21", postings = listOf(Posting(7, 1000), Posting(1, -1000)))
+    ok("group account rejected", Ledger.validate(group, acc) == "group-account")
+    val single = Entry(0, "2026-11-21", postings = listOf(Posting(4, 1000)))
+    ok("single leg rejected", Ledger.validate(single, acc) == "postings<2")
+    ok(
+        "bad date rejected",
+        Ledger.validate(Entry(0, "2026-13-40", postings = listOf(Posting(4, 1), Posting(1, -1))), acc) == "bad-date"
+    )
+
+    println("\n$passed passed, $failed failed")
+    if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
+}
