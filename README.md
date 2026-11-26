@@ -127,6 +127,8 @@ su -c "pm install -r $(pwd)/Coinbook-1.0.apk"
 ```
 coinbook/
 ├── build.sh                        # 构建脚本（80 行，无 Gradle）
+├── .gitignore                      # 忽略 build/、*.apk、preview/*.png
+├── .gitattributes                  # 统一换行符（LF）
 ├── README.md
 ├── Coinbook-1.1.apk                # 构建产物（文件名跟随 versionName）
 ├── CHANGELOG.md                    # 更新日志（应用内也会显示）
@@ -205,6 +207,40 @@ rsvg-convert -w 432 -h 432 preview/icon_safezone.svg -o preview/icon_safezone.pn
 安全区参考图里青色虚线是 66dp 安全区（r=33），红色是启动器最大裁切（r=36）。
 
 **改包名**：`AndroidManifest.xml` 的 `package`、源码的 `package dev.m.coinbook`、`build.sh` 里检查的 `classes/dev/m/coinbook/` 路径，三处要一起改。
+
+## 版本控制
+
+```bash
+git clone <你的远端> coinbook     # 或已有目录：git init -b main
+./build.sh                        # 构建产物不入库，每次本地生成
+```
+
+**忽略规则**（`.gitignore`）：`build/`、`*.apk`、`*.apk.idsig`、`preview/*.png`、`*.log`。
+理由：APK 和截帧都能用 `./build.sh`、`rsvg-convert` 重新生成，二进制不进历史，
+入库的 30 个文件合计约 105 KB 纯文本（`.git` 目录约 500 KB）。
+
+**提交信息**用中文 + 前缀，一条提交做一件事：
+
+| 前缀 | 用途 | 示例 |
+| --- | --- | --- |
+| `feat:` | 新功能 | `feat: 记账页分类支持横滑` |
+| `fix:` | 修 bug | `fix: 日历格子宽度塌成 0` |
+| `ui:` | 纯界面/样式调整 | `ui: 弹窗改用 surfaceHigh 容器` |
+| `docs:` | 文档 | `docs: 补充构建链说明` |
+| `chore:` | 构建、版本号、依赖 | `chore: 版本号 1.1 (2)` |
+
+**发版流程**（和 `CHANGELOG.md` 对齐）：
+
+```bash
+# 1. 改 Manifest 的 versionCode / versionName
+# 2. CHANGELOG.md 和 Changelog.kt 各加一条
+./build.sh                                   # 3. 出包并装机自测
+git commit -am "chore: 版本号 1.2 (3)"        # 4. 提交
+git tag -a v1.2 -m "1.2：<一句话小结>"         # 5. 打标签（与 versionName 一致）
+git push && git push --tags                  # 6. 推送
+```
+
+标签名与 `versionName` 保持一致（`v1.1` ↔ `1.1`），这样 `git tag` 列表就是发版历史。
 
 ## 已知限制
 
