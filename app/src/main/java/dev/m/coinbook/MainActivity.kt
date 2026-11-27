@@ -1268,7 +1268,9 @@ class MainActivity : Activity() {
         g3.addView(aboutTitle, lpw())
         g3.addView(
             txt(L.t("about_text"), 12.5f, c.onSurfaceVariant).apply {
-                setPadding(0, dp(8f), 0, 0)
+                // 段落下沿要留出和列表行同等的呼吸（行内边距 14dp + 分隔线 2dp），
+                // 否则最后一行几乎贴着分隔线，整段显得被切断
+                setPadding(0, dp(8f), 0, dp(14f))
                 setLineSpacing(dpf(4f), 1f)
             }
         )
