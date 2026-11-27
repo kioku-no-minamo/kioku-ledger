@@ -93,6 +93,12 @@ class Store(ctx: Context) {
         return visibleEntries().filter { it.month() == ym && matches(it, filter, tagMap) }
     }
 
+    /** 凭证流水：全部可见凭证，日期倒序，最多 [limit] 条。 */
+    fun streamEntries(limit: Int = 400): List<Entry> =
+        visibleEntries()
+            .sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+            .take(limit)
+
     fun expenseOf(ym: YearMonth, filter: DimFilter? = null): Double =
         Ledger.flowTotal(accounts(), monthEntries(ym, filter), AccType.EXPENSE) / 100.0
 

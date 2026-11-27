@@ -1,4 +1,4 @@
-package dev.m.coinbook
+﻿package dev.m.coinbook
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
@@ -500,6 +500,7 @@ class MainActivity : Activity() {
             4 -> setAppBarTitle(L.t("accounts"), null)
             5 -> setAppBarTitle(L.t("tab_report"), null)
             6 -> setAppBarTitle(L.t("recurring"), null)
+            7 -> setAppBarTitle(L.t("vouchers"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
@@ -507,8 +508,9 @@ class MainActivity : Activity() {
             1 -> statsPage()
             2 -> settingsPage()
             4 -> accountsPage()
-            5 -> ReportsPage(this, c, store) { showPage(5) }.build()
+            5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }).build()
             6 -> RecurringPage(this, c, store) { showPage(6) }.build()
+            7 -> VouchersPage(this, c, store) { showPage(7) }.build()
             else -> editorPage()
         }
     }
@@ -1115,7 +1117,8 @@ class MainActivity : Activity() {
         val (sv, col) = pageScroll()
         col.addView(monthSwitcher(), lpw(top = 14f))
 
-        val exp = store.monthRecords(month).filter { !it.income }
+        // 统计只算支出；筛选维度/标签时跟首页保持一致
+        val exp = store.monthRecords(month, dimFilter).filter { !it.income }
         val total = exp.sumOf { it.amount }
         if (exp.isEmpty()) {
             col.addView(emptyCard(L.t("stats_no_data")), lpw(top = 16f))

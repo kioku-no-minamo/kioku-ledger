@@ -21,7 +21,8 @@ class ReportsPage(
     private val act: Activity,
     private val c: Colors,
     private val store: Store,
-    private val onReload: () -> Unit = {}
+    private val onReload: () -> Unit = {},
+    private val onVouchers: () -> Unit = {}
 ) {
     private val ctx = act as android.content.Context
 
@@ -105,10 +106,20 @@ class ReportsPage(
             for (a in leaves) row(list, accountLabel(a), money(bal[a.id] ?: 0L))
         }
 
+        // 凭证流水：转账/期初/周期补记的凭证在首页列表里看不到，从这里进
+        section(col, L.t("vouchers"))
+        val vCard = card(col)
+        actionRow(
+            vCard,
+            L.t("vouchers_list"),
+            String.format(L.t("vouchers_count"), store.streamEntries(Int.MAX_VALUE).size)
+        ) { onVouchers() }
+
         // 回收站：删除是红字冲销，原件还在库里，可以撤回来
         val bin = store.deletedRecords()
         section(col, L.t("recycle"))
         val binCard = card(col)
+
         if (bin.isEmpty()) {
             hint(binCard, L.t("recycle_empty"))
         } else {
