@@ -5,7 +5,7 @@
 
 ## 当前状态
 
-- 版本 `3.2 / versionCode 16`，已打 tag `v3.2`；HEAD 见 `git log`
+- 版本 `3.3 / versionCode 17`，已打 tag `v3.3`；HEAD 见 `git log`
 - 数据层是**严格复式**：SQLite（`coinbook.db`）schema 7，`accounts / entries / postings /
   projects / merchants / tags / entry_tags / budgets / recurring_rules` + `meta`
 - v1 → v2 迁移已跑过：683 条旧记录 → 683 条两腿凭证，**逐月金额 diff 全为 0**
