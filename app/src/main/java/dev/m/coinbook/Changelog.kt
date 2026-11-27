@@ -12,6 +12,24 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("3.2", "2026-11-28", listOf(
+            i(
+                "多账本：一本账一套账户、科目与凭证，各自独立成库，可在设置页切换、新建、重命名、删除",
+                "Multiple books: each book keeps its own accounts, categories and vouchers in its own database, switchable from Settings"
+            ),
+            i(
+                "修复：新建账本会重复迁移旧记录（一次性迁移的标记改为全局保存）",
+                "Fixed: a new book re-imported the legacy records; the one-time migration mark is now stored globally"
+            ),
+            i(
+                "修复：英文界面下报表页「账户余额」的分组名与内置账户名",
+                "Fixed: the English account balances on the reports page — plural group names and translated built-in accounts"
+            ),
+            i(
+                "修复：空账本跑自检会误报失败",
+                "Fixed: the self test reported a failure on an empty book"
+            )
+        )),
         Entry("3.1", "2026-11-28", listOf(
             i(
                 "数据层换成严格复式的 SQLite：每条记录都是一张借贷平衡的凭证，余额由分录算出",
