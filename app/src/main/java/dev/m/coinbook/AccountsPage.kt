@@ -113,12 +113,7 @@ class AccountsPage(
         return row
     }
 
-    private fun money(v: Double): String {
-        val cur = store.currency
-        val neg = v < 0
-        val s = String.format(java.util.Locale.US, "%,.2f", Math.abs(v))
-        return (if (neg) "-" else "") + cur + s
-    }
+    private fun money(v: Double): String = moneyText(v, store.currency)
 
     private fun toast(msg: String) =
         Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()

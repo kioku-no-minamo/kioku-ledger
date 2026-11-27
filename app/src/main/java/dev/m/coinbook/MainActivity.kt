@@ -29,7 +29,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import java.text.DecimalFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -144,10 +143,7 @@ class MainActivity : Activity() {
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     private fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
-    private fun money(v: Double): String {
-        val f = DecimalFormat("#,##0.00")
-        return store.currency + f.format(v)
-    }
+    private fun money(v: Double): String = moneyText(v, store.currency)
 
     private fun lpw(top: Float = 0f, bottom: Float = 0f, height: Int = WRAP): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(MATCH, height).apply {

@@ -26,11 +26,7 @@ class ReportsPage(
 
     private fun dp(v: Float): Int = ctx.dp(v)
 
-    private fun money(minor: Long): String {
-        val neg = minor < 0
-        val s = String.format(java.util.Locale.US, "%,.2f", Math.abs(minor) / 100.0)
-        return (if (neg) "-" else "") + store.currency + s
-    }
+    private fun money(minor: Long): String = moneyText(minor, store.currency)
 
     fun build(): View {
         val col = LinearLayout(ctx).apply {

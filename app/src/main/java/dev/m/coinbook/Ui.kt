@@ -15,9 +15,21 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import java.text.DecimalFormat
 
 val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+/**
+ * 金额格式化（分 → `-¥1,027.69`）：负号在货币符号**前面**。
+ * 首页曾经是 `¥-1,027.69`、账户页是 `-¥1,027.69`，两处不一致——统一走这里。
+ */
+fun moneyText(minor: Long, currency: String): String {
+    val f = DecimalFormat("#,##0.00")
+    return (if (minor < 0) "-" else "") + currency + f.format(Math.abs(minor) / 100.0)
+}
+
+fun moneyText(v: Double, currency: String): String = moneyText(Math.round(v * 100), currency)
 
 /**
  * M3 的字体是 Roboto（拉丁）+ Noto Sans SC（中日韩）。只带 400 / 500 两档：
