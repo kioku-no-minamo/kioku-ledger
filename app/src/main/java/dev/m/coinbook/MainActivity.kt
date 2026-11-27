@@ -1914,9 +1914,9 @@ class MainActivity : Activity() {
 
     /** 折扣：只记录、不参与分录；填 0 清除。金额输入走内置键盘。 */
     private fun askDiscount() {
-        AmountPad.ask(
+        AmountPad.show(
             this, c, store.currency, L.t("discount"), draftDiscount,
-            body = L.t("discount_hint")
+            hint = L.t("discount_hint")
         ) { minor, _ ->
             draftDiscount = minor
             discountLabel?.text = if (minor > 0) money(minor / 100.0) else L.t("none")
@@ -1928,9 +1928,9 @@ class MainActivity : Activity() {
     /** 记录退款：生成一张独立凭证（原路冲回）并指回原凭证；可带备注。 */
     private fun askRefund() {
         if (editId < 0) return
-        AmountPad.ask(
+        AmountPad.show(
             this, c, store.currency, L.t("refund"), 0L,
-            body = L.t("refund_q"), allowNote = true, noteHint = L.t("refund_note_hint")
+            hint = L.t("refund_q"), allowNote = true, noteHint = L.t("refund_note_hint")
         ) { minor, note ->
             val original = store.db.entry(editId)
             if (minor > 0 && original != null) {
@@ -2356,21 +2356,13 @@ class MainActivity : Activity() {
 
     private fun askSubjectBudget(a: Account) {
         val current = store.budgetsOf(month)[a.id] ?: 0L
-        val input = fieldInput(if (current > 0) numText(current / 100.0) else "")
-        MdDialog(this, c)
-            .title(accountLabel(a))
-            .body(L.t("budget_zero_tip"))
-            .content(input)
-            .negative(L.t("cancel"))
-            .positive(L.t("save")) {
-                val v = input.text.toString().trim().toDoubleOrNull() ?: 0.0
-                store.setBudget(month, a.id, Math.round(v * 100.0))
-                showPage(page)
-            }
-            .show()
-        input.post {
-            input.requestFocus()
-            input.setSelection(input.text.length)
+        // 预算用内置键盘；0 = 清除该科目的额度，所以允许 0
+        AmountPad.show(
+            this, c, store.currency, accountLabel(a), current,
+            hint = L.t("budget_zero_tip"), allowZero = true
+        ) { minor, _ ->
+            store.setBudget(month, a.id, minor)
+            showPage(page)
         }
     }
 
