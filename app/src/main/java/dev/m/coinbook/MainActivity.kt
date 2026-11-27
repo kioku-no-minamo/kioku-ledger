@@ -1471,7 +1471,7 @@ class MainActivity : Activity() {
         val dLabel = txt("", 13.5f, c.onSurface)
         discountLabel = dLabel
         discountCard.addView(pickRow(L.t("discount"), dLabel) { askDiscount() })
-        col.addView(discountCard, lpw(top = 12f))
+        if (!draftTransfer) col.addView(discountCard, lpw(top = 12f))
 
         // 退款：单独一张凭证，关联回这条记录（只有编辑已有记录时才有）
         if (editId >= 0) {
@@ -1556,16 +1556,19 @@ class MainActivity : Activity() {
             background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
         }
-        dimCard.addView(dimensionRow(L.t("project"), dimensionName(true)) { askDimension(true) })
-        dimCard.addView(
-            View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-            LinearLayout.LayoutParams(MATCH, dp(1f))
-        )
-        dimCard.addView(dimensionRow(L.t("merchant"), dimensionName(false)) { askDimension(false) })
-        dimCard.addView(
-            View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-            LinearLayout.LayoutParams(MATCH, dp(1f))
-        )
+        // 项目/商户挂在**科目腿**上；转账没有科目，选了也会被丢掉，所以转账模式下不显示
+        if (!draftTransfer) {
+            dimCard.addView(dimensionRow(L.t("project"), dimensionName(true)) { askDimension(true) })
+            dimCard.addView(
+                View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
+                LinearLayout.LayoutParams(MATCH, dp(1f))
+            )
+            dimCard.addView(dimensionRow(L.t("merchant"), dimensionName(false)) { askDimension(false) })
+            dimCard.addView(
+                View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
+                LinearLayout.LayoutParams(MATCH, dp(1f))
+            )
+        }
         dimCard.addView(dimensionRow(L.t("tags"), tagDraftLabel()) { askTags() })
         col.addView(dimCard, lpw(top = 12f))
 
