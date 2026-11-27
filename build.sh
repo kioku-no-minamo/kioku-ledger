@@ -17,11 +17,14 @@ FILTER='jansi|Failed to load native library|WARNING:'
 
 echo "==> clean"
 rm -rf "$OUT"
-mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/dex"
+mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
 echo "==> aapt2 compile"
-find "$PROJ/app/src/main/res" -type f -name '*.xml' -print0 \
-  | xargs -0 -n1 aapt2 compile -o "$OUT/res"
+# --dir 会把**所有**资源都编进去（包括 res/font/*.ttf）。
+# 早先这里只挑 *.xml 逐个 compile，字体因此从来没进资源表，
+# 生成的 R.java 里没有 R.font，kotlinc 直接报 unresolved reference 'font'。
+rm -f "$OUT/res.zip"
+aapt2 compile --dir "$PROJ/app/src/main/res" -o "$OUT/res.zip"
 
 echo "==> aapt2 link"
 aapt2 link -o "$OUT/base.apk" \
@@ -31,7 +34,7 @@ aapt2 link -o "$OUT/base.apk" \
   --min-sdk-version $MIN_SDK \
   --target-sdk-version $TARGET_SDK \
   --auto-add-overlay \
-  $(find "$OUT/res" -name '*.flat' -print)
+  "$OUT/res.zip"
 
 echo "==> javac (R.java)"
 javac -source 17 -target 17 -nowarn -encoding UTF-8 \
