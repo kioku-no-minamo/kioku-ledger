@@ -35,6 +35,7 @@
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.1 | 15 | 账本改成**严格复式**：SQLite + 冻结的旧数据迁移（逐月 diff 0）；账户/科目管理页、转账、期初余额、报表（净资产/试算平衡/会计等式）、维度（项目/商户 + 首页筛选）、按科目预算、周期记账、回收站；金额格式统一为 `-¥1,027.69` |
 | 3.0 | 14 | 文案风格基线：全部用户可见文本改为「硬核克制、去人称、术语化」，规则见 docs/COPY_STYLE.md |，不再和光标叠在一起 |：选中段填充与描边贴齐，外框圆弧不再与填充圆弧重影 |：可收起 LargeTopAppBar、700 字重、hero XL(28dp)+AssistChip、收入/结余 tonal tile、三行列表 |（GB2312 子集，400/500）；设置页前置图标；launcher 名跟随系统语言；分段按钮圆角修正；首页列表改平铺 |：打包 Roboto 400/500、字重回到 500 规范、组件度量对齐（segmented button / 32dp chip / 72dp 列表行 / 56dp 输入框）、编辑页改全屏目的地、分类图标换 Material Symbols、分类色改容器色 |
 | 2.2 | 6 | container transform 换成真实现（路径裁切 + 四边/圆角独立插值，消除缩放失真）；FAB 按压反馈 |
 | 2.1 | 5 | 动效重做：M3 motion tokens、container transform（FAB/记录行 → 编辑页）、fade through、shared axis X、弹窗进出场、微交互、尊重系统「移除动画」 |
@@ -212,12 +213,20 @@ coinbook/
     │   ├── Motion.kt               # M3 motion tokens（缓动曲线 + 时长 + 无障碍开关）
     │   ├── SproutsCsv.kt           # Sprouts 格式的 CSV 读写与分类映射
     │   ├── Sync.kt                 # WebDAV 客户端（GET/PUT/裸 socket MKCOL）+ 同步编排
-    │   ├── MainActivity.kt         # 全部页面：首页/统计/设置/记账表单
+    │   ├── MainActivity.kt         # 首页/统计/设置 + 记账表单（App 外壳与导航）
+    │   ├── Ledger.kt               # 复式记账的纯逻辑：凭证/分录、平衡校验、转账、期初、
+    │   │                           #   试算平衡、周期规则（不依赖 Android，可单测）
+    │   ├── Db.kt                   # SQLite 存储（accounts/entries/postings/维度/预算/周期）
+    │   ├── Migration.kt            # v1 records.json → v2 凭证的一次性迁移
+    │   ├── AccountsPage.kt         # 账户与科目管理页（含维度管理）
+    │   ├── ReportsPage.kt          # 报表页：净资产 / 试算平衡 / 会计等式 / 账户余额 / 回收站
+    │   ├── RecurringPage.kt        # 周期记账规则页
+    │   ├── SelfTest.kt             # 真机自检（长按设置页版本号，结果进 logcat）
     │   ├── Palette.kt              # Material You 色板：种子色相 → 全套色调
     │   ├── Changelog.kt           # 更新日志数据（中英双语条目）
     │   ├── Dialogs.kt             # 手搓的 M3 对话框（圆角 + 主色文字按钮）
     │   ├── DatePicker.kt          # 手搓的 M3 日历选择器（替代 DatePickerDialog）
-    │   ├── Store.kt                # 数据层：JSON 持久化 + 偏好设置
+    │   ├── Store.kt                # 门面：SQLite + 偏好设置 + 快照同步 + CSV
     │   ├── Ui.kt                   # 通用组件 + Roboto 字体入口 + 自绘 BarView/DonutView/TrendView
     │   └── L.kt                    # 中英文案表
     └── res/
@@ -228,7 +237,9 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 3100 行，其中 `MainActivity.kt` 一个人扛了四个页面（约 1300 行）—— 对这个体量来说比拆四个 Fragment 更好读，但如果要继续长功能，应该先按页面拆开。
+代码量约 5700 行。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（约 1900 行），
+其余页面已经按文件拆开（`AccountsPage` / `ReportsPage` / `RecurringPage`）；
+账务规则全在 `Ledger.kt`，不依赖 Android，所以 `tools/test_ledger.ps1` 能直接跑断言。
 
 ## 界面实现（Material 3 一致性）
 
@@ -333,11 +344,13 @@ t=1.00 rect=[0,0→1216,2384]      r=0.0         content=1.00   ← 全屏、圆
 
 ## 数据与隐私
 
-- 记录存在**应用私有目录** `files/records.json`，纯文本 JSON，可直接拷走
-- 设置（语言、货币、预算）在 `SharedPreferences("coinbook")`
+- 账本存在**应用私有目录**的 SQLite 库 `files/coinbook.db`：`accounts` / `entries`（凭证）/
+  `postings`（分录）/ `projects` / `merchants` / `budgets` / `recurring_rules` 等表；
+  旧版的 `records.json` 在首次启动时迁移成凭证，并留一份 `records.v1.json` 快照
+- 设置（语言、货币、旧版单一预算、WebDAV）在 `SharedPreferences("coinbook")`
 - 权限只有 `INTERNET`（仅用于你主动配置的 WebDAV 同步）；没有存储权限、没有统计 SDK
 - 默认完全离线：不配置 WebDAV 就永远不会发任何网络请求
-- 卸载 App 数据即消失，重要数据请定期导出 CSV
+- 卸载 App 数据即消失；换机前建议先配置 WebDAV 同步或导出 CSV
 
 ### CSV 格式
 
@@ -467,8 +480,9 @@ git push termux main --tags                  # 7. Windows 上再同步给设备�
 ## 已知限制
 
 - 用的是 `~/.android/debug.keystore` 签名，**只能自己装**；要分发需自建 keystore 并妥善保管
-- 没有备份/恢复、没有多账本、没有周期账（房租这类固定支出要手动记）
-- 数字键盘是系统输入法，没有自绘九宫格；分类是固定表，不能在 App 内增删
+- 没有备份/恢复、没有多账本；周期规则只支持「每月同一日」，不能编辑（只能删了重建）
+- 维度同时只能筛一个值；统计页与报表还没跟维度筛选联动
+- 数字键盘是系统输入法，没有自绘九宫格；科目表可在 App 内增删，但还没有自定义排序与图标
 - 对话框与日历是手写组件，行为正确但没有 Material Components 那套完整无障碍语义
 - `Changelog.kt` 与 `CHANGELOG.md` 是两份独立文案，发版时需要手动同步
 
@@ -481,8 +495,9 @@ git push termux main --tags                  # 7. Windows 上再同步给设备�
 
 ## Roadmap
 
+- [x] 周期记账 / 固定支出模板（3.1，仅「每月同一日」）
 - [ ] 记账页自绘数字键盘（单手输入更快，避免输入法遮挡）
-- [ ] 周期记账 / 固定支出模板
+- [ ] CSV 按凭证导出 / 回导（带 `entryId`，两腿 1 行、多腿 N−1 行）
 - [ ] 多账本、按标签筛选
 - [ ] 分类自定义排序与隐藏
 - [ ] 桌面小组件（本月支出 + 预算进度）

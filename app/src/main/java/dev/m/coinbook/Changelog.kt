@@ -12,6 +12,44 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("3.1", "2026-11-28", listOf(
+            i(
+                "数据层换成严格复式的 SQLite：每条记录都是一张借贷平衡的凭证，余额由分录算出",
+                "Strict double-entry on SQLite: every record is a balanced voucher, so balances are derived from postings"
+            ),
+            i(
+                "账户与科目分开维护，可重命名与归档",
+                "Accounts and categories are managed separately, and can be renamed or archived"
+            ),
+            i(
+                "转账：两个账户之间直接划转，两侧同时变化，净资产不变",
+                "Transfers move money between two accounts without touching net assets"
+            ),
+            i(
+                "期初余额：为资产/负债账户设定起始余额，差额计入权益",
+                "Opening balances: set a starting balance for an asset or liability account, with the difference posted to equity"
+            ),
+            i(
+                "报表：净资产、试算平衡、会计等式与账户余额，一次看清账本是否对得上",
+                "Reports: net assets, trial balance, the accounting equation and account balances in one place"
+            ),
+            i(
+                "维度：记账时可标注项目与商户，首页可按维度筛选",
+                "Dimensions: tag records with a project and a merchant, then filter the home page by dimension"
+            ),
+            i(
+                "按科目预算：每个支出科目可有自己的月度额度，首页按科目显示进度",
+                "Per-category budgets: each expense category can carry its own monthly limit, with progress on the home page"
+            ),
+            i(
+                "周期记账：每月固定收支到期自动补记，凭证日期取到期日",
+                "Recurring entries: monthly fixed items post automatically on their due date"
+            ),
+            i(
+                "回收站：误删的记录可以撤回",
+                "Recycle bin: a deleted record can be restored"
+            )
+        )),
         Entry("3.0", "2026-11-27", listOf(
             i(
                 "全部用户可见文本统一为「去人称、术语化」风格，规则见 docs/COPY_STYLE.md",
