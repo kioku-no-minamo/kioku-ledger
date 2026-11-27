@@ -394,7 +394,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
 
     fun rules(): List<RecurringRule> = readableDatabase.rawQuery(
         "SELECT id,name,category_id,account_id,amount_minor,memo,day_of_month," +
-            "total_count,done_count,next_date,active FROM recurring_rules ORDER BY active DESC, id", null
+            "total_count,done_count,next_date,active,updated_at FROM recurring_rules " +
+            "ORDER BY active DESC, id", null
     ).use { c ->
         val out = ArrayList<RecurringRule>(c.count)
         while (c.moveToNext()) {
@@ -410,7 +411,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     totalCount = c.getInt(7),
                     doneCount = c.getInt(8),
                     nextDate = c.getString(9),
-                    active = c.getInt(10) == 1
+                    active = c.getInt(10) == 1,
+                    updatedAt = c.getLong(11)
                 )
             )
         }
@@ -432,6 +434,25 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             put("updated_at", System.currentTimeMillis())
         }
         return writableDatabase.insert("recurring_rules", null, cv)
+    }
+
+    /** 同步用：按 id 整条写入（合并策略在 Store 里按 updatedAt 判定）。 */
+    fun upsertRule(r: RecurringRule) {
+        val cv = ContentValues().apply {
+            put("id", r.id)
+            put("name", r.name)
+            put("category_id", r.categoryId)
+            put("account_id", r.accountId)
+            put("amount_minor", r.amountMinor)
+            put("memo", r.memo)
+            put("day_of_month", r.dayOfMonth)
+            put("total_count", r.totalCount)
+            put("done_count", r.doneCount)
+            put("next_date", r.nextDate)
+            put("active", if (r.active) 1 else 0)
+            put("updated_at", if (r.updatedAt != 0L) r.updatedAt else System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("recurring_rules", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     /** 补记之后只更新「记到哪」这几列。 */

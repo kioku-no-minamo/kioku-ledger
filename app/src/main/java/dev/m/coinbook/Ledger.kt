@@ -127,7 +127,9 @@ data class RecurringRule(
     val totalCount: Int = 0,
     val doneCount: Int = 0,
     val nextDate: String,
-    val active: Boolean = true
+    val active: Boolean = true,
+    /** 同步合并用：同一 id 取 updatedAt 较新的那份。 */
+    val updatedAt: Long = 0L
 )
 
 /**

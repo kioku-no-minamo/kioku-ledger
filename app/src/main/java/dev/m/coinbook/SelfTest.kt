@@ -69,10 +69,19 @@ object SelfTest {
             .filter { it !in merchantIds }
         check("no dangling project refs", danglingProjects.isEmpty(), "bad=$danglingProjects")
         check("no dangling merchant refs", danglingMerchants.isEmpty(), "bad=$danglingMerchants")
+
+        // 周期规则：科目/账户必须存在，且不能挂在分组节点上
+        val rules = store.rules()
+        val badRules = rules.filter { r ->
+            val cat = acc[r.categoryId]
+            val account = acc[r.accountId]
+            cat == null || account == null || account.isGroup || cat.isGroup
+        }
+        check("recurring rules point at live accounts", badRules.isEmpty(), "bad=${badRules.map { it.id }}")
         Log.i(
             TAG,
             "book=${store.book.name} schema=${store.db.meta("schema")} projects=${projectIds.size} " +
-                "merchants=${merchantIds.size} " +
+                "merchants=${merchantIds.size} rules=${rules.size} " +
                 "dimensioned=${entries.flatMap { it.postings }.count { it.projectId != null || it.merchantId != null }}"
         )
 

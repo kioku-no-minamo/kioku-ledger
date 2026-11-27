@@ -351,6 +351,24 @@ class Store(ctx: Context) {
                 put("amountMinor", b.amountMinor)
             })
         }
+        // 周期规则也要带走：不然换台设备，规则只留在原来那台
+        val rec = JSONArray()
+        for (r in rules()) {
+            rec.put(JSONObject().apply {
+                put("id", r.id)
+                put("name", r.name)
+                put("categoryId", r.categoryId)
+                put("accountId", r.accountId)
+                put("amountMinor", r.amountMinor)
+                put("memo", r.memo)
+                put("dayOfMonth", r.dayOfMonth)
+                put("totalCount", r.totalCount)
+                put("doneCount", r.doneCount)
+                put("nextDate", r.nextDate)
+                put("active", r.active)
+                put("updatedAt", r.updatedAt)
+            })
+        }
         return JSONObject().apply {
             put("app", "coinbook")
             put("schema", Ledger.SCHEMA)
@@ -361,6 +379,7 @@ class Store(ctx: Context) {
             put("projects", proj)
             put("merchants", merch)
             put("budgets", bud)
+            put("recurring", rec)
             put("entries", ent)
         }.toString()
     }
@@ -413,6 +432,36 @@ class Store(ctx: Context) {
             if (accountId == 0L || month.isEmpty()) continue
             db.setBudget(accountId, month, o.optLong("amountMinor", 0L))
             changed++
+        }
+
+        // 周期规则：同一 id 取 updatedAt 较新的那份（补记会推进 doneCount/nextDate，
+        // 无脑覆盖会让另一台设备上已经记过的期数倒退）
+        val localRules = rules().associateBy { it.id }
+        val recArr = root.optJSONArray("recurring") ?: JSONArray()
+        for (i in 0 until recArr.length()) {
+            val o = recArr.optJSONObject(i) ?: continue
+            val id = o.optLong("id", 0L)
+            if (id == 0L) continue
+            val incoming = RecurringRule(
+                id = id,
+                name = o.optString("name", ""),
+                categoryId = o.optLong("categoryId", 0L),
+                accountId = o.optLong("accountId", 0L),
+                amountMinor = o.optLong("amountMinor", 0L),
+                memo = o.optString("memo", ""),
+                dayOfMonth = o.optInt("dayOfMonth", 1),
+                totalCount = o.optInt("totalCount", 0),
+                doneCount = o.optInt("doneCount", 0),
+                nextDate = o.optString("nextDate", ""),
+                active = o.optBoolean("active", true),
+                updatedAt = o.optLong("updatedAt", 0L)
+            )
+            if (incoming.nextDate.isEmpty() || incoming.categoryId == 0L || incoming.accountId == 0L) continue
+            val local = localRules[id]
+            if (local == null || incoming.updatedAt > local.updatedAt) {
+                db.upsertRule(incoming)
+                changed++
+            }
         }
 
         val localAcc = accountMap().toMutableMap()

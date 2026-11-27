@@ -76,4 +76,6 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
-    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+    # 默认只听本机；真机联调时用 DAV_HOST=0.0.0.0 让局域网里的手机连进来
+    host = os.environ.get("DAV_HOST", "127.0.0.1")
+    ThreadingHTTPServer((host, port), H).serve_forever()
