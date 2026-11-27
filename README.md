@@ -139,7 +139,15 @@ cd coinbook
   debug.keystore，`adb install -r` 会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`，
   只能卸载重装、数据一起丢失。所以这里是复制的，不是新生成的。
 - **`build.sh` 与 `build.ps1` 需要同步维护**：改任一侧的编译参数（minSdk、`-jvm-target`、
-  压缩方式等）时，另一侧也要改，否则两边产物行为会漂移。
+  压缩方式等）时，另一侧也要改，否则两边产物行为会漂移。d8 的入参两边都是
+  「先打 `classes.jar` 再喂 d8」（Windows 的 8191 字符命令行上限顶不住逐个 `.class`）。
+- **aapt2 compile 必须用 `--dir`**：早先设备侧只挑 `*.xml` 逐个编译，`res/font/*.ttf`
+  从来没进资源表，`R.java` 里就没有 `R.font`，kotlinc 报 `unresolved reference 'font'`。
+  现在两侧都是 `aapt2 compile --dir <res> -o res.zip`，链接直接把 zip 交给 `aapt2 link`。
+- **设备侧用的是 Termux 自带的那套 `aapt2` / `d8`**（`/data/data/com.termux/files/usr/bin`），
+  SDK 只提供 `android.jar`：SDK 里的 `aapt2` 是 x86_64 Linux 二进制，在手机上报
+  `exec format error`，别去调它。两侧 keystore 是**同一把调试密钥**（证书摘要
+  `1673e7dd…`），所以手机出的包能直接覆盖装到已有的安装上、数据不丢。
 
 `build.ps1` 里 `classes.dex` 用 Deflate 压缩（等价于 `zip -u`），所以产物大小与设备一致；
 若改用不压缩存储（可被 `mmap`，冷启动略快），APK 会涨到约 2.4 MB。

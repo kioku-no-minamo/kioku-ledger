@@ -95,8 +95,7 @@
 ## 下一步（按优先级）
 
 1. 可选：**转账入口搬进编辑器**（分段控件加第三段）。耦合约五处，改动面大
-2. 设备侧 `build.sh` 修好 aapt2 的 `R.font` 问题（见下方「坑」），让手机上也能独立出包
-3. 下一个功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看
+2. 下一个功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看
    （3.3 已发，之后每个功能独立发小版本即可）
 
 ## 这个仓库的坑（都踩过）
@@ -109,10 +108,11 @@
 - **d8 的输入是 jar（两边都是）**：类数一多，Windows 8191 字符的命令行上限会被顶掉（
   `The command line is too long`），所以 `build.ps1` 与 `build.sh` 都是先把 `classes`
   打成 `classes.jar` 再交给 d8。加输入文件时别再退回逐个 `.class`
-- **设备侧 `build.sh` 目前跑不通，卡在 aapt2**：手机上的 build-tools 35 生成的
-  `R.java` 里没有 `R.font.*`（`res/font` 里的 ttf 是有的），kotlinc 于是报
-  `unresolved reference 'font'`。装机走 Windows 侧 `.\deploy.ps1` 即可；
-  要修设备侧得把手机 SDK 升到 build-tools 36，或找出 aapt2 35 处理 `res/font` 的差异
+- **设备侧 `build.sh` 曾经跑不通，根因是 aapt2 compile 只挑 `*.xml`**：`res/font/*.ttf`
+  从没进资源表 → `R.java` 没有 `R.font` → kotlinc 报 `unresolved reference 'font'`。
+  已改成 `aapt2 compile --dir <res> -o res.zip`（与 `build.ps1` 一致），链接直接把 zip
+  交给 `aapt2 link`。手机出包用的是 Termux 自带的 `aapt2`/`d8`，SDK 里的 `aapt2` 是
+  x86_64 二进制、手机上跑不了（`exec format error`），别去调它
 - **执行策略**：这台 Windows 的 `CurrentUser` 是 `RemoteSigned`，仓库里的 `.ps1`
   仍会被拒（「未对文件进行数字签名」）。每个新会话先
   `Set-ExecutionPolicy -Scope Process Bypass -Force`，或
