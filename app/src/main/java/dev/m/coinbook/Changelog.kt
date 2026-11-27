@@ -12,6 +12,32 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("3.4", "2026-11-28", listOf(
+            i(
+                "记账页有了内置键盘：不再弹系统输入法，金额输入的是一条算式，保存时求值、落库的是结果",
+                "The entry page gets a built-in keypad: no system keyboard, the amount is an expression that is evaluated once on save"
+            ),
+            i(
+                "算式支持加减乘除与括号，顶栏右侧实时显示「= 金额」，按 = 直接把算式折成结果",
+                "The expression supports the four operators and parentheses, with a live result on the right; = collapses it"
+            ),
+            i(
+                "算式里显示 × ÷ −，非法输入（括号不配对、除零等）判为金额无效，不会当成 0",
+                "× ÷ − are used in the expression, and malformed input is rejected instead of silently becoming zero"
+            ),
+            i(
+                "标签管理：账户与科目页可新增、重命名、删除标签，并显示每个标签挂了多少张凭证",
+                "Tag management: create, rename and delete tags on the accounts page, with per-tag voucher counts"
+            ),
+            i(
+                "CSV 带上项目、商户与标签，回导时一并还原（缺少标签的行不会清空已有标签）",
+                "CSV now carries project, merchant and tags, restored on import without clearing tags when absent"
+            ),
+            i(
+                "设备侧 build.sh 修好 aapt2 的资源编译（字体一直没进资源表），手机可以独立出包",
+                "The device-side build script now compiles all resources, so the phone can build the APK on its own"
+            )
+        )),
         Entry("3.3", "2026-11-28", listOf(
             i(
                 "凭证级标签：记账时可打多个标签，首页显示 #标签，维度筛选里可按标签筛",
