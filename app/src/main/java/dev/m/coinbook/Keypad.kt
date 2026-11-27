@@ -4,22 +4,26 @@ import android.content.Context
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.GridLayout
 import android.widget.LinearLayout
 
 /**
  * 记账页的内置键盘（不弹系统输入法）。
  *
  * ```
- * (货币符号)(算式)            ← 顶栏，货币符号是个可点的接口（多币种稍后接）
- * [ C ][ × ][ ÷ ][ ⌫ ]
- * [ 7 ][ 8 ][ 9 ][ − ]
+ * (货币符号)(算式靠左)                     (= 结果)
+ * [ C ][ ÷ ][ × ][ ⌫ ]
+ * [ 7 ][ 8 ][ 9 ][ - ]
  * [ 4 ][ 5 ][ 6 ][ + ]
- * [ 1 ][ 2 ][ 3 ][ =  ]      ← = 跨两行
- * [ ( ) ][ 0 ][ . ][ =  ]
+ * [ 1 ][ 2 ][ 3 ][ = ]      ← = 跨两行
+ * [ ( ) ][ 0 ][ . ][ = ]
  * ```
  *
  * 金额常要心算（三份平摊、含税价反推），所以支持 `+ - * /` 与括号；
  * 表达式在保存时求值一次（[Calc]），落库的永远是结果。
+ *
+ * 键值一律用 ASCII（`*` `/` `-`），显示时才换成排版符号（`×` `÷` `−`）——
+ * 计算器和表达式都只认 ASCII。
  */
 class Keypad(
     private val ctx: Context,
@@ -34,85 +38,88 @@ class Keypad(
     private val exprView: android.widget.TextView
     private val resultView: android.widget.TextView
 
+    private val keyH = 50f
+
     init {
         view = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ctx.dp(8f), ctx.dp(4f), ctx.dp(8f), ctx.dp(8f))
+            setPadding(ctx.dp(8f), ctx.dp(6f), ctx.dp(8f), ctx.dp(8f))
             background = ctx.roundBg(c.surfaceContainerLow, Shape.L)
         }
 
-        // 顶栏：货币符号（可点）+ 算式
+        // 顶栏：货币符号 + 算式（靠左），右侧挂「= 结果」；整行高度与按键一致
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dp(6f), 0, ctx.dp(6f), 0)
+            setPadding(ctx.dp(4f), 0, ctx.dp(10f), 0)
         }
-        val coin = ctx.txt(currency, 22f, c.primary, true).apply {
-            setPadding(ctx.dp(8f), ctx.dp(6f), ctx.dp(8f), ctx.dp(6f))
+        val coin = ctx.txt(currency, 20f, c.primary, true).apply {
+            setPadding(ctx.dp(8f), 0, ctx.dp(8f), 0)
             background = ctx.rippleBg(0x00000000, Shape.S, withAlpha(c.primary, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { onCurrency() }
         }
         coin.contentDescription = L.t("currency")
-        head.addView(coin, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        exprView = ctx.txt("", 26f, c.onSurface, true).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        head.addView(
+            coin,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        exprView = ctx.txt("", 22f, c.onSurface, true).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             maxLines = 1
+            setPadding(ctx.dp(2f), 0, ctx.dp(6f), 0)
+            // 太长就从左边截：右边是「= 结果」，不能被挤掉
             ellipsize = android.text.TextUtils.TruncateAt.START
         }
         head.addView(
             exprView,
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = ctx.dp(6f)
-            }
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
         )
-        view.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
         resultView = ctx.txt("", 13f, c.onSurfaceVariant).apply {
-            gravity = Gravity.END
-            setPadding(0, 0, ctx.dp(10f), ctx.dp(4f))
-            visibility = View.GONE
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            maxLines = 1
         }
-        view.addView(resultView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        // 1–3 行：整行四格
-        view.addView(row(listOf(CLEAR, "*", "/", BACKSPACE), null))
-        view.addView(row(listOf("7", "8", "9", "-"), null))
-        view.addView(row(listOf("4", "5", "6", "+"), null))
-
-        // 4–5 行：左边三列 + 右边跨两行的等号
-        val bottom = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        val leftCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        leftCol.addView(row(listOf("1", "2", "3"), 3))
-        leftCol.addView(row(listOf(PAREN, "0", "."), 3))
-        bottom.addView(
-            leftCol,
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f)
+        head.addView(
+            resultView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
-        bottom.addView(
-            keyView(EQUALS),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                setMargins(ctx.dp(3f), ctx.dp(3f), ctx.dp(3f), ctx.dp(3f))
-            }
+        view.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ctx.dp(keyH)))
+
+        // 键区：GridLayout 保证四列等宽、五行等高，跨两行的 = 也和其它键一样齐
+        val grid = GridLayout(ctx).apply {
+            rowCount = 5
+            columnCount = 4
+            useDefaultMargins = false
+        }
+        val layout = listOf(
+            listOf(CLEAR, "/", "*", BACKSPACE),
+            listOf("7", "8", "9", "-"),
+            listOf("4", "5", "6", "+"),
+            listOf("1", "2", "3", EQUALS),
+            listOf(PAREN, "0", ".", EQUALS)
         )
-        view.addView(bottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        refresh("")
-    }
-
-    /** [cols] 为 null 时按 4 列均分；给 3 表示只画左边三列（第 4 列让给跨行的等号）。 */
-    private fun row(keys: List<String>, cols: Int?): LinearLayout {
-        val line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        val n = cols ?: keys.size
-        for (i in 0 until n) {
-            line.addView(
-                keyView(keys[i]),
-                LinearLayout.LayoutParams(0, ctx.dp(50f), 1f).apply {
+        for (r in layout.indices) {
+            for (col in layout[r].indices) {
+                val key = layout[r][col]
+                if (key == EQUALS && r != 3) continue      // 等号只在第一处添加，跨两行
+                val rowSpan = if (key == EQUALS) 2 else 1
+                val lp = GridLayout.LayoutParams(
+                    GridLayout.spec(r, rowSpan, GridLayout.FILL),
+                    GridLayout.spec(col, 1f)
+                ).apply {
+                    width = 0
+                    height = ctx.dp(if (rowSpan == 1) keyH else keyH * 2 + 6f)
                     setMargins(ctx.dp(3f), ctx.dp(3f), ctx.dp(3f), ctx.dp(3f))
                 }
-            )
+                grid.addView(keyView(key), lp)
+            }
         }
-        return line
+        view.addView(
+            grid,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+
+        refresh("")
     }
 
     private fun keyView(key: String): View {
@@ -128,16 +135,8 @@ class Keypad(
             digit -> c.onSurface
             else -> c.primary
         }
-        // 键值走 ASCII（+ - * /），显示走排版符号（− × ÷）：Calc 与 appendKey 只认 ASCII
-        val label = when (key) {
-            BACKSPACE -> "⌫"
-            "*" -> "×"
-            "/" -> "÷"
-            "-" -> "−"
-            else -> key
-        }
         val size = if (key == PAREN) 15f else 20f
-        return ctx.txt(label, size, fg, !digit).apply {
+        return ctx.txt(glyph(key), size, fg, !digit).apply {
             gravity = Gravity.CENTER
             background = bg
             isClickable = true
@@ -151,7 +150,7 @@ class Keypad(
             exprView.text = "0.00"
             exprView.setTextColor(withAlpha(c.onSurfaceVariant, 0.45f))
         } else {
-            exprView.text = expr
+            exprView.text = display(expr)
             exprView.setTextColor(c.onSurface)
         }
         val v = if (Calc.hasOperator(expr)) Calc.eval(expr) else null
@@ -169,5 +168,30 @@ class Keypad(
         const val EQUALS = "="
         /** 括号键：按上下文决定插左括号还是右括号。 */
         const val PAREN = "( )"
+
+        /** ASCII → 排版符号（只影响显示）。 */
+        fun glyph(key: String): String = when (key) {
+            BACKSPACE -> "⌫"
+            "*" -> "×"
+            "/" -> "÷"
+            "-" -> "−"
+            else -> key
+        }
+
+        /** 算式显示：`*` `/` `-` 换成 `×` `÷` `−`，与键盘上的符号一致。 */
+        fun display(expr: String): String {
+            val sb = StringBuilder(expr.length)
+            for (ch in expr) {
+                sb.append(
+                    when (ch) {
+                        '*' -> '×'
+                        '/' -> '÷'
+                        '-' -> '−'
+                        else -> ch
+                    }
+                )
+            }
+            return sb.toString()
+        }
     }
 }
