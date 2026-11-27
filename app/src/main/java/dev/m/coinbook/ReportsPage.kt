@@ -114,7 +114,7 @@ class ReportsPage(
         } else {
             actionRow(
                 binCard,
-                L.t("recycle"),
+                L.t("recycle_list"),
                 String.format(L.t("recycle_count"), bin.size)
             ) { askRestore(bin) }
         }
