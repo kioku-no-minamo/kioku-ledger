@@ -138,11 +138,13 @@ class RecurringPage(
         }
         val name = field(L.t("recurring_name"), "")
         val amount = field(L.t("amount"), "", numeric = true)
-        val day = field(L.t("recurring_day"), "1", numeric = true)
-        val count = field(L.t("recurring_count"), "0", numeric = true)
-        for (v in listOf(name, amount, day, count)) {
-            inputs.addView(v, LinearLayout.LayoutParams(MATCH, dp(52f)))
-        }
+        val day = field("", "1", numeric = true)
+        val count = field("", "0", numeric = true)
+        inputs.addView(name, LinearLayout.LayoutParams(MATCH, dp(52f)))
+        inputs.addView(amount, LinearLayout.LayoutParams(MATCH, dp(52f)))
+        // 数字框填了值以后 hint 就没了，所以给「每月几号 / 期数」加显式标签
+        inputs.addView(labeled(L.t("recurring_day"), day))
+        inputs.addView(labeled(L.t("recurring_count"), count))
 
         val expenses = store.accounts().filter { it.leaf && (it.type == AccType.EXPENSE || it.type == AccType.INCOME) }
         val balances = store.accounts().filter { it.leaf && it.isBalanceSide && !it.archived }
@@ -224,6 +226,19 @@ class RecurringPage(
         r.addView(ctx.txt(label, 13.5f, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
         r.addView(valueView)
         return r
+    }
+
+    /** 小标签 + 输入框（数字框必填默认值，光靠 hint 看不出填的是什么）。 */
+    private fun labeled(label: String, fieldView: EditText): LinearLayout {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(6f), 0, 0)
+        }
+        box.addView(
+            ctx.txt(label, 12f, c.onSurfaceVariant).apply { setPadding(dp(2f), 0, 0, dp(2f)) }
+        )
+        box.addView(fieldView, LinearLayout.LayoutParams(MATCH, dp(48f)))
+        return box
     }
 
     private fun field(hint: String, initial: String, numeric: Boolean = false): EditText =
