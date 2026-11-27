@@ -12,6 +12,32 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
+        Entry("3.3", "2026-11-28", listOf(
+            i(
+                "凭证级标签：记账时可打多个标签，首页显示 #标签，维度筛选里可按标签筛",
+                "Voucher-level tags: add several tags per voucher, shown as #tag on the home page and usable as a filter"
+            ),
+            i(
+                "凭证流水页：转账、期初余额、周期补记的凭证以前看不到，现在按日期全部列出",
+                "A voucher stream page: transfers, opening balances and recurring postings are now listed by date"
+            ),
+            i(
+                "周期支持每周与每年，规则还可以编辑（排期没变时保留原有进度）",
+                "Recurring rules support weekly and yearly repeats, and can be edited without resetting their progress"
+            ),
+            i(
+                "预算可沿用上月：只补本月还没设的科目",
+                "Budgets can be copied from last month, filling only the categories still unset"
+            ),
+            i(
+                "CSV 改成按凭证导出（带 Entry ID），回导按凭证合并、重复导入幂等；转账与期初也进 CSV",
+                "CSV now exports per voucher with an Entry ID column and merges by it on import; transfers and opening balances are included"
+            ),
+            i(
+                "周期规则进同步包，统计页跟随首页的维度与标签筛选",
+                "Recurring rules travel in the sync snapshot, and the stats page follows the home page filter"
+            )
+        )),
         Entry("3.2", "2026-11-28", listOf(
             i(
                 "多账本：一本账一套账户、科目与凭证，各自独立成库，可在设置页切换、新建、重命名、删除",
