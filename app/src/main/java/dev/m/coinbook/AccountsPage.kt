@@ -124,26 +124,28 @@ class AccountsPage(
         Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 
     private fun menu(a: Account) {
+        // 菜单项与动作一一对应（早期用 offset 推下标，加一项就会错位）
         val items = arrayListOf<String>()
-        if (a.isBalanceSide && a.leaf && !a.archived) items.add(L.t("transfer_to"))
+        val actions = arrayListOf<() -> Unit>()
+        if (a.isBalanceSide && a.leaf && !a.archived) {
+            items.add(L.t("transfer_to"))
+            actions.add {
+                onPendingFrom(a.id)
+                reload()
+            }
+            items.add(L.t("opening_balance"))
+            actions.add { askOpening(a) }
+        }
         items.add(L.t("rename"))
+        actions.add { askRename(a) }
         items.add(if (a.archived) L.t("restore") else L.t("archive"))
+        actions.add {
+            store.db.setArchived(a.id, !a.archived)
+            reload()
+        }
         MdDialog(act, c)
             .title(a.name)
-            .items(items, -1) { i ->
-                val offset = if (items.size == 3) 1 else 0
-                when {
-                    offset == 1 && i == 0 -> {
-                        onPendingFrom(a.id)
-                        reload()
-                    }
-                    i == offset -> askRename(a)
-                    else -> {
-                        store.db.setArchived(a.id, !a.archived)
-                        reload()
-                    }
-                }
-            }
+            .items(items, -1) { i -> actions.getOrNull(i)?.invoke() }
             .negative(L.t("cancel"))
             .show()
     }
@@ -176,19 +178,7 @@ class AccountsPage(
         val acc = store.accountMap()
         val from = acc[fromId] ?: return
         val to = acc[toId] ?: return
-        val input = EditText(ctx).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22f)
-            typeface = Font.of(ctx, 500)
-            setTextColor(c.onSurface)
-            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
-            hint = "0.00"
-            background = ctx.outlinedFieldBg(0x00000000, c.outline)
-            minHeight = dp(56f)
-            setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
-            includeFontPadding = false
-            setSingleLine(true)
-        }
+        val input = amountInput()
         MdDialog(act, c)
             .title(L.t("transfer"))
             .body(from.name + " → " + to.name)
@@ -208,6 +198,53 @@ class AccountsPage(
                     toast(L.t("invalid_amount"))
                 }
                 onPendingFrom(null)
+                reload()
+            }
+            .show()
+    }
+
+    /**
+     * 期初余额：把账户余额建立（或调整）到目标值，差额进权益。
+     *
+     * 目标值语义是幂等的：同一个数存两次不会多出凭证（delta=0 时 [Ledger.opening] 返回 null）。
+     * 资产与负债都按「自身正常方向为正」输入——信用卡欠 3000 就填 3000。
+     */
+    private fun askOpening(a: Account) {
+        val current = store.balances()[a.id] ?: 0L
+        val equityId = store.openingEquityId()
+        if (equityId == null) {
+            toast(L.t("opening_no_equity"))
+            return
+        }
+        val input = amountInput(signed = true)
+        MdDialog(act, c)
+            .title(L.t("opening_balance"))
+            .body(
+                a.name + " · " + String.format(L.t("opening_current"), money(current / 100.0)) +
+                    "\n" + L.t("opening_hint")
+            )
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val target = input.text.toString().trim().toDoubleOrNull()
+                if (target == null) {
+                    toast(L.t("invalid_amount"))
+                } else {
+                    val delta = Math.round(target * 100.0) - current
+                    if (delta == 0L) {
+                        toast(L.t("opening_no_change"))
+                    } else {
+                        val e = Ledger.opening(
+                            java.time.LocalDate.now().toString(), a.id, a.type, delta, equityId,
+                            L.t("opening_balance")
+                        )
+                        if (e != null && Ledger.validate(e, store.accountMap()) == null) {
+                            store.addEntry(e)
+                        } else {
+                            toast(L.t("invalid_amount"))
+                        }
+                    }
+                }
                 reload()
             }
             .show()
@@ -260,6 +297,23 @@ class AccountsPage(
         AccType.ASSET -> L.t("asset")
         AccType.LIABILITY -> L.t("liability")
         AccType.EQUITY -> L.t("equity")
+    }
+
+    /** 金额输入框（22sp / 500 数字，56dp outlined field）。 */
+    private fun amountInput(signed: Boolean = false): EditText = EditText(ctx).apply {
+        var type = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        if (signed) type = type or InputType.TYPE_NUMBER_FLAG_SIGNED
+        inputType = type
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22f)
+        typeface = Font.of(ctx, 500)
+        setTextColor(c.onSurface)
+        setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
+        hint = "0.00"
+        background = ctx.outlinedFieldBg(0x00000000, c.outline)
+        minHeight = dp(56f)
+        setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
+        includeFontPadding = false
+        setSingleLine(true)
     }
 
     private fun input(initial: String): EditText = EditText(ctx).apply {

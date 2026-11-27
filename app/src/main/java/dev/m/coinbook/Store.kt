@@ -83,6 +83,13 @@ class Store(ctx: Context) {
     /** 账户余额（分），只含叶子。 */
     fun balances(): Map<Long, Long> = Ledger.balances(visibleEntries())
 
+    /** 期初余额的对方账户（权益类叶子）。seed 已建「期初余额」，这里只做兜底补建。 */
+    fun openingEquityId(): Long? {
+        accounts().firstOrNull { it.type == AccType.EQUITY && it.leaf }?.let { return it.id }
+        val id = db.insertAccount("期初余额", AccType.EQUITY, null)
+        return if (id > 0L) id else null
+    }
+
     /**
      * 兼容投影：一条两腿凭证 → 一条旧版 `Record`。
      * 转账等没有费用/收入腿的凭证不出现在旧视图里（它们本来也不该算进支出）。
