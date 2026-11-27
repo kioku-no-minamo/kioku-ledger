@@ -191,6 +191,42 @@ fun main() {
     val after = Recurring.finalState(forever, java.time.LocalDate.of(2026, 4, 1))
     ok("finalState catches up", after.doneCount == 3 && after.nextDate == "2026-04-30", after.toString())
 
+    // 凭证 CSV：两腿 1 行、多腿 N−1 行，按 Entry ID 能原样拼回来
+    val label = { a: Account -> a.name }
+    val twoLeg = Ledger.expense("2026-11-21", 1490, 4, 1, "午饭").copy(id = 1001)
+    val twoRows = Vouchers.rowsOf(twoLeg, acc, label)
+    ok("two-leg entry exports one row", twoRows.size == 1, twoRows.toString())
+    val backTwo = Vouchers.entryOf(twoRows, acc.values.associateBy { it.name })
+    ok(
+        "two-leg row round-trips",
+        backTwo != null && backTwo.postings.sumOf { it.amountMinor } == twoLeg.postings.sumOf { it.amountMinor },
+        backTwo?.postings?.toString() ?: "null"
+    )
+
+    val multi = Entry(
+        id = 1002, date = "2026-11-22", memo = "拼单",
+        postings = listOf(Posting(4, 1490), Posting(1, -1000), Posting(2, -490))
+    )
+    val multiRows = Vouchers.rowsOf(multi, acc, label)
+    ok("three-leg entry exports two rows", multiRows.size == 2, multiRows.toString())
+    val backMulti = Vouchers.entryOf(multiRows, acc.values.associateBy { it.name })
+    ok("multi-leg rows round-trip", backMulti != null && Ledger.balanced(backMulti, acc), backMulti?.postings?.toString() ?: "null")
+
+    val transferRows = Vouchers.rowsOf(transfer.copy(id = 1003), acc, label)
+    ok("transfer exports one row", transferRows.size == 1 && transferRows[0].type == "transfer", transferRows.toString())
+    val backTransfer = Vouchers.entryOf(transferRows, acc.values.associateBy { it.name })
+    ok("transfer row round-trips", backTransfer != null && Ledger.balanced(backTransfer, acc))
+
+    // 写出去再读回来：行数、Entry ID、金额都不变
+    val bytes = Vouchers.write(twoRows + multiRows + transferRows, "¥", "CNY")
+    val readBack = Vouchers.read(bytes)
+    ok("csv round-trip keeps rows", readBack != null && readBack.size == 4, "${readBack?.size}")
+    ok(
+        "csv round-trip keeps entry ids",
+        readBack != null && readBack.map { it.entryId }.distinct().sorted() == listOf(1001L, 1002L, 1003L),
+        readBack?.map { it.entryId }?.toString() ?: "null"
+    )
+
 
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")

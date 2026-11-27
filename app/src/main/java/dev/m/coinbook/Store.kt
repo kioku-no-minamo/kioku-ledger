@@ -528,4 +528,49 @@ class Store(ctx: Context) {
 
     private fun keyOf(r: Record): String =
         "${r.date}|${r.income}|${"%.2f".format(Locale.US, r.amount)}|${r.category}|${r.note}"
+
+    // ---------------------------------------------------------------- 凭证 CSV
+
+    /** 显示名 → 账户：原始名与翻译名都进索引，导回时两种写法都认。 */
+    private fun nameIndex(): Map<String, Account> {
+        val out = HashMap<String, Account>()
+        for (a in accounts()) {
+            out[a.name] = a
+            out[accountLabel(a)] = a
+        }
+        return out
+    }
+
+    /** 按凭证导出：两腿 1 行、多腿 N−1 行，转账/期初各 1 行。 */
+    fun exportVouchers(): List<VoucherRow> {
+        val acc = accountMap()
+        return Ledger.visible(entries()).flatMap { e ->
+            Vouchers.rowsOf(e, acc) { a -> accountLabel(a) }
+        }
+    }
+
+    /**
+     * 按 Entry ID 合并导入：已存在的凭证整条替换（重复导入幂等），否则新增。
+     * 返回（新增, 更新）。
+     */
+    fun importVouchers(rows: List<VoucherRow>): Pair<Int, Int> {
+        val byName = nameIndex()
+        val acc = accountMap()
+        val existing = entries().map { it.id }.toHashSet()
+        var added = 0
+        var updated = 0
+        val now = System.currentTimeMillis()
+        for (group in Vouchers.groupByEntry(rows)) {
+            val e = Vouchers.entryOf(group, byName) ?: continue
+            if (Ledger.validate(e, acc) != null) continue
+            if (e.id in existing) {
+                db.updateEntry(e.copy(updatedAt = now))
+                updated++
+            } else {
+                db.insertEntry(e.copy(updatedAt = now))
+                added++
+            }
+        }
+        return added to updated
+    }
 }

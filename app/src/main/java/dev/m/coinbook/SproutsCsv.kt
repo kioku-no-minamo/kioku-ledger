@@ -1,4 +1,4 @@
-package dev.m.coinbook
+﻿package dev.m.coinbook
 
 import java.time.Instant
 import java.time.LocalDate
@@ -177,33 +177,10 @@ object SproutsCsv {
         return String(bytes, Charsets.UTF_8)
     }
 
-    /** "-¥14.9" / "¥24" / "1,234.50" → 绝对值 */
-    fun parseAmount(s: String): Double {
-        val sb = StringBuilder()
-        var dot = false
-        for (ch in s) {
-            when {
-                ch.isDigit() -> sb.append(ch)
-                ch == '.' && !dot -> {
-                    sb.append(ch)
-                    dot = true
-                }
-            }
-        }
-        return sb.toString().toDoubleOrNull() ?: 0.0
-    }
+    /** 实现搬到了 Vouchers（那边不依赖 Record，能在 JVM 单测里跑）。 */
+    fun parseAmount(s: String): Double = Vouchers.parseAmount(s)
 
-    fun parseDate(s: String): String {
-        val t = s.trim()
-        if (t.length >= 10) {
-            val head = t.substring(0, 10).replace('/', '-')
-            try {
-                return LocalDate.parse(head).toString()
-            } catch (e: Exception) {
-            }
-        }
-        return LocalDate.now().toString()
-    }
+    fun parseDate(s: String): String = Vouchers.parseDate(s)
 
     // ---------------------------------------------------------------- 分类映射
 

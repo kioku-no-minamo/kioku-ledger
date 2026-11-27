@@ -1,4 +1,4 @@
-# 编译并运行复式记账的纯逻辑断言（不需要 Gradle，也不需要设备）。
+﻿# 编译并运行复式记账的纯逻辑断言（不需要 Gradle，也不需要设备）。
 #
 #   .\tools\test_ledger.ps1
 #
@@ -26,12 +26,13 @@ if (-not (Test-Path $stdlib)) { throw "kotlin-stdlib not found: $stdlib" }
 
 $sources = @(
     (Join-Path $root "app\src\main\java\dev\m\coinbook\Ledger.kt"),
+    (Join-Path $root "app\src\main\java\dev\m\coinbook\Vouchers.kt"),
     (Join-Path $root "tools\LedgerTest.kt")
 )
 foreach ($s in $sources) { if (-not (Test-Path $s)) { throw "missing source: $s" } }
 if (Test-Path $out) { Remove-Item $out -Force }
 
-Write-Host "==> kotlinc (2 files)" -ForegroundColor Cyan
+Write-Host "==> kotlinc ($($sources.Count) files)" -ForegroundColor Cyan
 $args = '/c ""' + $kotlinc + '" -nowarn -include-runtime -classpath "' + $stdlib + '" -d "' + $out + '" "' + ($sources -join '" "') + '""'
 $compiler = Start-Process -FilePath $env:ComSpec -ArgumentList $args -Wait -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err
 if ($compiler.ExitCode -ne 0) {

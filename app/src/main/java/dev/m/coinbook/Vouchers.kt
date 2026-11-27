@@ -1,0 +1,272 @@
+package dev.m.coinbook
+
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * 按**凭证**口径的 CSV（在 Sprouts 19 列之后追加 `Entry ID`）：
+ * 两腿凭证 1 行、多腿凭证 N−1 行，同一张凭证的行共用一个 Entry ID；
+ * 回导按 Entry ID 合并，重复导入幂等。
+ *
+ * 纯字符串/纯逻辑，不依赖 Android——`tools/LedgerTest.kt` 直接跑断言。
+ * 账户与科目的**显示名**由调用方给（`label`），所以这里也不依赖 `L`。
+ */
+data class VoucherRow(
+    /** expense / income / transfer */
+    val type: String,
+    /** 带符号的腿金额（分）：支出行为负、收入行为正、transfer 为转入金额正。 */
+    val amountMinor: Long,
+    /** 科目显示名（transfer 为空）。 */
+    val category: String,
+    /** 这条腿的账户显示名。 */
+    val account: String,
+    /** transfer 的转出账户显示名。 */
+    val payAccount: String,
+    val date: String,
+    val note: String,
+    val entryId: Long
+)
+
+object Vouchers {
+
+    const val ENTRY_ID_HEADER = "Entry ID"
+
+    private val HEADER = arrayOf(
+        "Type", "Currency", "Amount", "Currency rate (Relative standard currency)",
+        "Project", "Category", "Parent Category", "Account", "Payment account",
+        "Account receivable", "Merchant", "Address", "Date time", "Tags", "Author",
+        "Note", "Image 1", "Image 2", "Image 3", ENTRY_ID_HEADER
+    )
+
+    private val TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+    // ---------------------------------------------------------------- 导出
+
+    /** 一条凭证 → N−1 行。转账/期初（没有费用/收入腿）走 transfer 分支。 */
+    fun rowsOf(
+        e: Entry,
+        accounts: Map<Long, Account>,
+        label: (Account) -> String
+    ): List<VoucherRow> {
+        val subject = e.postings.firstOrNull { accounts[it.accountId]?.isExpenseSide == true }
+        if (subject != null) {
+            val cat = accounts[subject.accountId] ?: return emptyList()
+            val income = cat.type == AccType.INCOME
+            val note = e.memo
+            return e.postings.filter { it !== subject }.mapNotNull { leg ->
+                val acc = accounts[leg.accountId] ?: return@mapNotNull null
+                VoucherRow(
+                    type = if (income) "income" else "expense",
+                    amountMinor = leg.amountMinor,
+                    category = label(cat),
+                    account = label(acc),
+                    payAccount = "",
+                    date = e.date,
+                    note = note,
+                    entryId = e.id
+                )
+            }
+        }
+        // 转账 / 期初：借转入、贷转出，导出成一行「from → to」
+        if (e.postings.size < 2) return emptyList()
+        val from = e.postings.firstOrNull { it.amountMinor < 0 } ?: return emptyList()
+        val to = e.postings.firstOrNull { it.amountMinor > 0 } ?: return emptyList()
+        val fromAcc = accounts[from.accountId] ?: return emptyList()
+        val toAcc = accounts[to.accountId] ?: return emptyList()
+        return listOf(
+            VoucherRow(
+                type = "transfer",
+                amountMinor = to.amountMinor,
+                category = "",
+                account = label(toAcc),
+                payAccount = label(fromAcc),
+                date = e.date,
+                note = e.memo,
+                entryId = e.id
+            )
+        )
+    }
+
+    fun write(rows: List<VoucherRow>, currencySymbol: String, currencyCode: String): ByteArray {
+        val sb = StringBuilder()
+        sb.append(HEADER.joinToString("\t")).append('\n')
+        for (r in rows.sortedWith(compareBy({ it.date }, { it.entryId }))) {
+            val sign = if (r.amountMinor < 0) "-" else ""
+            val amount = sign + currencySymbol +
+                String.format(Locale.US, "%.2f", Math.abs(r.amountMinor) / 100.0)
+            val cells = arrayOf(
+                r.type.replaceFirstChar { it.uppercase() },
+                currencyCode,
+                amount,
+                "1.0000",
+                "",
+                clean(r.category),
+                "",
+                clean(r.account),
+                clean(r.payAccount),
+                "",
+                "",
+                "",
+                r.date + " 00:00",
+                "",
+                "",
+                clean(r.note),
+                "",
+                "",
+                "",
+                r.entryId.toString()
+            )
+            sb.append(cells.joinToString("\t")).append('\n')
+        }
+        return encodeUtf16Le(sb.toString())
+    }
+
+    // ---------------------------------------------------------------- 导入
+
+    /** 读一行一条的 VoucherRow；文件里没有 `Entry ID` 列时返回 null（交给旧格式解析）。 */
+    fun read(bytes: ByteArray): List<VoucherRow>? {
+        val lines = decode(bytes).replace("\r\n", "\n").replace('\r', '\n')
+            .split('\n').filter { it.isNotBlank() }
+        if (lines.size < 2) return null
+        val head = lines[0]
+        val sep = if (head.count { it == '\t' } >= head.count { it == ',' }) '\t' else ','
+        val header = head.split(sep).map { it.trim().lowercase(Locale.ROOT) }
+        fun idx(vararg names: String): Int {
+            for (n in names) {
+                val i = header.indexOf(n)
+                if (i >= 0) return i
+            }
+            return -1
+        }
+        val iId = idx(ENTRY_ID_HEADER.lowercase(Locale.ROOT))
+        if (iId < 0) return null
+        val iType = idx("type")
+        val iAmount = idx("amount")
+        val iCat = idx("category")
+        val iAcc = idx("account")
+        val iPay = idx("payment account")
+        val iDate = idx("date time", "datetime", "date")
+        val iNote = idx("note")
+        val out = ArrayList<VoucherRow>()
+        for (li in 1 until lines.size) {
+            val cells = lines[li].split(sep)
+            fun cell(i: Int): String = if (i >= 0 && i < cells.size) cells[i].trim().trim('"') else ""
+            val id = cell(iId).toLongOrNull() ?: continue
+            if (id == 0L) continue
+            val type = cell(iType).lowercase(Locale.ROOT).ifEmpty { "expense" }
+            val raw = cell(iAmount)
+            val value = parseAmount(raw)
+            if (value <= 0.0) continue
+            val minor = Math.round(value * 100.0)
+            val signed = if (raw.contains('-')) -minor else minor
+            out.add(
+                VoucherRow(
+                    type = type,
+                    amountMinor = if (type == "transfer") minor else signed,
+                    category = cell(iCat),
+                    account = cell(iAcc),
+                    payAccount = cell(iPay),
+                    date = parseDate(cell(iDate)),
+                    note = cell(iNote),
+                    entryId = id
+                )
+            )
+        }
+        return out
+    }
+
+    /**
+     * 同一 Entry ID 的若干行 → 一条凭证。账户名解析不了就返回 null（跳过该凭证）。
+     * [byName] 是显示名 → 账户，调用方负责把当前语言的名字都放进去。
+     */
+    fun entryOf(rows: List<VoucherRow>, byName: Map<String, Account>): Entry? {
+        if (rows.isEmpty()) return null
+        val first = rows.first()
+        val date = first.date
+        val note = first.note
+        if (first.type == "transfer") {
+            val to = byName[first.account] ?: return null
+            val from = byName[first.payAccount] ?: return null
+            val e = Ledger.transfer(date, first.amountMinor, from, to, note)
+            return e.copy(id = first.entryId, memo = note)
+        }
+        val income = first.type == "income"
+        val cat = byName[first.category] ?: return null
+        // 支出：科目腿 = −Σ(Payer)；收入：科目腿 = Σ(收款腿)
+        val others = rows.mapNotNull { r -> byName[r.account]?.let { it.id to r.amountMinor } }
+        if (others.size != rows.size) return null
+        val sum = others.sumOf { it.second }
+        val subjectAmount = if (income) sum else -sum
+        if (subjectAmount == 0L) return null
+        val postings = ArrayList<Posting>()
+        postings.add(Posting(cat.id, subjectAmount))
+        for ((accId, amount) in others) postings.add(Posting(accId, amount))
+        return Entry(id = first.entryId, date = date, memo = note, postings = postings)
+    }
+
+    /** 按 Entry ID 分组，保持行序。 */
+    fun groupByEntry(rows: List<VoucherRow>): List<List<VoucherRow>> =
+        rows.groupBy { it.entryId }.values.toList()
+
+    // ---------------------------------------------------------------- 文本
+
+    private fun clean(s: String): String =
+        s.replace("\t", " ").replace("\n", " ").replace("\r", " ").trim()
+
+    private fun encodeUtf16Le(text: String): ByteArray {
+        val body = text.toByteArray(Charsets.UTF_16LE)
+        val out = ByteArray(body.size + 2)
+        out[0] = 0xFF.toByte()
+        out[1] = 0xFE.toByte()
+        System.arraycopy(body, 0, out, 2, body.size)
+        return out
+    }
+
+    private fun decode(bytes: ByteArray): String {
+        if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+        }
+        if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() &&
+            bytes[2] == 0xBF.toByte()
+        ) {
+            return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+        }
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    /** 供导出文件名使用（yyyy-MM-dd）。 */
+    fun today(): String = LocalDate.now().toString()
+
+    // ---------------------------------------------------------------- 小工具
+    // 放在这里而不是 SproutsCsv：SproutsCsv 依赖 Record（org.json），
+    // 这两个纯函数要能在 JVM 单测里直接跑。
+
+    /** "-¥14.9" / "¥24" / "1,234.50" → 绝对值 */
+    fun parseAmount(s: String): Double {
+        val sb = StringBuilder()
+        var dot = false
+        for (ch in s) {
+            when {
+                ch.isDigit() -> sb.append(ch)
+                ch == '.' && !dot -> {
+                    sb.append(ch)
+                    dot = true
+                }
+            }
+        }
+        return sb.toString().toDoubleOrNull() ?: 0.0
+    }
+
+    fun parseDate(s: String): String {
+        val t = s.trim()
+        if (t.length >= 10) {
+            val head = t.substring(0, 10).replace('/', '-')
+            try {
+                return LocalDate.parse(head).toString()
+            } catch (e: Exception) {
+            }
+        }
+        return LocalDate.now().toString()
+    }
+}

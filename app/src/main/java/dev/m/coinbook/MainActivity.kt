@@ -2180,7 +2180,9 @@ class MainActivity : Activity() {
 
     private fun writeCsv(uri: Uri) {
         try {
-            val bytes = SproutsCsv.write(store.live(), store.currency)
+            // 按凭证导出：带 Entry ID，转账/期初也在里面，重复导入幂等
+            val rows = store.exportVouchers()
+            val bytes = Vouchers.write(rows, store.currency, SproutsCsv.isoCurrency(store.currency))
             contentResolver.openOutputStream(uri)?.use { out ->
                 out.write(bytes)
                 out.flush()
@@ -2196,6 +2198,19 @@ class MainActivity : Activity() {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes == null) {
                 toast(L.t("import_fail"))
+                return
+            }
+            // 带 Entry ID 的包走「按凭证合并」，否则回落到 Sprouts / 旧格式
+            val vouchers = Vouchers.read(bytes)
+            if (vouchers != null) {
+                if (vouchers.isEmpty()) {
+                    toast(L.t("import_none"))
+                    return
+                }
+                val (added, updated) = store.importVouchers(vouchers)
+                toast(String.format(L.t("import_vouchers"), added, updated))
+                month = YearMonth.now()
+                showPage(page)
                 return
             }
             val parsed = SproutsCsv.read(bytes)
