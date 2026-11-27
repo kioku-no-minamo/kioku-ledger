@@ -1,0 +1,379 @@
+﻿# Coinbook - 真机冒烟验证（Windows 侧，经 SSH 驱动 adb）。
+#
+#   .\tools\verify_smoke.ps1              # 跑全部检查
+#   .\tools\verify_smoke.ps1 -SkipBooks   # 跳过会切账本的那一项
+#
+# 覆盖：自检 / 账本新建与删除 / 按科目预算设置与清零 / 周期规则新建与删除 / 凭证流水页。
+# 每项都自带清理，跑完账本回到原来的状态（数字与检查前一致）。
+#
+# 前提：已用 .\deploy.ps1 -SkipBuild 装好当前 APK；App 语言为中文；设备已解锁。
+#
+# 与 verify_transfer.ps1 相同的两个坑：
+#   * 本文件必须存成 **UTF-8 with BOM**（PowerShell 5.1 对无 BOM 的 .ps1 按 ANSI 解码）。
+#   * 远程命令里不要出现双引号，`|` 会被远端 zsh 当管道——筛选一律在本地做。
+
+[CmdletBinding()]
+param(
+    [switch]$SkipBooks,
+    [string]$SshHost = "u0_a484@192.168.1.1",
+    [int]$SshPort = 8022,
+    [string]$SshKey = "$env:USERPROFILE\.ssh\id_ed25519_agent",
+    [string]$RemoteDir = "/data/data/com.termux/files/home",
+    [string]$Package = "dev.m.coinbook",
+    [string]$Activity = "dev.m.coinbook/.MainActivity"
+)
+
+$ErrorActionPreference = "Stop"
+$script:RemoteUi = "$RemoteDir/ui.xml"
+$script:LocalUi = Join-Path $env:TEMP "coinbook-smoke-ui.xml"
+$script:Results = New-Object System.Collections.ArrayList
+
+# ------------------------------------------------------------------ 外部命令
+function Invoke-Native([string]$exe, [string[]]$arguments) {
+    $o = [IO.Path]::GetTempFileName()
+    $e = [IO.Path]::GetTempFileName()
+    try {
+        $p = Start-Process -FilePath $exe -ArgumentList $arguments -NoNewWindow -Wait -PassThru `
+            -RedirectStandardOutput $o -RedirectStandardError $e
+        $stdout = @(if (Test-Path $o) { Get-Content $o -ErrorAction SilentlyContinue })
+        $stderr = @(if (Test-Path $e) { Get-Content $e -ErrorAction SilentlyContinue })
+        $code = if ($null -eq $p.ExitCode) { 0 } else { $p.ExitCode }
+        return [pscustomobject]@{ Code = $code; Out = $stdout; Err = $stderr }
+    } finally {
+        Remove-Item $o, $e -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Quote-Arg([string]$s) {
+    if ($s -match '[\s"]') { return '"' + ($s -replace '"', '\"') + '"' }
+    return $s
+}
+
+function Invoke-Ssh([string]$command) {
+    for ($try = 1; $try -le 3; $try++) {
+        $r = Invoke-Native "ssh" @(
+            "-i", $SshKey, "-p", "$SshPort",
+            "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
+            "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=5",
+            $SshHost, (Quote-Arg $command)
+        )
+        if ($r.Code -eq 0) { return $r.Out }
+        if ($r.Code -ne 255 -or $try -eq 3) {
+            $r.Out + $r.Err | ForEach-Object { Write-Host $_ }
+            throw "远程命令失败（exit $($r.Code)）：$command"
+        }
+        Start-Sleep -Seconds 2
+    }
+}
+
+function Invoke-Scp([string]$from, [string]$to) {
+    for ($try = 1; $try -le 3; $try++) {
+        $r = Invoke-Native "scp" @(
+            "-i", $SshKey, "-P", "$SshPort",
+            "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
+            "-o", "ConnectTimeout=8",
+            (Quote-Arg $from), (Quote-Arg $to)
+        )
+        if ($r.Code -eq 0) { return }
+        if ($r.Code -ne 1 -or $try -eq 3) {
+            $r.Out + $r.Err | ForEach-Object { Write-Host $_ }
+            throw "scp 失败：$from -> $to"
+        }
+        Start-Sleep -Seconds 2
+    }
+}
+
+function Adb([string]$c) {
+    return Invoke-Ssh "adb $c < /dev/null"
+}
+
+# ------------------------------------------------------------------ UI
+function Dump {
+    Adb "shell uiautomator dump /data/local/tmp/ui.xml < /dev/null; adb pull /data/local/tmp/ui.xml $script:RemoteUi < /dev/null" | Out-Null
+    Invoke-Scp "${SshHost}:$script:RemoteUi" $script:LocalUi
+    [xml]$x = Get-Content $script:LocalUi -Encoding UTF8
+    return $x
+}
+
+function Get-Nodes($xml) {
+    $out = @()
+    foreach ($n in $xml.SelectNodes('//node[@text!=""]')) {
+        if ($n.bounds -match '\[(\d+),(\d+)\]\[(\d+),(\d+)\]') {
+            $x1 = [int]$Matches[1]; $y1 = [int]$Matches[2]
+            $x2 = [int]$Matches[3]; $y2 = [int]$Matches[4]
+            $out += [pscustomobject]@{
+                Text   = $n.text
+                Class  = $n.class
+                X      = [int](($x1 + $x2) / 2)
+                Y      = [int](($y1 + $y2) / 2)
+                Top    = $y1
+                Bottom = $y2
+            }
+        }
+    }
+    return $out
+}
+
+function Find-Text([string]$pattern, [int]$index = 0) {
+    $hits = @((Get-Nodes (Dump)) | Where-Object { $_.Text -like $pattern })
+    if ($hits.Count -le $index) { return $null }
+    return $hits[$index]
+}
+
+function Wait-Text([string]$pattern, [int]$timeoutSec = 12) {
+    $deadline = (Get-Date).AddSeconds($timeoutSec)
+    do {
+        $hit = (Get-Nodes (Dump)) | Where-Object { $_.Text -like $pattern } | Select-Object -First 1
+        if ($hit) { return $hit }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    return $null
+}
+
+# 空的输入框 text 为空串，Get-Nodes 只收 text!="" 的节点，所以这里单独按 class 收
+function Get-EditTexts {
+    $x = Dump
+    $out = @()
+    foreach ($n in $x.SelectNodes('//node[@class="android.widget.EditText"]')) {
+        if ($n.bounds -match '\[(\d+),(\d+)\]\[(\d+),(\d+)\]') {
+            $x1 = [int]$Matches[1]; $y1 = [int]$Matches[2]
+            $x2 = [int]$Matches[3]; $y2 = [int]$Matches[4]
+            $out += [pscustomobject]@{
+                Text  = [string]$n.text
+                X     = [int](($x1 + $x2) / 2)
+                Y     = [int](($y1 + $y2) / 2)
+            }
+        }
+    }
+    return $out
+}
+
+function Wait-EditText([int]$skip = 0, [int]$timeoutSec = 8) {
+    $deadline = (Get-Date).AddSeconds($timeoutSec)
+    do {
+        $f = (Get-EditTexts) | Select-Object -Skip $skip -First 1
+        if ($f) { return $f }
+        Start-Sleep -Milliseconds 400
+    } while ((Get-Date) -lt $deadline)
+    return $null
+}
+
+function Tap-Node($n) {
+    if (-not $n) { throw "要点击的节点不存在" }
+    Adb "shell input tap $($n.X) $($n.Y)" | Out-Null
+    Start-Sleep -Milliseconds 900
+}
+
+function Tap-Text([string]$pattern, [int]$index = 0) {
+    # 对话框/页面切换有动画，点上一次 dump 常常还没到位：等一会儿再点
+    $n = $null
+    for ($try = 0; $try -lt 10 -and -not $n; $try++) {
+        $n = Find-Text $pattern $index
+        if (-not $n) { Start-Sleep -Milliseconds 400 }
+    }
+    if (-not $n) { throw "找不到文本：$pattern" }
+    Tap-Node $n
+}
+
+function Tap-Nav([string]$label) {
+    $nav = (Get-Nodes (Dump)) | Where-Object { $_.Text -ceq $label } | Sort-Object Y -Descending |
+        Select-Object -First 1
+    if (-not $nav) { throw "底部导航找不到「$label」" }
+    Tap-Node $nav
+    Start-Sleep -Milliseconds 600
+}
+
+function Wake-Screen {
+    Adb "shell input keyevent 224" | Out-Null
+    Start-Sleep -Milliseconds 400
+    Adb "shell wm dismiss-keyguard" | Out-Null
+    Start-Sleep -Milliseconds 400
+}
+
+function Scroll-Down([int]$times = 1) {
+    for ($i = 0; $i -lt $times; $i++) {
+        Adb "shell input swipe 600 1900 600 900 300" | Out-Null
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+function Restart-App {
+    Wake-Screen
+    Adb "shell am force-stop $Package" | Out-Null
+    Adb "shell am start -n $Activity" | Out-Null
+    Start-Sleep -Seconds 3
+}
+
+function Home-Summary {
+    $nodes = Get-Nodes (Dump)
+    $exp = $null
+    $cnt = $null
+    for ($i = 0; $i -lt $nodes.Count; $i++) {
+        if ($nodes[$i].Text -eq "本月支出" -and $i + 1 -lt $nodes.Count) { $exp = $nodes[$i + 1].Text }
+        if ($nodes[$i].Text -eq "最近记录" -and $i + 1 -lt $nodes.Count) { $cnt = $nodes[$i + 1].Text }
+    }
+    return [pscustomobject]@{ Expense = $exp; Count = $cnt }
+}
+
+function Check([string]$name, [bool]$ok, [string]$detail = "") {
+    [void]$script:Results.Add([pscustomobject]@{ Name = $name; Ok = $ok; Detail = $detail })
+    if ($ok) {
+        Write-Host ("  PASS  " + $name) -ForegroundColor Green
+    } else {
+        Write-Host ("  FAIL  " + $name + "  " + $detail) -ForegroundColor Red
+    }
+}
+
+function Self-Test {
+    Adb "logcat -c" | Out-Null
+    Restart-App
+    Tap-Nav "设置"
+    Scroll-Down 2
+    $ver = Wait-Text "版本 *"
+    if (-not $ver) { throw "设置页找不到版本号" }
+    Adb "shell input swipe $($ver.X) $($ver.Y) $($ver.X) $($ver.Y) 900" | Out-Null
+    Start-Sleep -Seconds 2
+    $log = (Adb "logcat -d -s CoinbookSelfTest") -join "`n"
+    $fails = ([regex]::Matches($log, "FAIL ")).Count
+    $pass = ([regex]::Matches($log, "PASS ")).Count
+    $summary = ($log -split "`n" | Where-Object { $_ -match "schema=" }) | Select-Object -Last 1
+    $visible = ($log -split "`n" | Where-Object { $_ -match "visible=" }) | Select-Object -Last 1
+    Check "自检无 FAIL" ($fails -eq 0 -and $pass -ge 10) "pass=$pass fail=$fails"
+    Check "自检打印账本摘要" ([bool]($summary -match "schema=\d+")) "$summary"
+    Check "自检报告可见凭证" ([bool]($visible -match "failures=0")) "$visible"
+}
+
+function Check-Books {
+    Tap-Nav "设置"
+    Scroll-Down 1
+    $row = Wait-Text "账本"
+    if (-not $row) { throw "设置页找不到账本" }
+    $before = $row.Text
+    Tap-Node $row
+    Tap-Text "新建账本*"
+    $field = Wait-EditText
+    if (-not $field) { throw "新建账本对话框没有输入框" }
+    Tap-Node $field
+    Adb "shell input text smoke" | Out-Null
+    Adb "shell input keyevent 66" | Out-Null
+    Start-Sleep -Milliseconds 600
+    Tap-Text "保存"
+    Start-Sleep -Seconds 3
+    Tap-Nav "首页"
+    $sum = Home-Summary
+    Check "新账本是空账" ($sum.Expense -eq "¥0.00" -and $sum.Count -eq "0") "exp=$($sum.Expense) count=$($sum.Count)"
+
+    Tap-Nav "设置"
+    Scroll-Down 1
+    $row = Wait-Text "smoke*"
+    if (-not $row) { throw "账本行没显示 smoke" }
+    Tap-Node $row
+    Tap-Text "删除当前账本*"
+    Tap-Text "删除"
+    Start-Sleep -Seconds 3
+    Tap-Nav "首页"
+    $back = Home-Summary
+    Check "删账本后回到默认账本" ($back.Expense -ne "¥0.00") "exp=$($back.Expense) count=$($back.Count)"
+}
+
+function Check-Budget {
+    Tap-Nav "首页"
+    Tap-Text "设置月度预算"
+    Tap-Text "餐饮*"
+    $field = Wait-EditText
+    if (-not $field) { throw "预算对话框没有输入框" }
+    Tap-Node $field
+    for ($i = 0; $i -lt 10; $i++) { Adb "shell input keyevent 67" | Out-Null }
+    Adb "shell input text 300" | Out-Null
+    Start-Sleep -Milliseconds 500
+    Adb "shell input keyevent 4" | Out-Null
+    Tap-Text "保存"
+    Start-Sleep -Seconds 2
+    $hit = Wait-Text "月度预算 ¥300.00"
+    Check "按科目预算显示在首页" ([bool]$hit) "want 月度预算 ¥300.00"
+
+    Tap-Text "设置月度预算"
+    Tap-Text "餐饮*"
+    $field = Wait-EditText
+    if (-not $field) { throw "预算对话框没有输入框（清零）" }
+    Tap-Node $field
+    for ($i = 0; $i -lt 10; $i++) { Adb "shell input keyevent 67" | Out-Null }
+    Adb "shell input text 0" | Out-Null
+    Start-Sleep -Milliseconds 500
+    Adb "shell input keyevent 4" | Out-Null
+    Tap-Text "保存"
+    Start-Sleep -Seconds 2
+    $gone = -not (Find-Text "月度预算 *")
+    Check "填 0 清掉预算" $gone
+}
+
+function Check-Recurring {
+    Tap-Nav "设置"
+    Scroll-Down 1
+    Tap-Text "周期记账"
+    Tap-Text "+ 新增"
+    $field = Wait-EditText -skip 1
+    if (-not $field) { throw "周期规则对话框没有金额输入框" }
+    Tap-Node $field
+    Adb "shell input text 7" | Out-Null
+    Start-Sleep -Milliseconds 500
+    Tap-Text "保存"
+    Start-Sleep -Seconds 2
+    $row = Wait-Text "¥7.00"
+    Check "周期规则建好并显示金额" ([bool]$row)
+    if ($row) {
+        Tap-Node $row
+        Tap-Text "删除"
+        Tap-Text "删除"
+        Start-Sleep -Seconds 2
+        $empty = Wait-Text "暂无周期规则"
+        Check "删除后回到空列表" ([bool]$empty)
+    }
+}
+
+function Check-Vouchers {
+    Tap-Nav "报表"
+    for ($i = 0; $i -lt 3; $i++) { Adb "shell input swipe 600 1900 600 900 300" | Out-Null }
+    Start-Sleep -Milliseconds 600
+    Tap-Text "全部凭证"
+    Start-Sleep -Seconds 2
+    $title = Wait-Text "凭证流水"
+    $anyVoucher = Find-Text "*凭证 #*"
+    Check "凭证流水页可进入" ([bool]$title)
+    Check "流水里能看到凭证编号" ([bool]$anyVoucher)
+    Adb "shell input keyevent 4" | Out-Null
+    Start-Sleep -Milliseconds 600
+}
+
+# ------------------------------------------------------------------ main
+Write-Host "==> 真机冒烟验证" -ForegroundColor Cyan
+Restart-App
+
+try {
+    Write-Host "  -- 自检" -ForegroundColor DarkGray
+    Self-Test
+    if (-not $SkipBooks) {
+        Write-Host "  -- 多账本" -ForegroundColor DarkGray
+        Check-Books
+    }
+    Write-Host "  -- 预算" -ForegroundColor DarkGray
+    Check-Budget
+    Write-Host "  -- 周期" -ForegroundColor DarkGray
+    Check-Recurring
+    Write-Host "  -- 凭证流水" -ForegroundColor DarkGray
+    Check-Vouchers
+} catch {
+    Check "脚本异常" $false $_.Exception.Message
+} finally {
+    Restart-App
+}
+
+$failed = @($script:Results | Where-Object { -not $_.Ok })
+Write-Host ""
+Write-Host ("共 " + $script:Results.Count + " 项，" + ($script:Results.Count - $failed.Count) + " 通过，" + $failed.Count + " 失败") `
+    -ForegroundColor $(if ($failed.Count -eq 0) { "Green" } else { "Red" })
+if ($failed.Count -gt 0) {
+    $failed | ForEach-Object { Write-Host ("  - " + $_.Name + " " + $_.Detail) -ForegroundColor Red }
+    exit 1
+}
+exit 0

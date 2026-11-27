@@ -58,10 +58,15 @@ if [ ! -f "$OUT/classes/dev/m/coinbook/MainActivity.class" ]; then
 fi
 
 echo "==> d8"
-find "$OUT/classes" -name '*.class' > "$OUT/classlist.txt"
-echo "classes: $(wc -l < "$OUT/classlist.txt")"
+# 与 build.ps1 保持一致：先把 class 打成 jar 再喂给 d8。
+# 直接列 class 文件会在参数上堆几千个路径，Windows 侧已经因为这个撞过
+# 「The command line is too long」；两边统一用 jar，d8 也更快。
+CLASS_COUNT=$(find "$OUT/classes" -name '*.class' | wc -l)
+echo "classes: $CLASS_COUNT"
+rm -f "$OUT/classes.jar"
+( cd "$OUT/classes" && zip -q -r "$OUT/classes.jar" . )
 d8 --release --min-api $MIN_SDK --lib "$PLATFORM" \
-   --output "$OUT/dex" $(cat "$OUT/classlist.txt") "$STDLIB"
+   --output "$OUT/dex" "$OUT/classes.jar" "$STDLIB"
 
 echo "==> package"
 cp "$OUT/base.apk" "$OUT/app-unsigned.apk"
