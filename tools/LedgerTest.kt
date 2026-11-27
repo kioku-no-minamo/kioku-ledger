@@ -215,6 +215,24 @@ fun main() {
         Recurring.dueEntries(java.time.LocalDate.of(2026, 3, 5), listOf(yearlyRule), acc).size == 1
     )
 
+    // 金额输入框的四则运算（记账页内置键盘的面板）
+    ok("calc: plain number", Calc.eval("12.5") == 12.5)
+    ok("calc: precedence", Calc.eval("2+3*4") == 14.0, "${Calc.eval("2+3*4")}")
+    ok("calc: division", Calc.eval("10/4") == 2.5)
+    ok("calc: decimals", Calc.eval("1.5*2") == 3.0)
+    ok("calc: chained", Calc.eval("100-30-20") == 50.0)
+    ok("calc: full-width symbols", Calc.eval("6×7") == 42.0)
+    ok("calc: trailing operator is invalid", Calc.eval("12+") == null)
+    ok("calc: double operator is invalid", Calc.eval("12++3") == null)
+    ok("calc: divide by zero is invalid", Calc.eval("5/0") == null)
+    ok("calc: empty is invalid", Calc.eval("") == null)
+    ok("calc: two dots is invalid", Calc.eval("1.2.3") == null)
+    ok("calc: leading minus allowed", Calc.eval("-5+8") == 3.0)
+    ok("calc: format drops .00", Calc.format(25.0) == "25", Calc.format(25.0))
+    ok("calc: format keeps cents", Calc.format(12.5) == "12.5", Calc.format(12.5))
+    ok("calc: format two decimals", Calc.format(1234.56) == "1234.56", Calc.format(1234.56))
+    ok("calc: hasOperator", Calc.hasOperator("12.5*2") && !Calc.hasOperator("12.5"))
+
     val after = Recurring.finalState(forever, java.time.LocalDate.of(2026, 4, 1))
     ok("finalState catches up", after.doneCount == 3 && after.nextDate == "2026-04-30", after.toString())
 
