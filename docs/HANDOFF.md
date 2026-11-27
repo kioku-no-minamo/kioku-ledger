@@ -1,11 +1,11 @@
-# 交接（复式记账重构 · 第 3 步待办）
+# 交接（复式记账重构 · 账户/转账/期初/报表已就绪）
 
 > 这份文档是给「下一个接手的人（或 AI 会话）」的：当前状态、已定决策、下一步、
 > 以及这个仓库特有的坑。读完 `README.md` 与 `docs/COPY_STYLE.md` 再动手。
 
 ## 当前状态
 
-- 版本 `3.0 / versionCode 14`；HEAD 见 `git log`
+- 版本 `3.0 / versionCode 14`（**未发版**：3.1 等重构收尾一起出）；HEAD 见 `git log`
 - 数据层已是**严格复式**：SQLite（`coinbook.db`），`accounts / entries / postings /
   projects / merchants / tags / posting_tags / recurring_rules / budgets` + `meta`
 - v1 → v2 迁移已跑过：683 条旧记录 → 683 条两腿凭证，**逐月金额 diff 全为 0**
@@ -14,9 +14,15 @@
   资产/负债账户 → 输金额），验证脚本 `tools/verify_transfer.ps1`
   - 资产→资产（银行卡→支付宝 500）、资产→负债（银行卡→信用卡 500，还款）各一轮
   - 两轮断言全绿：**净资产 −35,286.77 不变、凭证 +1**
-- 设备账面上：4 条转账验证凭证（两两对冲、净额 0；转账不投影成记录，列表里看不到）
-  + 1 条测试凭证与其红字冲销。于是条目 689、visible 687，**迁移基线仍是 683**
-- 纯逻辑断言 29 条全绿：`pwsh tools/test_ledger.ps1`
+- **期初余额向导已完成**：账户菜单 → `期初余额` → 输目标余额，差额进权益科目
+  「期初余额」；目标值语义幂等（同一个数再存一次只提示「余额未变」）
+- **报表页已完成**（底部导航第 3 项）：净资产 / 试算平衡 / 会计等式 / 账户余额
+  - 设备实测：借贷各 ¥58,002.65、差额 0、等式成立、净资产 −35,286.77
+  - 只读页，同时是「账本体检」：两条不变式任一不成立就说明库里的数据坏了
+- 设备账面上有 4 条转账验证凭证 + 2 条期初余额验证凭证（都两两对冲、净额 0，
+  且不投影成记录）+ 1 条测试凭证与其红字冲销 → 条目 691、visible 689，
+  **迁移基线仍是 683**
+- 纯逻辑断言 33 条全绿：`pwsh tools/test_ledger.ps1`
 - 真机自检 9 项全绿：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
 
 ## 已定决策（改动前先看，别推翻）
@@ -33,21 +39,24 @@
 | 科目 vs 账户 | 数据层同一张 `accounts` 表（5 类 type），**UI 分两组**呈现 |
 | 转账 | 借 to / 贷 from，两条腿按**各自账户的正常方向**带符号：资产→资产 +/−，资产→负债（还款）两边都减，负债→资产（借入）两边都增；净资产恒不变 |
 | 转账交互 | 两步点击（先「转账到…」，再点目标账户）；转出账户存在 `MainActivity` 上，因为页面每次重建都换实例 |
+| 期初余额 | 输入**目标值**（不是增量），delta 进权益「期初余额」；幂等，重复同一值不产生凭证 |
+| 报表 | 只读；试算平衡（借方合计 = 贷方合计）与会计等式（资产 − 负债 = 权益 + 收支结余）都是硬断言，不平就显示红色而不是四舍五入 |
 | 维度 | `postings` 上加 projectId / merchantId（+ 标签表），**尚未接 UI** |
 | CSV | 按凭证导出：两腿 1 行、多腿 N−1 行 + `entryId`；回导按 entryId 合并（第 7 步） |
 | 周期/分期 | 同一张 `recurring_rules`，`totalCount` 区分；v1 只做前台补记 |
 
 ## 下一步（按优先级）
 
-1. **期初余额向导**：`Ledger.opening()` 已实现并有单测。
-   在账户管理页给资产/负债账户加「期初余额」入口 → 对话框 → 落库。
-   做完这个，净资产才会从 −35,286.77 变成真实值。
-2. **把转账入口搬进编辑器**（可选）：编辑器分段控件加第三段「转账」。
-   耦合约五处：`segControl` / `refreshSeg` / 科目卡片显隐 / 账户选择器（要两个）/
-   `saveEntry` 分支。改动面大，建议单独一次提交。
-3. 之后按原计划：报表（净资产/账户余额/试算平衡）→ 维度 → 预算 → 周期 → CSV。
-4. 重构收尾时统一过一遍 `README.md`：它仍写着「JSON 持久化」「MainActivity 约
-   1300 行」，与 SQLite + 账户/科目/转账的实际结构已不符。
+1. **维度接 UI**：`postings.projectId / merchantId` 与 `tags` 表已在库里，但编辑器和
+   列表都没用上；先做「凭证 → 项目/商户」，再考虑按维度筛选与报表切片。
+2. **预算按科目**：现在 `Store.budget` 还是 SharedPreferences 里的单个月度总额，
+   `budgets` 表空着；做完才有按科目预算进度。
+3. **周期/分期**：`recurring_rules` 已建表，前台补记逻辑还没有。
+4. **CSV 按凭证导出/回导**（第 7 步）：两腿 1 行、多腿 N−1 行，回导按 `entryId` 合并。
+5. 可选：**转账入口搬进编辑器**（分段控件加第三段）。耦合约五处，改动面大。
+6. 收尾：重写 `README.md`（仍写着「JSON 持久化」「MainActivity 约 1300 行」）→
+   统一金额格式化（首页是 `¥-1,027.69`，账户/报表是 `-¥1,027.69`）→ 发 3.1
+   （Manifest + `CHANGELOG.md` + `Changelog.kt` + tag + 推 termux）。
 
 ## 这个仓库的坑（都踩过）
 
@@ -59,6 +68,9 @@
   `powershell -ExecutionPolicy Bypass -File .\build.ps1`
 - **网络**：GitHub release CDN 与 PyPI 直连不通；用 SSH 动态转发
   （`ssh -D 17890 u0_a484@192.168.1.1`）后 `curl --proxy socks5h://127.0.0.1:17890`
+- **拉 Material Symbols 图标**：Windows 侧访问 `raw.githubusercontent.com` 不通，
+  用手机代取：`ssh u0_a484@192.168.1.1 'curl -s <url>'`，URL 模板见
+  `tools/fetch_material_icons.py` 的 `BASE`
 - **PowerShell 5.1**：外部命令写 stderr 会被当异常 → 用 `Start-Process` + 文件重定向
 - **带中文的 .ps1 存成 UTF-8 with BOM**：5.1 对无 BOM 的文件按 ANSI 解码，中文账户名
   变乱码，所有文本匹配同时失效（`tools/verify_transfer.ps1` 就是 BOM 的）
@@ -67,6 +79,8 @@
 - **远程命令里别放双引号**：PS 传参时会把它们剥掉，远端 zsh 于是把 `|` 当管道。
   `uiautomator` 的筛选一律拉回 Windows 再做（见 `verify_transfer.ps1` 的 `Dump` / `Get-Nodes`）
 - **中文不要塞进 PowerShell 的字符串替换**：引号会把解析器打断，改用 `edit` 工具
+- **`Get-Content` 读仓库里的 .md/.kt 会变乱码**：文件是 UTF-8 无 BOM，5.1 按 ANSI 读；
+  用 `read` 工具或 `-Encoding UTF8`
 - **UI 脚本必须冷启动**：`am force-stop` + `am start` 后再跑，别假设上一个脚本的界面状态
 - **手机屏幕会锁**：锁屏时 `uiautomator` 抓到的是锁屏，断言会莫名全红。跑之前
   `input keyevent 224`（唤醒）+ `wm dismiss-keyguard`，整轮前 `svc power stayon true`
@@ -79,8 +93,9 @@
 ## 验收基线（别让这些数字变差）
 
 ```
-tools/test_ledger.ps1        29 passed, 0 failed
+tools/test_ledger.ps1        33 passed, 0 failed
 tools/verify_migration.py    683 条，逐月 diff = 0，unbalanced none
 tools/verify_transfer.ps1    12 checks（单轮）/ 24 checks（+ 反向还原）
 SelfTest（真机）              9 项 PASS，visible = 总条数 − 红字对数
+报表页（真机）                借贷各 58,002.65 · 差额 0 · 等式成立 · 净资产 −35,286.77
 ```
