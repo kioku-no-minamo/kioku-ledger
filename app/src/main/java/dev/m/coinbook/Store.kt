@@ -150,9 +150,15 @@ class Store(ctx: Context) {
 
     // ---------------------------------------------------------------- 维度
 
+    /** 选择器用的维度（已归档的不出现）。 */
     fun projects(): List<Project> = db.projects()
 
     fun merchants(): List<Merchant> = db.merchants()
+
+    /** 管理页用的维度（含已归档）。 */
+    fun allProjects(): List<Project> = db.projects(includeArchived = true)
+
+    fun allMerchants(): List<Merchant> = db.merchants(includeArchived = true)
 
     /** 编辑已有记录时读回维度（`Record` 是旧口径的投影，不带这两个字段）。 */
     fun dimensionsOf(entryId: Long): Pair<Long?, Long?> {

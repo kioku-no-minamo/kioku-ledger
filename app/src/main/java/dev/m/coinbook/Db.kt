@@ -201,8 +201,10 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
 
     // ---------------------------------------------------------------- dimensions
 
-    fun projects(): List<Project> = readableDatabase.rawQuery(
-        "SELECT id,name,archived,sort_order FROM projects WHERE archived=0 ORDER BY sort_order, id", null
+    /** 维度列表。[includeArchived] 只给管理页用，选择器永远只看在用的。 */
+    fun projects(includeArchived: Boolean = false): List<Project> = readableDatabase.rawQuery(
+        "SELECT id,name,archived,sort_order FROM projects" +
+            (if (includeArchived) "" else " WHERE archived=0") + " ORDER BY sort_order, id", null
     ).use { c ->
         val out = ArrayList<Project>(c.count)
         while (c.moveToNext()) {
@@ -218,8 +220,9 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
         out
     }
 
-    fun merchants(): List<Merchant> = readableDatabase.rawQuery(
-        "SELECT id,name,archived FROM merchants WHERE archived=0 ORDER BY name, id", null
+    fun merchants(includeArchived: Boolean = false): List<Merchant> = readableDatabase.rawQuery(
+        "SELECT id,name,archived FROM merchants" +
+            (if (includeArchived) "" else " WHERE archived=0") + " ORDER BY name, id", null
     ).use { c ->
         val out = ArrayList<Merchant>(c.count)
         while (c.moveToNext()) {
@@ -263,6 +266,24 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
     fun setProjectArchived(id: Long, archived: Boolean) {
         writableDatabase.update(
             "projects",
+            ContentValues().apply {
+                put("archived", if (archived) 1 else 0)
+                put("updated_at", System.currentTimeMillis())
+            }, "id=?", arrayOf(id.toString())
+        )
+    }
+
+    fun renameMerchant(id: Long, name: String) {
+        writableDatabase.update(
+            "merchants",
+            ContentValues().apply { put("name", name); put("updated_at", System.currentTimeMillis()) },
+            "id=?", arrayOf(id.toString())
+        )
+    }
+
+    fun setMerchantArchived(id: Long, archived: Boolean) {
+        writableDatabase.update(
+            "merchants",
             ContentValues().apply {
                 put("archived", if (archived) 1 else 0)
                 put("updated_at", System.currentTimeMillis())

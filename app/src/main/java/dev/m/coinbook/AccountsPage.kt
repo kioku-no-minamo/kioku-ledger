@@ -56,7 +56,97 @@ class AccountsPage(
         section(col, ctx.txt(L.t("accounts"), 16f, c.onSurface, true))
         card(col, accs.filter { it.isBalanceSide },
             listOf(AccType.ASSET, AccType.LIABILITY), balances)
+
+        // 维度：项目 / 商户。只在凭证的科目腿上引用，不参与余额
+        section(col, ctx.txt(L.t("dimensions"), 16f, c.onSurface, true))
+        dimCard(
+            col, L.t("project"),
+            store.allProjects().map { DimRow(it.id, it.name, it.archived) }, isProject = true
+        )
+        dimCard(
+            col, L.t("merchant"),
+            store.allMerchants().map { DimRow(it.id, it.name, it.archived) }, isProject = false
+        )
         return sv
+    }
+
+    /** 维度行（项目/商户共用）。 */
+    private class DimRow(val id: Long, val name: String, val archived: Boolean)
+
+    private fun dimCard(parent: LinearLayout, title: String, rows: List<DimRow>, isProject: Boolean) {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainer, Shape.L)
+            setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
+        }
+        box.addView(
+            ctx.txt(title, 12f, c.onSurfaceVariant, true).apply { setPadding(dp(6f), dp(12f), dp(6f), dp(2f)) }
+        )
+        for (r in rows) box.addView(dimRow(r, isProject))
+        box.addView(
+            ctx.txt("+ " + L.t("add"), 14f, c.primary, true).apply {
+                setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+                isClickable = true
+                setOnClickListener { askDimName("", isProject, null) }
+            }, LinearLayout.LayoutParams(MATCH, WRAP)
+        )
+        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6f) })
+    }
+
+    private fun dimRow(r: DimRow, isProject: Boolean): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            setPadding(dp(6f), dp(12f), dp(6f), dp(12f))
+            isClickable = true
+            setOnClickListener { dimMenu(r, isProject) }
+        }
+        row.addView(
+            ctx.txt(r.name, 14f, if (r.archived) c.onSurfaceVariant else c.onSurface),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        if (r.archived) row.addView(ctx.txt(L.t("archived"), 12f, c.onSurfaceVariant))
+        return row
+    }
+
+    private fun dimMenu(r: DimRow, isProject: Boolean) {
+        val items = arrayListOf(L.t("rename"), if (r.archived) L.t("restore") else L.t("archive"))
+        MdDialog(act, c)
+            .title(r.name)
+            .items(items, -1) { i ->
+                when (i) {
+                    0 -> askDimName(r.name, isProject, r.id)
+                    else -> {
+                        if (isProject) store.db.setProjectArchived(r.id, !r.archived)
+                        else store.db.setMerchantArchived(r.id, !r.archived)
+                        reload()
+                    }
+                }
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    /** 新增（id 为空）与重命名共用。 */
+    private fun askDimName(initial: String, isProject: Boolean, id: Long?) {
+        val field = input(initial)
+        MdDialog(act, c)
+            .title(if (isProject) L.t("project") else L.t("merchant"))
+            .content(field)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = field.text.toString().trim()
+                if (v.isNotEmpty()) {
+                    if (id == null) {
+                        if (isProject) store.db.insertProject(v) else store.db.insertMerchant(v)
+                    } else {
+                        if (isProject) store.db.renameProject(id, v) else store.db.renameMerchant(id, v)
+                    }
+                    reload()
+                }
+            }
+            .show()
     }
 
     private fun section(parent: LinearLayout, title: View) {
