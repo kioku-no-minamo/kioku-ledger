@@ -6,8 +6,8 @@
 ## 当前状态
 
 - 版本 `3.2 / versionCode 16`，已打 tag `v3.2`；HEAD 见 `git log`
-- 数据层是**严格复式**：SQLite（`coinbook.db`）schema 5，`accounts / entries / postings /
-  projects / merchants / tags / posting_tags / budgets / recurring_rules` + `meta`
+- 数据层是**严格复式**：SQLite（`coinbook.db`）schema 7，`accounts / entries / postings /
+  projects / merchants / tags / entry_tags / budgets / recurring_rules` + `meta`
 - v1 → v2 迁移已跑过：683 条旧记录 → 683 条两腿凭证，**逐月金额 diff 全为 0**
   （校验工具：`tools/verify_migration.py`）
 - **转账已完成并真机验证**：入口在「账户与科目」页（点账户 → `转账到…` → 点另一个
@@ -52,11 +52,15 @@
 - 设备账面上有 4 条转账验证凭证 + 2 条期初余额验证凭证（都两两对冲、净额 0，
   且不投影成记录）+ 4 条测试凭证与其红字（在回收站里）→ 条目 697、visible 689，
   **迁移基线仍是 683**；两个测试维度 `renox` / `testmerchant` 已归档（不进选择器）
-- **周期支持每周/每年 + 可编辑**（未发版，schema 已是 6）：表单有「频率」行，按频率切换
+- **周期支持每周/每年 + 可编辑**（未发版）：表单有「频率」行，按频率切换
   「几月 / 几号 / 星期几」；行菜单有「编辑」，排期没变时保留原 `nextDate`
+- **凭证级标签已完成**（未发版，schema 已是 7）：`entry_tags(entry_id, tag_id)` 替代
+  按自增 posting id 的 `posting_tags`（旧表保留但不再写入）；记账页维度卡有「标签」行
+  （多选 + 新建），首页记录行显示 `#标签`，维度筛选里多出「标签 · 名字」且只列用过的；
+  同步包带 `tags` 与 `entryTags`（数组对）
 - **预算可沿用上月**（未发版）：预算对话框末尾「沿用上月预算…」，只补本月还没设的科目，已有设置不覆盖
 - 纯逻辑断言 59 条全绿：`pwsh tools/test_ledger.ps1`（含凭证 CSV 的往返断言）
-- 真机自检 12 项全绿（schema=6）：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
+- 真机自检 12 项全绿（schema=7）：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
   （含维度与周期规则的引用检查，日志里打 book / schema / 维度 / 规则计数）
 
 ## 已定决策（改动前先看，别推翻）
@@ -83,18 +87,12 @@
 
 ## 下一步（按优先级）
 
-1. **周期编辑与频率**（④ 剩余）：规则目前只能删了重建，且只支持「每月同一日」。
-   做法建议：`RecurringRule` 加 `freq`（monthly/weekly/yearly）与 `weekday`，
-   `Recurring.firstDue/advance` 按频率分支；`RecurringPage.askNew` 拆成「编辑已有规则」，
-   保存走 `db.upsertRule`
-2. **标签**（④ 剩余）：`posting_tags` 的键要改 `(entry_id, account_id, tag_id)`
-   才能跨设备同步；再补「记账时选标签」「按标签筛选」；标签也要进 `bundleJson`
-3. **凭证流水页 + 筛选联动**（③）：转账/期初/周期补出来的凭证在列表里看不到；
-   统计页与报表页还没跟随首页的维度筛选
-4. 可选：**转账入口搬进编辑器**（分段控件加第三段）。耦合约五处，改动面大
-5. **发 3.3**：CSV 按凭证、周期规则入包、预算沿用上月、以及上面的改动（Manifest +
+1. **凭证流水页 + 筛选联动**（③）：转账/期初/周期补出来的凭证在列表里看不到；
+   统计页与报表页还没跟随首页的维度筛选（首页已经跟了，包括标签）
+2. 可选：**转账入口搬进编辑器**（分段控件加第三段）。耦合约五处，改动面大
+3. **发 3.3**：CSV 按凭证、周期规则入包、预算沿用上月、以及上面的改动（Manifest +
    两份 changelog + tag + 推 termux）
-6. **验证脚本与构建对齐**（⑤）：给期初/维度/预算/周期/多账本补真机脚本；
+4. **验证脚本与构建对齐**（⑤）：给期初/维度/预算/周期/多账本补真机脚本；
    `build.sh` 与 `build.ps1` 的 d8 入参方式统一
 
 ## 这个仓库的坑（都踩过）
