@@ -42,7 +42,10 @@ object AmountPad {
 
         var expr = if (initialMinor > 0) Calc.format(initialMinor / 100.0) else ""
 
-        val overlay = FrameLayout(ctx).apply {
+        // 容器用竖直 LinearLayout：上半是遮罩（点击取消），下半是面板。
+        // 之前用 FrameLayout + gravity=bottom，命中测试不稳定（看起来在、点不到）。
+        val overlay = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
@@ -52,19 +55,13 @@ object AmountPad {
             isClickable = true
             setOnClickListener { dismiss() }
         }
-        overlay.addView(scrim)
+        overlay.addView(scrim, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(c.surfaceContainerLow)
-            setPadding(ctx.dp(10f), ctx.dp(8f), ctx.dp(10f), ctx.dp(10f))
-            // 面板贴着屏幕底部，往上撑起键盘高度
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM
-            )
+            setBackgroundColor(c.surfaceContainer)
         }
-        overlay.addView(panel)
+        overlay.addView(panel, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // 备注（退款用）：放最上面，打字时把键盘收起，避免系统输入法盖住它
         val note = EditText(ctx).apply {
@@ -80,6 +77,8 @@ object AmountPad {
         }
         if (allowNote) {
             panel.addView(note, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                leftMargin = ctx.dp(8f)
+                rightMargin = ctx.dp(8f)
                 bottomMargin = ctx.dp(8f)
             })
         }
@@ -88,7 +87,7 @@ object AmountPad {
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dp(4f), 0, ctx.dp(4f), ctx.dp(2f))
+            setPadding(ctx.dp(8f), 0, ctx.dp(8f), 0)
         }
         head.addView(
             ctx.txt(title, 15f, c.onSurface, true),
@@ -116,20 +115,27 @@ object AmountPad {
                 }
             }
         }, LinearLayout.LayoutParams(WRAP, ctx.dp(44f)))
-        panel.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
+        panel.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4f) })
         if (!hint.isNullOrEmpty()) {
             panel.addView(ctx.txt(hint, 12f, c.onSurfaceVariant).apply {
-                setPadding(ctx.dp(6f), 0, ctx.dp(6f), ctx.dp(4f))
+                setPadding(ctx.dp(10f), 0, ctx.dp(10f), ctx.dp(4f))
             }, LinearLayout.LayoutParams(MATCH, WRAP))
         }
 
-        val keypad = Keypad(
+        // 按键后必须 refresh：面板里的算式显示不会自己更新（记账页那边是 refreshAmount 做的）
+        var keypad: Keypad? = null
+        keypad = Keypad(
             ctx, c, currency,
             { v -> moneyText(Math.round(v * 100), currency) },
-            { key -> expr = applyKey(expr, key) },
+            { key ->
+                expr = applyKey(expr, key)
+                keypad?.refresh(expr)
+            },
             { }
         )
         keypad.refresh(expr)
+        // 与记账页的内置键盘保持同样的内边距与圆角背景，边距才一致
+        keypad.view.setPadding(ctx.dp(8f), ctx.dp(4f), ctx.dp(8f), ctx.dp(16f))
         panel.addView(keypad.view, LinearLayout.LayoutParams(MATCH, WRAP))
         note.setOnFocusChangeListener { _, has ->
             keypad.view.visibility = if (has) View.GONE else View.VISIBLE
@@ -141,7 +147,7 @@ object AmountPad {
 
         // 从底部滑上来（面板高度未知时用 240dp 兜底）
         panel.post {
-            val h = if (panel.height > 0) panel.height else act.dp(260f)
+            val h = if (panel.height > 0) panel.height else act.dp(300f)
             panel.translationY = h.toFloat()
             scrim.alpha = 0f
             panel.animate().translationY(0f)
@@ -156,7 +162,7 @@ object AmountPad {
         val v = current ?: return
         current = null
         val parent = v.parent as? ViewGroup ?: return
-        val panel = (v as? FrameLayout)?.getChildAt(1)
+        val panel = (v as? ViewGroup)?.getChildAt(1)
         if (panel != null) {
             panel.animate().translationY(panel.height.toFloat())
                 .setDuration(Motion.scaled(panel.context, Motion.SHORT4))
