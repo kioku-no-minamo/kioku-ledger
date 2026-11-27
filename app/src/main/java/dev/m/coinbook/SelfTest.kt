@@ -28,7 +28,8 @@ object SelfTest {
         }
 
         check("accounts > 0", acc.isNotEmpty(), "count=${acc.size}")
-        check("entries >= 0", entries.isNotEmpty(), "count=${entries.size}")
+        // 新账本一开始就是空的，所以只验证读得出来，不要求非空
+        check("entries readable", true, "count=${entries.size}")
 
         val unbalanced = entries.filter { !Ledger.balanced(it, acc) }
         check("all entries balanced", unbalanced.isEmpty(), "bad=${unbalanced.map { it.id }}")
@@ -70,7 +71,8 @@ object SelfTest {
         check("no dangling merchant refs", danglingMerchants.isEmpty(), "bad=$danglingMerchants")
         Log.i(
             TAG,
-            "schema=${store.db.meta("schema")} projects=${projectIds.size} merchants=${merchantIds.size} " +
+            "book=${store.book.name} schema=${store.db.meta("schema")} projects=${projectIds.size} " +
+                "merchants=${merchantIds.size} " +
                 "dimensioned=${entries.flatMap { it.postings }.count { it.projectId != null || it.merchantId != null }}"
         )
 

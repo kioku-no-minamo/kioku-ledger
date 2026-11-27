@@ -20,20 +20,37 @@ object Migration {
 
     class Result(val records: Int, val entries: Int, val cents: Long)
 
+    /**
+     * 迁移标记放在**全局** SharedPreferences 里，不是 `meta` 表：
+     * 一本账一个库文件之后，每本新库的 `meta` 都是空的，用库内标记会让新建账本
+     * 把 `records.json` 再导一遍（真机上就这么重了 683 条）。
+     */
     private const val MARK = "migrated_v1"
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("coinbook", Context.MODE_PRIVATE)
 
     private fun entriesBalanced(db: Db): Boolean {
         val acc = db.accounts().associateBy { it.id }
         return db.entries().all { Ledger.balanced(it, acc) }
     }
 
-    fun needed(db: Db): Boolean = db.meta(MARK) == null
+    fun needed(ctx: Context): Boolean = prefs(ctx).getString(MARK, null) == null
+
+    private fun mark(ctx: Context, value: String) {
+        prefs(ctx).edit().putString(MARK, value).apply()
+    }
 
     fun run(ctx: Context, db: Db): Result? {
-        if (!needed(db)) return null
+        if (!needed(ctx)) return null
+        // 兼容旧版本：它把标记写在这本书的 meta 表里。读到就把它搬到全局，别再导一遍。
+        val legacyMark = db.meta(MARK)
+        if (legacyMark != null) {
+            mark(ctx, legacyMark)
+            return null
+        }
         val file = File(ctx.filesDir, "records.json")
         if (!file.exists()) {
-            db.setMeta(MARK, "empty")
+            mark(ctx, "empty")
             return null
         }
 
@@ -107,7 +124,7 @@ object Migration {
                 "oldInc=$oldInc newInc=$newInc balanced=${entriesBalanced(db)}"
         )
 
-        db.setMeta(MARK, "done")
+        mark(ctx, "done")
         return Result(raw.length(), entries, cents)
     }
 }

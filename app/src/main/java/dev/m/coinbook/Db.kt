@@ -16,7 +16,8 @@ object Ids {
  * SQLite 存储：`accounts` 一张表五类（科目与账户共用），`entries` 凭证头，
  * `postings` 分录行（一行一账户）。聚合查询交给 SQL，业务规则在 [Ledger]。
  */
-class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
+/** 一本账一个库文件：文件名由 [Books] 决定，默认是历史上的 `coinbook.db`。 */
+class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName, null, Ledger.SCHEMA) {
 
     companion object {
         const val NAME = "coinbook.db"

@@ -116,6 +116,14 @@ class MainActivity : Activity() {
         if (posted > 0) toast(String.format(L.t("recurring_posted"), posted))
     }
 
+    override fun onDestroy() {
+        // 切账本会重建 Activity：先把当前库关掉，别让旧连接挂着文件
+        if (::store.isInitialized) {
+            try { store.db.close() } catch (e: Exception) { }
+        }
+        super.onDestroy()
+    }
+
     private fun isDark(): Boolean =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
@@ -1236,6 +1244,8 @@ class MainActivity : Activity() {
                 iconRes = R.drawable.ui_sync
             ) { showPage(6) }
         )
+        g0.addView(divider(36f))
+        g0.addView(settingRow(L.t("books"), store.book.name, iconRes = R.drawable.ui_info) { askBooks() })
         col.addView(g0, lpw(top = 12f))
 
         val g2 = cardBox()
@@ -1906,6 +1916,65 @@ class MainActivity : Activity() {
             .items(labels, -1) { i -> askSubjectBudget(subjects[i]) }
             .negative(L.t("cancel"))
             .show()
+    }
+
+    /**
+     * 账本：列表里点一本就切过去（当前的打勾），末尾挂「新建 / 重命名 / 删除」三个动作。
+     * 切账本等于换库文件，所以动作之后都 [recreate]，让 Store 重新指向新库。
+     */
+    private fun askBooks() {
+        val books = Books.load(this)
+        val currentId = Books.currentId(this)
+        val labels = books.map { if (it.id == currentId) "✓ " else "   " }.zip(books) { mark, b ->
+            mark + b.name
+        }.toMutableList() + listOf(
+            L.t("book_new"), L.t("book_rename"), L.t("book_delete")
+        )
+        val n = books.size
+        MdDialog(this, c)
+            .title(L.t("books"))
+            .items(labels, -1) { i ->
+                when {
+                    i < n -> {
+                        val target = books[i]
+                        if (target.id == currentId) return@items
+                        Books.switchTo(this, target.id)
+                        recreate()
+                    }
+                    i == n -> askBookName("", create = true)
+                    i == n + 1 -> askBookName(store.book.name, create = false)
+                    else -> MdDialog(this, c)
+                        .title(L.t("book_delete_q"))
+                        .negative(L.t("cancel"))
+                        .positive(L.t("delete"), c.error) {
+                            Books.delete(this, currentId)
+                            recreate()
+                        }
+                        .show()
+                }
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    private fun askBookName(initial: String, create: Boolean) {
+        val input = fieldInput(initial, numeric = false)
+        MdDialog(this, c)
+            .title(if (create) L.t("book_new") else L.t("book_rename"))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = input.text.toString().trim()
+                if (v.isNotEmpty()) {
+                    if (create) Books.create(this, v) else Books.rename(this, store.book.id, v)
+                    recreate()
+                }
+            }
+            .show()
+        input.post {
+            input.requestFocus()
+            input.setSelection(input.text.length)
+        }
     }
 
     private fun askSubjectBudget(a: Account) {

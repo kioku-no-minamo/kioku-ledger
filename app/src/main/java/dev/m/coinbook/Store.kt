@@ -19,10 +19,17 @@ class Store(ctx: Context) {
 
     private val app = ctx.applicationContext
     private val prefs = app.getSharedPreferences("coinbook", Context.MODE_PRIVATE)
-    val db = Db(app)
 
-    /** 首次启动时把 v1 的 records.json 迁进来；返回迁移报告（无迁移时为 null）。 */
-    fun migrateIfNeeded(): Migration.Result? = Migration.run(app, db)
+    /** 当前账本；数据全部落在它自己的库文件里。 */
+    val book: Book = Books.current(app)
+    val db = Db(app, book.file)
+
+    /**
+     * 首次启动时把 v1 的 records.json 迁进来；返回迁移报告（无迁移时为 null）。
+     * 只有默认账本（沿用 coinbook.db 的那本）才接收旧数据，新账本永远从空开始。
+     */
+    fun migrateIfNeeded(): Migration.Result? =
+        if (book.id == Books.DEFAULT_ID) Migration.run(app, db) else null
 
     var lang: String
         get() {
@@ -347,6 +354,8 @@ class Store(ctx: Context) {
         return JSONObject().apply {
             put("app", "coinbook")
             put("schema", Ledger.SCHEMA)
+            // 一个端点可能被多本账共用：带上账本 id，导入时拒绝串账
+            put("book", book.id)
             put("exportedAt", System.currentTimeMillis())
             put("accounts", acc)
             put("projects", proj)
@@ -370,6 +379,9 @@ class Store(ctx: Context) {
         }
         val schema = root.optInt("schema", 1)
         if (schema < Ledger.MIN_COMPAT || schema > Ledger.SCHEMA) return 0   // 版本不匹配：拒绝写入
+        // 同一个 WebDAV 端点被多本账共用时，别把别的账合并进来（旧包没有 book 字段，默认放行）
+        val remoteBook = root.optString("book", "")
+        if (remoteBook.isNotEmpty() && remoteBook != book.id) return 0
 
         var changed = 0
 
