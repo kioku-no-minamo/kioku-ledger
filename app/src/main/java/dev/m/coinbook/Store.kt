@@ -247,6 +247,8 @@ class Store(ctx: Context) {
     /** 某条凭证名下的退款凭证。 */
     fun refundsOf(entryId: Long): List<Entry> = entries().filter { it.refundOf == entryId }
 
+    fun setChannel(id: Long, channel: String) = db.setChannel(id, channel)
+
     /** 手续费科目名按当前语言取，建科目时就用对的语言落库。 */
     private val FEE_SUBJECT get() = L.t("fee_subject")
 

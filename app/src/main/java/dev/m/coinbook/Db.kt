@@ -43,7 +43,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                  id INTEGER PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
                  parent_id INTEGER, is_group INTEGER NOT NULL DEFAULT 0,
                  archived INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0,
-                 sort_order INTEGER NOT NULL DEFAULT 0, legacy_key TEXT,
+                 sort_order INTEGER NOT NULL DEFAULT 0, legacy_key TEXT, channel TEXT,
                  updated_at INTEGER NOT NULL)"""
         )
         db.execSQL(
@@ -66,7 +66,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createRecurringTable(db)
         createEntryTagTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "9") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "10") })
     }
 
     /**
@@ -180,6 +180,14 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             db.execSQL("ALTER TABLE entries ADD COLUMN fee_of INTEGER")
             db.execSQL("UPDATE meta SET value='9' WHERE key='schema'")
         }
+        if (oldV < 10) {
+            // v10：账户渠道属性（wechat / alipay / bank），一次性按老名字回填
+            db.execSQL("ALTER TABLE accounts ADD COLUMN channel TEXT")
+            db.execSQL("UPDATE accounts SET channel='wechat' WHERE name IN ('微信','WeChat')")
+            db.execSQL("UPDATE accounts SET channel='alipay' WHERE name IN ('支付宝','Alipay')")
+            db.execSQL("UPDATE accounts SET channel='bank' WHERE name IN ('银行卡','Bank card')")
+            db.execSQL("UPDATE meta SET value='10' WHERE key='schema'")
+        }
     }
 
     /** 建默认树：权益>期初余额、资产组、负债组、支出科目组、收入科目组。 */
@@ -202,7 +210,11 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         ins("期初余额", AccType.EQUITY, null, false, 0)
 
         val assetGroup = ins("资产", AccType.ASSET, null, true, 1)
-        DEFAULT_ACCOUNTS.forEachIndexed { i, n -> ins(n, AccType.ASSET, assetGroup, false, i) }
+        DEFAULT_ACCOUNTS.forEachIndexed { i, n ->
+            val id = ins(n, AccType.ASSET, assetGroup, false, i)
+            val ch = when (i) { 1 -> Ledger.CH_WECHAT; 2 -> Ledger.CH_ALIPAY; 3 -> Ledger.CH_BANK; else -> "" }
+            if (ch.isNotEmpty()) setChannel(id, ch)
+        }
 
         val liabGroup = ins("负债", AccType.LIABILITY, null, true, 2)
         DEFAULT_LIABILITIES.forEachIndexed { i, n -> ins(n, AccType.LIABILITY, liabGroup, false, i) }
@@ -221,7 +233,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     // ---------------------------------------------------------------- accounts
 
     fun accounts(): List<Account> = readableDatabase.rawQuery(
-        "SELECT id,name,type,parent_id,is_group,archived,sort_order,legacy_key FROM accounts " +
+        "SELECT id,name,type,parent_id,is_group,archived,sort_order,legacy_key,channel FROM accounts " +
             "WHERE deleted=0 ORDER BY type, sort_order, id", null
     ).use { c ->
         val out = ArrayList<Account>(c.count)
@@ -235,7 +247,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     isGroup = c.getInt(4) == 1,
                     archived = c.getInt(5) == 1,
                     sortOrder = c.getInt(6),
-                    legacyKey = if (c.isNull(7)) null else c.getString(7)
+                    legacyKey = if (c.isNull(7)) null else c.getString(7),
+                    channel = if (c.isNull(8)) "" else c.getString(8)
                 )
             )
         }
@@ -314,6 +327,14 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     }
 
     /** 建一个支出科目（叶子），父节点是支出组；已存在同名就不重复建。 */
+    fun setChannel(id: Long, channel: String) {
+        writableDatabase.update(
+            "accounts",
+            ContentValues().apply { put("channel", channel) },
+            "id=?", arrayOf(id.toString())
+        )
+    }
+
     fun insertExpenseSubject(name: String): Long {
         val db = writableDatabase
         val parent = db.rawQuery(

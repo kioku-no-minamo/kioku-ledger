@@ -301,6 +301,9 @@ class AccountsPage(
         val items = arrayListOf<String>()
         val actions = arrayListOf<() -> Unit>()
         if (a.isBalanceSide && a.leaf && !a.archived) {
+            // 渠道：决定提现手续费（微信/支付宝 → 银行卡）是否触发，与账户名无关
+            items.add(L.t("channel"))
+            actions.add { askChannel(a) }
             items.add(L.t("transfer_to"))
             actions.add {
                 onPendingFrom(a.id)
@@ -345,6 +348,23 @@ class AccountsPage(
             return
         }
         askTransferAmount(from, a.id)
+    }
+
+    /** 账户渠道：现金/微信/支付宝/银行卡，用于提现手续费的默认判定。 */
+    private fun askChannel(a: Account) {
+        val values = listOf("", Ledger.CH_WECHAT, Ledger.CH_ALIPAY, Ledger.CH_BANK)
+        val labels = listOf(
+            L.t("channel_none"), L.t("channel_wechat"), L.t("channel_alipay"), L.t("channel_bank")
+        )
+        val current = values.indexOf(a.channel).let { if (it < 0) 0 else it }
+        MdDialog(act, c)
+            .title(L.t("channel"))
+            .items(labels, current) { i ->
+                store.setChannel(a.id, values[i])
+                reload()
+            }
+            .negative(L.t("cancel"))
+            .show()
     }
 
     private fun askTransferAmount(fromId: Long, toId: Long) {

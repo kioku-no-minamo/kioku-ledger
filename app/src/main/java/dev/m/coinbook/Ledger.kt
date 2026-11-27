@@ -41,7 +41,9 @@ data class Account(
     val archived: Boolean = false,
     val sortOrder: Int = 0,
     /** 旧分类键（food / transport …），用于复用图标与配色；用户自建科目为 null。 */
-    val legacyKey: String? = null
+    val legacyKey: String? = null,
+    /** 支付渠道：wechat / alipay / bank / ""（普通账户）。用于提现手续费的默认判定。 */
+    val channel: String = ""
 ) {
     val leaf: Boolean get() = !isGroup
     val isExpenseSide: Boolean get() = type == AccType.EXPENSE || type == AccType.INCOME
@@ -275,11 +277,12 @@ object Ledger {
      *   7 → 凭证级标签（entry_tags）
      *   8 → 折扣（只记录）与退款关联（entries.discount_minor / refund_of）
      *   9 → 提现手续费关联（entries.fee_of）
+     *  10 → 账户渠道属性（accounts.channel）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 9
+    const val SCHEMA = 10
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {
@@ -335,15 +338,19 @@ object Ledger {
      * 提现手续费：默认费率与下限按**转出账户**区分（微信 0.1% 最低 ¥0.01，支付宝 0.1% 最低 ¥0.10）。
      * 只对「微信 / 支付宝 → 银行卡」这一种组合生效，别的转账不给这个字段。
      */
-    val WECHAT_NAMES = setOf("微信", "WeChat")
-    val ALIPAY_NAMES = setOf("支付宝", "Alipay")
-    val BANK_NAMES = setOf("银行卡", "Bank card")
+    const val CH_WECHAT = "wechat"
+    const val CH_ALIPAY = "alipay"
+    const val CH_BANK = "bank"
 
+    /**
+     * 提现手续费：按账户的**渠道属性**判定（不再看账户名，改名不影响）。
+     * 微信 0.1% 最低 ¥0.01，支付宝 0.1% 最低 ¥0.10；只有「微信/支付宝 → 银行卡」才有。
+     */
     fun withdrawalFee(from: Account, to: Account, amountMinor: Long): Long {
-        if (to.name !in BANK_NAMES) return 0L
-        val min = when (from.name) {
-            in WECHAT_NAMES -> 1L            // ¥0.01
-            in ALIPAY_NAMES -> 10L           // ¥0.10
+        if (to.channel != CH_BANK) return 0L
+        val min = when (from.channel) {
+            CH_WECHAT -> 1L                  // ¥0.01
+            CH_ALIPAY -> 10L                 // ¥0.10
             else -> return 0L                // 现金/银行卡等不产生提现手续费
         }
         return maxOf(Math.round(amountMinor * 0.001), min)
