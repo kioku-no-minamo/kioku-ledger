@@ -76,6 +76,9 @@ class MainActivity : Activity() {
     private var segIncome: TextView? = null
     private var dateValue: TextView? = null
 
+    /** 转账的转出账户。放在 Activity 上而不是页面里：页面每次重建都会换实例。 */
+    private var pendingTransferFrom: Long? = null
+
     private val REQ_CSV = 1701
     private val REQ_IMPORT = 1702
 
@@ -425,6 +428,8 @@ class MainActivity : Activity() {
     private fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
         val old = if (host.childCount > 0) host.getChildAt(0) else null
         page = p
+        // 转账的两步点击只在管理页内成立，离开就作废，避免下次进来还挂着半截状态
+        if (p != 4) pendingTransferFrom = null
         hideKeyboard()
         val v = buildPage(p)
         fab.visibility = if (p == 3) View.INVISIBLE else View.VISIBLE
@@ -1202,7 +1207,12 @@ class MainActivity : Activity() {
         if (r == null) amountField?.postDelayed({ showKeyboardSoon() }, Motion.scaled(this, Motion.MEDIUM4))
     }
 
-    private fun accountsPage(): View = AccountsPage(this, c, store) { showPage(4) }.build()
+    private fun accountsPage(): View = AccountsPage(
+        this, c, store,
+        onReload = { showPage(4) },
+        pendingFrom = pendingTransferFrom,
+        onPendingFrom = { pendingTransferFrom = it }
+    ).build()
 
     private fun closeEditor() {
         containerTransform(fab, closing = true) { editId = -1L }

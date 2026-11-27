@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Toast
 
 /**
  * 账户与科目管理页。
@@ -22,10 +23,12 @@ class AccountsPage(
     private val act: Activity,
     private val c: Colors,
     private val store: Store,
-    private val onReload: () -> Unit
+    private val onReload: () -> Unit,
+    /** 转账已选的转出账户；页面每次重建都换实例，所以状态由外部持有。 */
+    private val pendingFrom: Long? = null,
+    private val onPendingFrom: (Long?) -> Unit = {}
 ) {
     private val ctx = act as android.content.Context
-    private var pendingFrom: Long? = null
 
     private fun dp(v: Float): Int = ctx.dp(v)
 
@@ -44,6 +47,8 @@ class AccountsPage(
 
         val accs = store.accounts()
         val balances = store.balances()
+
+        pendingFrom?.let { id -> accs.firstOrNull { it.id == id }?.let { banner(col, it) } }
 
         section(col, ctx.txt(L.t("subjects"), 16f, c.onSurface, true))
         card(col, accs.filter { it.type == AccType.EXPENSE || it.type == AccType.INCOME },
@@ -115,6 +120,9 @@ class AccountsPage(
         return (if (neg) "-" else "") + cur + s
     }
 
+    private fun toast(msg: String) =
+        Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+
     private fun menu(a: Account) {
         val items = arrayListOf<String>()
         if (a.isBalanceSide && a.leaf && !a.archived) items.add(L.t("transfer_to"))
@@ -126,7 +134,7 @@ class AccountsPage(
                 val offset = if (items.size == 3) 1 else 0
                 when {
                     offset == 1 && i == 0 -> {
-                        pendingFrom = a.id
+                        onPendingFrom(a.id)
                         reload()
                     }
                     i == offset -> askRename(a)
@@ -146,19 +154,28 @@ class AccountsPage(
      */
     private fun onAccountTap(a: Account) {
         val from = pendingFrom
-        if (from == null || !a.isBalanceSide || a.isGroup) {
+        if (from == null) {
             menu(a)
             return
         }
         if (from == a.id) {
-            pendingFrom = null
+            // 再点转出账户本身 = 取消
+            onPendingFrom(null)
             reload()
+            return
+        }
+        if (!a.isBalanceSide || a.isGroup || a.archived) {
+            // 不能作为转入账户：照常出菜单，转出状态留着（与提示条保持一致）
+            menu(a)
             return
         }
         askTransferAmount(from, a.id)
     }
 
-    private fun askTransferAmount(from: Long, to: Long) {
+    private fun askTransferAmount(fromId: Long, toId: Long) {
+        val acc = store.accountMap()
+        val from = acc[fromId] ?: return
+        val to = acc[toId] ?: return
         val input = EditText(ctx).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22f)
@@ -174,16 +191,23 @@ class AccountsPage(
         }
         MdDialog(act, c)
             .title(L.t("transfer"))
+            .body(from.name + " → " + to.name)
             .content(input)
             .negative(L.t("cancel"))
             .positive(L.t("save")) {
                 val minor = Math.round((input.text.toString().trim().toDoubleOrNull() ?: 0.0) * 100.0)
-                if (minor > 0L) {
-                    val e = Ledger.transfer(java.time.LocalDate.now().toString(), minor, from, to, "")
-                    val err = Ledger.validate(e, store.accountMap())
-                    if (err == null) store.addEntry(e)
+                val e = if (minor > 0L) {
+                    Ledger.transfer(java.time.LocalDate.now().toString(), minor, from, to)
+                } else {
+                    null
                 }
-                pendingFrom = null
+                if (e != null && Ledger.validate(e, acc) == null) {
+                    store.addEntry(e)
+                } else {
+                    // 金额无效或凭证不合法：说清楚，别静默吞掉
+                    toast(L.t("invalid_amount"))
+                }
+                onPendingFrom(null)
                 reload()
             }
             .show()
@@ -250,6 +274,35 @@ class AccountsPage(
         includeFontPadding = false
         setSingleLine(true)
         setSelection(text.length)
+    }
+
+    /** 转账第一步的提示条：显示转出账户，等待第二次点击选定转入账户。 */
+    private fun banner(parent: LinearLayout, from: Account) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ctx.roundBg(c.secondaryContainer, Shape.L)
+            setPadding(dp(14f), dp(6f), dp(6f), dp(6f))
+        }
+        row.addView(
+            ctx.txt(String.format(L.t("transfer_from"), from.name), 13f, c.onSecondaryContainer),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        row.addView(
+            ctx.txt(L.t("cancel"), 13f, c.onSecondaryContainer, true).apply {
+                setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+                background = ctx.rippleBg(
+                    0x00000000, Shape.FULL,
+                    withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
+                )
+                isClickable = true
+                setOnClickListener {
+                    onPendingFrom(null)
+                    onReload()
+                }
+            }
+        )
+        parent.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
     /** 改动后重建整页（管理页数据量小，重建比局部刷新安全）。 */
