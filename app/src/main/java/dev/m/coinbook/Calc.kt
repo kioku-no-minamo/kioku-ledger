@@ -25,7 +25,11 @@ object Calc {
      * 调用方据此提示「金额无效」，而不是悄悄当成 0。
      */
     fun eval(expr: String): Double? {
-        val s = sanitize(expr)
+        var s = sanitize(expr)
+        if (s.isEmpty()) return null
+        // 开头允许一个 `+`：`+12.5` 等价于 `0+12.5`（记账页用它标示「收入」）。
+        // 只允许在**最开头**，所以 `12++3` 依旧是非法输入。
+        if (s.startsWith("+")) s = s.substring(1)
         if (s.isEmpty()) return null
         val p = Parser(s)
         val v = p.expr() ?: return null
@@ -118,9 +122,14 @@ object Calc {
         }
     }
 
-    /** 表达式里是否有运算符或括号（UI 用它决定要不要显示「= 结果」这一行）。 */
-    fun hasOperator(expr: String): Boolean =
-        sanitize(expr).drop(1).any { it == '+' || it == '-' || it == '*' || it == '/' }
+    /** 表达式里是否有运算符、括号或开头正负号（UI 用它决定要不要显示「= 结果」）。 */
+    fun hasOperator(expr: String): Boolean {
+        val s = sanitize(expr)
+        if (s.isEmpty()) return false
+        if (s.startsWith("+") || s.startsWith("-")) return true
+        return s.drop(1).any { it == '+' || it == '-' || it == '*' || it == '/' }
+    }
+
 
     /** 未闭合的左括号数量（`( )` 键据此决定该插左括号还是右括号）。 */
     fun openParens(expr: String): Int {

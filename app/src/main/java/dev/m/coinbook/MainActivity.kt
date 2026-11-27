@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     private var draftDate: LocalDate = LocalDate.now()
     private var amountText = ""
     private var keypadView: View? = null
+    private var amountValueView: TextView? = null
     private var keypad: Keypad? = null
     private var draftNote = ""
     private var catGrid: LinearLayout? = null
@@ -1417,10 +1418,21 @@ class MainActivity : Activity() {
         )
         col.addView(head)
 
-        // 金额的显示与输入都在底部键盘里（顶栏「货币符号 + 算式」）：这里只留一行提示
-        col.addView(
-            txt(L.t("amount"), 12f, c.onSurfaceVariant).apply { setPadding(dp(6f), dp(14f), 0, 0) }
-        )
+        // 金额区：只显示结果（算式在底部键盘的顶栏里）。点它可把键盘调出来
+        val amountCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, Shape.M)
+            setPadding(dp(18f), dp(12f), dp(18f), dp(14f))
+        }
+        amountCard.addView(txt(L.t("amount"), 12f, c.onSurfaceVariant))
+        val amountValue = txt("", 32f, c.onSurface, true).apply {
+            gravity = Gravity.END
+            maxLines = 1
+            setPadding(0, dp(6f), 0, 0)
+        }
+        amountValueView = amountValue
+        amountCard.addView(amountValue, LinearLayout.LayoutParams(MATCH, WRAP))
+        col.addView(amountCard, lpw(top = 14f))
 
         // 类型
         col.addView(segControl(), lpw(top = 12f, height = dp(40f)))
@@ -1512,6 +1524,14 @@ class MainActivity : Activity() {
         metaCard.addView(note, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(metaCard, lpw(top = 12f))
 
+        // 点金额区把键盘调出来（按过 = 之后键盘是收起的；备注用系统输入法后也能靠这个手势回来）
+        amountCard.isClickable = true
+        amountCard.setOnClickListener {
+            note.clearFocus()
+            hideKeyboard()
+            keypadView?.visibility = View.VISIBLE
+        }
+
         // 保存
         col.addView(saveButton(), LinearLayout.LayoutParams(MATCH, dp(40f)).apply { topMargin = dp(20f) })
 
@@ -1550,7 +1570,10 @@ class MainActivity : Activity() {
         return root
     }
 
-    /** 键盘按键：数字/运算符追加，C 清空，⌫ 退格，= 直接把表达式折成结果。 */
+    /**
+     * 键盘按键：数字/运算符追加，C 清空，⌫ 退格，= 把表达式折成结果并收起键盘
+     * （收起来之后点金额区可以再调出来）。
+     */
     private fun onKeypad(key: String) {
         when (key) {
             Keypad.CLEAR -> amountText = ""
@@ -1559,11 +1582,30 @@ class MainActivity : Activity() {
             }
             Keypad.EQUALS -> {
                 val v = Calc.eval(amountText)
-                if (v != null) amountText = Calc.format(v)
+                if (v != null) {
+                    amountText = Calc.format(Math.abs(v))
+                    keypadView?.visibility = View.GONE
+                }
             }
             else -> amountText = appendKey(amountText, key)
         }
+        syncTypeFromSign()
         refreshAmount()
+    }
+
+    /**
+     * 算式开头的符号决定收支：`+` = 收入、`-` = 支出、数字开头默认支出。
+     * 换了类型就把分类重置成新类型的第一项（与点分段控件的行为一致）。
+     */
+    private fun syncTypeFromSign() {
+        val first = amountText.firstOrNull()
+        val income = first == '+'
+        if (income == draftIncome) return
+        draftIncome = income
+        val type = if (income) AccType.INCOME else AccType.EXPENSE
+        draftCatId = store.accounts().firstOrNull { it.leaf && it.type == type }?.id ?: 0L
+        refreshSeg()
+        refreshCats()
     }
 
     /**
@@ -1579,7 +1621,7 @@ class MainActivity : Activity() {
 
         if (key.length == 1 && key in "+-*/") {
             return when {
-                current.isEmpty() -> if (key == "-") key else current
+                current.isEmpty() -> if (key == "-" || key == "+") key else current
                 lastIsOp -> current.dropLast(1) + key
                 last == '(' -> if (key == "-") current + key else current
                 last == '.' -> current.dropLast(1) + key
@@ -1613,9 +1655,18 @@ class MainActivity : Activity() {
         return seg.contains('.')
     }
 
-    /** 刷新键盘顶栏的算式与「= 结果」。 */
+    /** 刷新键盘顶栏的算式、金额区里的结果。 */
     private fun refreshAmount() {
         keypad?.refresh(amountText)
+        val view = amountValueView ?: return
+        val v = Calc.eval(amountText)
+        if (v != null && Math.abs(v) > 0) {
+            view.text = money(Math.abs(v))
+            view.setTextColor(c.onSurface)
+        } else {
+            view.text = moneyText(0L, store.currency)
+            view.setTextColor(withAlpha(c.onSurfaceVariant, 0.45f))
+        }
     }
 
     private fun segControl(): FrameLayout {
@@ -1926,12 +1977,16 @@ class MainActivity : Activity() {
     }
 
     private fun saveEntry() {
-        // 输入的是表达式：这里求值一次，落库的永远是结果（`12.5*2` → 25.00）
-        val amt = Calc.eval(amountText)
+        // 输入的是表达式：这里求值一次，落库的永远是结果（`12.5*2` → 25.00）。
+        // 开头的 + / - 只表示收支方向，金额取绝对值。
+        val signed = Calc.eval(amountText)
+        val amt = signed?.let { Math.abs(it) }
         if (amt == null || amt <= 0.0) {
             toast(L.t("invalid_amount"))
             return
         }
+        // 以算式首位为准（分段控件可能被上一次输入改过）
+        draftIncome = amountText.firstOrNull() == '+'
         val minor = Math.round(amt * 100.0)
         if (draftCatId == 0L || draftAccountId == 0L) {
             toast(L.t("invalid_amount"))

@@ -138,12 +138,46 @@ class Keypad(
             else -> c.primary
         }
         val size = if (key == PAREN) 15f else 20f
-        return ctx.txt(glyph(key), size, fg, !digit).apply {
+        val v = ctx.txt(glyph(key), size, fg, !digit).apply {
             gravity = Gravity.CENTER
             background = bg
             isClickable = true
             setOnClickListener { onKey(key) }
         }
+        if (key == BACKSPACE) makeRepeatable(v) else Unit
+        return v
+    }
+
+    /** 退格支持长按连删：按住 400ms 后每 70ms 删一个，抬手就停。 */
+    private fun makeRepeatable(v: View) {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var tick: Runnable? = null
+        v.setOnLongClickListener {
+            stopRepeat(handler, tick)
+            val r = object : Runnable {
+                override fun run() {
+                    onKey(BACKSPACE)
+                    handler.postDelayed(this, 70)
+                }
+            }
+            tick = r
+            handler.postDelayed(r, 400)
+            true
+        }
+        v.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> stopRepeat(handler, tick.also { tick = null })
+            }
+            false
+        }
+    }
+
+    private fun stopRepeat(
+        handler: android.os.Handler,
+        r: Runnable?
+    ) {
+        if (r != null) handler.removeCallbacks(r)
     }
 
     /** 刷新顶栏：算式与「= 结果」。空表达式显示 0.00 占位。 */
@@ -156,8 +190,9 @@ class Keypad(
             exprView.setTextColor(c.onSurface)
         }
         val v = if (Calc.hasOperator(expr)) Calc.eval(expr) else null
-        if (v != null && v > 0) {
-            resultView.text = "= " + money(v)
+        if (v != null && Math.abs(v) > 0) {
+            // 开头的 + / - 表示收入/支出方向，结果行按绝对值显示
+            resultView.text = "= " + money(Math.abs(v))
             resultView.visibility = View.VISIBLE
         } else {
             resultView.visibility = View.GONE
