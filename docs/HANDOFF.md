@@ -1,13 +1,13 @@
-# 交接（复式记账重构 · 账户/转账/期初/报表已就绪）
+# 交接（复式记账重构 · 3.1 已发）
 
 > 这份文档是给「下一个接手的人（或 AI 会话）」的：当前状态、已定决策、下一步、
 > 以及这个仓库特有的坑。读完 `README.md` 与 `docs/COPY_STYLE.md` 再动手。
 
 ## 当前状态
 
-- 版本 `3.0 / versionCode 14`（**未发版**：3.1 等重构收尾一起出）；HEAD 见 `git log`
-- 数据层已是**严格复式**：SQLite（`coinbook.db`），`accounts / entries / postings /
-  projects / merchants / tags / posting_tags / recurring_rules / budgets` + `meta`
+- 版本 `3.1 / versionCode 15`，已打 tag `v3.1`；HEAD 见 `git log`
+- 数据层是**严格复式**：SQLite（`coinbook.db`）schema 5，`accounts / entries / postings /
+  projects / merchants / tags / posting_tags / budgets / recurring_rules` + `meta`
 - v1 → v2 迁移已跑过：683 条旧记录 → 683 条两腿凭证，**逐月金额 diff 全为 0**
   （校验工具：`tools/verify_migration.py`）
 - **转账已完成并真机验证**：入口在「账户与科目」页（点账户 → `转账到…` → 点另一个
@@ -68,12 +68,12 @@
 
 ## 下一步（按优先级）
 
-1. **CSV 按凭证导出/回导**（第 7 步）：两腿 1 行、多腿 N−1 行，回导按 `entryId` 合并；
-   Sprouts 的 Project / Merchant 两列可以直接填维度。
+1. **CSV 按凭证导出/回导**（3.1 里还是按「记录」导出）：两腿 1 行、多腿 N−1 行，
+   回导按 `entryId` 合并；Sprouts 的 Project / Merchant 两列可以直接填维度。
 2. **维度/预算/周期的边角**：统计页与报表还没跟维度筛选联动；预算只有按月、没有跨月
    复用；周期只支持「每月」，没有每周/每年，也没有编辑（只能删了重建）。
 3. 可选：**转账入口搬进编辑器**（分段控件加第三段）。耦合约五处，改动面大。
-4. 收尾：重写 `README.md`（仍写着「JSON 持久化」「MainActivity 约 1300 行」）→ 发 3.1
+4. 发版节奏：3.1 之后每个功能可以独立发小版本，流程见 README「发版流程」
    （Manifest + `CHANGELOG.md` + `Changelog.kt` + tag + 推 termux）。
 
 ## 这个仓库的坑（都踩过）
