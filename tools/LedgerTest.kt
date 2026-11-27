@@ -43,8 +43,25 @@ fun main() {
         inc.postings.first { it.accountId == 5L }.amountMinor == 120000L
     )
 
-    val transfer = Ledger.transfer("2026-11-20", 50000, 2, 1, "取现")
+    val transfer = Ledger.transfer("2026-11-20", 50000, acc[2]!!, acc[1]!!, "取现")
     ok("transfer balances", Ledger.balanced(transfer, acc))
+    ok("transfer keeps net assets", Ledger.netAssets(acc.values, listOf(transfer)) == 0L)
+
+    // 跨类型：资产 → 负债（还款），两条腿都减，净资产不变
+    val repay = Ledger.transfer("2026-11-20", 30000, acc[2]!!, acc[3]!!, "还款")
+    ok("transfer (asset -> liability) balances", Ledger.balanced(repay, acc), repay.postings.toString())
+    ok("repay lowers the liability", repay.postings.first { it.accountId == 3L }.amountMinor == -30000L)
+    ok(
+        "transfer (asset -> liability) keeps net assets",
+        Ledger.netAssets(acc.values, listOf(repay)) == 0L,
+        "got ${Ledger.netAssets(acc.values, listOf(repay))}"
+    )
+
+    // 跨类型：负债 → 资产（借入），负债增加、资产增加，净资产不变
+    val draw = Ledger.transfer("2026-11-20", 20000, acc[3]!!, acc[2]!!, "借入")
+    ok("transfer (liability -> asset) balances", Ledger.balanced(draw, acc), draw.postings.toString())
+    ok("draw raises the liability", draw.postings.first { it.accountId == 3L }.amountMinor == 20000L)
+    ok("transfer (liability -> asset) keeps net assets", Ledger.netAssets(acc.values, listOf(draw)) == 0L)
 
     // 净资产：资产 +，负债 −
     val all = listOf(exp, inc, transfer)

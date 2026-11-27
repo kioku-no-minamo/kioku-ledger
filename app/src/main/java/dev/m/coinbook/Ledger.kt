@@ -118,12 +118,29 @@ object Ledger {
             Posting(categoryId, amountMinor)      // 收入 +（贷，该账户的贷方为正）
         ))
 
-    /** 转账：借 转入 / 贷 转出。 */
-    fun transfer(date: String, amountMinor: Long, fromId: Long, toId: Long, memo: String = ""): Entry =
-        Entry(0, date, memo, postings = listOf(
-            Posting(toId, amountMinor),
-            Posting(fromId, -amountMinor)
-        ))
+    /**
+     * 转账：金额从 `from` 转到 `to`，借 to / 贷 from。
+     *
+     * 两条腿都按**各自账户的正常方向**带符号（资产借正、负债贷正），也就是
+     * 「转入 = 借记 to」「转出 = 贷记 from」：
+     *
+     *   资产 → 资产：+amount / −amount
+     *   资产 → 负债（还款）：−amount / −amount   负债减少
+     *   负债 → 资产（借入）：+amount / +amount   负债增加
+     *
+     * 三种都满足 Σ sign(type)·amount = 0，且净资产不变。早期只做 `to + / from −`，
+     * 跨类型（资产→负债）会算成不平衡而被静默丢弃。
+     */
+    fun transfer(
+        date: String,
+        amountMinor: Long,
+        from: Account,
+        to: Account,
+        memo: String = ""
+    ): Entry = Entry(0, date, memo, postings = listOf(
+        Posting(to.id, amountMinor * to.type.balanceSign),
+        Posting(from.id, -amountMinor * from.type.balanceSign)
+    ))
 
     /**
      * 期初余额：把某账户余额建立（或调整）到目标值，差额进「期初权益」。
