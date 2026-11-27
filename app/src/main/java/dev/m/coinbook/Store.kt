@@ -193,8 +193,61 @@ class Store(ctx: Context) {
         return out
     }
 
+    // ---------------------------------------------------------------- 手续费
+
+    /** 转账 id → 已收手续费（分）。 */
+    fun feeMap(): Map<Long, Long> {
+        val out = HashMap<Long, Long>()
+        for (e in entries()) {
+            val of = e.feeOf ?: continue
+            val leg = e.postings.firstOrNull()?.amountMinor ?: 0L
+            out[of] = (out[of] ?: 0L) + leg
+        }
+        return out
+    }
+
+    fun feesOf(entryId: Long): List<Entry> = entries().filter { it.feeOf == entryId }
+
+    fun deleteFeesOf(entryId: Long): Int {
+        var n = 0
+        for (f in feesOf(entryId)) {
+            db.deleteEntryPhysically(f.id)
+            n++
+        }
+        return n
+    }
+
+    /** 「手续费」支出科目：没有就建一个（归在支出组下）。 */
+    fun feeSubject(): Account? {
+        val existing = accounts().firstOrNull { it.leaf && it.type == AccType.EXPENSE && it.name == FEE_SUBJECT }
+        if (existing != null) return existing
+        val id = db.insertExpenseSubject(FEE_SUBJECT)
+        return accountMap()[id]
+    }
+
+    /** 记一笔提现手续费（独立凭证，指回转账）。 */
+    fun addFee(transfer: Entry, amountMinor: Long, payAccountId: Long, date: String): Long {
+        val cat = feeSubject() ?: return 0L
+        val fee = Ledger.fee(transfer, amountMinor, cat.id, payAccountId, date)
+        if (Ledger.validate(fee, accountMap()) != null) return 0L
+        return addEntry(fee)
+    }
+
+    /**
+     * 删除一张凭证：转账要连带删掉它的手续费（手续费是派生凭证，不留在回收站里）。
+     * 其余情况按红字冲销处理，原件可以从回收站撤回。
+     */
+    fun deleteVoucher(id: Long) {
+        val e = db.entry(id) ?: return
+        deleteFeesOf(id)
+        deleteRefundsOf(id)
+        val rev = Ledger.reversal(e, Ids.next(), System.currentTimeMillis())
+        addEntry(rev)
+    }
     /** 某条凭证名下的退款凭证。 */
     fun refundsOf(entryId: Long): List<Entry> = entries().filter { it.refundOf == entryId }
+
+    private val FEE_SUBJECT = "手续费"
 
     /**
      * 删除某条凭证名下的退款。
@@ -332,7 +385,7 @@ class Store(ctx: Context) {
 
     private fun project(e: Entry, acc: Map<Long, Account>, dims: DimNames): Record? {
         // 退款是独立凭证，但**不对用户单独展示**：只在原凭证上标注「已退款」
-        if (e.refundOf != null) return null
+        if (e.refundOf != null || e.feeOf != null) return null
         val leg = e.postings.firstOrNull { acc[it.accountId]?.isExpenseSide == true } ?: return null
         val a = acc[leg.accountId] ?: return null
         val names = listOfNotNull(
@@ -688,6 +741,7 @@ class Store(ctx: Context) {
                 reversalOf = if (o.has("reversalOf")) o.optLong("reversalOf") else null,
                 discountMinor = o.optLong("discountMinor", 0L),
                 refundOf = if (o.has("refundOf")) o.optLong("refundOf") else null,
+                feeOf = if (o.has("feeOf")) o.optLong("feeOf") else null,
                 updatedAt = o.optLong("updatedAt", 0L),
                 postings = parsePostings(o.optJSONArray("postings"))
             )

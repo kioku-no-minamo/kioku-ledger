@@ -39,7 +39,8 @@ class VouchersPage(
         }
 
         val accs = store.accountMap()
-        val list = store.streamEntries(LIMIT)
+        val list = store.streamEntries(LIMIT).filter { it.feeOf == null }
+        val fees = store.feeMap()
 
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -53,7 +54,7 @@ class VouchersPage(
                 }
             )
         }
-        for (e in list) box.addView(row(e, accs))
+        for (e in list) box.addView(row(e, accs, fees))
         col.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
 
         col.addView(
@@ -65,18 +66,33 @@ class VouchersPage(
         return sv
     }
 
-    private fun row(e: Entry, accs: Map<Long, Account>): LinearLayout {
+    private fun row(e: Entry, accs: Map<Long, Account>, fees: Map<Long, Long> = emptyMap()): LinearLayout {
         val line = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6f), dp(11f), dp(6f), dp(11f))
+            isClickable = true
+            // 长按删除：转账这类不进记录列表的凭证，只能从这里删（红字冲销，连带删手续费/退款）
+            setOnLongClickListener {
+                MdDialog(act, c)
+                    .title(L.t("delete_q"))
+                    .negative(L.t("cancel"))
+                    .positive(L.t("delete"), c.error) {
+                        store.deleteVoucher(e.id)
+                        onReload()
+                    }
+                    .show()
+                true
+            }
         }
         val mid = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, dp(8f), 0)
         }
         mid.addView(ctx.txt(summary(e, accs), 14f, c.onSurface))
-        mid.addView(ctx.txt(second(e, accs), 12.5f, c.onSurfaceVariant))
+        val fee = fees[e.id] ?: 0L
+        val sub = second(e, accs) + if (fee > 0L) " · " + String.format(L.t("fee_note"), money(fee)) else ""
+        mid.addView(ctx.txt(sub, 12.5f, c.onSurfaceVariant))
         line.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
         val amount = amountOf(e, accs)
         if (amount != null) line.addView(ctx.txt(money(amount), 14f, c.onSurface, true))

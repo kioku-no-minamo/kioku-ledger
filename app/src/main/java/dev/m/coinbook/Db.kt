@@ -50,7 +50,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             """CREATE TABLE entries(
                  id INTEGER PRIMARY KEY, date TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '',
                  reversal_of INTEGER, discount_minor INTEGER NOT NULL DEFAULT 0,
-                 refund_of INTEGER, updated_at INTEGER NOT NULL)"""
+                 refund_of INTEGER, fee_of INTEGER, updated_at INTEGER NOT NULL)"""
         )
         db.execSQL(
             """CREATE TABLE postings(
@@ -66,7 +66,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createRecurringTable(db)
         createEntryTagTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "8") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "9") })
     }
 
     /**
@@ -174,6 +174,11 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             db.execSQL("ALTER TABLE entries ADD COLUMN discount_minor INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE entries ADD COLUMN refund_of INTEGER")
             db.execSQL("UPDATE meta SET value='8' WHERE key='schema'")
+        }
+        if (oldV < 9) {
+            // v9：提现手续费关联
+            db.execSQL("ALTER TABLE entries ADD COLUMN fee_of INTEGER")
+            db.execSQL("UPDATE meta SET value='9' WHERE key='schema'")
         }
     }
 
@@ -306,6 +311,26 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             out.add(Merchant(id = c.getLong(0), name = c.getString(1), archived = c.getInt(2) == 1))
         }
         out
+    }
+
+    /** 建一个支出科目（叶子），父节点是支出组；已存在同名就不重复建。 */
+    fun insertExpenseSubject(name: String): Long {
+        val db = writableDatabase
+        val parent = db.rawQuery(
+            "SELECT id FROM accounts WHERE type='EXPENSE' AND parent_id IS NULL AND group_flag=1 LIMIT 1",
+            null
+        ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+        db.rawQuery("SELECT id FROM accounts WHERE lower(name)=lower(?) AND type='EXPENSE' LIMIT 1", arrayOf(name))
+            .use { c -> if (c.moveToFirst()) return c.getLong(0) }
+        return db.insert("accounts", null, ContentValues().apply {
+            put("name", name)
+            put("type", "EXPENSE")
+            put("parent_id", if (parent != 0L) parent else null)
+            put("group_flag", 0)
+            put("archived", 0)
+            put("sort_order", 99)
+            put("updated_at", System.currentTimeMillis())
+        })
     }
 
     fun insertProject(name: String, sortOrder: Int = 99): Long {
@@ -640,6 +665,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 if (e.reversalOf != null) put("reversal_of", e.reversalOf)
                 put("discount_minor", e.discountMinor)
                 if (e.refundOf != null) put("refund_of", e.refundOf)
+                if (e.feeOf != null) put("fee_of", e.feeOf)
                 put("updated_at", if (e.updatedAt != 0L) e.updatedAt else System.currentTimeMillis())
             }
             db.insertOrThrow("entries", null, cv)
@@ -669,7 +695,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     private fun queryEntries(where: String, args: Array<String>?): List<Entry> {
         val heads = ArrayList<Entry>()
         readableDatabase.rawQuery(
-            "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of FROM entries " +
+            "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of,fee_of FROM entries " +
                 "WHERE $where ORDER BY date DESC, id DESC",
             args
         ).use { c ->
@@ -682,7 +708,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                         reversalOf = if (c.isNull(3)) null else c.getLong(3),
                         updatedAt = c.getLong(4),
                         discountMinor = c.getLong(5),
-                        refundOf = if (c.isNull(6)) null else c.getLong(6)
+                        refundOf = if (c.isNull(6)) null else c.getLong(6),
+                        feeOf = if (c.isNull(7)) null else c.getLong(7)
                     )
                 )
             }
@@ -756,6 +783,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     put("memo", e.memo)
                     put("discount_minor", e.discountMinor)
                     if (e.refundOf != null) put("refund_of", e.refundOf) else putNull("refund_of")
+                    if (e.feeOf != null) put("fee_of", e.feeOf) else putNull("fee_of")
                     put("updated_at", e.updatedAt)
                 }, "id=?", arrayOf(e.id.toString())
             )

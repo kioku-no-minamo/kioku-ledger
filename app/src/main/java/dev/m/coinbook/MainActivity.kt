@@ -88,6 +88,9 @@ class MainActivity : Activity() {
     private var segExpense: TextView? = null
     private var segIncome: TextView? = null
     private var segTransfer: TextView? = null
+    /** 手续费：draftFee 为 0 表示按默认费率算；非 0 表示用户手填 */
+    private var draftFee: Long = 0L
+    private var feeLabel: TextView? = null
     private var dateValue: TextView? = null
 
     /** 编辑中的维度（项目 / 商户）：挂在科目腿上，可空。 */
@@ -1550,6 +1553,28 @@ class MainActivity : Activity() {
         }
         col.addView(payCard, lpw(top = 12f))
 
+        // 提现手续费：只在「微信/支付宝 → 银行卡」时出现；不填就按 0.1%（微信最低 ¥0.01、支付宝最低 ¥0.10）
+        if (draftTransfer) {
+            val fromAcc = store.accountMap()[draftAccountId]
+            val toAcc = store.accountMap()[draftToAccountId]
+            val hasFee = fromAcc != null && toAcc != null &&
+                Ledger.withdrawalFee(fromAcc, toAcc, feeBase()) > 0L
+            if (hasFee) {
+                val feeCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = roundBg(c.surfaceContainer, Shape.M)
+                    setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
+                }
+                val fl = txt("", 13.5f, c.onSurface)
+                feeLabel = fl
+                feeCard.addView(pickRow(L.t("fee"), fl) { askFee() })
+                col.addView(feeCard, lpw(top = 12f))
+                refreshFeeLabel()
+            } else {
+                feeLabel = null
+            }
+        }
+
         // 维度（项目 / 商户）：可空，不影响凭证平衡；只在科目那条腿上
         val dimCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1807,6 +1832,7 @@ class MainActivity : Activity() {
             view.text = moneyText(0L, store.currency)
             view.setTextColor(withAlpha(c.onSurfaceVariant, 0.45f))
         }
+        if (draftTransfer) refreshFeeLabel()
         // 原价 = 实付 + 折扣（折扣只是记录，不参与分录）
         val orig = origPriceView ?: return
         if (draftDiscount > 0) {
@@ -2002,6 +2028,36 @@ class MainActivity : Activity() {
             discountLabel?.text = if (minor > 0) money(minor / 100.0) else L.t("none")
             discountLabel?.setTextColor(if (minor > 0) c.onSurface else c.onSurfaceVariant)
             refreshAmount()
+        }
+    }
+
+    /** 转账金额（分），用于算手续费默认值。 */
+    private fun feeBase(amountMinor: Long? = null): Long =
+        amountMinor ?: Calc.eval(amountText)?.let { Math.round(Math.abs(it) * 100.0) } ?: 0L
+
+    /** 这笔转账该收多少手续费：手填优先，否则按转出账户的默认费率。 */
+    private fun feeFor(amountMinor: Long): Long {
+        if (draftFee > 0L) return draftFee
+        val acc = store.accountMap()
+        val from = acc[draftAccountId] ?: return 0L
+        val to = acc[draftToAccountId] ?: return 0L
+        return Ledger.withdrawalFee(from, to, amountMinor)
+    }
+
+    private fun refreshFeeLabel() {
+        val l = feeLabel ?: return
+        val fee = feeFor(feeBase())
+        l.text = if (fee > 0L) money(fee / 100.0) else L.t("none")
+        l.setTextColor(if (fee > 0L) c.onSurface else c.onSurfaceVariant)
+    }
+
+    private fun askFee() {
+        AmountPad.show(
+            this, c, store.currency, L.t("fee"), feeFor(feeBase()),
+            hint = L.t("fee_hint"), allowZero = true
+        ) { minor, _ ->
+            draftFee = minor
+            refreshFeeLabel()
         }
     }
 
@@ -2287,6 +2343,12 @@ class MainActivity : Activity() {
         }
         // 标签挂在凭证上，得等 entry id 出来再写
         if (entryId > 0) store.setEntryTags(entryId, draftTagIds.toList())
+        // 转账手续费：独立凭证，指回这笔转账；从转出账户扣
+        if (draftTransfer && entryId > 0) {
+            val fee = feeFor(minor)
+            val t = store.db.entry(entryId)
+            if (fee > 0L && t != null) store.addFee(t, fee, draftAccountId, draftDate.toString())
+        }
         toast(L.t("saved"))
         amountText = ""
         draftNote = ""

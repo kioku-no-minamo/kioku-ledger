@@ -65,6 +65,8 @@ data class Entry(
     val discountMinor: Long = 0L,
     /** 非空 = 这是一条退款凭证，指向被退款的原凭证。 */
     val refundOf: Long? = null,
+    /** 非空 = 这是一条手续费凭证（提现），指向那笔转账。 */
+    val feeOf: Long? = null,
     val updatedAt: Long = 0L,
     val postings: List<Posting> = emptyList()
 ) {
@@ -272,11 +274,12 @@ object Ledger {
      *   6 → 周期规则支持每周 / 每年（freq / month_of_year / weekday）
      *   7 → 凭证级标签（entry_tags）
      *   8 → 折扣（只记录）与退款关联（entries.discount_minor / refund_of）
+     *   9 → 提现手续费关联（entries.fee_of）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 8
+    const val SCHEMA = 9
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {
@@ -328,6 +331,40 @@ object Ledger {
         )
     )
 
+    /**
+     * 提现手续费：默认费率与下限按**转出账户**区分（微信 0.1% 最低 ¥0.01，支付宝 0.1% 最低 ¥0.10）。
+     * 只对「微信 / 支付宝 → 银行卡」这一种组合生效，别的转账不给这个字段。
+     */
+    val WECHAT_NAMES = setOf("微信", "WeChat")
+    val ALIPAY_NAMES = setOf("支付宝", "Alipay")
+    val BANK_NAMES = setOf("银行卡", "Bank card")
+
+    fun withdrawalFee(from: Account, to: Account, amountMinor: Long): Long {
+        if (to.name !in BANK_NAMES) return 0L
+        val min = when (from.name) {
+            in WECHAT_NAMES -> 1L            // ¥0.01
+            in ALIPAY_NAMES -> 10L           // ¥0.10
+            else -> return 0L                // 现金/银行卡等不产生提现手续费
+        }
+        return maxOf(Math.round(amountMinor * 0.001), min)
+    }
+
+    /** 手续费凭证：借「手续费」科目 / 贷转出账户。 */
+    fun fee(
+        original: Entry,
+        amountMinor: Long,
+        feeCategoryId: Long,
+        payAccountId: Long,
+        date: String,
+        memo: String = ""
+    ): Entry = Entry(
+        0, date, memo,
+        feeOf = original.id,
+        postings = listOf(
+            Posting(feeCategoryId, amountMinor),
+            Posting(payAccountId, -amountMinor)
+        )
+    )
     fun expense(
         date: String,
         amountMinor: Long,
