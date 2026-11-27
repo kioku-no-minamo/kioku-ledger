@@ -805,7 +805,8 @@ class MainActivity : Activity() {
         refundMarks = store.refundMap()
         val (sv, col) = pageScroll()
         col.addView(monthSwitcher(), lpw(top = 4f))
-        col.addView(filterRow(), lpw(top = 8f))
+        // 首页不再显示「维度 · 全部」筛选 chip；维度筛选入口只留在报表页
+        dimFilter = null
 
         val exp = store.expenseOf(month, dimFilter)
         val inc = store.incomeOf(month, dimFilter)
