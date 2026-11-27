@@ -72,6 +72,8 @@ class MainActivity : Activity() {
     private var amountText = ""
     private var keypadView: View? = null
     private var amountValueView: TextView? = null
+    /** 键盘完全展开时的高度（收起动画用它做 0 ↔ h 的插值）。 */
+    private var keypadFullHeight = 0
     private var keypad: Keypad? = null
     private var draftNote = ""
     private var catGrid: LinearLayout? = null
@@ -1510,9 +1512,7 @@ class MainActivity : Activity() {
             maxLines = 3
             setPadding(dp(4f), dp(12f), dp(4f), dp(12f))
             // 备注要打中文，还是走系统输入法；此时把内置键盘让开，免得两套键盘叠在一起
-            setOnFocusChangeListener { _, hasFocus ->
-                keypadView?.visibility = if (hasFocus) View.GONE else View.VISIBLE
-            }
+            setOnFocusChangeListener { _, hasFocus -> setKeypadShown(!hasFocus) }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, count: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, count: Int) {}
@@ -1529,7 +1529,7 @@ class MainActivity : Activity() {
         amountCard.setOnClickListener {
             note.clearFocus()
             hideKeyboard()
-            keypadView?.visibility = View.VISIBLE
+            setKeypadShown(true)
         }
 
         // 保存
@@ -1556,7 +1556,7 @@ class MainActivity : Activity() {
             view.setOnClickListener {
                 note.clearFocus()
                 hideKeyboard()
-                view.visibility = View.VISIBLE
+                setKeypadShown(true)
             }
         }
         keypad = pad
@@ -1566,6 +1566,8 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(sv, LinearLayout.LayoutParams(MATCH, 0, 1f))
         root.addView(pad.view, LinearLayout.LayoutParams(MATCH, WRAP))
+        // 记下完全展开时的高度：收起动画按 0 ↔ 这个高度 插值
+        pad.view.post { if (keypadFullHeight == 0) keypadFullHeight = pad.view.height }
         refreshAmount()
         return root
     }
@@ -1584,7 +1586,7 @@ class MainActivity : Activity() {
                 val v = Calc.eval(amountText)
                 if (v != null) {
                     amountText = Calc.format(Math.abs(v))
-                    keypadView?.visibility = View.GONE
+                    setKeypadShown(false)
                 }
             }
             else -> amountText = appendKey(amountText, key)
@@ -1653,6 +1655,52 @@ class MainActivity : Activity() {
         val idx = current.indexOfLast { it in "+-*/(" }
         val seg = if (idx >= 0) current.substring(idx + 1) else current
         return seg.contains('.')
+    }
+
+    /**
+     * 收起/展开内置键盘，带高度动画。
+     *
+     * 之前直接 `visibility = GONE`：整个页面会「跳」一下（滚动区瞬间变高）。
+     * 这里按高度做 0 ↔ h 的插值，同时淡出/淡入，收起结束才真正 GONE。
+     */
+    private fun setKeypadShown(show: Boolean) {
+        val pad = keypadView ?: return
+        val target = if (keypadFullHeight > 0) keypadFullHeight else pad.height
+        if (target <= 0) {
+            pad.visibility = if (show) View.VISIBLE else View.GONE
+            return
+        }
+        val current = if (pad.visibility == View.VISIBLE && pad.height > 0) pad.height else 0
+        if (show && current == target) return
+        if (!show && current == 0) {
+            pad.visibility = View.GONE
+            return
+        }
+        pad.visibility = View.VISIBLE
+        val dur = Motion.scaled(this, if (show) Motion.MEDIUM2 else Motion.SHORT4)
+        val anim = android.animation.ValueAnimator.ofInt(current, if (show) target else 0)
+        anim.duration = dur
+        anim.interpolator = if (show) Motion.emphasizedDecelerate else Motion.emphasizedAccelerate
+        anim.addUpdateListener { a ->
+            val h = a.animatedValue as Int
+            pad.layoutParams = pad.layoutParams.apply { height = h }
+            // 高度在变的同时淡入/淡出：展开 0.25→1，收起 1→0.25
+            pad.alpha = 0.25f + 0.75f * (h.toFloat() / target)
+            pad.requestLayout()
+        }
+        anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (!show) {
+                    pad.visibility = View.GONE
+                    pad.layoutParams = pad.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+                    pad.alpha = 1f
+                    pad.requestLayout()
+                } else {
+                    pad.alpha = 1f
+                }
+            }
+        })
+        anim.start()
     }
 
     /** 刷新键盘顶栏的算式、金额区里的结果。 */
