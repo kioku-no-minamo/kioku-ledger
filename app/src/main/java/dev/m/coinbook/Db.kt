@@ -59,12 +59,45 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
         db.execSQL("CREATE INDEX idx_postings_entry ON postings(entry_id)")
         db.execSQL("CREATE INDEX idx_postings_acct ON postings(account_id)")
         db.execSQL("CREATE INDEX idx_entries_date ON entries(date)")
+        createDimensionTables(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "2") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "3") })
+    }
+
+    /**
+     * v3 的维度表。`onCreate` 与 `onUpgrade(2→3)` 共用同一份 DDL，
+     * 都用 `IF NOT EXISTS`，所以老库升级、新库直建都只建一次。
+     */
+    private fun createDimensionTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS projects(
+                 id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+                 archived INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL DEFAULT 0,
+                 updated_at INTEGER NOT NULL)"""
+        )
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS merchants(
+                 id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+                 archived INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)"""
+        )
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS tags(
+                 id INTEGER PRIMARY KEY, name TEXT NOT NULL, updated_at INTEGER NOT NULL)"""
+        )
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS posting_tags(
+                 posting_id INTEGER NOT NULL, tag_id INTEGER NOT NULL,
+                 PRIMARY KEY(posting_id, tag_id))"""
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_posting_tags_tag ON posting_tags(tag_id)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldV: Int, newV: Int) {
-        // v2 是第一个 SQLite 版本；后续版本在这里逐级 ALTER，不做破坏性重建。
+        // v2 是第一个 SQLite 版本；之后逐级 ALTER，不做破坏性重建。
+        if (oldV < 3) {
+            createDimensionTables(db)
+            db.execSQL("UPDATE meta SET value='3' WHERE key='schema'")
+        }
     }
 
     /** 建默认树：权益>期初余额、资产组、负债组、支出科目组、收入科目组。 */
@@ -166,6 +199,99 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
         "SELECT 1 FROM postings WHERE account_id=? LIMIT 1", arrayOf(id.toString())
     ).use { it.moveToFirst() }
 
+    // ---------------------------------------------------------------- dimensions
+
+    fun projects(): List<Project> = readableDatabase.rawQuery(
+        "SELECT id,name,archived,sort_order FROM projects WHERE archived=0 ORDER BY sort_order, id", null
+    ).use { c ->
+        val out = ArrayList<Project>(c.count)
+        while (c.moveToNext()) {
+            out.add(
+                Project(
+                    id = c.getLong(0),
+                    name = c.getString(1),
+                    archived = c.getInt(2) == 1,
+                    sortOrder = c.getInt(3)
+                )
+            )
+        }
+        out
+    }
+
+    fun merchants(): List<Merchant> = readableDatabase.rawQuery(
+        "SELECT id,name,archived FROM merchants WHERE archived=0 ORDER BY name, id", null
+    ).use { c ->
+        val out = ArrayList<Merchant>(c.count)
+        while (c.moveToNext()) {
+            out.add(Merchant(id = c.getLong(0), name = c.getString(1), archived = c.getInt(2) == 1))
+        }
+        out
+    }
+
+    fun insertProject(name: String, sortOrder: Int = 99): Long {
+        val cv = ContentValues().apply {
+            put("name", name)
+            put("sort_order", sortOrder)
+            put("updated_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("projects", null, cv)
+    }
+
+    fun insertMerchant(name: String): Long {
+        val cv = ContentValues().apply {
+            put("name", name)
+            put("updated_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("merchants", null, cv)
+    }
+
+    /** 自检用：全部维度 id（含已归档），分录引用必须能在这里找到。 */
+    fun allProjectIds(): Set<Long> = readableDatabase.rawQuery("SELECT id FROM projects", null)
+        .use { c -> val s = HashSet<Long>(); while (c.moveToNext()) s.add(c.getLong(0)); s }
+
+    fun allMerchantIds(): Set<Long> = readableDatabase.rawQuery("SELECT id FROM merchants", null)
+        .use { c -> val s = HashSet<Long>(); while (c.moveToNext()) s.add(c.getLong(0)); s }
+
+    fun renameProject(id: Long, name: String) {
+        writableDatabase.update(
+            "projects",
+            ContentValues().apply { put("name", name); put("updated_at", System.currentTimeMillis()) },
+            "id=?", arrayOf(id.toString())
+        )
+    }
+
+    fun setProjectArchived(id: Long, archived: Boolean) {
+        writableDatabase.update(
+            "projects",
+            ContentValues().apply {
+                put("archived", if (archived) 1 else 0)
+                put("updated_at", System.currentTimeMillis())
+            }, "id=?", arrayOf(id.toString())
+        )
+    }
+
+    /** 同步用：按 id 整条写入（不删除本地多出来的维度）。 */
+    fun upsertProject(p: Project) {
+        val cv = ContentValues().apply {
+            put("id", p.id)
+            put("name", p.name)
+            put("archived", if (p.archived) 1 else 0)
+            put("sort_order", p.sortOrder)
+            put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("projects", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun upsertMerchant(m: Merchant) {
+        val cv = ContentValues().apply {
+            put("id", m.id)
+            put("name", m.name)
+            put("archived", if (m.archived) 1 else 0)
+            put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("merchants", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
     // ---------------------------------------------------------------- entries
 
     fun insertEntry(e: Entry): Long {
@@ -252,6 +378,19 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
         if (already) return null
         val rev = Ledger.reversal(original, Ids.next(), System.currentTimeMillis())
         return insertEntry(rev)
+    }
+
+    /** 恢复已冲销：物理删掉那条红字凭证，原件重新回到可见视图。 */
+    fun deleteEntryPhysically(id: Long) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("postings", "entry_id=?", arrayOf(id.toString()))
+            db.delete("entries", "id=?", arrayOf(id.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun deleteAllEntries() {

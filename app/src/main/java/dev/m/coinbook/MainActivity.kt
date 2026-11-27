@@ -75,6 +75,10 @@ class MainActivity : Activity() {
     private var segIncome: TextView? = null
     private var dateValue: TextView? = null
 
+    /** 编辑中的维度（项目 / 商户）：挂在科目腿上，可空。 */
+    private var draftProjectId: Long? = null
+    private var draftMerchantId: Long? = null
+
     /** 转账的转出账户。放在 Activity 上而不是页面里：页面每次重建都会换实例。 */
     private var pendingTransferFrom: Long? = null
 
@@ -87,6 +91,9 @@ class MainActivity : Activity() {
 
     private val REQ_CSV = 1701
     private val REQ_IMPORT = 1702
+
+    /** 维度选择里的「新增」哨兵（id 不会为负）。 */
+    private val NEW_DIM = -1L
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -428,7 +435,7 @@ class MainActivity : Activity() {
             1 -> statsPage()
             2 -> settingsPage()
             4 -> accountsPage()
-            5 -> ReportsPage(this, c, store).build()
+            5 -> ReportsPage(this, c, store) { showPage(5) }.build()
             else -> editorPage()
         }
     }
@@ -1202,6 +1209,10 @@ class MainActivity : Activity() {
         draftDate = r?.day() ?: LocalDate.now()
         amountText = r?.let { numText(it.amount) } ?: ""
         draftNote = r?.note ?: ""
+        // 维度不在 Record（旧口径投影）里，编辑时从凭证的分录读回
+        val dims: Pair<Long?, Long?> = if (r != null) store.dimensionsOf(r.id) else (null to null)
+        draftProjectId = dims.first
+        draftMerchantId = dims.second
 
         val accs = store.accounts()
         val type = if (draftIncome) AccType.INCOME else AccType.EXPENSE
@@ -1316,6 +1327,20 @@ class MainActivity : Activity() {
         payCard.addView(txt(L.t("account"), 12f, c.onSurfaceVariant).apply { setPadding(dp(6f), 0, 0, 0) })
         payCard.addView(accountRow(), lpw(top = 8f))
         col.addView(payCard, lpw(top = 12f))
+
+        // 维度（项目 / 商户）：可空，不影响凭证平衡；只在科目那条腿上
+        val dimCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, Shape.M)
+            setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
+        }
+        dimCard.addView(dimensionRow(L.t("project"), dimensionName(true)) { askDimension(true) })
+        dimCard.addView(
+            View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
+            LinearLayout.LayoutParams(MATCH, dp(1f))
+        )
+        dimCard.addView(dimensionRow(L.t("merchant"), dimensionName(false)) { askDimension(false) })
+        col.addView(dimCard, lpw(top = 12f))
 
         // 日期 + 备注
         val metaCard = LinearLayout(this).apply {
@@ -1467,6 +1492,84 @@ class MainActivity : Activity() {
         }
     }
 
+    /** 维度行的当前显示值；维度被删或归档时也回落到「无」。 */
+    private fun dimensionName(isProject: Boolean): String {
+        if (isProject) {
+            val id = draftProjectId ?: return L.t("none")
+            return store.projects().firstOrNull { it.id == id }?.name ?: L.t("none")
+        }
+        val id = draftMerchantId ?: return L.t("none")
+        return store.merchants().firstOrNull { it.id == id }?.name ?: L.t("none")
+    }
+
+    /** 维度行：左标签、右当前值 + chevron，点击开选择框。 */
+    private fun dimensionRow(label: String, value: String, onClick: () -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4f), dp(14f), dp(4f), dp(14f))
+            background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        row.addView(txt(label, 13.5f, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(txt(value, 13.5f, if (value == L.t("none")) c.onSurfaceVariant else c.onSurface))
+        row.addView(
+            ImageView(this).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                setColorFilter(c.onSurfaceVariant)
+            },
+            LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { leftMargin = dp(6f) }
+        )
+        return row
+    }
+
+    /** 选维度：无 / 已有项 / 新增。 */
+    private fun askDimension(isProject: Boolean) {
+        val items = arrayListOf(L.t("none"))
+        val ids = arrayListOf<Long?>(null)
+        if (isProject) {
+            for (p in store.projects()) { items.add(p.name); ids.add(p.id) }
+        } else {
+            for (m in store.merchants()) { items.add(m.name); ids.add(m.id) }
+        }
+        items.add(L.t("add"))
+        ids.add(NEW_DIM)
+        MdDialog(this, c)
+            .title(if (isProject) L.t("project") else L.t("merchant"))
+            .items(items, -1) { i ->
+                val id = ids[i]
+                if (id == NEW_DIM) {
+                    askDimensionName(isProject)
+                } else {
+                    if (isProject) draftProjectId = id else draftMerchantId = id
+                    showPage(3, PageAnim.NONE)
+                }
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    private fun askDimensionName(isProject: Boolean) {
+        val input = fieldInput("", numeric = false)
+        MdDialog(this, c)
+            .title(if (isProject) L.t("project") else L.t("merchant"))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = input.text.toString().trim()
+                if (v.isNotEmpty()) {
+                    val id = if (isProject) store.db.insertProject(v) else store.db.insertMerchant(v)
+                    if (id > 0L) {
+                        if (isProject) draftProjectId = id else draftMerchantId = id
+                        showPage(3, PageAnim.NONE)
+                    }
+                }
+            }
+            .show()
+        input.post { input.requestFocus() }
+    }
+
     /** 科目 chip 行：数据来自 accounts（EXPENSE / INCOME 的叶子节点）。 */
     private fun refreshCats() {
         val grid = catGrid ?: return
@@ -1570,9 +1673,15 @@ class MainActivity : Activity() {
         }
         // 编辑 = 整条凭证原地替换（保证仍然平衡）；新增 = 两腿凭证
         val draft = if (draftIncome) {
-            Ledger.income(draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim())
+            Ledger.income(
+                draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
+                draftProjectId, draftMerchantId
+            )
         } else {
-            Ledger.expense(draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim())
+            Ledger.expense(
+                draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
+                draftProjectId, draftMerchantId
+            )
         }
         val err = Ledger.validate(draft, store.accountMap())
         if (err != null) {
@@ -1587,6 +1696,8 @@ class MainActivity : Activity() {
         toast(L.t("saved"))
         amountText = ""
         draftNote = ""
+        draftProjectId = null
+        draftMerchantId = null
         editId = -1L
         month = YearMonth.from(draftDate)
         showPage(0, PageAnim.FADE_THROUGH)

@@ -59,6 +59,21 @@ object SelfTest {
         val dupIds = entries.groupBy { it.id }.filter { it.value.size > 1 }
         check("entry ids unique", dupIds.isEmpty(), "dupes=${dupIds.size}")
 
+        // 维度：分录只能引用存在的项目/商户（同步回来的旧包可能缺维度表）
+        val projectIds = store.db.allProjectIds()
+        val merchantIds = store.db.allMerchantIds()
+        val danglingProjects = entries.flatMap { it.postings }.mapNotNull { it.projectId }.distinct()
+            .filter { it !in projectIds }
+        val danglingMerchants = entries.flatMap { it.postings }.mapNotNull { it.merchantId }.distinct()
+            .filter { it !in merchantIds }
+        check("no dangling project refs", danglingProjects.isEmpty(), "bad=$danglingProjects")
+        check("no dangling merchant refs", danglingMerchants.isEmpty(), "bad=$danglingMerchants")
+        Log.i(
+            TAG,
+            "schema=${store.db.meta("schema")} projects=${projectIds.size} merchants=${merchantIds.size} " +
+                "dimensioned=${entries.flatMap { it.postings }.count { it.projectId != null || it.merchantId != null }}"
+        )
+
         Log.i(TAG, "visible=${visible.size}/${entries.size} failures=$failures")
         if (failures == 0) Log.i(TAG, "OK")
     }

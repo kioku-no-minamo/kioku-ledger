@@ -43,6 +43,17 @@ fun main() {
         inc.postings.first { it.accountId == 5L }.amountMinor == 120000L
     )
 
+    // 维度（项目/商户）挂在科目腿上，不参与平衡
+    val dimmed = Ledger.expense("2026-11-22", 2400, 4, 1, "装修", projectId = 10L, merchantId = 20L)
+    ok("dimensioned expense balances", Ledger.balanced(dimmed, acc))
+    val catLeg = dimmed.postings.first { it.accountId == 4L }
+    ok("dims live on the category leg", catLeg.projectId == 10L && catLeg.merchantId == 20L,
+        catLeg.toString())
+    ok(
+        "account leg carries no dims",
+        dimmed.postings.first { it.accountId == 1L }.projectId == null
+    )
+
     val transfer = Ledger.transfer("2026-11-20", 50000, acc[2]!!, acc[1]!!, "取现")
     ok("transfer balances", Ledger.balanced(transfer, acc))
     ok("transfer keeps net assets", Ledger.netAssets(acc.values, listOf(transfer)) == 0L)

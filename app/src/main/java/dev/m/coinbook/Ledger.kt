@@ -75,10 +75,37 @@ data class Entry(
     fun isReversal(): Boolean = reversalOf != null
 }
 
+/**
+ * 维度：项目。分录上的 `projectId` 指向它，用于「同一笔钱属于哪个项目」的归类。
+ * 维度不参与平衡校验，删掉也不影响凭证——所以不做红字，只归档。
+ */
+data class Project(
+    val id: Long,
+    val name: String,
+    val archived: Boolean = false,
+    val sortOrder: Int = 0
+)
+
+/** 维度：商户。币种/地址等字段等真正需要时再加，避免空列。 */
+data class Merchant(
+    val id: Long,
+    val name: String,
+    val archived: Boolean = false
+)
+
 /** 校验结果：null 表示通过。 */
 object Ledger {
 
-    const val SCHEMA = 2
+    /**
+     * 存储版本：
+     *   2 → 复式记账（凭证 + 分录 + 账户）
+     *   3 → 维度表（projects / merchants / tags / posting_tags）
+     *
+     * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
+     * v2 的旧包没有维度数据，导入后维度字段为 null，属于预期。
+     */
+    const val SCHEMA = 3
+    const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {
         if (e.postings.size < 2) return "postings<2"
@@ -104,19 +131,33 @@ object Ledger {
             a.type.balanceSign * p.amountMinor
         } == 0L
 
-    /** 支出：借 科目 / 贷 账户。 */
-    fun expense(date: String, amountMinor: Long, categoryId: Long, accountId: Long, memo: String = ""): Entry =
-        Entry(0, date, memo, postings = listOf(
-            Posting(categoryId, amountMinor),
-            Posting(accountId, -amountMinor)
-        ))
+    /** 支出：借 科目 / 贷 账户。维度挂在科目那条腿上（它才是「这笔钱花在哪」）。 */
+    fun expense(
+        date: String,
+        amountMinor: Long,
+        categoryId: Long,
+        accountId: Long,
+        memo: String = "",
+        projectId: Long? = null,
+        merchantId: Long? = null
+    ): Entry = Entry(0, date, memo, postings = listOf(
+        Posting(categoryId, amountMinor, projectId, merchantId),
+        Posting(accountId, -amountMinor)
+    ))
 
     /** 收入：借 账户 / 贷 科目。 */
-    fun income(date: String, amountMinor: Long, categoryId: Long, accountId: Long, memo: String = ""): Entry =
-        Entry(0, date, memo, postings = listOf(
-            Posting(accountId, amountMinor),      // 资产 +（借）
-            Posting(categoryId, amountMinor)      // 收入 +（贷，该账户的贷方为正）
-        ))
+    fun income(
+        date: String,
+        amountMinor: Long,
+        categoryId: Long,
+        accountId: Long,
+        memo: String = "",
+        projectId: Long? = null,
+        merchantId: Long? = null
+    ): Entry = Entry(0, date, memo, postings = listOf(
+        Posting(accountId, amountMinor),                          // 资产 +（借）
+        Posting(categoryId, amountMinor, projectId, merchantId)   // 收入 +（贷，该账户的贷方为正）
+    ))
 
     /**
      * 转账：金额从 `from` 转到 `to`，借 to / 贷 from。

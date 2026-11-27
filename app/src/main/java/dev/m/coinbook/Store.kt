@@ -120,11 +120,25 @@ class Store(ctx: Context) {
 
     // ---------------------------------------------------------------- 写入
 
-    fun addExpense(date: String, amountMinor: Long, categoryId: Long, accountId: Long, memo: String): Long =
-        db.insertEntry(Ledger.expense(date, amountMinor, categoryId, accountId, memo))
+    fun addExpense(
+        date: String,
+        amountMinor: Long,
+        categoryId: Long,
+        accountId: Long,
+        memo: String,
+        projectId: Long? = null,
+        merchantId: Long? = null
+    ): Long = db.insertEntry(Ledger.expense(date, amountMinor, categoryId, accountId, memo, projectId, merchantId))
 
-    fun addIncome(date: String, amountMinor: Long, categoryId: Long, accountId: Long, memo: String): Long =
-        db.insertEntry(Ledger.income(date, amountMinor, categoryId, accountId, memo))
+    fun addIncome(
+        date: String,
+        amountMinor: Long,
+        categoryId: Long,
+        accountId: Long,
+        memo: String,
+        projectId: Long? = null,
+        merchantId: Long? = null
+    ): Long = db.insertEntry(Ledger.income(date, amountMinor, categoryId, accountId, memo, projectId, merchantId))
 
     fun addEntry(e: Entry): Long = db.insertEntry(e)
 
@@ -133,6 +147,46 @@ class Store(ctx: Context) {
 
     /** 清空：物理删除全部凭证（账户与科目保留）。 */
     fun clear() = db.deleteAllEntries()
+
+    // ---------------------------------------------------------------- 维度
+
+    fun projects(): List<Project> = db.projects()
+
+    fun merchants(): List<Merchant> = db.merchants()
+
+    /** 编辑已有记录时读回维度（`Record` 是旧口径的投影，不带这两个字段）。 */
+    fun dimensionsOf(entryId: Long): Pair<Long?, Long?> {
+        val e = db.entry(entryId) ?: return null to null
+        val leg = e.postings.firstOrNull { it.projectId != null || it.merchantId != null }
+            ?: e.postings.firstOrNull()
+        return leg?.projectId to leg?.merchantId
+    }
+
+    // ---------------------------------------------------------------- 回收站
+
+    /** 一条被冲销的记录：[reversalId] 是那条红字凭证，[record] 是原件投影。 */
+    class Reversed(val reversalId: Long, val record: Record)
+
+    /**
+     * 回收站：被红字冲销掉、且仍能投影成记录的凭证。
+     * 转账/期初这类没有费用腿的凭证不列（它们在列表里本来就不可见）。
+     */
+    fun deletedRecords(): List<Reversed> {
+        val all = entries()
+        val byId = all.associateBy { it.id }
+        val acc = accountMap()
+        val out = ArrayList<Reversed>()
+        for (e in all) {
+            val origId = e.reversalOf ?: continue
+            val orig = byId[origId] ?: continue
+            val r = project(orig, acc) ?: continue
+            out.add(Reversed(e.id, r))
+        }
+        return out.sortedByDescending { it.record.updatedAt }
+    }
+
+    /** 恢复已冲销：物理删掉红字凭证，原件重新出现在列表里。 */
+    fun restoreReversed(reversalId: Long) = db.deleteEntryPhysically(reversalId)
 
     // ---------------------------------------------------------------- 同步
 
@@ -169,16 +223,41 @@ class Store(ctx: Context) {
                 })
             })
         }
+        // v3：维度也要整包带走，否则另一台设备上的分录会指向不存在的项目/商户
+        val proj = JSONArray()
+        for (p in projects()) {
+            proj.put(JSONObject().apply {
+                put("id", p.id)
+                put("name", p.name)
+                put("archived", p.archived)
+                put("sortOrder", p.sortOrder)
+            })
+        }
+        val merch = JSONArray()
+        for (m in merchants()) {
+            merch.put(JSONObject().apply {
+                put("id", m.id)
+                put("name", m.name)
+                put("archived", m.archived)
+            })
+        }
         return JSONObject().apply {
             put("app", "coinbook")
             put("schema", Ledger.SCHEMA)
             put("exportedAt", System.currentTimeMillis())
             put("accounts", acc)
+            put("projects", proj)
+            put("merchants", merch)
             put("entries", ent)
         }.toString()
     }
 
-    /** 合并远端的 v2 快照：按 id 取 updatedAt 较新者，凭证整体替换。返回变化条数。 */
+    /**
+     * 合并远端快照：按 id 取 updatedAt 较新者，凭证整体替换。返回变化条数。
+     *
+     * 接受 [Ledger.MIN_COMPAT]..[Ledger.SCHEMA] 的包——v2 的旧包没有维度数组，
+     * 导入后分录的维度保持为 null，这是预期行为。
+     */
     fun importBundle(text: String): Int {
         val root = try {
             JSONObject(text)
@@ -186,9 +265,30 @@ class Store(ctx: Context) {
             return 0
         }
         val schema = root.optInt("schema", 1)
-        if (schema != Ledger.SCHEMA) return 0      // 版本不匹配：拒绝写入
+        if (schema < Ledger.MIN_COMPAT || schema > Ledger.SCHEMA) return 0   // 版本不匹配：拒绝写入
 
         var changed = 0
+
+        // 维度先写：分录可能引用它们
+        val projArr = root.optJSONArray("projects") ?: JSONArray()
+        for (i in 0 until projArr.length()) {
+            val o = projArr.optJSONObject(i) ?: continue
+            val id = o.optLong("id", 0L)
+            if (id == 0L) continue
+            db.upsertProject(
+                Project(id, o.optString("name", ""), o.optBoolean("archived", false), o.optInt("sortOrder", 0))
+            )
+            changed++
+        }
+        val merchArr = root.optJSONArray("merchants") ?: JSONArray()
+        for (i in 0 until merchArr.length()) {
+            val o = merchArr.optJSONObject(i) ?: continue
+            val id = o.optLong("id", 0L)
+            if (id == 0L) continue
+            db.upsertMerchant(Merchant(id, o.optString("name", ""), o.optBoolean("archived", false)))
+            changed++
+        }
+
         val localAcc = accountMap().toMutableMap()
         val accArr = root.optJSONArray("accounts") ?: JSONArray()
         for (i in 0 until accArr.length()) {

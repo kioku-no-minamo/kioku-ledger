@@ -20,7 +20,8 @@ import android.widget.ScrollView
 class ReportsPage(
     private val act: Activity,
     private val c: Colors,
-    private val store: Store
+    private val store: Store,
+    private val onReload: () -> Unit = {}
 ) {
     private val ctx = act as android.content.Context
 
@@ -103,7 +104,38 @@ class ReportsPage(
             header(list, typeName(type), money(Ledger.typeTotal(accs, bal, type)))
             for (a in leaves) row(list, a.name, money(bal[a.id] ?: 0L))
         }
+
+        // 回收站：删除是红字冲销，原件还在库里，可以撤回来
+        val bin = store.deletedRecords()
+        section(col, L.t("recycle"))
+        val binCard = card(col)
+        if (bin.isEmpty()) {
+            hint(binCard, L.t("recycle_empty"))
+        } else {
+            actionRow(
+                binCard,
+                L.t("recycle"),
+                String.format(L.t("recycle_count"), bin.size)
+            ) { askRestore(bin) }
+        }
         return sv
+    }
+
+    /** 回收站列表：点一条把红字凭证撤掉，原件重新出现。 */
+    private fun askRestore(items: List<Store.Reversed>) {
+        val labels = items.map { r ->
+            val rec = r.record
+            val head = rec.date + " · " + L.cat(rec.category) + " · " + money(Math.round(rec.amount * 100))
+            if (rec.note.isEmpty()) head else head + " · " + rec.note
+        }
+        MdDialog(act, c)
+            .title(L.t("recycle"))
+            .items(labels, -1) { i ->
+                store.restoreReversed(items[i].reversalId)
+                onReload()
+            }
+            .negative(L.t("cancel"))
+            .show()
     }
 
     // ---------------------------------------------------------------- 组件
@@ -161,6 +193,36 @@ class ReportsPage(
                 bottomMargin = dp(4f)
             }
         )
+    }
+
+    /** 一行说明文字（空状态用）。 */
+    private fun hint(parent: LinearLayout, text: String) {
+        parent.addView(
+            ctx.txt(text, 13f, c.onSurfaceVariant),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10f); bottomMargin = dp(10f) }
+        )
+    }
+
+    /** 可点的行：左标签、右当前值 + chevron。 */
+    private fun actionRow(parent: LinearLayout, label: String, value: String, onClick: () -> Unit) {
+        val r = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(14f), 0, dp(14f))
+            background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        r.addView(ctx.txt(label, 13.5f, c.onSurface), LinearLayout.LayoutParams(0, WRAP, 1f))
+        r.addView(ctx.txt(value, 13.5f, c.onSurfaceVariant, true))
+        r.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                setColorFilter(c.onSurfaceVariant)
+            },
+            LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { leftMargin = dp(6f) }
+        )
+        parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
     /** 校验结果行：图标 + 文字，失败用 error 色（不靠感叹号或 emoji）。 */
