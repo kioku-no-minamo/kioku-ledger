@@ -182,6 +182,35 @@ class Store(ctx: Context) {
 
     // ---------------------------------------------------------------- 退款
 
+    /** 原凭证 id → 已退金额（分），首页列表一次拿走，避免每行查一次库。 */
+    fun refundMap(): Map<Long, Long> {
+        val out = HashMap<Long, Long>()
+        for (e in entries()) {
+            val of = e.refundOf ?: continue
+            val leg = e.postings.firstOrNull()?.amountMinor ?: 0L
+            out[of] = (out[of] ?: 0L) + (-leg)
+        }
+        return out
+    }
+
+    /** 某条凭证名下的退款凭证。 */
+    fun refundsOf(entryId: Long): List<Entry> = entries().filter { it.refundOf == entryId }
+
+    /**
+     * 删除某条凭证名下的退款。
+     *
+     * 退款是我们生成出来的派生凭证（记录列表里本来就不单独展示），所以这里**物理删除**
+     * 而不是冲销——否则「删除退款」会在回收站里再堆一张没人看得懂的红字。
+     */
+    fun deleteRefundsOf(entryId: Long): Int {
+        var n = 0
+        for (r in refundsOf(entryId)) {
+            db.deleteEntryPhysically(r.id)
+            n++
+        }
+        return n
+    }
+
     /** 这条凭证已经被退回去多少（分）。 */
     fun refundedOf(entryId: Long): Long =
         entries().filter { it.refundOf == entryId }.sumOf { e ->
@@ -190,13 +219,19 @@ class Store(ctx: Context) {
         }.takeIf { it > 0 } ?: 0L
 
     /** 给某条凭证记一笔退款（单独一张凭证，`refundOf` 指回原凭证）。 */
-    fun addRefund(original: Entry, amountMinor: Long, income: Boolean, date: String): Long {
+    fun addRefund(
+        original: Entry,
+        amountMinor: Long,
+        income: Boolean,
+        date: String,
+        note: String = ""
+    ): Long {
         val acc = accountMap()
         val subject = original.postings.firstOrNull { acc[it.accountId]?.isExpenseSide == true }
             ?: return 0L
         val payer = original.postings.firstOrNull { acc[it.accountId]?.isExpenseSide != true }
             ?: return 0L
-        val memo = original.memo.ifEmpty { "" }
+        val memo = note.ifEmpty { original.memo }
         val refund = Ledger.refund(
             original = original,
             amountMinor = amountMinor,
@@ -296,6 +331,8 @@ class Store(ctx: Context) {
     )
 
     private fun project(e: Entry, acc: Map<Long, Account>, dims: DimNames): Record? {
+        // 退款是独立凭证，但**不对用户单独展示**：只在原凭证上标注「已退款」
+        if (e.refundOf != null) return null
         val leg = e.postings.firstOrNull { acc[it.accountId]?.isExpenseSide == true } ?: return null
         val a = acc[leg.accountId] ?: return null
         val names = listOfNotNull(

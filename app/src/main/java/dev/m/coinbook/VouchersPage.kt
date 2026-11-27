@@ -108,6 +108,7 @@ class VouchersPage(
     }
 
     private fun kindOf(e: Entry, accs: Map<Long, Account>): String {
+        if (e.refundOf != null) return L.t("refund")
         val hasEquity = e.postings.any { accs[it.accountId]?.type == AccType.EQUITY }
         return if (hasEquity) L.t("voucher_opening") else L.t("voucher_transfer")
     }

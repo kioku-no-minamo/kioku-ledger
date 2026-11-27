@@ -77,6 +77,8 @@ class MainActivity : Activity() {
     private var origPriceView: TextView? = null
     private var discountLabel: TextView? = null
     private var draftDiscount: Long = 0L
+    /** 原凭证 → 已退金额；首页整页取一次，记录行用它做标注。 */
+    private var refundMarks: Map<Long, Long> = emptyMap()
     private var keypad: Keypad? = null
     private var draftNote = ""
     private var catGrid: LinearLayout? = null
@@ -793,6 +795,7 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- home
 
     private fun homePage(): View {
+        refundMarks = store.refundMap()
         val (sv, col) = pageScroll()
         col.addView(monthSwitcher(), lpw(top = 4f))
         col.addView(filterRow(), lpw(top = 8f))
@@ -1089,8 +1092,10 @@ class MainActivity : Activity() {
             setPadding(dp(12f), 0, dp(8f), 0)
         }
         mid.addView(txt(L.cat(r.category), 16f, c.onSurface, true))
-        // 第二行：维度 · 标签 · 备注（都可能为空，拼在一起省一行高度）
-        val second = listOf(r.dimLabel, store.tagLabelOf(r.id), r.note)
+        // 第二行：维度 · 标签 · 备注 · 退款标注（都可能为空，拼在一起省一行高度）
+        val refunded = refundMarks[r.id] ?: 0L
+        val refundTag = if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else ""
+        val second = listOf(r.dimLabel, store.tagLabelOf(r.id), r.note, refundTag)
             .filter { it.isNotEmpty() }.joinToString(" · ")
         if (second.isNotEmpty()) {
             mid.addView(
@@ -1474,7 +1479,27 @@ class MainActivity : Activity() {
             val refunded = store.refundedOf(editId)
             rLabel.text = if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else L.t("none")
             rLabel.setTextColor(if (refunded > 0) c.primary else c.onSurfaceVariant)
-            refundCard.addView(pickRow(L.t("refund"), rLabel) { askRefund() })
+            refundCard.addView(
+                pickRow(L.t("refund"), rLabel) {
+                    if (refunded > 0) {
+                        MdDialog(this, c)
+                            .title(L.t("refund"))
+                            .items(listOf(L.t("refund_add"), L.t("refund_delete")), -1) { i ->
+                                if (i == 0) {
+                                    askRefund()
+                                } else {
+                                    val n = store.deleteRefundsOf(editId)
+                                    toast(String.format(L.t("refund_deleted"), n))
+                                    showPage(3, PageAnim.NONE)
+                                }
+                            }
+                            .negative(L.t("cancel"))
+                            .show()
+                    } else {
+                        askRefund()
+                    }
+                }
+            )
             col.addView(refundCard, lpw(top = 12f))
         }
         dLabel.text = if (draftDiscount > 0) money(draftDiscount / 100.0) else L.t("none")
@@ -1887,57 +1912,43 @@ class MainActivity : Activity() {
         return row
     }
 
-    /** 折扣：只记录、不参与分录；填 0 清除。 */
+    /** 折扣：只记录、不参与分录；填 0 清除。金额输入走内置键盘。 */
     private fun askDiscount() {
-        val input = fieldInput(if (draftDiscount > 0) numText(draftDiscount / 100.0) else "", numeric = true)
-        MdDialog(this, c)
-            .title(L.t("discount"))
-            .body(L.t("discount_hint"))
-            .content(input)
-            .negative(L.t("cancel"))
-            .positive(L.t("save")) {
-                val v = input.text.toString().trim().toDoubleOrNull() ?: 0.0
-                draftDiscount = Math.round(Math.max(0.0, v) * 100.0)
-                discountLabel?.text =
-                    if (draftDiscount > 0) money(draftDiscount / 100.0) else L.t("none")
-                discountLabel?.setTextColor(
-                    if (draftDiscount > 0) c.onSurface else c.onSurfaceVariant
-                )
-                refreshAmount()
-            }
-            .show()
+        AmountPad.ask(
+            this, c, store.currency, L.t("discount"), draftDiscount,
+            body = L.t("discount_hint")
+        ) { minor, _ ->
+            draftDiscount = minor
+            discountLabel?.text = if (minor > 0) money(minor / 100.0) else L.t("none")
+            discountLabel?.setTextColor(if (minor > 0) c.onSurface else c.onSurfaceVariant)
+            refreshAmount()
+        }
     }
 
-    /** 记录退款：生成一张独立凭证（原路冲回），并指回原凭证。 */
+    /** 记录退款：生成一张独立凭证（原路冲回）并指回原凭证；可带备注。 */
     private fun askRefund() {
         if (editId < 0) return
-        val input = fieldInput("", numeric = true)
-        MdDialog(this, c)
-            .title(L.t("refund"))
-            .body(L.t("refund_q"))
-            .content(input)
-            .negative(L.t("cancel"))
-            .positive(L.t("save")) {
-                val v = input.text.toString().trim().toDoubleOrNull() ?: 0.0
-                val minor = Math.round(v * 100.0)
-                val original = store.db.entry(editId)
-                if (minor > 0 && original != null) {
-                    val id = store.addRefund(original, minor, draftIncome, LocalDate.now().toString())
-                    if (id > 0) {
-                        toast(L.t("saved"))
-                        editId = -1L
-                        amountText = ""
-                        draftNote = ""
-                        draftDiscount = 0L
-                        draftTagIds.clear()
-                        month = YearMonth.now()
-                        showPage(0, PageAnim.FADE_THROUGH)
-                    } else {
-                        toast(L.t("invalid_amount"))
-                    }
+        AmountPad.ask(
+            this, c, store.currency, L.t("refund"), 0L,
+            body = L.t("refund_q"), allowNote = true, noteHint = L.t("refund_note_hint")
+        ) { minor, note ->
+            val original = store.db.entry(editId)
+            if (minor > 0 && original != null) {
+                val id = store.addRefund(original, minor, draftIncome, LocalDate.now().toString(), note)
+                if (id > 0) {
+                    toast(L.t("saved"))
+                    editId = -1L
+                    amountText = ""
+                    draftNote = ""
+                    draftDiscount = 0L
+                    draftTagIds.clear()
+                    month = YearMonth.now()
+                    showPage(0, PageAnim.FADE_THROUGH)
+                } else {
+                    toast(L.t("invalid_amount"))
                 }
             }
-            .show()
+        }
     }
 
     /** 维度行：左标签、右当前值 + chevron，点击开选择框。 */
