@@ -80,15 +80,18 @@ class Store(ctx: Context) {
     fun visibleEntries(): List<Entry> = Ledger.visible(entries())
 
     /** 维度筛选：凭证里只要有一条腿带上该项就算命中（维度本来就只挂在科目腿上）。 */
-    private fun matches(e: Entry, filter: DimFilter?): Boolean {
+    private fun matches(e: Entry, filter: DimFilter?, tagMap: Map<Long, List<Long>>): Boolean {
         if (filter == null) return true
+        if (filter.isTag) return filter.id in (tagMap[e.id] ?: emptyList())
         return e.postings.any {
             if (filter.isProject) it.projectId == filter.id else it.merchantId == filter.id
         }
     }
 
-    fun monthEntries(ym: YearMonth, filter: DimFilter? = null): List<Entry> =
-        visibleEntries().filter { it.month() == ym && matches(it, filter) }
+    fun monthEntries(ym: YearMonth, filter: DimFilter? = null): List<Entry> {
+        val tagMap = if (filter?.isTag == true) db.entryTagMap() else emptyMap()
+        return visibleEntries().filter { it.month() == ym && matches(it, filter, tagMap) }
+    }
 
     fun expenseOf(ym: YearMonth, filter: DimFilter? = null): Double =
         Ledger.flowTotal(accounts(), monthEntries(ym, filter), AccType.EXPENSE) / 100.0
@@ -155,6 +158,34 @@ class Store(ctx: Context) {
     fun rules(): List<RecurringRule> = db.rules()
 
     fun addRule(r: RecurringRule): Long = db.insertRule(r)
+
+    // ---------------------------------------------------------------- 标签
+
+    fun tags(): List<Tag> = db.tags()
+
+    /** 按名字取标签，没有就建（记账页里临时打标签用）。 */
+    fun tagOf(name: String): Tag? {
+        val n = name.trim()
+        if (n.isEmpty()) return null
+        tags().firstOrNull { it.name == n }?.let { return it }
+        val id = db.insertTag(n)
+        return Tag(id, n)
+    }
+
+    fun entryTagIds(entryId: Long): List<Long> = db.entryTagMap()[entryId] ?: emptyList()
+
+    /** 至少挂在一张凭证上的标签 id（筛选列表只列这些，免得留一堆空标签）。 */
+    fun usedTagIds(): Set<Long> = db.entryTagMap().values.flatten().toSet()
+
+    fun setEntryTags(entryId: Long, tagIds: List<Long>) = db.setEntryTags(entryId, tagIds)
+
+    /** 凭证标签的显示文本（`#出差 #报销`），无标签返回空串。 */
+    fun tagLabelOf(entryId: Long): String {
+        val ids = entryTagIds(entryId)
+        if (ids.isEmpty()) return ""
+        val byId = tags().associateBy { it.id }
+        return ids.mapNotNull { byId[it]?.name }.joinToString(" ") { "#$it" }
+    }
 
     /** 编辑已有规则：整条写回（进度与下次到期日由 UI 决定是否保留）。 */
     fun updateRule(r: RecurringRule) = db.upsertRule(r.copy(updatedAt = System.currentTimeMillis()))
@@ -392,6 +423,23 @@ class Store(ctx: Context) {
                 put("updatedAt", r.updatedAt)
             })
         }
+        // 标签：名字表 + 凭证归属，都进包（entry_id 跨设备稳定）
+        val tagArr = JSONArray()
+        for (t in tags()) {
+            tagArr.put(JSONObject().apply {
+                put("id", t.id)
+                put("name", t.name)
+            })
+        }
+        val etArr = JSONArray()
+        for ((entryId, tagIds) in db.entryTagMap()) {
+            for (tagId in tagIds) {
+                etArr.put(JSONArray().apply {
+                    put(entryId)
+                    put(tagId)
+                })
+            }
+        }
         return JSONObject().apply {
             put("app", "coinbook")
             put("schema", Ledger.SCHEMA)
@@ -403,6 +451,8 @@ class Store(ctx: Context) {
             put("merchants", merch)
             put("budgets", bud)
             put("recurring", rec)
+            put("tags", tagArr)
+            put("entryTags", etArr)
             put("entries", ent)
         }.toString()
     }
@@ -488,6 +538,26 @@ class Store(ctx: Context) {
                 db.upsertRule(incoming)
                 changed++
             }
+        }
+
+        // 标签：先名字表、再凭证归属
+        val tagArr = root.optJSONArray("tags") ?: JSONArray()
+        for (i in 0 until tagArr.length()) {
+            val o = tagArr.optJSONObject(i) ?: continue
+            val id = o.optLong("id", 0L)
+            val name = o.optString("name", "")
+            if (id == 0L || name.isEmpty()) continue
+            db.upsertTag(Tag(id, name))
+            changed++
+        }
+        val etArr = root.optJSONArray("entryTags") ?: JSONArray()
+        for (i in 0 until etArr.length()) {
+            val pair = etArr.optJSONArray(i) ?: continue
+            val entryId = pair.optLong(0, 0L)
+            val tagId = pair.optLong(1, 0L)
+            if (entryId == 0L || tagId == 0L) continue
+            db.upsertEntryTag(entryId, tagId)
+            changed++
         }
 
         val localAcc = accountMap().toMutableMap()

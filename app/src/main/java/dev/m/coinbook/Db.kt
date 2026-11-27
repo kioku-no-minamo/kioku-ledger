@@ -63,8 +63,9 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createDimensionTables(db)
         createBudgetTable(db)
         createRecurringTable(db)
+        createEntryTagTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "6") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "7") })
     }
 
     /**
@@ -93,6 +94,19 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                  PRIMARY KEY(posting_id, tag_id))"""
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_posting_tags_tag ON posting_tags(tag_id)")
+    }
+
+    /**
+     * v7：凭证级标签。`posting_tags` 的键是自增 posting id，跨设备不稳定，
+     * 改挂在 (entry_id, tag_id) 上——凭证 id 是全局唯一且跨设备一致的。
+     */
+    private fun createEntryTagTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS entry_tags(
+                 entry_id INTEGER NOT NULL, tag_id INTEGER NOT NULL,
+                 PRIMARY KEY(entry_id, tag_id))"""
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_entry_tags_tag ON entry_tags(tag_id)")
     }
 
     /** v4：按科目、按月的预算。(account_id, month) 唯一，改预算就是 upsert。 */
@@ -149,6 +163,10 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         if (oldV < 6) {
             addRecurringFreqColumns(db)
             db.execSQL("UPDATE meta SET value='6' WHERE key='schema'")
+        }
+        if (oldV < 7) {
+            createEntryTagTable(db)
+            db.execSQL("UPDATE meta SET value='7' WHERE key='schema'")
         }
     }
 
@@ -505,6 +523,83 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     /** 删除规则只删规则本身；已经补记出来的凭证是账，保留。 */
     fun deleteRule(id: Long) {
         writableDatabase.delete("recurring_rules", "id=?", arrayOf(id.toString()))
+    }
+
+    // ---------------------------------------------------------------- tags
+
+    fun tags(): List<Tag> = readableDatabase.rawQuery(
+        "SELECT id,name FROM tags ORDER BY name", null
+    ).use { c ->
+        val out = ArrayList<Tag>(c.count)
+        while (c.moveToNext()) out.add(Tag(c.getLong(0), c.getString(1)))
+        out
+    }
+
+    fun insertTag(name: String): Long = writableDatabase.insert(
+        "tags", null, ContentValues().apply {
+            put("name", name)
+            put("updated_at", System.currentTimeMillis())
+        }
+    )
+
+    fun upsertTag(t: Tag) {
+        writableDatabase.insertWithOnConflict(
+            "tags", null,
+            ContentValues().apply {
+                put("id", t.id)
+                put("name", t.name)
+                put("updated_at", System.currentTimeMillis())
+            },
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    fun deleteTag(id: Long) {
+        writableDatabase.delete("tags", "id=?", arrayOf(id.toString()))
+        writableDatabase.delete("entry_tags", "tag_id=?", arrayOf(id.toString()))
+    }
+
+    /** 凭证 → 标签 id 列表（筛选与标签展示共用一次查询）。 */
+    fun entryTagMap(): Map<Long, List<Long>> {
+        val out = HashMap<Long, MutableList<Long>>()
+        readableDatabase.rawQuery("SELECT entry_id,tag_id FROM entry_tags", null).use { c ->
+            while (c.moveToNext()) {
+                out.getOrPut(c.getLong(0)) { ArrayList() }.add(c.getLong(1))
+            }
+        }
+        return out
+    }
+
+    fun setEntryTags(entryId: Long, tagIds: List<Long>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("entry_tags", "entry_id=?", arrayOf(entryId.toString()))
+            for (t in tagIds.distinct()) {
+                db.insertWithOnConflict(
+                    "entry_tags", null,
+                    ContentValues().apply {
+                        put("entry_id", entryId)
+                        put("tag_id", t)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun upsertEntryTag(entryId: Long, tagId: Long) {
+        writableDatabase.insertWithOnConflict(
+            "entry_tags", null,
+            ContentValues().apply {
+                put("entry_id", entryId)
+                put("tag_id", tagId)
+            },
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
     }
 
     // ---------------------------------------------------------------- entries

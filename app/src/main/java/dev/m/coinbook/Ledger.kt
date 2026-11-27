@@ -102,8 +102,13 @@ data class Merchant(
 data class DimFilter(
     val isProject: Boolean,
     val id: Long,
-    val label: String
+    val label: String,
+    /** true 表示按标签筛（此时 [isProject] 无意义）。 */
+    val isTag: Boolean = false
 )
+
+/** 标签：挂在整张凭证上（键是 entry_id + tag_id），跨设备稳定。 */
+data class Tag(val id: Long = 0L, val name: String)
 
 /** 某科目某月的预算（分）。 */
 data class Budget(
@@ -261,11 +266,12 @@ object Ledger {
      *   4 → 按科目预算（budgets）
      *   5 → 周期/分期规则（recurring_rules）
      *   6 → 周期规则支持每周 / 每年（freq / month_of_year / weekday）
+     *   7 → 凭证级标签（entry_tags）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 6
+    const val SCHEMA = 7
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {

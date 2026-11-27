@@ -78,6 +78,7 @@ class MainActivity : Activity() {
     /** 编辑中的维度（项目 / 商户）：挂在科目腿上，可空。 */
     private var draftProjectId: Long? = null
     private var draftMerchantId: Long? = null
+    private val draftTagIds = LinkedHashSet<Long>()
 
     /** 首页的维度筛选；null = 不看维度。 */
     private var dimFilter: DimFilter? = null
@@ -204,6 +205,11 @@ class MainActivity : Activity() {
         for (m in store.merchants()) {
             labels.add(L.t("merchant") + " · " + m.name)
             values.add(DimFilter(false, m.id, m.name))
+        }
+        val usedTags = store.usedTagIds()
+        for (t in store.tags().filter { it.id in usedTags }) {
+            labels.add(L.t("tags") + " · " + t.name)
+            values.add(DimFilter(false, t.id, t.name, isTag = true))
         }
         MdDialog(this, c)
             .title(L.t("dimensions"))
@@ -1078,8 +1084,9 @@ class MainActivity : Activity() {
             setPadding(dp(12f), 0, dp(8f), 0)
         }
         mid.addView(txt(L.cat(r.category), 16f, c.onSurface, true))
-        // 第二行：维度 · 备注（两者都可能为空，拼在一起省一行高度）
-        val second = listOf(r.dimLabel, r.note).filter { it.isNotEmpty() }.joinToString(" · ")
+        // 第二行：维度 · 标签 · 备注（都可能为空，拼在一起省一行高度）
+        val second = listOf(r.dimLabel, store.tagLabelOf(r.id), r.note)
+            .filter { it.isNotEmpty() }.joinToString(" · ")
         if (second.isNotEmpty()) {
             mid.addView(
                 txt(second, 14f, c.onSurfaceVariant).apply {
@@ -1357,6 +1364,8 @@ class MainActivity : Activity() {
         val dims: Pair<Long?, Long?> = if (r != null) store.dimensionsOf(r.id) else (null to null)
         draftProjectId = dims.first
         draftMerchantId = dims.second
+        draftTagIds.clear()
+        if (r != null) draftTagIds.addAll(store.entryTagIds(r.id))
 
         val accs = store.accounts()
         val type = if (draftIncome) AccType.INCOME else AccType.EXPENSE
@@ -1484,6 +1493,11 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(MATCH, dp(1f))
         )
         dimCard.addView(dimensionRow(L.t("merchant"), dimensionName(false)) { askDimension(false) })
+        dimCard.addView(
+            View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
+            LinearLayout.LayoutParams(MATCH, dp(1f))
+        )
+        dimCard.addView(dimensionRow(L.t("tags"), tagDraftLabel()) { askTags() })
         col.addView(dimCard, lpw(top = 12f))
 
         // 日期 + 备注
@@ -1694,6 +1708,54 @@ class MainActivity : Activity() {
             .show()
     }
 
+    /** 编辑器里标签行的显示值。 */
+    private fun tagDraftLabel(): String {
+        if (draftTagIds.isEmpty()) return L.t("none")
+        val byId = store.tags().associateBy { it.id }
+        return draftTagIds.mapNotNull { byId[it]?.name }.joinToString(" ") { "#$it" }
+    }
+
+    /**
+     * 标签多选：每点一次立即改草稿并重开对话框（[MdDialog.items] 是单选语义），
+     * 末尾挂「新建标签」。
+     */
+    private fun askTags() {
+        fun open() {
+            val tags = store.tags()
+            val labels = tags.map { (if (it.id in draftTagIds) "☑ " else "☐ ") + it.name }.toMutableList()
+            labels.add("+ " + L.t("tag_new"))
+            MdDialog(this, c)
+                .title(L.t("tags"))
+                .body(L.t("tags_hint"))
+                .items(labels, -1) { i ->
+                    if (i < tags.size) {
+                        val id = tags[i].id
+                        if (!draftTagIds.add(id)) draftTagIds.remove(id)
+                        showPage(3, PageAnim.NONE)
+                        open()
+                    } else {
+                        val input = fieldInput("", numeric = false)
+                        MdDialog(this, c)
+                            .title(L.t("tag_new"))
+                            .content(input)
+                            .negative(L.t("cancel"))
+                            .positive(L.t("save")) {
+                                val t = store.tagOf(input.text.toString())
+                                if (t != null) {
+                                    draftTagIds.add(t.id)
+                                    showPage(3, PageAnim.NONE)
+                                }
+                                open()
+                            }
+                            .show()
+                    }
+                }
+                .negative(L.t("done"))
+                .show()
+        }
+        open()
+    }
+
     private fun askDimensionName(isProject: Boolean) {
         val input = fieldInput("", numeric = false)
         MdDialog(this, c)
@@ -1832,16 +1894,20 @@ class MainActivity : Activity() {
             toast(L.t("invalid_amount"))
             return
         }
-        if (editId >= 0) {
+        val entryId = if (editId >= 0) {
             store.db.updateEntry(draft.copy(id = editId, updatedAt = System.currentTimeMillis()))
+            editId
         } else {
             store.addEntry(draft)
         }
+        // 标签挂在凭证上，得等 entry id 出来再写
+        if (entryId > 0) store.setEntryTags(entryId, draftTagIds.toList())
         toast(L.t("saved"))
         amountText = ""
         draftNote = ""
         draftProjectId = null
         draftMerchantId = null
+        draftTagIds.clear()
         editId = -1L
         month = YearMonth.from(draftDate)
         showPage(0, PageAnim.FADE_THROUGH)
