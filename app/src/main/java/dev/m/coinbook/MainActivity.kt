@@ -77,6 +77,9 @@ class MainActivity : Activity() {
     private var origPriceView: TextView? = null
     private var discountLabel: TextView? = null
     private var draftDiscount: Long = 0L
+    /** 记账类型：支出 / 收入 / 转账 */
+    private var draftTransfer = false
+    private var draftToAccountId: Long = 0L
     /** 原凭证 → 已退金额；首页整页取一次，记录行用它做标注。 */
     private var refundMarks: Map<Long, Long> = emptyMap()
     private var keypad: Keypad? = null
@@ -84,6 +87,7 @@ class MainActivity : Activity() {
     private var catGrid: LinearLayout? = null
     private var segExpense: TextView? = null
     private var segIncome: TextView? = null
+    private var segTransfer: TextView? = null
     private var dateValue: TextView? = null
 
     /** 编辑中的维度（项目 / 商户）：挂在科目腿上，可空。 */
@@ -1377,6 +1381,7 @@ class MainActivity : Activity() {
         draftMerchantId = dims.second
         draftTagIds.clear()
         draftDiscount = if (r != null) (store.db.entry(r.id)?.discountMinor ?: 0L) else 0L
+        draftTransfer = false
         if (r != null) draftTagIds.addAll(store.entryTagIds(r.id))
 
         val accs = store.accounts()
@@ -1518,7 +1523,7 @@ class MainActivity : Activity() {
         catGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8f), 0, 0) }
         catCard.addView(catGrid, LinearLayout.LayoutParams(MATCH, WRAP))
         refreshCats()
-        col.addView(catCard, lpw(top = 12f))
+        if (!draftTransfer) col.addView(catCard, lpw(top = 12f))
 
         // 账户（复式的贷方落点）：支出从哪个账户扣、收入进哪个账户
         val payCard = LinearLayout(this).apply {
@@ -1526,8 +1531,23 @@ class MainActivity : Activity() {
             background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(12f), dp(14f), dp(12f), dp(10f))
         }
-        payCard.addView(txt(L.t("account"), 12f, c.onSurfaceVariant).apply { setPadding(dp(6f), 0, 0, 0) })
+        payCard.addView(
+            txt(if (draftTransfer) L.t("transfer_from_short") else L.t("account"), 12f, c.onSurfaceVariant)
+                .apply { setPadding(dp(6f), 0, 0, 0) }
+        )
         payCard.addView(accountRow(), lpw(top = 8f))
+        if (draftTransfer) {
+            payCard.addView(
+                View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
+                LinearLayout.LayoutParams(MATCH, dp(1f)).apply { topMargin = dp(6f) }
+            )
+            payCard.addView(
+                txt(L.t("transfer_to_short"), 12f, c.onSurfaceVariant).apply {
+                    setPadding(dp(6f), dp(10f), 0, 0)
+                }
+            )
+            payCard.addView(toAccountRow(), lpw(top = 8f))
+        }
         col.addView(payCard, lpw(top = 12f))
 
         // 维度（项目 / 商户）：可空，不影响凭证平衡；只在科目那条腿上
@@ -1809,6 +1829,7 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener {
                 draftIncome = false
+                draftTransfer = false
                 draftCatId = store.accounts().firstOrNull { it.leaf && it.type == AccType.EXPENSE }?.id ?: 0L
                 refreshSeg()
                 refreshCats()
@@ -1819,14 +1840,31 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener {
                 draftIncome = true
+                draftTransfer = false
                 draftCatId = store.accounts().firstOrNull { it.leaf && it.type == AccType.INCOME }?.id ?: 0L
                 refreshSeg()
                 refreshCats()
             }
         }
+        val tr = txt(L.t("transfer"), 14f, c.onSurface, true).apply {
+            gravity = Gravity.CENTER
+            isClickable = true
+            setOnClickListener {
+                draftTransfer = true
+                draftIncome = false
+                val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
+                if (accs.none { it.id == draftAccountId }) draftAccountId = accs.firstOrNull()?.id ?: 0L
+                if (accs.none { it.id == draftToAccountId }) {
+                    draftToAccountId = accs.firstOrNull { it.id != draftAccountId }?.id ?: 0L
+                }
+                showPage(3, PageAnim.NONE)
+            }
+        }
         segExpense = e
         segIncome = i
+        segTransfer = tr
         row.addView(e, LinearLayout.LayoutParams(0, MATCH, 1f))
+        row.addView(tr, LinearLayout.LayoutParams(0, MATCH, 1f))
         row.addView(i, LinearLayout.LayoutParams(0, MATCH, 1f))
         frame.addView(row, FrameLayout.LayoutParams(MATCH, MATCH))
 
@@ -1844,19 +1882,58 @@ class MainActivity : Activity() {
         // 圆角与容器同值(20dp)：填充的圆弧和描边的圆弧是同一条线，只差 1dp 描边宽度
         val left = floatArrayOf(20f, 0f, 0f, 20f)    // TL,TR,BR,BL：靠中线一侧直角
         val right = floatArrayOf(0f, 20f, 20f, 0f)
+        val plain = floatArrayOf(0f, 0f, 0f, 0f)
         segExpense?.let {
-            it.background =
-                if (!draftIncome) roundBgCorners(c.secondaryContainer, left) else null
-            it.setTextColor(if (!draftIncome) c.onSecondaryContainer else c.onSurface)
+            val on = !draftIncome && !draftTransfer
+            it.background = if (on) roundBgCorners(c.secondaryContainer, left) else null
+            it.setTextColor(if (on) c.onSecondaryContainer else c.onSurface)
+        }
+        segTransfer?.let {
+            val on = draftTransfer
+            it.background = if (on) roundBgCorners(c.secondaryContainer, plain) else null
+            it.setTextColor(if (on) c.onSecondaryContainer else c.onSurface)
         }
         segIncome?.let {
-            it.background =
-                if (draftIncome) roundBgCorners(c.secondaryContainer, right) else null
-            it.setTextColor(if (draftIncome) c.onSecondaryContainer else c.onSurface)
+            val on = draftIncome && !draftTransfer
+            it.background = if (on) roundBgCorners(c.secondaryContainer, right) else null
+            it.setTextColor(if (on) c.onSecondaryContainer else c.onSurface)
         }
     }
 
     /** 账户 chip 行：资产 / 负债的叶子节点，横向可滚动。 */
+    /** 转账的「转入账户」选择行：与转出行同款 chip，只改 draftToAccountId。 */
+    private fun toAccountRow(): HorizontalScrollView {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
+        if (accs.isNotEmpty() && accs.none { it.id == draftToAccountId }) {
+            draftToAccountId = accs.firstOrNull { it.id != draftAccountId }?.id ?: accs.first().id
+        }
+        for (a in accs) {
+            val on = a.id == draftToAccountId
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(dp(12f), 0, dp(14f), 0)
+                background = if (on) roundBg(c.primaryContainer, Shape.S)
+                else roundBg(0x00000000, Shape.S, c.outlineVariant)
+                isClickable = true
+                setOnClickListener {
+                    draftToAccountId = a.id
+                    showPage(3, PageAnim.NONE)
+                }
+            }
+            val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
+            chip.addView(txt(accountLabel(a), 14f, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
+            row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)).apply {
+                setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
+            })
+        }
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row, ViewGroup.LayoutParams(WRAP, WRAP))
+        }
+    }
+
     private fun accountRow(): HorizontalScrollView {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
@@ -2173,13 +2250,22 @@ class MainActivity : Activity() {
             return
         }
         // 编辑 = 整条凭证原地替换（保证仍然平衡）；新增 = 两腿凭证
-        val draft = if (draftIncome) {
-            Ledger.income(
+        val accMap = store.accountMap()
+        val draft = when {
+            draftTransfer -> {
+                val from = accMap[draftAccountId]
+                val to = accMap[draftToAccountId]
+                if (from == null || to == null || from.id == to.id) {
+                    toast(L.t("invalid_amount"))
+                    return
+                }
+                Ledger.transfer(draftDate.toString(), minor, from, to, draftNote.trim())
+            }
+            draftIncome -> Ledger.income(
                 draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
                 draftProjectId, draftMerchantId
             )
-        } else {
-            Ledger.expense(
+            else -> Ledger.expense(
                 draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
                 draftProjectId, draftMerchantId
             )
