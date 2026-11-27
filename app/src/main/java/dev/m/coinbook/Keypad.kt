@@ -54,6 +54,8 @@ class Keypad(
             setPadding(ctx.dp(4f), 0, ctx.dp(10f), 0)
         }
         val coin = ctx.txt(currency, 20f, c.primary, true).apply {
+            // 高度是 MATCH_PARENT，不显式居中会贴顶，和右边垂直居中的算式错开
+            gravity = Gravity.CENTER
             setPadding(ctx.dp(8f), 0, ctx.dp(8f), 0)
             background = ctx.rippleBg(0x00000000, Shape.S, withAlpha(c.primary, StateLayer.PRESSED))
             isClickable = true
