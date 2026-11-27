@@ -742,7 +742,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         if (original.isReversal()) return null
         val already = entries().any { it.reversalOf == id }
         if (already) return null
-        val rev = Ledger.reversal(original, Ids.next(), System.currentTimeMillis())
+        val rev = Ledger.reversal(original, Ids.next(), System.currentTimeMillis(), L.t("reversal_prefix"))
         return insertEntry(rev)
     }
 

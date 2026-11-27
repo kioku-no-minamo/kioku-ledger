@@ -241,13 +241,14 @@ class Store(ctx: Context) {
         val e = db.entry(id) ?: return
         deleteFeesOf(id)
         deleteRefundsOf(id)
-        val rev = Ledger.reversal(e, Ids.next(), System.currentTimeMillis())
+        val rev = Ledger.reversal(e, Ids.next(), System.currentTimeMillis(), L.t("reversal_prefix"))
         addEntry(rev)
     }
     /** 某条凭证名下的退款凭证。 */
     fun refundsOf(entryId: Long): List<Entry> = entries().filter { it.refundOf == entryId }
 
-    private val FEE_SUBJECT = "手续费"
+    /** 手续费科目名按当前语言取，建科目时就用对的语言落库。 */
+    private val FEE_SUBJECT get() = L.t("fee_subject")
 
     /**
      * 删除某条凭证名下的退款。

@@ -442,10 +442,16 @@ object Ledger {
     }
 
     /** 红字冲销：金额全部取反，reversalOf 指向原件。 */
-    fun reversal(original: Entry, newId: Long, now: Long): Entry = Entry(
+    fun reversal(
+        original: Entry,
+        newId: Long,
+        now: Long,
+        /** 冲销备注的前缀，由调用方按当前语言传入（模型层不认识文案）。 */
+        prefix: String = ""
+    ): Entry = Entry(
         id = newId,
         date = LocalDate.now().toString(),
-        memo = if (original.memo.isEmpty()) "" else "冲销：" + original.memo,
+        memo = if (original.memo.isEmpty()) "" else prefix + original.memo,
         reversalOf = original.id,
         updatedAt = now,
         postings = original.postings.map { it.copy(amountMinor = -it.amountMinor) }
