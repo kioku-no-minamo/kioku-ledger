@@ -25,12 +25,21 @@ data class VoucherRow(
     val payAccount: String,
     val date: String,
     val note: String,
-    val entryId: Long
+    val entryId: Long,
+    /** 项目显示名（来自科目腿；转账/期初为空）。 */
+    val project: String = "",
+    /** 商户显示名（同上）。 */
+    val merchant: String = "",
+    /** 标签名列表（挂在整张凭证上）。 */
+    val tags: List<String> = emptyList()
 )
 
 object Vouchers {
 
     const val ENTRY_ID_HEADER = "Entry ID"
+
+    /** 标签列的分隔符：既不会出现在标签名里，也不和制表符/逗号打架。 */
+    const val TAG_SEP = ";"
 
     private val HEADER = arrayOf(
         "Type", "Currency", "Amount", "Currency rate (Relative standard currency)",
@@ -47,7 +56,10 @@ object Vouchers {
     fun rowsOf(
         e: Entry,
         accounts: Map<Long, Account>,
-        label: (Account) -> String
+        label: (Account) -> String,
+        projects: Map<Long, String> = emptyMap(),
+        merchants: Map<Long, String> = emptyMap(),
+        tags: List<String> = emptyList()
     ): List<VoucherRow> {
         val subject = e.postings.firstOrNull { accounts[it.accountId]?.isExpenseSide == true }
         if (subject != null) {
@@ -64,7 +76,10 @@ object Vouchers {
                     payAccount = "",
                     date = e.date,
                     note = note,
-                    entryId = e.id
+                    entryId = e.id,
+                    project = subject.projectId?.let { projects[it] } ?: "",
+                    merchant = subject.merchantId?.let { merchants[it] } ?: "",
+                    tags = tags
                 )
             }
         }
@@ -100,16 +115,16 @@ object Vouchers {
                 currencyCode,
                 amount,
                 "1.0000",
-                "",
+                clean(r.project),
                 clean(r.category),
                 "",
                 clean(r.account),
                 clean(r.payAccount),
                 "",
-                "",
+                clean(r.merchant),
                 "",
                 r.date + " 00:00",
-                "",
+                clean(r.tags.joinToString(TAG_SEP)),
                 "",
                 clean(r.note),
                 "",
@@ -148,6 +163,9 @@ object Vouchers {
         val iPay = idx("payment account")
         val iDate = idx("date time", "datetime", "date")
         val iNote = idx("note")
+        val iProject = idx("project")
+        val iMerchant = idx("merchant")
+        val iTags = idx("tags")
         val out = ArrayList<VoucherRow>()
         for (li in 1 until lines.size) {
             val cells = lines[li].split(sep)
@@ -169,7 +187,12 @@ object Vouchers {
                     payAccount = cell(iPay),
                     date = parseDate(cell(iDate)),
                     note = cell(iNote),
-                    entryId = id
+                    entryId = id,
+                    project = cell(iProject),
+                    merchant = cell(iMerchant),
+                    tags = cell(iTags).split(TAG_SEP, ",")
+                        .map { it.trim().trimStart('#') }
+                        .filter { it.isNotEmpty() }
                 )
             )
         }
@@ -180,7 +203,12 @@ object Vouchers {
      * 同一 Entry ID 的若干行 → 一条凭证。账户名解析不了就返回 null（跳过该凭证）。
      * [byName] 是显示名 → 账户，调用方负责把当前语言的名字都放进去。
      */
-    fun entryOf(rows: List<VoucherRow>, byName: Map<String, Account>): Entry? {
+    fun entryOf(
+        rows: List<VoucherRow>,
+        byName: Map<String, Account>,
+        projectIds: Map<String, Long> = emptyMap(),
+        merchantIds: Map<String, Long> = emptyMap()
+    ): Entry? {
         if (rows.isEmpty()) return null
         val first = rows.first()
         val date = first.date
@@ -200,7 +228,14 @@ object Vouchers {
         val subjectAmount = if (income) sum else -sum
         if (subjectAmount == 0L) return null
         val postings = ArrayList<Posting>()
-        postings.add(Posting(cat.id, subjectAmount))
+        // 维度挂在科目腿上（与 Ledger.expense/income 的口径一致）
+        postings.add(
+            Posting(
+                cat.id, subjectAmount,
+                projectId = projectIds[first.project]?.takeIf { it != 0L },
+                merchantId = merchantIds[first.merchant]?.takeIf { it != 0L }
+            )
+        )
         for ((accId, amount) in others) postings.add(Posting(accId, amount))
         return Entry(id = first.entryId, date = date, memo = note, postings = postings)
     }

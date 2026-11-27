@@ -67,7 +67,94 @@ class AccountsPage(
             col, L.t("merchant"),
             store.allMerchants().map { DimRow(it.id, it.name, it.archived) }, isProject = false
         )
+
+        // 标签：挂在凭证上（不是分录），可改名、可删除（删除会从所有凭证上摘掉）
+        section(col, ctx.txt(L.t("tags"), 16f, c.onSurface, true))
+        tagCard(col)
         return sv
+    }
+
+    /** 标签管理卡片：名字 + 用量，点开改名 / 删除。 */
+    private fun tagCard(parent: LinearLayout) {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainer, Shape.L)
+            setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
+        }
+        val tags = store.tags()
+        val usage = store.tagUsage()
+        if (tags.isEmpty()) {
+            box.addView(
+                ctx.txt(L.t("tags_empty"), 13f, c.onSurfaceVariant).apply {
+                    setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+                }
+            )
+        }
+        for (t in tags) {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+                setPadding(dp(6f), dp(12f), dp(6f), dp(12f))
+                isClickable = true
+                setOnClickListener { tagMenu(t, usage[t.id] ?: 0) }
+            }
+            row.addView(
+                ctx.txt("#" + t.name, 14f, c.onSurface),
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+            row.addView(
+                ctx.txt(String.format(L.t("tag_count"), usage[t.id] ?: 0), 12f, c.onSurfaceVariant)
+            )
+            box.addView(row)
+        }
+        box.addView(
+            ctx.txt("+ " + L.t("tag_new_short"), 14f, c.primary, true).apply {
+                setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+                isClickable = true
+                setOnClickListener { askTagName("", null) }
+            }, LinearLayout.LayoutParams(MATCH, WRAP)
+        )
+        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6f) })
+    }
+
+    private fun tagMenu(t: Tag, used: Int) {
+        MdDialog(act, c)
+            .title("#" + t.name)
+            .items(listOf(L.t("rename"), L.t("delete")), -1) { i ->
+                if (i == 0) {
+                    askTagName(t.name, t.id)
+                } else {
+                    MdDialog(act, c)
+                        .title(L.t("delete"))
+                        .body(String.format(L.t("tag_delete_q"), t.name, used))
+                        .negative(L.t("cancel"))
+                        .positive(L.t("delete"), c.error) {
+                            store.deleteTag(t.id)
+                            reload()
+                        }
+                        .show()
+                }
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    /** 新增（id 为空）与重命名标签共用。 */
+    private fun askTagName(initial: String, id: Long?) {
+        val field = input(initial)
+        MdDialog(act, c)
+            .title(L.t("tags"))
+            .content(field)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = field.text.toString().trim().trimStart('#')
+                if (v.isNotEmpty()) {
+                    if (id == null) store.tagOf(v) else store.renameTag(id, v)
+                    reload()
+                }
+            }
+            .show()
     }
 
     /** 维度行（项目/商户共用）。 */

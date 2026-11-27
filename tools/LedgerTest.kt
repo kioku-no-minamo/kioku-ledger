@@ -243,11 +243,44 @@ fun main() {
     ok("calc: division inside parens", Calc.eval("(10-4)/3") == 2.0)
     ok("calc: openParens count", Calc.openParens("(1+2") == 1 && Calc.openParens("(1+2)") == 0)
 
+
     val after = Recurring.finalState(forever, java.time.LocalDate.of(2026, 4, 1))
     ok("finalState catches up", after.doneCount == 3 && after.nextDate == "2026-04-30", after.toString())
 
     // 凭证 CSV：两腿 1 行、多腿 N−1 行，按 Entry ID 能原样拼回来
     val label = { a: Account -> a.name }
+    // 凭证 CSV 带上维度与标签
+    val dimEntry = Ledger.expense("2026-11-23", 5000, 4, 1, "出差打车", 7L, 8L)
+        .copy(id = 1004)
+    val dimRows = Vouchers.rowsOf(
+        dimEntry, acc, label,
+        projects = mapOf(7L to "项目甲"), merchants = mapOf(8L to "商户乙"),
+        tags = listOf("出差", "报销")
+    )
+    ok(
+        "csv row carries project and merchant",
+        dimRows.size == 1 && dimRows[0].project == "项目甲" && dimRows[0].merchant == "商户乙",
+        dimRows.toString()
+    )
+    ok("csv row carries tags", dimRows[0].tags == listOf("出差", "报销"), dimRows[0].tags.toString())
+    val backDim = Vouchers.entryOf(
+        dimRows, acc.values.associateBy { it.name },
+        projectIds = mapOf("项目甲" to 7L), merchantIds = mapOf("商户乙" to 8L)
+    )
+    val backSubject = backDim?.postings?.firstOrNull { acc[it.accountId]?.isExpenseSide == true }
+    ok(
+        "dims land on the category leg after import",
+        backSubject?.projectId == 7L && backSubject?.merchantId == 8L,
+        backSubject.toString()
+    )
+    val csvDims = Vouchers.read(Vouchers.write(dimRows, "¥", "CNY"))
+    ok(
+        "dims and tags survive the csv round-trip",
+        csvDims != null && csvDims[0].project == "项目甲" &&
+            csvDims[0].merchant == "商户乙" && csvDims[0].tags == listOf("出差", "报销"),
+        csvDims?.firstOrNull()?.toString() ?: "null"
+    )
+
     val twoLeg = Ledger.expense("2026-11-21", 1490, 4, 1, "午饭").copy(id = 1001)
     val twoRows = Vouchers.rowsOf(twoLeg, acc, label)
     ok("two-leg entry exports one row", twoRows.size == 1, twoRows.toString())

@@ -559,6 +559,23 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         writableDatabase.delete("entry_tags", "tag_id=?", arrayOf(id.toString()))
     }
 
+    fun renameTag(id: Long, name: String) {
+        writableDatabase.update(
+            "tags",
+            ContentValues().apply { put("name", name); put("updated_at", System.currentTimeMillis()) },
+            "id=?", arrayOf(id.toString())
+        )
+    }
+
+    /** 每个标签挂了多少张凭证（管理页显示用量，也提醒删除的影响面）。 */
+    fun tagUsage(): Map<Long, Int> {
+        val out = HashMap<Long, Int>()
+        readableDatabase.rawQuery("SELECT tag_id, COUNT(*) FROM entry_tags GROUP BY tag_id", null).use { c ->
+            while (c.moveToNext()) out[c.getLong(0)] = c.getInt(1)
+        }
+        return out
+    }
+
     /** 凭证 → 标签 id 列表（筛选与标签展示共用一次查询）。 */
     fun entryTagMap(): Map<Long, List<Long>> {
         val out = HashMap<Long, MutableList<Long>>()

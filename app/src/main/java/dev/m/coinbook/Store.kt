@@ -180,6 +180,21 @@ class Store(ctx: Context) {
 
     fun entryTagIds(entryId: Long): List<Long> = db.entryTagMap()[entryId] ?: emptyList()
 
+    fun renameTag(id: Long, name: String) = db.renameTag(id, name)
+
+    fun deleteTag(id: Long) = db.deleteTag(id)
+
+    /** 标签 → 挂了多少张凭证。 */
+    fun tagUsage(): Map<Long, Int> = db.tagUsage()
+
+    /** 某张凭证的标签名（导出 CSV 用）。 */
+    fun tagNamesOf(entryId: Long): List<String> {
+        val ids = entryTagIds(entryId)
+        if (ids.isEmpty()) return emptyList()
+        val byId = tags().associateBy { it.id }
+        return ids.mapNotNull { byId[it]?.name }
+    }
+
     /** 至少挂在一张凭证上的标签 id（筛选列表只列这些，免得留一堆空标签）。 */
     fun usedTagIds(): Set<Long> = db.entryTagMap().values.flatten().toSet()
 
@@ -692,11 +707,13 @@ class Store(ctx: Context) {
         return out
     }
 
-    /** 按凭证导出：两腿 1 行、多腿 N−1 行，转账/期初各 1 行。 */
+    /** 按凭证导出：两腿 1 行、多腿 N−1 行，转账/期初各 1 行；带项目/商户/标签。 */
     fun exportVouchers(): List<VoucherRow> {
         val acc = accountMap()
+        val projects = projects().associate { it.id to it.name }
+        val merchants = merchants().associate { it.id to it.name }
         return Ledger.visible(entries()).flatMap { e ->
-            Vouchers.rowsOf(e, acc) { a -> accountLabel(a) }
+            Vouchers.rowsOf(e, acc, { a -> accountLabel(a) }, projects, merchants, tagNamesOf(e.id))
         }
     }
 
@@ -707,12 +724,14 @@ class Store(ctx: Context) {
     fun importVouchers(rows: List<VoucherRow>): Pair<Int, Int> {
         val byName = nameIndex()
         val acc = accountMap()
+        val projectIds = projects().associate { it.name to it.id }
+        val merchantIds = merchants().associate { it.name to it.id }
         val existing = entries().map { it.id }.toHashSet()
         var added = 0
         var updated = 0
         val now = System.currentTimeMillis()
         for (group in Vouchers.groupByEntry(rows)) {
-            val e = Vouchers.entryOf(group, byName) ?: continue
+            val e = Vouchers.entryOf(group, byName, projectIds, merchantIds) ?: continue
             if (Ledger.validate(e, acc) != null) continue
             if (e.id in existing) {
                 db.updateEntry(e.copy(updatedAt = now))
@@ -720,6 +739,11 @@ class Store(ctx: Context) {
             } else {
                 db.insertEntry(e.copy(updatedAt = now))
                 added++
+            }
+            // 标签按名字找/建；CSV 里没有标签的凭证保持原样（不清空）
+            val names = group.flatMap { it.tags }.distinct()
+            if (names.isNotEmpty()) {
+                setEntryTags(e.id, names.mapNotNull { tagOf(it)?.id })
             }
         }
         return added to updated
