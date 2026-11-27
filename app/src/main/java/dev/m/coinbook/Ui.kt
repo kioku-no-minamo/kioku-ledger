@@ -35,8 +35,22 @@ fun moneyText(v: Double, currency: String): String = moneyText(Math.round(v * 10
  * 账户/科目的显示名：科目有 `legacyKey`，直接走分类文案表；其余走 [L.account]
  * （内置账户翻译，用户改过的名字原样显示）。
  */
-fun accountLabel(a: Account): String =
-    if (a.legacyKey != null) L.cat(a.legacyKey) else L.account(a.name)
+/**
+ * 账户/科目的显示名。
+ *
+ * 种子科目（餐饮、交通…）在库里存的是中文名，靠 [Account.legacyKey] 在**显示时**翻译，
+ * 所以切语言后历史凭证也跟着变。但用户改过名的科目要尊重他的文本——只有当名字仍是
+ * 种子名时才翻译，否则原样显示。
+ */
+fun accountLabel(a: Account): String {
+    val key = a.legacyKey
+    if (key != null) {
+        val seedName = Db.Companion.DEFAULT_CATEGORIES.firstOrNull { it.first == key }?.second
+        if (seedName != null && a.name == seedName) return L.cat(key)
+        return a.name
+    }
+    return L.account(a.name)
+}
 
 /**
  * M3 的字体是 Roboto（拉丁）+ Noto Sans SC（中日韩）。只带 400 / 500 两档：
