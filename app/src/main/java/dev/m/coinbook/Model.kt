@@ -14,7 +14,9 @@ data class Record(
     /** 最后一次修改时间（毫秒）。合并时用它判定谁更新。 */
     var updatedAt: Long = 0L,
     /** 墓碑标记：删除不物理摘除，否则同步会把别的设备上的旧记录"复活"。 */
-    var deleted: Boolean = false
+    var deleted: Boolean = false,
+    /** 维度展示文本（项目 / 商户，已解析成名字）；只用于列表，不进 JSON。 */
+    var dimLabel: String = ""
 ) {
     fun day(): LocalDate = try {
         LocalDate.parse(date)

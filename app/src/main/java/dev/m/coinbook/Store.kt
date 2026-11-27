@@ -68,14 +68,22 @@ class Store(ctx: Context) {
     /** 界面上显示的凭证：被冲销的原件与原红字都不单独出现。 */
     fun visibleEntries(): List<Entry> = Ledger.visible(entries())
 
-    fun monthEntries(ym: YearMonth): List<Entry> =
-        visibleEntries().filter { it.month() == ym }
+    /** 维度筛选：凭证里只要有一条腿带上该项就算命中（维度本来就只挂在科目腿上）。 */
+    private fun matches(e: Entry, filter: DimFilter?): Boolean {
+        if (filter == null) return true
+        return e.postings.any {
+            if (filter.isProject) it.projectId == filter.id else it.merchantId == filter.id
+        }
+    }
 
-    fun expenseOf(ym: YearMonth): Double =
-        Ledger.monthTotal(accounts(), visibleEntries(), ym, AccType.EXPENSE) / 100.0
+    fun monthEntries(ym: YearMonth, filter: DimFilter? = null): List<Entry> =
+        visibleEntries().filter { it.month() == ym && matches(it, filter) }
 
-    fun incomeOf(ym: YearMonth): Double =
-        Ledger.monthTotal(accounts(), visibleEntries(), ym, AccType.INCOME) / 100.0
+    fun expenseOf(ym: YearMonth, filter: DimFilter? = null): Double =
+        Ledger.flowTotal(accounts(), monthEntries(ym, filter), AccType.EXPENSE) / 100.0
+
+    fun incomeOf(ym: YearMonth, filter: DimFilter? = null): Double =
+        Ledger.flowTotal(accounts(), monthEntries(ym, filter), AccType.INCOME) / 100.0
 
     fun netAssets(): Double =
         Ledger.netAssets(accounts(), visibleEntries()) / 100.0
@@ -94,19 +102,33 @@ class Store(ctx: Context) {
      * 兼容投影：一条两腿凭证 → 一条旧版 `Record`。
      * 转账等没有费用/收入腿的凭证不出现在旧视图里（它们本来也不该算进支出）。
      */
-    fun monthRecords(ym: YearMonth): List<Record> {
+    fun monthRecords(ym: YearMonth, filter: DimFilter? = null): List<Record> {
         val acc = accountMap()
-        return monthEntries(ym).mapNotNull { project(it, acc) }
+        val dims = dimNames()
+        return monthEntries(ym, filter).mapNotNull { project(it, acc, dims) }
     }
 
     fun live(): List<Record> {
         val acc = accountMap()
-        return visibleEntries().mapNotNull { project(it, acc) }
+        val dims = dimNames()
+        return visibleEntries().mapNotNull { project(it, acc, dims) }
     }
 
-    private fun project(e: Entry, acc: Map<Long, Account>): Record? {
+    /** 维度 id → 名字；含已归档的，历史上引用过的还要显示得出来。 */
+    private class DimNames(val projects: Map<Long, String>, val merchants: Map<Long, String>)
+
+    private fun dimNames(): DimNames = DimNames(
+        allProjects().associate { it.id to it.name },
+        allMerchants().associate { it.id to it.name }
+    )
+
+    private fun project(e: Entry, acc: Map<Long, Account>, dims: DimNames): Record? {
         val leg = e.postings.firstOrNull { acc[it.accountId]?.isExpenseSide == true } ?: return null
         val a = acc[leg.accountId] ?: return null
+        val names = listOfNotNull(
+            leg.projectId?.let { dims.projects[it] },
+            leg.merchantId?.let { dims.merchants[it] }
+        )
         return Record(
             id = e.id,
             income = a.type == AccType.INCOME,
@@ -114,7 +136,8 @@ class Store(ctx: Context) {
             category = a.legacyKey ?: "other",
             note = e.memo,
             date = e.date,
-            updatedAt = e.updatedAt
+            updatedAt = e.updatedAt,
+            dimLabel = names.joinToString(" · ")
         )
     }
 
@@ -181,11 +204,12 @@ class Store(ctx: Context) {
         val all = entries()
         val byId = all.associateBy { it.id }
         val acc = accountMap()
+        val dims = dimNames()
         val out = ArrayList<Reversed>()
         for (e in all) {
             val origId = e.reversalOf ?: continue
             val orig = byId[origId] ?: continue
-            val r = project(orig, acc) ?: continue
+            val r = project(orig, acc, dims) ?: continue
             out.add(Reversed(e.id, r))
         }
         return out.sortedByDescending { it.record.updatedAt }

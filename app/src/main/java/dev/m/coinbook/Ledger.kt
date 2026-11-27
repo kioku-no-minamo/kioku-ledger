@@ -93,6 +93,16 @@ data class Merchant(
     val archived: Boolean = false
 )
 
+/**
+ * 维度筛选：只看某个项目（或某个商户）的凭证。
+ * [label] 是给筛选 chip 显示的名字（已按语言解析好）。
+ */
+data class DimFilter(
+    val isProject: Boolean,
+    val id: Long,
+    val label: String
+)
+
 /** 校验结果：null 表示通过。 */
 object Ledger {
 
@@ -246,6 +256,12 @@ object Ledger {
             }
         }
         return assets - liabilities
+    }
+
+    /** 一批凭证在某类账户上的发生额合计（分）。月份/维度筛选后的「合计」都用它。 */
+    fun flowTotal(accounts: Collection<Account>, entries: List<Entry>, type: AccType): Long {
+        val ids = accounts.filter { it.leaf && it.type == type }.map { it.id }.toSet()
+        return entries.sumOf { e -> e.postings.filter { it.accountId in ids }.sumOf { it.amountMinor } }
     }
 
     /** 某类账户的全期合计（迁移自检用）。 */

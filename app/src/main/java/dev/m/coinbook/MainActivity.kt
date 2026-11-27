@@ -79,6 +79,9 @@ class MainActivity : Activity() {
     private var draftProjectId: Long? = null
     private var draftMerchantId: Long? = null
 
+    /** 首页的维度筛选；null = 不看维度。 */
+    private var dimFilter: DimFilter? = null
+
     /** 转账的转出账户。放在 Activity 上而不是页面里：页面每次重建都会换实例。 */
     private var pendingTransferFrom: Long? = null
 
@@ -149,6 +152,57 @@ class MainActivity : Activity() {
 
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     private fun dpf(v: Float): Float = v * resources.displayMetrics.density
+
+    /** 维度筛选 chip：不筛选时显示「维度 · 全部」，选中后显示具体项目/商户。 */
+    private fun filterRow(): LinearLayout {
+        val on = dimFilter != null
+        val label = L.t("dimensions") + " · " + (dimFilter?.label ?: L.t("all"))
+        val chip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14f), 0, dp(14f), 0)
+            background = if (on) {
+                rippleBg(c.secondaryContainer, Shape.S, withAlpha(c.onSecondaryContainer, StateLayer.PRESSED))
+            } else {
+                rippleOutlineBg(
+                    Shape.S,
+                    withAlpha(c.onSurface, StateLayer.PRESSED),
+                    c.outlineVariant
+                )
+            }
+            isClickable = true
+            setOnClickListener { askFilter() }
+        }
+        chip.addView(
+            txt(label, 13f, if (on) c.onSecondaryContainer else c.onSurfaceVariant, true)
+        )
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)))
+        }
+    }
+
+    /** 维度筛选菜单：全部 / 各项目 / 各商户。 */
+    private fun askFilter() {
+        val labels = arrayListOf(L.t("all"))
+        val values = arrayListOf<DimFilter?>(null)
+        for (p in store.projects()) {
+            labels.add(L.t("project") + " · " + p.name)
+            values.add(DimFilter(true, p.id, p.name))
+        }
+        for (m in store.merchants()) {
+            labels.add(L.t("merchant") + " · " + m.name)
+            values.add(DimFilter(false, m.id, m.name))
+        }
+        MdDialog(this, c)
+            .title(L.t("dimensions"))
+            .items(labels, -1) { i ->
+                dimFilter = values[i]
+                showPage(0, PageAnim.NONE)
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
 
     private fun money(v: Double): String = moneyText(v, store.currency)
 
@@ -717,9 +771,10 @@ class MainActivity : Activity() {
     private fun homePage(): View {
         val (sv, col) = pageScroll()
         col.addView(monthSwitcher(), lpw(top = 4f))
+        col.addView(filterRow(), lpw(top = 8f))
 
-        val exp = store.expenseOf(month)
-        val inc = store.incomeOf(month)
+        val exp = store.expenseOf(month, dimFilter)
+        val inc = store.incomeOf(month, dimFilter)
 
         // Hero 卡片：XL(28dp) 圆角 + primaryContainer，数字用 700 字重压住版面。
         // 预算从正文里挪出来，做成 AssistChip——它是个操作，不是一段说明。
@@ -763,7 +818,7 @@ class MainActivity : Activity() {
         )
         col.addView(tiles, lpw(top = 12f))
 
-        val recs = store.monthRecords(month)
+        val recs = store.monthRecords(month, dimFilter)
         val entrance = ArrayList<View>()
         val sorted = recs.sortedWith(
             compareByDescending<Record> { it.date }.thenByDescending { it.id }
@@ -948,9 +1003,11 @@ class MainActivity : Activity() {
             setPadding(dp(12f), 0, dp(8f), 0)
         }
         mid.addView(txt(L.cat(r.category), 16f, c.onSurface, true))
-        if (r.note.isNotEmpty()) {
+        // 第二行：维度 · 备注（两者都可能为空，拼在一起省一行高度）
+        val second = listOf(r.dimLabel, r.note).filter { it.isNotEmpty() }.joinToString(" · ")
+        if (second.isNotEmpty()) {
             mid.addView(
-                txt(r.note, 14f, c.onSurfaceVariant).apply {
+                txt(second, 14f, c.onSurfaceVariant).apply {
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                 }
