@@ -117,6 +117,29 @@ fun main() {
     )
     ok("opening of zero is a no-op", Ledger.opening("2026-11-01", 1, AccType.ASSET, 0, 6) == null)
 
+    // 试算平衡 + 会计等式：借方合计 = 贷方合计，且 净资产 = 权益 + 收入 − 支出
+    val (d1, c1) = Ledger.trialBalance(acc.values, listOf(exp))
+    ok("trial balance: single expense is a debit", d1 == 1490L && c1 == 1490L, "d=$d1 c=$c1")
+
+    val book = all + listOf(repay, draw, openAsset, openLiab)
+    val (debit, credit) = Ledger.trialBalance(acc.values, book)
+    ok("trial balance: debits = credits", debit == credit, "debit=$debit credit=$credit")
+
+    val bal = Ledger.balances(book)
+    val equity = Ledger.typeTotal(acc.values, bal, AccType.EQUITY)
+    val income = Ledger.typeTotal(acc.values, bal, AccType.INCOME)
+    val expense = Ledger.typeTotal(acc.values, bal, AccType.EXPENSE)
+    ok(
+        "accounting equation: net = equity + income - expense",
+        Ledger.netAssets(acc.values, book) == equity + income - expense,
+        "net=${Ledger.netAssets(acc.values, book)} rhs=${equity + income - expense}"
+    )
+    ok(
+        "typeTotal (asset) matches balances",
+        Ledger.typeTotal(acc.values, bal, AccType.ASSET) == (bal[1] ?: 0L) + (bal[2] ?: 0L)
+    )
+
+
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

@@ -79,6 +79,13 @@ class MainActivity : Activity() {
     /** 转账的转出账户。放在 Activity 上而不是页面里：页面每次重建都会换实例。 */
     private var pendingTransferFrom: Long? = null
 
+    /**
+     * 底部导航的显示顺序（下标 = 导航项，值 = 页面号）。
+     * 页面号沿用旧编号（0 首页 / 1 统计 / 2 设置 / 3 编辑器 / 4 账户与科目），
+     * 报表是 5，但导航里排在设置前面。
+     */
+    private val NAV_PAGES = intArrayOf(0, 1, 5, 2)
+
     private val REQ_CSV = 1701
     private val REQ_IMPORT = 1702
 
@@ -322,16 +329,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(c.surfaceContainer)
         }
-        val icons = intArrayOf(R.drawable.ic_home, R.drawable.ic_stats, R.drawable.ic_settings)
-        val keys = arrayOf("tab_home", "tab_stats", "tab_settings")
+        val icons = intArrayOf(
+            R.drawable.ic_home, R.drawable.ic_stats, R.drawable.ui_balance, R.drawable.ic_settings
+        )
+        val keys = arrayOf("tab_home", "tab_stats", "tab_report", "tab_settings")
 
-        for (i in 0..2) {
+        for (i in icons.indices) {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(0, dp(10f), 0, dp(8f))
                 isClickable = true
-                setOnClickListener { showPage(i, PageAnim.FADE_THROUGH) }
+                setOnClickListener { showPage(NAV_PAGES[i], PageAnim.FADE_THROUGH) }
             }
             val pill = FrameLayout(this)
             val icon = ImageView(this).apply {
@@ -380,12 +389,13 @@ class MainActivity : Activity() {
     }
 
     private fun updateNav() {
+        // 账户与科目是从设置进的二级页面，导航上仍然高亮「设置」
         val hi = when (page) {
-            3 -> 0
-            4 -> 2
-            else -> page
-        }
-        for (i in 0..2) {
+            3 -> NAV_PAGES.indexOf(0)
+            4 -> NAV_PAGES.indexOf(2)
+            else -> NAV_PAGES.indexOf(page)
+        }.coerceAtLeast(0)
+        for (i in navPills.indices) {
             val sel = i == hi
             navPills[i].background =
                 if (sel) roundBg(c.secondaryContainer, Shape.FULL) else null
@@ -414,6 +424,7 @@ class MainActivity : Activity() {
             1 -> setAppBarTitle(L.t("tab_stats"), null)
             2 -> setAppBarTitle(L.t("tab_settings"), null)
             4 -> setAppBarTitle(L.t("accounts"), null)
+            5 -> setAppBarTitle(L.t("tab_report"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
@@ -421,6 +432,7 @@ class MainActivity : Activity() {
             1 -> statsPage()
             2 -> settingsPage()
             4 -> accountsPage()
+            5 -> ReportsPage(this, c, store).build()
             else -> editorPage()
         }
     }

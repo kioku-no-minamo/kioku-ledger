@@ -45,6 +45,8 @@ UI_ICONS = {
     "language": ("translate", "language"),
     "currency": ("payments", "attach_money"),
     "budget": ("savings", "account_balance_wallet"),
+    "balance": ("balance", "account_balance"),
+    "error": ("error", "report_problem"),
     "export": ("upload", "file_upload"),
     "import": ("download", "file_download"),
     "delete": ("delete", "delete_outline"),

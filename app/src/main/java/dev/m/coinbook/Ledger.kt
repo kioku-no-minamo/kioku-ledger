@@ -215,6 +215,30 @@ object Ledger {
         }
     }
 
+    /** 某类账户的余额合计（分，只算叶子）。报表现金流量以外的「合计」都用它。 */
+    fun typeTotal(accounts: Collection<Account>, balances: Map<Long, Long>, type: AccType): Long =
+        accounts.sumOf { if (it.leaf && it.type == type) balances[it.id] ?: 0L else 0L }
+
+    /**
+     * 试算平衡：全部凭证的借方合计与贷方合计（分）。
+     *
+     * 分录金额是「该账户正常方向上的增量」，所以借记为正的账户（资产/费用）正数进借方、
+     * 负数进贷方；贷记为正的账户（负债/权益/收入）反过来。每条凭证都平衡时两者必然相等。
+     */
+    fun trialBalance(accounts: Collection<Account>, entries: List<Entry>): Pair<Long, Long> {
+        val byId = accounts.associateBy { it.id }
+        var debit = 0L
+        var credit = 0L
+        for (e in entries) {
+            for (p in e.postings) {
+                val a = byId[p.accountId] ?: continue
+                val signed = if (a.type.debitPositive) p.amountMinor else -p.amountMinor
+                if (signed >= 0L) debit += signed else credit -= signed
+            }
+        }
+        return debit to credit
+    }
+
     /** 某类账户在某月的发生额（费用为正、收入为正，取绝对值方向由 type 决定）。 */
     fun monthTotal(accounts: Collection<Account>, entries: List<Entry>, ym: YearMonth, type: AccType): Long {
         val ids = accounts.filter { it.type == type && it.leaf }.map { it.id }.toSet()
