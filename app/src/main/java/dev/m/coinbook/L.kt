@@ -92,6 +92,11 @@ object L {
         "report_ok" to "等式成立",
         "report_bad" to "等式不成立",
         "report_accounts" to "账户余额",
+        "group_assets" to "资产",
+        "group_liabilities" to "负债",
+        "group_equity" to "权益",
+        "group_expenses" to "支出",
+        "group_incomes" to "收入",
         "reversed" to "已冲销",
         "date" to "日期",
         "note" to "备注",
@@ -237,6 +242,11 @@ object L {
         "report_ok" to "Equation holds",
         "report_bad" to "Equation does not hold",
         "report_accounts" to "Account balances",
+        "group_assets" to "Assets",
+        "group_liabilities" to "Liabilities",
+        "group_equity" to "Equity",
+        "group_expenses" to "Expenses",
+        "group_incomes" to "Income",
         "reversed" to "Reversed",
         "date" to "Date",
         "note" to "Note",
@@ -302,6 +312,20 @@ object L {
     fun t(k: String): String = (if (en()) eng[k] else zh[k]) ?: k
 
     fun cat(key: String): String = t("cat_$key")
+
+    /**
+     * 内置账户/分组的**显示名**：`accounts.name` 存的是中文原始值（种子数据与用户输入同列），
+     * 英文界面下只翻译内置的那几个；用户自己改过的名字不在表里，照原样显示。
+     */
+    private val engAccounts = mapOf(
+        "现金" to "Cash", "微信" to "WeChat", "支付宝" to "Alipay",
+        "银行卡" to "Bank card", "信用卡" to "Credit card", "借入款" to "Loan",
+        "期初余额" to "Opening balance",
+        "资产" to "Assets", "负债" to "Liabilities",
+        "支出" to "Expenses", "收入" to "Income"
+    )
+
+    fun account(name: String): String = if (en()) engAccounts[name] ?: name else name
 
     private val enMonths = arrayOf(
         "Jan", "Feb", "Mar", "Apr", "May", "Jun",

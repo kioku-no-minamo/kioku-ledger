@@ -999,7 +999,7 @@ class MainActivity : Activity() {
                 setPadding(0, dp(8f), 0, dp(8f))
             }
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            line.addView(txt(a.name, 13.5f, c.onSurface), LinearLayout.LayoutParams(0, WRAP, 1f))
+            line.addView(txt(accountLabel(a), 13.5f, c.onSurface), LinearLayout.LayoutParams(0, WRAP, 1f))
             line.addView(
                 txt(
                     money(used / 100.0) + " / " + money(limit / 100.0),
@@ -1613,7 +1613,7 @@ class MainActivity : Activity() {
                 }
             }
             val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
-            chip.addView(txt(a.name, 14f, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
+            chip.addView(txt(accountLabel(a), 14f, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
             row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)).apply {
                 setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
             })
@@ -1757,7 +1757,7 @@ class MainActivity : Activity() {
         }
         v.addView(ic, LinearLayout.LayoutParams(dp(18f), dp(18f)))
         v.addView(
-            txt(a.name, 14f, tint, on).apply {
+            txt(accountLabel(a), 14f, tint, on).apply {
                 setPadding(dp(6f), 0, 0, 0)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -1898,7 +1898,7 @@ class MainActivity : Activity() {
         if (subjects.isEmpty()) return
         val labels = subjects.map { a ->
             val v = budgets[a.id]
-            a.name + "  " + (if (v != null) money(v / 100.0) else "—")
+            accountLabel(a) + "  " + (if (v != null) money(v / 100.0) else "—")
         }
         MdDialog(this, c)
             .title(L.t("set_budget"))
@@ -1912,7 +1912,7 @@ class MainActivity : Activity() {
         val current = store.budgetsOf(month)[a.id] ?: 0L
         val input = fieldInput(if (current > 0) numText(current / 100.0) else "")
         MdDialog(this, c)
-            .title(a.name)
+            .title(accountLabel(a))
             .body(L.t("budget_zero_tip"))
             .content(input)
             .negative(L.t("cancel"))

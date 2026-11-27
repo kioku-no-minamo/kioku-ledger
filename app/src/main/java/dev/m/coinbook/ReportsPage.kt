@@ -102,7 +102,7 @@ class ReportsPage(
             val leaves = accs.filter { it.leaf && it.type == type }
             if (leaves.isEmpty()) continue
             header(list, typeName(type), money(Ledger.typeTotal(accs, bal, type)))
-            for (a in leaves) row(list, a.name, money(bal[a.id] ?: 0L))
+            for (a in leaves) row(list, accountLabel(a), money(bal[a.id] ?: 0L))
         }
 
         // 回收站：删除是红字冲销，原件还在库里，可以撤回来
@@ -241,11 +241,12 @@ class ReportsPage(
         parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
+    /** 分组标题用复数（列表里的一组账户），不是单个账户的类型名。 */
     private fun typeName(t: AccType): String = when (t) {
-        AccType.EXPENSE -> L.t("expense")
-        AccType.INCOME -> L.t("income")
-        AccType.ASSET -> L.t("asset")
-        AccType.LIABILITY -> L.t("liability")
-        AccType.EQUITY -> L.t("equity")
+        AccType.EXPENSE -> L.t("group_expenses")
+        AccType.INCOME -> L.t("group_incomes")
+        AccType.ASSET -> L.t("group_assets")
+        AccType.LIABILITY -> L.t("group_liabilities")
+        AccType.EQUITY -> L.t("group_equity")
     }
 }

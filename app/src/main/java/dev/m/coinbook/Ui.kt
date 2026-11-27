@@ -32,6 +32,13 @@ fun moneyText(minor: Long, currency: String): String {
 fun moneyText(v: Double, currency: String): String = moneyText(Math.round(v * 100), currency)
 
 /**
+ * 账户/科目的显示名：科目有 `legacyKey`，直接走分类文案表；其余走 [L.account]
+ * （内置账户翻译，用户改过的名字原样显示）。
+ */
+fun accountLabel(a: Account): String =
+    if (a.legacyKey != null) L.cat(a.legacyKey) else L.account(a.name)
+
+/**
  * M3 的字体是 Roboto（拉丁）+ Noto Sans SC（中日韩）。只带 400 / 500 两档：
  * M3 里"强调"就是 Medium(500)，没有 Bold——旧代码把 Title/Label 全渲染成 700，
  * 那是 Material 2 的观感。

@@ -188,8 +188,9 @@ class AccountsPage(
             setOnClickListener { onAccountTap(a) }
         }
         val indent = if (a.parentId != null) dp(10f) else 0
+        val label = accountLabel(a)
         row.addView(
-            ctx.txt(if (a.isGroup) a.name + " ·" else a.name, 14f,
+            ctx.txt(if (a.isGroup) label + " ·" else label, 14f,
                 if (a.archived) c.onSurfaceVariant else c.onSurface),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = indent }
         )
@@ -229,7 +230,7 @@ class AccountsPage(
             reload()
         }
         MdDialog(act, c)
-            .title(a.name)
+            .title(accountLabel(a))
             .items(items, -1) { i -> actions.getOrNull(i)?.invoke() }
             .negative(L.t("cancel"))
             .show()
@@ -266,7 +267,7 @@ class AccountsPage(
         val input = amountInput()
         MdDialog(act, c)
             .title(L.t("transfer"))
-            .body(from.name + " → " + to.name)
+            .body(accountLabel(from) + " → " + accountLabel(to))
             .content(input)
             .negative(L.t("cancel"))
             .positive(L.t("save")) {
@@ -305,7 +306,7 @@ class AccountsPage(
         MdDialog(act, c)
             .title(L.t("opening_balance"))
             .body(
-                a.name + " · " + String.format(L.t("opening_current"), money(current / 100.0)) +
+                accountLabel(a) + " · " + String.format(L.t("opening_current"), money(current / 100.0)) +
                     "\n" + L.t("opening_hint")
             )
             .content(input)
@@ -424,7 +425,7 @@ class AccountsPage(
             setPadding(dp(14f), dp(6f), dp(6f), dp(6f))
         }
         row.addView(
-            ctx.txt(String.format(L.t("transfer_from"), from.name), 13f, c.onSecondaryContainer),
+            ctx.txt(String.format(L.t("transfer_from"), accountLabel(from)), 13f, c.onSecondaryContainer),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         row.addView(
