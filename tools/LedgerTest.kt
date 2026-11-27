@@ -150,6 +150,47 @@ fun main() {
         Ledger.typeTotal(acc.values, bal, AccType.ASSET) == (bal[1] ?: 0L) + (bal[2] ?: 0L)
     )
 
+    // 周期/分期：首次到期、按月推进、分期记满即停、补记日期用到期日
+    val start = java.time.LocalDate.of(2026, 1, 31)
+    ok(
+        "firstDue clamps to month end",
+        Recurring.firstDue(start, 31) == java.time.LocalDate.of(2026, 1, 31)
+    )
+    ok(
+        "firstDue rolls past the current month",
+        Recurring.firstDue(java.time.LocalDate.of(2026, 1, 15), 10) == java.time.LocalDate.of(2026, 2, 10)
+    )
+
+    val forever = RecurringRule(
+        id = 1, name = "房租", categoryId = 4, accountId = 1, amountMinor = 300000,
+        dayOfMonth = 31, totalCount = 0, nextDate = "2026-01-31"
+    )
+    val feb = Recurring.advance(forever)
+    ok("advance moves to next month", feb.nextDate == "2026-02-28", feb.nextDate)
+    ok("forever stays active", feb.active)
+
+    val installments = RecurringRule(
+        id = 2, name = "手机分期", categoryId = 4, accountId = 1, amountMinor = 50000,
+        dayOfMonth = 1, totalCount = 2, nextDate = "2026-01-01"
+    )
+    val due = Recurring.dueEntries(java.time.LocalDate.of(2026, 3, 5), listOf(installments), acc)
+    ok("installments stop at totalCount", due.size == 2, "got ${due.size}")
+    ok(
+        "due entries use the due date",
+        due.first().second.date == "2026-01-01" && due.last().second.date == "2026-02-01",
+        due.map { it.second.date }.toString()
+    )
+    ok(
+        "caught-up rule posts nothing",
+        Recurring.dueEntries(java.time.LocalDate.of(2026, 3, 5), listOf(forever.copy(nextDate = "2026-03-31")), acc).isEmpty()
+    )
+    ok(
+        "paused rule posts nothing",
+        Recurring.dueEntries(java.time.LocalDate.of(2026, 3, 5), listOf(forever.copy(active = false)), acc).isEmpty()
+    )
+    val after = Recurring.finalState(forever, java.time.LocalDate.of(2026, 4, 1))
+    ok("finalState catches up", after.doneCount == 3 && after.nextDate == "2026-04-30", after.toString())
+
 
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")

@@ -61,8 +61,9 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
         db.execSQL("CREATE INDEX idx_entries_date ON entries(date)")
         createDimensionTables(db)
         createBudgetTable(db)
+        createRecurringTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "4") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "5") })
     }
 
     /**
@@ -103,6 +104,23 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
         )
     }
 
+    /**
+     * v5：周期/分期规则。`total_count` = 0 表示永久，> 0 表示分期；
+     * `next_date` 是下一次该记的日期，补记时逐次推进。
+     */
+    private fun createRecurringTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS recurring_rules(
+                 id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+                 category_id INTEGER NOT NULL, account_id INTEGER NOT NULL,
+                 amount_minor INTEGER NOT NULL, memo TEXT NOT NULL DEFAULT '',
+                 day_of_month INTEGER NOT NULL DEFAULT 1,
+                 total_count INTEGER NOT NULL DEFAULT 0, done_count INTEGER NOT NULL DEFAULT 0,
+                 next_date TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1,
+                 updated_at INTEGER NOT NULL)"""
+        )
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldV: Int, newV: Int) {
         // v2 是第一个 SQLite 版本；之后逐级 ALTER，不做破坏性重建。
         if (oldV < 3) {
@@ -112,6 +130,10 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
         if (oldV < 4) {
             createBudgetTable(db)
             db.execSQL("UPDATE meta SET value='4' WHERE key='schema'")
+        }
+        if (oldV < 5) {
+            createRecurringTable(db)
+            db.execSQL("UPDATE meta SET value='5' WHERE key='schema'")
         }
     }
 
@@ -365,6 +387,78 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
             },
             SQLiteDatabase.CONFLICT_REPLACE
         )
+    }
+
+    // ---------------------------------------------------------------- recurring
+
+    fun rules(): List<RecurringRule> = readableDatabase.rawQuery(
+        "SELECT id,name,category_id,account_id,amount_minor,memo,day_of_month," +
+            "total_count,done_count,next_date,active FROM recurring_rules ORDER BY active DESC, id", null
+    ).use { c ->
+        val out = ArrayList<RecurringRule>(c.count)
+        while (c.moveToNext()) {
+            out.add(
+                RecurringRule(
+                    id = c.getLong(0),
+                    name = c.getString(1),
+                    categoryId = c.getLong(2),
+                    accountId = c.getLong(3),
+                    amountMinor = c.getLong(4),
+                    memo = c.getString(5),
+                    dayOfMonth = c.getInt(6),
+                    totalCount = c.getInt(7),
+                    doneCount = c.getInt(8),
+                    nextDate = c.getString(9),
+                    active = c.getInt(10) == 1
+                )
+            )
+        }
+        out
+    }
+
+    fun insertRule(r: RecurringRule): Long {
+        val cv = ContentValues().apply {
+            put("name", r.name)
+            put("category_id", r.categoryId)
+            put("account_id", r.accountId)
+            put("amount_minor", r.amountMinor)
+            put("memo", r.memo)
+            put("day_of_month", r.dayOfMonth)
+            put("total_count", r.totalCount)
+            put("done_count", r.doneCount)
+            put("next_date", r.nextDate)
+            put("active", if (r.active) 1 else 0)
+            put("updated_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insert("recurring_rules", null, cv)
+    }
+
+    /** 补记之后只更新「记到哪」这几列。 */
+    fun updateRuleProgress(id: Long, doneCount: Int, nextDate: String, active: Boolean) {
+        writableDatabase.update(
+            "recurring_rules",
+            ContentValues().apply {
+                put("done_count", doneCount)
+                put("next_date", nextDate)
+                put("active", if (active) 1 else 0)
+                put("updated_at", System.currentTimeMillis())
+            }, "id=?", arrayOf(id.toString())
+        )
+    }
+
+    fun setRuleActive(id: Long, active: Boolean) {
+        writableDatabase.update(
+            "recurring_rules",
+            ContentValues().apply {
+                put("active", if (active) 1 else 0)
+                put("updated_at", System.currentTimeMillis())
+            }, "id=?", arrayOf(id.toString())
+        )
+    }
+
+    /** 删除规则只删规则本身；已经补记出来的凭证是账，保留。 */
+    fun deleteRule(id: Long) {
+        writableDatabase.delete("recurring_rules", "id=?", arrayOf(id.toString()))
     }
 
     // ---------------------------------------------------------------- entries

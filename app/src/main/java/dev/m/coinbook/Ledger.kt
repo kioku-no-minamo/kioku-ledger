@@ -110,6 +110,106 @@ data class Budget(
     val amountMinor: Long
 )
 
+/**
+ * 周期/分期规则（v1 只做「每月同一日」）：
+ *   [totalCount] = 0 表示永久，> 0 表示分期，记满就自动停。
+ *   [nextDate] 是下一次该记的日期（YYYY-MM-DD），补记时按它逐次推进。
+ */
+data class RecurringRule(
+    val id: Long = 0L,
+    val name: String,
+    val categoryId: Long,
+    val accountId: Long,
+    val amountMinor: Long,
+    val memo: String = "",
+    /** 每月几号；29–31 在小月自动夹到月末。 */
+    val dayOfMonth: Int = 1,
+    val totalCount: Int = 0,
+    val doneCount: Int = 0,
+    val nextDate: String,
+    val active: Boolean = true
+)
+
+/**
+ * 周期记账的纯逻辑：什么时候该记、记完怎么推进。
+ * 不碰数据库，`tools/LedgerTest.kt` 直接跑断言。
+ */
+object Recurring {
+
+    private fun clampDay(d: LocalDate, day: Int): LocalDate =
+        d.withDayOfMonth(day.coerceIn(1, d.lengthOfMonth()))
+
+    /** 从 [startsOn] 起第一个不早于它的「每月 day 号」。 */
+    fun firstDue(startsOn: LocalDate, day: Int): LocalDate {
+        val thisMonth = clampDay(startsOn, day)
+        return if (thisMonth.isBefore(startsOn)) clampDay(startsOn.plusMonths(1), day) else thisMonth
+    }
+
+    /** 下一条该记的日期；返回 null 表示这条规则已经记完/停用。 */
+    fun nextDue(rule: RecurringRule): LocalDate? {
+        if (!rule.active) return null
+        if (rule.totalCount > 0 && rule.doneCount >= rule.totalCount) return null
+        return try {
+            LocalDate.parse(rule.nextDate)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** 记完一次之后的下一条规则（doneCount + 1、nextDate 推到下个月）。 */
+    fun advance(rule: RecurringRule): RecurringRule {
+        val due = nextDue(rule) ?: return rule
+        val done = rule.doneCount + 1
+        val finished = rule.totalCount > 0 && done >= rule.totalCount
+        return rule.copy(
+            doneCount = done,
+            nextDate = clampDay(due.plusMonths(1), rule.dayOfMonth).toString(),
+            active = !finished
+        )
+    }
+
+    /** 把规则推进到「下次还没到期」的状态（补记之后落库用）。 */
+    fun finalState(rule: RecurringRule, today: LocalDate): RecurringRule {
+        var r = rule
+        var guard = 0
+        while (guard++ < 240) {
+            val due = nextDue(r) ?: break
+            if (due.isAfter(today)) break
+            r = advance(r)
+        }
+        return r
+    }
+
+    /**
+     * 今天（含）之前所有该补的账：[凭证] 按到期日生成，不是按今天——
+     * 补记晚开几天也不会把账算错月份。
+     */
+    fun dueEntries(
+        today: LocalDate,
+        rules: List<RecurringRule>,
+        accounts: Map<Long, Account>
+    ): List<Pair<RecurringRule, Entry>> {
+        val out = ArrayList<Pair<RecurringRule, Entry>>()
+        for (rule in rules) {
+            var r = rule
+            var guard = 0
+            while (guard++ < 240) {          // 上限：20 年，防死循环
+                val due = nextDue(r) ?: break
+                if (due.isAfter(today)) break
+                val cat = accounts[rule.categoryId] ?: break
+                val entry = if (cat.type == AccType.INCOME) {
+                    Ledger.income(due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo)
+                } else {
+                    Ledger.expense(due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo)
+                }
+                out.add(r to entry)
+                r = advance(r)
+            }
+        }
+        return out
+    }
+}
+
 /** 校验结果：null 表示通过。 */
 object Ledger {
 
@@ -118,11 +218,12 @@ object Ledger {
      *   2 → 复式记账（凭证 + 分录 + 账户）
      *   3 → 维度表（projects / merchants / tags / posting_tags）
      *   4 → 按科目预算（budgets）
+     *   5 → 周期/分期规则（recurring_rules）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
-     * 旧包缺的表结构（维度、预算）导入后为空，属于预期。
+     * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 4
+    const val SCHEMA = 5
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {

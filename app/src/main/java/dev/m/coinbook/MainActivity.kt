@@ -108,9 +108,12 @@ class MainActivity : Activity() {
         L.lang = store.lang
         month = YearMonth.now()
         c = AppTheme.of(this, isDark())
+        // 周期/分期：启动时补记到今天（凭证日期取到期日），数条数给个提示
+        val posted = try { store.postDueRules() } catch (e: Exception) { 0 }
         applySystemBars()
         buildShell()
         showPage(0)
+        if (posted > 0) toast(String.format(L.t("recurring_posted"), posted))
     }
 
     private fun isDark(): Boolean =
@@ -482,6 +485,7 @@ class MainActivity : Activity() {
             2 -> setAppBarTitle(L.t("tab_settings"), null)
             4 -> setAppBarTitle(L.t("accounts"), null)
             5 -> setAppBarTitle(L.t("tab_report"), null)
+            6 -> setAppBarTitle(L.t("recurring"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
@@ -490,6 +494,7 @@ class MainActivity : Activity() {
             2 -> settingsPage()
             4 -> accountsPage()
             5 -> ReportsPage(this, c, store) { showPage(5) }.build()
+            6 -> RecurringPage(this, c, store) { showPage(6) }.build()
             else -> editorPage()
         }
     }
@@ -1223,6 +1228,14 @@ class MainActivity : Activity() {
 
         val g0 = cardBox()
         g0.addView(settingRow(L.t("accounts"), "", iconRes = R.drawable.ui_budget) { showPage(4) })
+        g0.addView(divider(36f))
+        g0.addView(
+            settingRow(
+                L.t("recurring"),
+                store.rules().count { it.active }.let { if (it > 0) "$it" else "" },
+                iconRes = R.drawable.ui_sync
+            ) { showPage(6) }
+        )
         col.addView(g0, lpw(top = 12f))
 
         val g2 = cardBox()

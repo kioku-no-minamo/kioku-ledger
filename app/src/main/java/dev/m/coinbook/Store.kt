@@ -3,6 +3,7 @@ package dev.m.coinbook
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.abs
@@ -124,6 +125,35 @@ class Store(ctx: Context) {
     /** 设某科目当月预算（分）；≤ 0 表示清掉。 */
     fun setBudget(ym: YearMonth, accountId: Long, amountMinor: Long) =
         db.setBudget(accountId, ym.toString(), amountMinor)
+
+    // ---------------------------------------------------------------- 周期/分期
+
+    fun rules(): List<RecurringRule> = db.rules()
+
+    fun addRule(r: RecurringRule): Long = db.insertRule(r)
+
+    fun setRuleActive(id: Long, active: Boolean) = db.setRuleActive(id, active)
+
+    fun deleteRule(id: Long) = db.deleteRule(id)
+
+    /**
+     * 前台补记：把今天（含）之前到期的规则逐次落成凭证，返回补记条数。
+     * 启动时跑一次就够；凭证日期用**到期日**，晚开几天也不会记错月份。
+     */
+    fun postDueRules(today: LocalDate = LocalDate.now()): Int {
+        val rules = db.rules()
+        if (rules.isEmpty()) return 0
+        val due = Recurring.dueEntries(today, rules, accountMap())
+        if (due.isEmpty()) return 0
+        for ((_, entry) in due) db.insertEntry(entry)
+        for (r in rules) {
+            val f = Recurring.finalState(r, today)
+            if (f.doneCount != r.doneCount || f.nextDate != r.nextDate || f.active != r.active) {
+                db.updateRuleProgress(r.id, f.doneCount, f.nextDate, f.active)
+            }
+        }
+        return due.size
+    }
 
     /** 期初余额的对方账户（权益类叶子）。seed 已建「期初余额」，这里只做兜底补建。 */
     fun openingEquityId(): Long? {
