@@ -1,4 +1,4 @@
-﻿# 交接（复式记账重构 · 3.1 已发）
+# 交接（复式记账重构 · 3.1 已发）
 
 > 这份文档是给「下一个接手的人（或 AI 会话）」的：当前状态、已定决策、下一步、
 > 以及这个仓库特有的坑。读完 `README.md` 与 `docs/COPY_STYLE.md` 再动手。
@@ -62,8 +62,12 @@
   （多选 + 新建），首页记录行显示 `#标签`，维度筛选里多出「标签 · 名字」且只列用过的；
   同步包带 `tags` 与 `entryTags`（数组对）
 - **预算可沿用上月**（未发版）：预算对话框末尾「沿用上月预算…」，只补本月还没设的科目，已有设置不覆盖
+- **真机冒烟脚本已就位**（未发版）：`pwsh tools/verify_smoke.ps1` 跑 11 项端到端检查
+  （自检 / 多账本建删 / 按科目预算设与清 / 周期规则建删 / 凭证流水页），每项自带清理，
+  跑完账本数字与检查前一致；`-SkipBooks` 可跳过切账本那项
+- **build.sh 与 build.ps1 的 d8 入参已统一**为「先打 classes.jar 再喂 d8」
 - 纯逻辑断言 59 条全绿：`pwsh tools/test_ledger.ps1`（含凭证 CSV 的往返断言）
-- 真机自检 12 项全绿（schema=7）：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
+- 真机自检 12 项全绿（schema=7）；端到端另有 `tools/verify_smoke.ps1` 11 项：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
   （含维度与周期规则的引用检查，日志里打 book / schema / 维度 / 规则计数）
 
 ## 已定决策（改动前先看，别推翻）
@@ -90,13 +94,10 @@
 
 ## 下一步（按优先级）
 
-1. **凭证流水页 + 筛选联动**（③）：转账/期初/周期补出来的凭证在列表里看不到；
-   统计页与报表页还没跟随首页的维度筛选（首页已经跟了，包括标签）
+1. **发 3.3**：CSV 按凭证、周期规则入包、周期频率与编辑、预算沿用上月、标签、凭证流水页
+   （Manifest 3.3/17 + `CHANGELOG.md` + `Changelog.kt` + tag v3.3 + 推 termux）
 2. 可选：**转账入口搬进编辑器**（分段控件加第三段）。耦合约五处，改动面大
-3. **发 3.3**：CSV 按凭证、周期规则入包、预算沿用上月、以及上面的改动（Manifest +
-   两份 changelog + tag + 推 termux）
-4. **验证脚本与构建对齐**（⑤）：给期初/维度/预算/周期/多账本补真机脚本；
-   `build.sh` 与 `build.ps1` 的 d8 入参方式统一
+3. 设备侧 `build.sh` 修好 aapt2 的 `R.font` 问题（见下方「坑」），让手机上也能独立出包
 
 ## 这个仓库的坑（都踩过）
 
@@ -105,9 +106,13 @@
 - **`build.ps1` 只能写英文注释**：它没有 BOM，PowerShell 5.1 按 ANSI 解码，中文注释会
   变成乱码并把**下一行吞掉**（症状极其误导：`Join-Path` 返回空、`Test-Path` 报 Path 为空）。
   要么全英文注释，要么把文件重存成 UTF-8 with BOM
-- **d8 的输入是 jar**：类数一多，Windows 8191 字符的命令行上限会被顶掉（
-  `The command line is too long`），所以 `build.ps1` 先把 `build\classes` 打成
-  `classes.jar` 再交给 d8。往 `build.ps1` 里加输入文件时别再退回逐个 `.class`
+- **d8 的输入是 jar（两边都是）**：类数一多，Windows 8191 字符的命令行上限会被顶掉（
+  `The command line is too long`），所以 `build.ps1` 与 `build.sh` 都是先把 `classes`
+  打成 `classes.jar` 再交给 d8。加输入文件时别再退回逐个 `.class`
+- **设备侧 `build.sh` 目前跑不通，卡在 aapt2**：手机上的 build-tools 35 生成的
+  `R.java` 里没有 `R.font.*`（`res/font` 里的 ttf 是有的），kotlinc 于是报
+  `unresolved reference 'font'`。装机走 Windows 侧 `.\deploy.ps1` 即可；
+  要修设备侧得把手机 SDK 升到 build-tools 36，或找出 aapt2 35 处理 `res/font` 的差异
 - **执行策略**：这台 Windows 的 `CurrentUser` 是 `RemoteSigned`，仓库里的 `.ps1`
   仍会被拒（「未对文件进行数字签名」）。每个新会话先
   `Set-ExecutionPolicy -Scope Process Bypass -Force`，或
