@@ -789,8 +789,22 @@ class MainActivity : Activity() {
                 .apply { setPadding(0, dp(6f), 0, 0) }
         )
 
-        if (store.budget > 0) {
-            card.addView(budgetBlock(exp))
+        // 预算：按科目设了就用「已设科目的额度合计 / 这些科目的已花」，没设过才回落到旧的单一总额。
+        // （用「全月支出 vs 部分科目额度」比会把没设预算的科目也算成超支，看着莫名其妙。）
+        val budgets = store.budgetsOf(month)
+        val budgetSpend = store.subjectSpendOf(month, dimFilter)
+        val budgetTotalMinor = if (budgets.isEmpty()) {
+            Math.round(store.budget * 100.0)
+        } else {
+            budgets.values.sum()
+        }
+        val budgetUsedMinor = if (budgets.isEmpty()) {
+            Math.round(exp * 100.0)
+        } else {
+            budgets.keys.sumOf { budgetSpend[it] ?: 0L }
+        }
+        if (budgetTotalMinor > 0) {
+            card.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0))
             card.addView(
                 assistChip(L.t("set_budget"), R.drawable.ic_add) { askBudget() },
                 LinearLayout.LayoutParams(WRAP, dp(32f)).apply { topMargin = dp(14f) }
@@ -817,6 +831,8 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6f) }
         )
         col.addView(tiles, lpw(top = 12f))
+
+        budgetCard(budgets, budgetSpend)?.let { col.addView(it, lpw(top = 12f)) }
 
         val recs = store.monthRecords(month, dimFilter)
         val entrance = ArrayList<View>()
@@ -921,19 +937,19 @@ class MainActivity : Activity() {
         return v
     }
 
-    private fun budgetBlock(exp: Double): View {
+    private fun budgetBlock(exp: Double, total: Double): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(16f), 0, 0)
             isClickable = true
             setOnClickListener { askBudget() }
         }
-        val over = exp > store.budget
-        val left = store.budget - exp
+        val over = exp > total
+        val left = total - exp
 
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         top.addView(
-            txt("${L.t("budget")} ${money(store.budget)}", 11.5f, withAlpha(c.onPrimaryContainer, 0.75f)),
+            txt("${L.t("budget")} ${money(total)}", 11.5f, withAlpha(c.onPrimaryContainer, 0.75f)),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         top.addView(
@@ -949,10 +965,56 @@ class MainActivity : Activity() {
         val bar = BarView(this).apply {
             trackColor = withAlpha(c.onPrimaryContainer, 0.22f)
             fillColor = if (over) c.error else c.onPrimaryContainer
-            ratio = if (store.budget > 0) (exp / store.budget).toFloat() else 0f
+            ratio = if (total > 0) (exp / total).toFloat() else 0f
         }
         wrap.addView(bar, LinearLayout.LayoutParams(MATCH, dp(8f)).apply { topMargin = dp(8f) })
         return wrap
+    }
+
+    /**
+     * 按科目的预算进度：只有设了科目预算才出现。
+     * 每行 = 科目名 + 已花/额度 + 细进度条（超支整行转 error 色）。
+     */
+    private fun budgetCard(budgets: Map<Long, Long>, spend: Map<Long, Long>): View? {
+        if (budgets.isEmpty()) return null
+        val accs = store.accountMap()
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, Shape.L)
+            setPadding(dp(18f), dp(14f), dp(18f), dp(14f))
+        }
+        box.addView(sectionLabel(L.t("budget")).apply { setPadding(0, 0, 0, dp(4f)) })
+        for ((accId, limit) in budgets.entries.sortedBy { it.key }) {
+            val a = accs[accId] ?: continue
+            val used = spend[accId] ?: 0L
+            val over = used > limit
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8f), 0, dp(8f))
+            }
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            line.addView(txt(a.name, 13.5f, c.onSurface), LinearLayout.LayoutParams(0, WRAP, 1f))
+            line.addView(
+                txt(
+                    money(used / 100.0) + " / " + money(limit / 100.0),
+                    12.5f,
+                    if (over) c.error else c.onSurfaceVariant,
+                    true
+                )
+            )
+            row.addView(line)
+            row.addView(
+                BarView(this).apply {
+                    trackColor = withAlpha(c.outlineVariant, 0.5f)
+                    fillColor = if (over) c.error else c.primary
+                    ratio = if (limit > 0) (used.toFloat() / limit) else 0f
+                },
+                LinearLayout.LayoutParams(MATCH, dp(6f)).apply { topMargin = dp(6f) }
+            )
+            box.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        return box
     }
 
     private fun dayHeader(dateKey: String, list: List<Record>): View {
@@ -1153,7 +1215,7 @@ class MainActivity : Activity() {
         g1.addView(
             settingRow(
                 L.t("set_budget"),
-                if (store.budget > 0) money(store.budget) else "—",
+                store.budgetTotalOf(month).let { if (it > 0) money(it / 100.0) else "—" },
                 iconRes = R.drawable.ui_budget
             ) { askBudget() }
         )
@@ -1813,15 +1875,37 @@ class MainActivity : Activity() {
         setSelection(text.length)
     }
 
+    /**
+     * 预算设置：先选科目，再填当月额度。
+     * 列表里带上当前额度（没设为「—」），合计放在标题下；填 0 即清掉该科目的预算。
+     */
     private fun askBudget() {
-        val input = fieldInput(if (store.budget > 0) numText(store.budget) else "")
+        val budgets = store.budgetsOf(month)
+        val subjects = store.accounts().filter { it.leaf && it.type == AccType.EXPENSE }
+        if (subjects.isEmpty()) return
+        val labels = subjects.map { a ->
+            val v = budgets[a.id]
+            a.name + "  " + (if (v != null) money(v / 100.0) else "—")
+        }
         MdDialog(this, c)
             .title(L.t("set_budget"))
+            .body(L.t("budget_by_subject"))
+            .items(labels, -1) { i -> askSubjectBudget(subjects[i]) }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    private fun askSubjectBudget(a: Account) {
+        val current = store.budgetsOf(month)[a.id] ?: 0L
+        val input = fieldInput(if (current > 0) numText(current / 100.0) else "")
+        MdDialog(this, c)
+            .title(a.name)
             .body(L.t("budget_zero_tip"))
             .content(input)
             .negative(L.t("cancel"))
             .positive(L.t("save")) {
-                store.budget = input.text.toString().trim().toDoubleOrNull() ?: 0.0
+                val v = input.text.toString().trim().toDoubleOrNull() ?: 0.0
+                store.setBudget(month, a.id, Math.round(v * 100.0))
                 showPage(page)
             }
             .show()

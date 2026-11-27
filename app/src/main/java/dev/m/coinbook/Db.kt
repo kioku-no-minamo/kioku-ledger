@@ -60,8 +60,9 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
         db.execSQL("CREATE INDEX idx_postings_acct ON postings(account_id)")
         db.execSQL("CREATE INDEX idx_entries_date ON entries(date)")
         createDimensionTables(db)
+        createBudgetTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "3") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "4") })
     }
 
     /**
@@ -92,11 +93,25 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_posting_tags_tag ON posting_tags(tag_id)")
     }
 
+    /** v4：按科目、按月的预算。(account_id, month) 唯一，改预算就是 upsert。 */
+    private fun createBudgetTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS budgets(
+                 id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL,
+                 month TEXT NOT NULL, amount_minor INTEGER NOT NULL,
+                 updated_at INTEGER NOT NULL, UNIQUE(account_id, month))"""
+        )
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldV: Int, newV: Int) {
         // v2 是第一个 SQLite 版本；之后逐级 ALTER，不做破坏性重建。
         if (oldV < 3) {
             createDimensionTables(db)
             db.execSQL("UPDATE meta SET value='3' WHERE key='schema'")
+        }
+        if (oldV < 4) {
+            createBudgetTable(db)
+            db.execSQL("UPDATE meta SET value='4' WHERE key='schema'")
         }
     }
 
@@ -311,6 +326,45 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, NAME, null, Ledger.SCHEMA) {
             put("updated_at", System.currentTimeMillis())
         }
         writableDatabase.insertWithOnConflict("merchants", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    // ---------------------------------------------------------------- budgets
+
+    /** 某月各科目预算（分）。 */
+    fun budgetsOf(month: String): Map<Long, Long> = readableDatabase.rawQuery(
+        "SELECT account_id, amount_minor FROM budgets WHERE month=?", arrayOf(month)
+    ).use { c ->
+        val m = HashMap<Long, Long>()
+        while (c.moveToNext()) m[c.getLong(0)] = c.getLong(1)
+        m
+    }
+
+    /** 同步用：全部预算。 */
+    fun allBudgets(): List<Budget> = readableDatabase.rawQuery(
+        "SELECT account_id, month, amount_minor FROM budgets ORDER BY month, account_id", null
+    ).use { c ->
+        val out = ArrayList<Budget>()
+        while (c.moveToNext()) out.add(Budget(c.getLong(0), c.getString(1), c.getLong(2)))
+        out
+    }
+
+    /** 设某科目某月预算；金额 ≤ 0 表示清掉这条设置。 */
+    fun setBudget(accountId: Long, month: String, amountMinor: Long) {
+        val db = writableDatabase
+        if (amountMinor <= 0L) {
+            db.delete("budgets", "account_id=? AND month=?", arrayOf(accountId.toString(), month))
+            return
+        }
+        db.insertWithOnConflict(
+            "budgets", null,
+            ContentValues().apply {
+                put("account_id", accountId)
+                put("month", month)
+                put("amount_minor", amountMinor)
+                put("updated_at", System.currentTimeMillis())
+            },
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
     }
 
     // ---------------------------------------------------------------- entries

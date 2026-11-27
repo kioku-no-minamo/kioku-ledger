@@ -103,6 +103,13 @@ data class DimFilter(
     val label: String
 )
 
+/** 某科目某月的预算（分）。 */
+data class Budget(
+    val accountId: Long,
+    val month: String,
+    val amountMinor: Long
+)
+
 /** 校验结果：null 表示通过。 */
 object Ledger {
 
@@ -110,11 +117,12 @@ object Ledger {
      * 存储版本：
      *   2 → 复式记账（凭证 + 分录 + 账户）
      *   3 → 维度表（projects / merchants / tags / posting_tags）
+     *   4 → 按科目预算（budgets）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
-     * v2 的旧包没有维度数据，导入后维度字段为 null，属于预期。
+     * 旧包缺的表结构（维度、预算）导入后为空，属于预期。
      */
-    const val SCHEMA = 3
+    const val SCHEMA = 4
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {

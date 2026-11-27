@@ -197,10 +197,28 @@ Write-Step "d8"
 $dexDir = Join-Path $Work "dex"
 $classFiles = Get-ChildItem -Recurse -Path $classesDir -Filter "*.class" | ForEach-Object { $_.FullName }
 Write-Host "  classes: $($classFiles.Count)"
-Invoke-Tool -Exe (Join-Path $BT "d8.bat") -LogName "d8" -Arguments (@(
+
+# Feed d8 a jar instead of loose class files: the Windows command line caps at 8191
+# characters, and 70+ classes with long paths blow past it ("The command line is too
+# long"). Entries use forward slashes so d8 reads the archive as a normal jar.
+$classesJar = Join-Path $Work "classes.jar"
+if (Test-Path $classesJar) { Remove-Item $classesJar -Force }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [System.IO.Compression.ZipFile]::Open($classesJar, 'Create')
+try {
+    foreach ($f in (Get-ChildItem -Recurse -Path $classesDir -Filter "*.class")) {
+        $rel = $f.FullName.Substring($classesDir.Length + 1).Replace('\', '/')
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $zip, $f.FullName, $rel, [System.IO.Compression.CompressionLevel]::Optimal)
+    }
+} finally {
+    $zip.Dispose()
+}
+
+Invoke-Tool -Exe (Join-Path $BT "d8.bat") -LogName "d8" -Arguments @(
         "--release", "--min-api", "$MinSdk", "--lib", $Platform,
-        "--output", $dexDir
-    ) + $classFiles + @($StdLib)) -EchoOnSuccess | Out-Null
+        "--output", $dexDir, $classesJar, $StdLib
+    ) -EchoOnSuccess | Out-Null
 
 # ------------------------------------------------------------------ package
 Write-Step "package"

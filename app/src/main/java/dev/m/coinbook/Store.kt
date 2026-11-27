@@ -35,7 +35,10 @@ class Store(ctx: Context) {
         get() = prefs.getString("currency", "¥") ?: "¥"
         set(v) = prefs.edit().putString("currency", v).apply()
 
-    /** 第 5 步会换成按科目预算；这一步仍是单一月度总额（元）。 */
+    /**
+     * 旧的单一月度总额（元），只作为**回落值**保留：一个科目预算都没设时，
+     * 首页仍按它显示总预算，老用户的数字不会凭空消失。
+     */
     var budget: Double
         get() = prefs.getString("budget", "0")?.toDoubleOrNull() ?: 0.0
         set(v) = prefs.edit().putString("budget", v.toString()).apply()
@@ -90,6 +93,37 @@ class Store(ctx: Context) {
 
     /** 账户余额（分），只含叶子。 */
     fun balances(): Map<Long, Long> = Ledger.balances(visibleEntries())
+
+    // ---------------------------------------------------------------- 预算
+
+    /** 某月各科目的预算（分）：科目 id → 金额。 */
+    fun budgetsOf(ym: YearMonth): Map<Long, Long> = db.budgetsOf(ym.toString())
+
+    /**
+     * 某月预算合计（分）：有按科目的设置就求和，否则回落到旧的单一总额。
+     */
+    fun budgetTotalOf(ym: YearMonth): Long {
+        val perSubject = budgetsOf(ym)
+        if (perSubject.isNotEmpty()) return perSubject.values.sum()
+        return Math.round(budget * 100.0)
+    }
+
+    /** 某月各支出科目的发生额（分），供预算进度用。 */
+    fun subjectSpendOf(ym: YearMonth, filter: DimFilter? = null): Map<Long, Long> {
+        val acc = accountMap()
+        val expenseIds = acc.values.filter { it.leaf && it.type == AccType.EXPENSE }.map { it.id }.toSet()
+        val out = HashMap<Long, Long>()
+        for (e in monthEntries(ym, filter)) {
+            for (p in e.postings) {
+                if (p.accountId in expenseIds) out[p.accountId] = (out[p.accountId] ?: 0L) + p.amountMinor
+            }
+        }
+        return out
+    }
+
+    /** 设某科目当月预算（分）；≤ 0 表示清掉。 */
+    fun setBudget(ym: YearMonth, accountId: Long, amountMinor: Long) =
+        db.setBudget(accountId, ym.toString(), amountMinor)
 
     /** 期初余额的对方账户（权益类叶子）。seed 已建「期初余额」，这里只做兜底补建。 */
     fun openingEquityId(): Long? {
@@ -271,6 +305,15 @@ class Store(ctx: Context) {
                 put("archived", m.archived)
             })
         }
+        // v4：预算也整包带走（它是设置，丢了另一台设备就看不到进度）
+        val bud = JSONArray()
+        for (b in db.allBudgets()) {
+            bud.put(JSONObject().apply {
+                put("accountId", b.accountId)
+                put("month", b.month)
+                put("amountMinor", b.amountMinor)
+            })
+        }
         return JSONObject().apply {
             put("app", "coinbook")
             put("schema", Ledger.SCHEMA)
@@ -278,6 +321,7 @@ class Store(ctx: Context) {
             put("accounts", acc)
             put("projects", proj)
             put("merchants", merch)
+            put("budgets", bud)
             put("entries", ent)
         }.toString()
     }
@@ -316,6 +360,16 @@ class Store(ctx: Context) {
             val id = o.optLong("id", 0L)
             if (id == 0L) continue
             db.upsertMerchant(Merchant(id, o.optString("name", ""), o.optBoolean("archived", false)))
+            changed++
+        }
+
+        val budArr = root.optJSONArray("budgets") ?: JSONArray()
+        for (i in 0 until budArr.length()) {
+            val o = budArr.optJSONObject(i) ?: continue
+            val accountId = o.optLong("accountId", 0L)
+            val month = o.optString("month", "")
+            if (accountId == 0L || month.isEmpty()) continue
+            db.setBudget(accountId, month, o.optLong("amountMinor", 0L))
             changed++
         }
 
