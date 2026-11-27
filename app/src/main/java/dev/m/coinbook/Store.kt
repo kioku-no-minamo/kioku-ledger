@@ -133,6 +133,23 @@ class Store(ctx: Context) {
     fun setBudget(ym: YearMonth, accountId: Long, amountMinor: Long) =
         db.setBudget(accountId, ym.toString(), amountMinor)
 
+    /**
+     * 沿用某个来源月份的按科目预算：只补目标月**还没设**的科目，不覆盖已有设置。
+     * 返回补上的科目数。
+     */
+    fun carryBudgets(from: YearMonth, to: YearMonth): Int {
+        val src = db.budgetsOf(from.toString())
+        if (src.isEmpty()) return 0
+        val dst = db.budgetsOf(to.toString())
+        var n = 0
+        for ((accId, amount) in src) {
+            if (dst.containsKey(accId) || amount <= 0L) continue
+            db.setBudget(accId, to.toString(), amount)
+            n++
+        }
+        return n
+    }
+
     // ---------------------------------------------------------------- 周期/分期
 
     fun rules(): List<RecurringRule> = db.rules()

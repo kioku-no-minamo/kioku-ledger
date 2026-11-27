@@ -1911,11 +1911,23 @@ class MainActivity : Activity() {
         val labels = subjects.map { a ->
             val v = budgets[a.id]
             accountLabel(a) + "  " + (if (v != null) money(v / 100.0) else "—")
-        }
+        }.toMutableList()
+        labels.add(L.t("budget_carry"))
         MdDialog(this, c)
             .title(L.t("set_budget"))
             .body(L.t("budget_by_subject"))
-            .items(labels, -1) { i -> askSubjectBudget(subjects[i]) }
+            .items(labels, -1) { i ->
+                if (i < subjects.size) {
+                    askSubjectBudget(subjects[i])
+                } else {
+                    val n = store.carryBudgets(month.minusMonths(1), month)
+                    toast(
+                        if (n > 0) String.format(L.t("budget_carried"), n)
+                        else L.t("budget_carry_none")
+                    )
+                    showPage(page)
+                }
+            }
             .negative(L.t("cancel"))
             .show()
     }
