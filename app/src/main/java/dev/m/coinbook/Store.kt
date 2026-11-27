@@ -31,13 +31,19 @@ class Store(ctx: Context) {
     fun migrateIfNeeded(): Migration.Result? =
         if (book.id == Books.DEFAULT_ID) Migration.run(app, db) else null
 
-    var lang: String
-        get() {
-            val v = prefs.getString("lang", null)
-            if (v != null) return v
-            return if (Locale.getDefault().language.startsWith("zh")) "zh" else "en"
+    /** 语言偏好："zh" / "en"；null = 跟随系统语言。 */
+    var langPref: String?
+        get() = prefs.getString("lang", null)
+        set(v) {
+            val e = prefs.edit()
+            if (v == null) e.remove("lang") else e.putString("lang", v)
+            e.apply()
         }
-        set(v) = prefs.edit().putString("lang", v).apply()
+
+    /** 实际生效的语言（跟随系统时按系统 locale 推导）。 */
+    var lang: String
+        get() = langPref ?: if (Locale.getDefault().language.startsWith("zh")) "zh" else "en"
+        set(v) = run { langPref = v }
 
     var currency: String
         get() = prefs.getString("currency", "¥") ?: "¥"

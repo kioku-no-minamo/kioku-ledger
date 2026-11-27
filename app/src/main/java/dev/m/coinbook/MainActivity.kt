@@ -1256,7 +1256,17 @@ class MainActivity : Activity() {
         val (sv, col) = pageScroll()
 
         val g1 = cardBox()
-        g1.addView(settingRow(L.t("language"), if (store.lang == "en") "English" else "中文", iconRes = R.drawable.ui_language) { askLanguage() })
+        g1.addView(
+            settingRow(
+                L.t("language"),
+                when (store.langPref) {
+                    null -> L.t("lang_system")
+                    "en" -> "English"
+                    else -> "中文"
+                },
+                iconRes = R.drawable.ui_language
+            ) { askLanguage() }
+        )
         g1.addView(divider(36f))
         g1.addView(settingRow(L.t("currency"), store.currency, iconRes = R.drawable.ui_currency) { askCurrency() })
         g1.addView(divider(36f))
@@ -2376,8 +2386,11 @@ class MainActivity : Activity() {
     private fun askLanguage() {
         MdDialog(this, c)
             .title(L.t("language"))
-            .items(listOf("中文", "English"), if (store.lang == "en") 1 else 0) { i ->
-                store.lang = if (i == 0) "zh" else "en"
+            .items(
+                listOf(L.t("lang_system"), "中文", "English"),
+                when (store.langPref) { null -> 0; "zh" -> 1; else -> 2 }
+            ) { i ->
+                store.langPref = when (i) { 0 -> null; 1 -> "zh"; else -> "en" }
                 L.lang = store.lang
                 recreate()
             }
