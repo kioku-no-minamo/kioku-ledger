@@ -74,6 +74,9 @@ class MainActivity : Activity() {
     private var amountValueView: TextView? = null
     /** 键盘完全展开时的高度（收起动画用它做 0 ↔ h 的插值）。 */
     private var keypadFullHeight = 0
+    private var origPriceView: TextView? = null
+    private var discountLabel: TextView? = null
+    private var draftDiscount: Long = 0L
     private var keypad: Keypad? = null
     private var draftNote = ""
     private var catGrid: LinearLayout? = null
@@ -1368,6 +1371,7 @@ class MainActivity : Activity() {
         draftProjectId = dims.first
         draftMerchantId = dims.second
         draftTagIds.clear()
+        draftDiscount = if (r != null) (store.db.entry(r.id)?.discountMinor ?: 0L) else 0L
         if (r != null) draftTagIds.addAll(store.entryTagIds(r.id))
 
         val accs = store.accounts()
@@ -1427,14 +1431,54 @@ class MainActivity : Activity() {
             setPadding(dp(18f), dp(12f), dp(18f), dp(14f))
         }
         amountCard.addView(txt(L.t("amount"), 12f, c.onSurfaceVariant))
-        val amountValue = txt("", 32f, c.onSurface, true).apply {
-            gravity = Gravity.END
-            maxLines = 1
+        // 实付靠左，右侧跟一行小字「Orig price: ¥原价」（原价 = 实付 + 折扣）
+        val amountLine = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
             setPadding(0, dp(6f), 0, 0)
         }
+        val amountValue = txt("", 32f, c.onSurface, true).apply {
+            gravity = Gravity.START
+            maxLines = 1
+        }
         amountValueView = amountValue
-        amountCard.addView(amountValue, LinearLayout.LayoutParams(MATCH, WRAP))
+        amountLine.addView(amountValue, LinearLayout.LayoutParams(WRAP, WRAP))
+        val origPrice = txt("", 12f, c.onSurfaceVariant).apply {
+            setPadding(dp(10f), 0, 0, dp(6f))
+            visibility = View.GONE
+        }
+        origPriceView = origPrice
+        amountLine.addView(origPrice, LinearLayout.LayoutParams(WRAP, WRAP))
+        amountCard.addView(amountLine, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(amountCard, lpw(top = 14f))
+
+        // 折扣：只记录、不参与分录；金额栏用它显示原价
+        val discountCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainer, Shape.M)
+            setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
+        }
+        val dLabel = txt("", 13.5f, c.onSurface)
+        discountLabel = dLabel
+        discountCard.addView(pickRow(L.t("discount"), dLabel) { askDiscount() })
+        col.addView(discountCard, lpw(top = 12f))
+
+        // 退款：单独一张凭证，关联回这条记录（只有编辑已有记录时才有）
+        if (editId >= 0) {
+            val refundCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = roundBg(c.surfaceContainer, Shape.M)
+                setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
+            }
+            val rLabel = txt("", 13.5f, c.onSurface)
+            val refunded = store.refundedOf(editId)
+            rLabel.text = if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else L.t("none")
+            rLabel.setTextColor(if (refunded > 0) c.primary else c.onSurfaceVariant)
+            refundCard.addView(pickRow(L.t("refund"), rLabel) { askRefund() })
+            col.addView(refundCard, lpw(top = 12f))
+        }
+        dLabel.text = if (draftDiscount > 0) money(draftDiscount / 100.0) else L.t("none")
+        dLabel.setTextColor(if (draftDiscount > 0) c.onSurface else c.onSurfaceVariant)
 
         // 类型
         col.addView(segControl(), lpw(top = 12f, height = dp(40f)))
@@ -1715,6 +1759,15 @@ class MainActivity : Activity() {
             view.text = moneyText(0L, store.currency)
             view.setTextColor(withAlpha(c.onSurfaceVariant, 0.45f))
         }
+        // 原价 = 实付 + 折扣（折扣只是记录，不参与分录）
+        val orig = origPriceView ?: return
+        if (draftDiscount > 0) {
+            val paid = if (v != null) Math.abs(v) else 0.0
+            orig.text = String.format(L.t("orig_price"), money(paid + draftDiscount / 100.0))
+            orig.visibility = View.VISIBLE
+        } else {
+            orig.visibility = View.GONE
+        }
     }
 
     private fun segControl(): FrameLayout {
@@ -1817,6 +1870,74 @@ class MainActivity : Activity() {
         }
         val id = draftMerchantId ?: return L.t("none")
         return store.merchants().firstOrNull { it.id == id }?.name ?: L.t("none")
+    }
+
+    /** 一行「标签 + 当前值」，点击开对话框（折扣这类单值行用）。 */
+    private fun pickRow(label: String, valueView: TextView, onClick: () -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4f), dp(14f), dp(4f), dp(14f))
+            background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        row.addView(txt(label, 13.5f, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(valueView)
+        return row
+    }
+
+    /** 折扣：只记录、不参与分录；填 0 清除。 */
+    private fun askDiscount() {
+        val input = fieldInput(if (draftDiscount > 0) numText(draftDiscount / 100.0) else "", numeric = true)
+        MdDialog(this, c)
+            .title(L.t("discount"))
+            .body(L.t("discount_hint"))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = input.text.toString().trim().toDoubleOrNull() ?: 0.0
+                draftDiscount = Math.round(Math.max(0.0, v) * 100.0)
+                discountLabel?.text =
+                    if (draftDiscount > 0) money(draftDiscount / 100.0) else L.t("none")
+                discountLabel?.setTextColor(
+                    if (draftDiscount > 0) c.onSurface else c.onSurfaceVariant
+                )
+                refreshAmount()
+            }
+            .show()
+    }
+
+    /** 记录退款：生成一张独立凭证（原路冲回），并指回原凭证。 */
+    private fun askRefund() {
+        if (editId < 0) return
+        val input = fieldInput("", numeric = true)
+        MdDialog(this, c)
+            .title(L.t("refund"))
+            .body(L.t("refund_q"))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = input.text.toString().trim().toDoubleOrNull() ?: 0.0
+                val minor = Math.round(v * 100.0)
+                val original = store.db.entry(editId)
+                if (minor > 0 && original != null) {
+                    val id = store.addRefund(original, minor, draftIncome, LocalDate.now().toString())
+                    if (id > 0) {
+                        toast(L.t("saved"))
+                        editId = -1L
+                        amountText = ""
+                        draftNote = ""
+                        draftDiscount = 0L
+                        draftTagIds.clear()
+                        month = YearMonth.now()
+                        showPage(0, PageAnim.FADE_THROUGH)
+                    } else {
+                        toast(L.t("invalid_amount"))
+                    }
+                }
+            }
+            .show()
     }
 
     /** 维度行：左标签、右当前值 + chevron，点击开选择框。 */
@@ -2052,7 +2173,8 @@ class MainActivity : Activity() {
                 draftProjectId, draftMerchantId
             )
         }
-        val err = Ledger.validate(draft, store.accountMap())
+        val draftWithMeta = draft.copy(discountMinor = draftDiscount)
+        val err = Ledger.validate(draftWithMeta, store.accountMap())
         if (err != null) {
             toast(L.t("invalid_amount"))
             return
@@ -2071,6 +2193,7 @@ class MainActivity : Activity() {
         draftProjectId = null
         draftMerchantId = null
         draftTagIds.clear()
+        draftDiscount = 0L
         editId = -1L
         month = YearMonth.from(draftDate)
         showPage(0, PageAnim.FADE_THROUGH)

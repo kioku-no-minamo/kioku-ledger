@@ -1,4 +1,4 @@
-﻿package dev.m.coinbook
+package dev.m.coinbook
 
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -61,6 +61,10 @@ data class Entry(
     val memo: String = "",
     /** 非空 = 这是一条红字冲销凭证，指向被冲销的凭证。 */
     val reversalOf: Long? = null,
+    /** 折扣金额（分，0 = 没有）：只记录，不参与分录；金额栏用它显示原价。 */
+    val discountMinor: Long = 0L,
+    /** 非空 = 这是一条退款凭证，指向被退款的原凭证。 */
+    val refundOf: Long? = null,
     val updatedAt: Long = 0L,
     val postings: List<Posting> = emptyList()
 ) {
@@ -267,11 +271,12 @@ object Ledger {
      *   5 → 周期/分期规则（recurring_rules）
      *   6 → 周期规则支持每周 / 每年（freq / month_of_year / weekday）
      *   7 → 凭证级标签（entry_tags）
+     *   8 → 折扣（只记录）与退款关联（entries.discount_minor / refund_of）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 7
+    const val SCHEMA = 8
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {
@@ -299,6 +304,30 @@ object Ledger {
         } == 0L
 
     /** 支出：借 科目 / 贷 账户。维度挂在科目那条腿上（它才是「这笔钱花在哪」）。 */
+    /**
+     * 退款：把原凭证的金额按 [amountMinor] 原路退回。
+     *
+     * 分录是原支出/收入的镜像——支出科目冲减、付款账户加回（收入则相反），
+     * 所以净资产与科目支出都会如实减少；`refundOf` 指向原凭证，用于列表里显示关联。
+     */
+    fun refund(
+        original: Entry,
+        amountMinor: Long,
+        accountId: Long,
+        categoryId: Long,
+        date: String,
+        income: Boolean,
+        memo: String = ""
+    ): Entry = Entry(
+        0, date, memo,
+        refundOf = original.id,
+        postings = listOf(
+            // 支出退款：科目 −a / 账户 +a；收入退款：科目 −a / 账户 −a
+            Posting(categoryId, -amountMinor),
+            Posting(accountId, if (income) -amountMinor else amountMinor)
+        )
+    )
+
     fun expense(
         date: String,
         amountMinor: Long,

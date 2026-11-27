@@ -180,6 +180,36 @@ class Store(ctx: Context) {
 
     fun entryTagIds(entryId: Long): List<Long> = db.entryTagMap()[entryId] ?: emptyList()
 
+    // ---------------------------------------------------------------- 退款
+
+    /** 这条凭证已经被退回去多少（分）。 */
+    fun refundedOf(entryId: Long): Long =
+        entries().filter { it.refundOf == entryId }.sumOf { e ->
+            // 退款凭证里科目腿是负数，取反即为退回金额
+            -(e.postings.firstOrNull()?.amountMinor ?: 0L)
+        }.takeIf { it > 0 } ?: 0L
+
+    /** 给某条凭证记一笔退款（单独一张凭证，`refundOf` 指回原凭证）。 */
+    fun addRefund(original: Entry, amountMinor: Long, income: Boolean, date: String): Long {
+        val acc = accountMap()
+        val subject = original.postings.firstOrNull { acc[it.accountId]?.isExpenseSide == true }
+            ?: return 0L
+        val payer = original.postings.firstOrNull { acc[it.accountId]?.isExpenseSide != true }
+            ?: return 0L
+        val memo = original.memo.ifEmpty { "" }
+        val refund = Ledger.refund(
+            original = original,
+            amountMinor = amountMinor,
+            accountId = payer.accountId,
+            categoryId = subject.accountId,
+            date = date,
+            income = income,
+            memo = memo
+        )
+        if (Ledger.validate(refund, acc) != null) return 0L
+        return addEntry(refund)
+    }
+
     fun renameTag(id: Long, name: String) = db.renameTag(id, name)
 
     fun deleteTag(id: Long) = db.deleteTag(id)
@@ -619,6 +649,8 @@ class Store(ctx: Context) {
                 date = o.optString("date", ""),
                 memo = o.optString("memo", ""),
                 reversalOf = if (o.has("reversalOf")) o.optLong("reversalOf") else null,
+                discountMinor = o.optLong("discountMinor", 0L),
+                refundOf = if (o.has("refundOf")) o.optLong("refundOf") else null,
                 updatedAt = o.optLong("updatedAt", 0L),
                 postings = parsePostings(o.optJSONArray("postings"))
             )

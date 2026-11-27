@@ -49,7 +49,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         db.execSQL(
             """CREATE TABLE entries(
                  id INTEGER PRIMARY KEY, date TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '',
-                 reversal_of INTEGER, updated_at INTEGER NOT NULL)"""
+                 reversal_of INTEGER, discount_minor INTEGER NOT NULL DEFAULT 0,
+                 refund_of INTEGER, updated_at INTEGER NOT NULL)"""
         )
         db.execSQL(
             """CREATE TABLE postings(
@@ -65,7 +66,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createRecurringTable(db)
         createEntryTagTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "7") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "8") })
     }
 
     /**
@@ -167,6 +168,12 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         if (oldV < 7) {
             createEntryTagTable(db)
             db.execSQL("UPDATE meta SET value='7' WHERE key='schema'")
+        }
+        if (oldV < 8) {
+            // v8：折扣（只记录）与退款关联
+            db.execSQL("ALTER TABLE entries ADD COLUMN discount_minor INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE entries ADD COLUMN refund_of INTEGER")
+            db.execSQL("UPDATE meta SET value='8' WHERE key='schema'")
         }
     }
 
@@ -631,6 +638,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 put("date", e.date)
                 put("memo", e.memo)
                 if (e.reversalOf != null) put("reversal_of", e.reversalOf)
+                put("discount_minor", e.discountMinor)
+                if (e.refundOf != null) put("refund_of", e.refundOf)
                 put("updated_at", if (e.updatedAt != 0L) e.updatedAt else System.currentTimeMillis())
             }
             db.insertOrThrow("entries", null, cv)
@@ -660,7 +669,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     private fun queryEntries(where: String, args: Array<String>?): List<Entry> {
         val heads = ArrayList<Entry>()
         readableDatabase.rawQuery(
-            "SELECT id,date,memo,reversal_of,updated_at FROM entries WHERE $where ORDER BY date DESC, id DESC",
+            "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of FROM entries " +
+                "WHERE $where ORDER BY date DESC, id DESC",
             args
         ).use { c ->
             while (c.moveToNext()) {
@@ -670,7 +680,9 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                         date = c.getString(1),
                         memo = c.getString(2),
                         reversalOf = if (c.isNull(3)) null else c.getLong(3),
-                        updatedAt = c.getLong(4)
+                        updatedAt = c.getLong(4),
+                        discountMinor = c.getLong(5),
+                        refundOf = if (c.isNull(6)) null else c.getLong(6)
                     )
                 )
             }
@@ -742,6 +754,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 ContentValues().apply {
                     put("date", e.date)
                     put("memo", e.memo)
+                    put("discount_minor", e.discountMinor)
+                    if (e.refundOf != null) put("refund_of", e.refundOf) else putNull("refund_of")
                     put("updated_at", e.updatedAt)
                 }, "id=?", arrayOf(e.id.toString())
             )
