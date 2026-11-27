@@ -31,6 +31,10 @@ class RecurringPage(
 
     private fun money(minor: Long): String = moneyText(minor, store.currency)
 
+    /** 金额回填到输入框：整数不带小数点。 */
+    private fun numText(v: Double): String =
+        if (v == Math.floor(v)) v.toLong().toString() else v.toString()
+
     fun build(): View {
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -63,7 +67,7 @@ class RecurringPage(
             ctx.txt("+ " + L.t("add"), 14f, c.primary, true).apply {
                 setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
                 isClickable = true
-                setOnClickListener { askNewRule() }
+                setOnClickListener { askRule() }
             }, LinearLayout.LayoutParams(MATCH, WRAP)
         )
         col.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -90,8 +94,8 @@ class RecurringPage(
             setPadding(0, 0, dp(8f), 0)
         }
         mid.addView(ctx.txt(r.name, 14f, if (r.active) c.onSurface else c.onSurfaceVariant, true))
-        val cat = accs[r.categoryId]?.name ?: "—"
-        val when2 = L.t("recurring_monthly") + " " + r.dayOfMonth + " " + L.t("day") + " · " + cat
+        val cat = store.accountMap()[r.categoryId]?.let { accountLabel(it) } ?: "—"
+        val when2 = scheduleText(r) + " · " + cat
         val progress = if (r.totalCount > 0) {
             " · " + r.doneCount + "/" + r.totalCount
         } else {
@@ -103,8 +107,24 @@ class RecurringPage(
         return line
     }
 
+    /** 一句话描述周期：每月 N 日 / 每周周X / 每年 M 月 D 日。 */
+    private fun scheduleText(r: RecurringRule): String = when (r.freq) {
+        Recurring.WEEKLY -> L.t("recurring_weekly") + " " + weekdayName(r.weekday)
+        Recurring.YEARLY -> L.t("recurring_yearly") + " " + r.monthOfYear + " " +
+            L.t("recurring_month_unit") + " " + r.dayOfMonth + " " + L.t("day")
+        else -> L.t("recurring_monthly") + " " + r.dayOfMonth + " " + L.t("day")
+    }
+
+    private fun weekdayName(weekday: Int): String {
+        val zh = arrayOf("一", "二", "三", "四", "五", "六", "日")
+        val en = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        val i = (weekday - 1).coerceIn(0, 6)
+        return if (L.lang == "en") en[i] else "周" + zh[i]
+    }
+
     private fun menu(r: RecurringRule) {
         val items = listOf(
+            L.t("edit"),
             if (r.active) L.t("pause") else L.t("resume"),
             L.t("delete")
         )
@@ -112,7 +132,8 @@ class RecurringPage(
             .title(r.name)
             .items(items, -1) { i ->
                 when (i) {
-                    0 -> {
+                    0 -> askRule(r)
+                    1 -> {
                         store.setRuleActive(r.id, !r.active)
                         onReload()
                     }
@@ -130,41 +151,87 @@ class RecurringPage(
             .show()
     }
 
-    // ---------------------------------------------------------------- 新增
+    // ---------------------------------------------------------------- 新增 / 编辑
 
-    private fun askNewRule() {
+    /**
+     * 新增或编辑一条规则（[existing] 非空即编辑）。频率决定显示哪几个数字框：
+     * 每月 / 每年看「几号」，每年还要「几月」，每周看「星期几」。
+     */
+    private fun askRule(existing: RecurringRule? = null) {
         val inputs = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
         }
-        val name = field(L.t("recurring_name"), "")
-        val amount = field(L.t("amount"), "", numeric = true)
-        val day = field("", "1", numeric = true)
-        val count = field("", "0", numeric = true)
+        var freq = existing?.freq ?: Recurring.MONTHLY
+        val name = field(L.t("recurring_name"), existing?.name ?: "")
+        val amount = field(
+            L.t("amount"),
+            existing?.let { numText(it.amountMinor / 100.0) } ?: "",
+            numeric = true
+        )
+        val day = field("", (existing?.dayOfMonth ?: 1).toString(), numeric = true)
+        val monthField = field("", (existing?.monthOfYear ?: 1).toString(), numeric = true)
+        val weekdayField = field("", (existing?.weekday ?: 1).toString(), numeric = true)
+        val count = field("", (existing?.totalCount ?: 0).toString(), numeric = true)
+
+        val dayLabel = ctx.txt(L.t("recurring_day"), 12f, c.onSurfaceVariant)
+        val dayBox = labeledWith(dayLabel, day)
+        val monthBox = labeled(L.t("recurring_month_of_year"), monthField)
+        val weekdayBox = labeled(L.t("recurring_weekday"), weekdayField)
+        val freqLabel = ctx.txt("", 13.5f, c.onSurface)
+
+        fun refreshFreq() {
+            freqLabel.text = when (freq) {
+                Recurring.WEEKLY -> L.t("recurring_weekly")
+                Recurring.YEARLY -> L.t("recurring_yearly")
+                else -> L.t("recurring_monthly")
+            }
+            monthBox.visibility = if (freq == Recurring.YEARLY) View.VISIBLE else View.GONE
+            weekdayBox.visibility = if (freq == Recurring.WEEKLY) View.VISIBLE else View.GONE
+            dayBox.visibility = if (freq == Recurring.WEEKLY) View.GONE else View.VISIBLE
+            dayLabel.text =
+                if (freq == Recurring.YEARLY) L.t("recurring_day_short") else L.t("recurring_day")
+        }
+
         inputs.addView(name, LinearLayout.LayoutParams(MATCH, dp(52f)))
         inputs.addView(amount, LinearLayout.LayoutParams(MATCH, dp(52f)))
-        // 数字框填了值以后 hint 就没了，所以给「每月几号 / 期数」加显式标签
-        inputs.addView(labeled(L.t("recurring_day"), day))
+        inputs.addView(
+            pickerRow(
+                L.t("recurring_freq"), freqLabel,
+                listOf(L.t("recurring_monthly"), L.t("recurring_weekly"), L.t("recurring_yearly"))
+            ) { i ->
+                freq = when (i) {
+                    1 -> Recurring.WEEKLY
+                    2 -> Recurring.YEARLY
+                    else -> Recurring.MONTHLY
+                }
+                refreshFreq()
+            }
+        )
+        inputs.addView(monthBox)
+        inputs.addView(dayBox)
+        inputs.addView(weekdayBox)
         inputs.addView(labeled(L.t("recurring_count"), count))
+        refreshFreq()
 
         val expenses = store.accounts().filter { it.leaf && (it.type == AccType.EXPENSE || it.type == AccType.INCOME) }
         val balances = store.accounts().filter { it.leaf && it.isBalanceSide && !it.archived }
-        var catId = expenses.firstOrNull()?.id ?: 0L
-        var accId = balances.firstOrNull()?.id ?: 0L
+        var catId = existing?.categoryId ?: (expenses.firstOrNull()?.id ?: 0L)
+        var accId = existing?.accountId ?: (balances.firstOrNull()?.id ?: 0L)
         val catLabel = ctx.txt("", 13.5f, c.onSurface)
         val accLabel = ctx.txt("", 13.5f, c.onSurface)
         fun refresh() {
-            catLabel.text = store.accountMap()[catId]?.name ?: "—"
-            accLabel.text = store.accountMap()[accId]?.name ?: "—"
+            catLabel.text = store.accountMap()[catId]?.let { accountLabel(it) } ?: "—"
+            accLabel.text = store.accountMap()[accId]?.let { accountLabel(it) } ?: "—"
         }
         refresh()
         inputs.addView(
-            pickerRow(L.t("category"), catLabel, expenses.map { it.name }) { i ->
+            pickerRow(L.t("category"), catLabel, expenses.map { accountLabel(it) }) { i ->
                 catId = expenses[i].id
                 refresh()
             }
         )
         inputs.addView(
-            pickerRow(L.t("account"), accLabel, balances.map { it.name }) { i ->
+            pickerRow(L.t("account"), accLabel, balances.map { accountLabel(it) }) { i ->
                 accId = balances[i].id
                 refresh()
             }
@@ -178,24 +245,39 @@ class RecurringPage(
             .positive(L.t("save")) {
                 val minor = Math.round((amount.text.toString().trim().toDoubleOrNull() ?: 0.0) * 100.0)
                 val dayOfMonth = day.text.toString().trim().toIntOrNull()?.coerceIn(1, 28) ?: 1
+                val monthOfYear = monthField.text.toString().trim().toIntOrNull()?.coerceIn(1, 12) ?: 1
+                val weekday = weekdayField.text.toString().trim().toIntOrNull()?.coerceIn(1, 7) ?: 1
                 val total = count.text.toString().trim().toIntOrNull() ?: 0
                 // 名称为空就用科目名，少一个必填项
                 val title = name.text.toString().trim()
-                    .ifEmpty { store.accountMap()[catId]?.name ?: L.t("recurring") }
+                    .ifEmpty { store.accountMap()[catId]?.let { accountLabel(it) } ?: L.t("recurring") }
                 if (minor > 0L && catId != 0L && accId != 0L) {
-                    val first = Recurring.firstDue(LocalDate.now(), dayOfMonth)
-                    store.addRule(
-                        RecurringRule(
-                            name = title,
-                            categoryId = catId,
-                            accountId = accId,
-                            amountMinor = minor,
-                            memo = title,
-                            dayOfMonth = dayOfMonth,
-                            totalCount = if (total > 0) total else 0,
-                            nextDate = first.toString()
-                        )
+                    // 排期没变就保留原来的下次到期日，避免编辑一次把已记的期数重置
+                    val sameSchedule = existing != null && existing.freq == freq &&
+                        existing.dayOfMonth == dayOfMonth && existing.monthOfYear == monthOfYear &&
+                        existing.weekday == weekday
+                    val next = if (sameSchedule) {
+                        existing.nextDate
+                    } else {
+                        Recurring.firstDue(LocalDate.now(), freq, dayOfMonth, monthOfYear, weekday).toString()
+                    }
+                    val rule = RecurringRule(
+                        id = existing?.id ?: 0L,
+                        name = title,
+                        categoryId = catId,
+                        accountId = accId,
+                        amountMinor = minor,
+                        memo = title,
+                        freq = freq,
+                        dayOfMonth = dayOfMonth,
+                        monthOfYear = monthOfYear,
+                        weekday = weekday,
+                        totalCount = if (total > 0) total else 0,
+                        doneCount = existing?.doneCount ?: 0,
+                        nextDate = next,
+                        active = existing?.active ?: true
                     )
+                    if (existing == null) store.addRule(rule) else store.updateRule(rule)
                     onReload()
                 }
             }
@@ -229,14 +311,16 @@ class RecurringPage(
     }
 
     /** 小标签 + 输入框（数字框必填默认值，光靠 hint 看不出填的是什么）。 */
-    private fun labeled(label: String, fieldView: EditText): LinearLayout {
+    private fun labeled(label: String, fieldView: EditText): LinearLayout =
+        labeledWith(ctx.txt(label, 12f, c.onSurfaceVariant), fieldView)
+
+    /** 同上，但标签由调用方持有，频率切换时要改字。 */
+    private fun labeledWith(labelView: android.widget.TextView, fieldView: EditText): LinearLayout {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(6f), 0, 0)
         }
-        box.addView(
-            ctx.txt(label, 12f, c.onSurfaceVariant).apply { setPadding(dp(2f), 0, 0, dp(2f)) }
-        )
+        box.addView(labelView.apply { setPadding(dp(2f), 0, 0, dp(2f)) })
         box.addView(fieldView, LinearLayout.LayoutParams(MATCH, dp(48f)))
         return box
     }

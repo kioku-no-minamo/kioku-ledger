@@ -188,6 +188,33 @@ fun main() {
         "paused rule posts nothing",
         Recurring.dueEntries(java.time.LocalDate.of(2026, 3, 5), listOf(forever.copy(active = false)), acc).isEmpty()
     )
+    // 频率：每周 / 每年
+    val monday = java.time.LocalDate.of(2026, 11, 26)   // 周四
+    val weeklyFirst = Recurring.firstDue(monday, Recurring.WEEKLY, 1, 1, 1)   // 下周一
+    ok("weekly firstDue picks the next Monday", weeklyFirst.toString() == "2026-11-30", weeklyFirst.toString())
+    val weeklyRule = RecurringRule(
+        id = 90, name = "gym", categoryId = 4, accountId = 1, amountMinor = 5000,
+        freq = Recurring.WEEKLY, dayOfMonth = 1, weekday = 1, nextDate = "2026-11-30"
+    )
+    val weeklyNext = Recurring.advance(weeklyRule)
+    ok("weekly advance adds 7 days", weeklyNext.nextDate == "2026-12-07", weeklyNext.nextDate)
+
+    val yearlyStart = java.time.LocalDate.of(2026, 3, 1)
+    val yearlyFirst = Recurring.firstDue(yearlyStart, Recurring.YEARLY, 15, 11, 1)
+    ok("yearly firstDue rolls to this year", yearlyFirst.toString() == "2026-11-15", yearlyFirst.toString())
+    val yearlyFirstPast = Recurring.firstDue(yearlyStart, Recurring.YEARLY, 15, 1, 1)
+    ok("yearly firstDue rolls to next year", yearlyFirstPast.toString() == "2027-01-15", yearlyFirstPast.toString())
+    val yearlyRule = RecurringRule(
+        id = 91, name = "insurance", categoryId = 4, accountId = 1, amountMinor = 120000,
+        freq = Recurring.YEARLY, dayOfMonth = 31, monthOfYear = 2, nextDate = "2026-02-28"
+    )
+    val yearlyNext = Recurring.advance(yearlyRule)
+    ok("yearly advance clamps Feb 31 to Feb 28", yearlyNext.nextDate == "2027-02-28", yearlyNext.nextDate)
+    ok(
+        "yearly due posts on its date",
+        Recurring.dueEntries(java.time.LocalDate.of(2026, 3, 5), listOf(yearlyRule), acc).size == 1
+    )
+
     val after = Recurring.finalState(forever, java.time.LocalDate.of(2026, 4, 1))
     ok("finalState catches up", after.doneCount == 3 && after.nextDate == "2026-04-30", after.toString())
 

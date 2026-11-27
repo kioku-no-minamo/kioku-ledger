@@ -1,6 +1,8 @@
-package dev.m.coinbook
+﻿package dev.m.coinbook
 
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import java.time.YearMonth
 
 /**
@@ -122,8 +124,14 @@ data class RecurringRule(
     val accountId: Long,
     val amountMinor: Long,
     val memo: String = "",
-    /** 每月几号；29–31 在小月自动夹到月末。 */
+    /** monthly / weekly / yearly */
+    val freq: String = "monthly",
+    /** monthly：每月几号；yearly：几号。29–31 在小月自动夹到月末。 */
     val dayOfMonth: Int = 1,
+    /** yearly：几月（1–12）。 */
+    val monthOfYear: Int = 1,
+    /** weekly：星期几（1=周一 … 7=周日）。 */
+    val weekday: Int = 1,
     val totalCount: Int = 0,
     val doneCount: Int = 0,
     val nextDate: String,
@@ -138,13 +146,43 @@ data class RecurringRule(
  */
 object Recurring {
 
+    const val MONTHLY = "monthly"
+    const val WEEKLY = "weekly"
+    const val YEARLY = "yearly"
+
     private fun clampDay(d: LocalDate, day: Int): LocalDate =
         d.withDayOfMonth(day.coerceIn(1, d.lengthOfMonth()))
 
+    private fun yearlyDate(year: Int, month: Int, day: Int): LocalDate {
+        val m = month.coerceIn(1, 12)
+        return LocalDate.of(year, m, 1).let { it.withDayOfMonth(day.coerceIn(1, it.lengthOfMonth())) }
+    }
+
     /** 从 [startsOn] 起第一个不早于它的「每月 day 号」。 */
-    fun firstDue(startsOn: LocalDate, day: Int): LocalDate {
-        val thisMonth = clampDay(startsOn, day)
-        return if (thisMonth.isBefore(startsOn)) clampDay(startsOn.plusMonths(1), day) else thisMonth
+    fun firstDue(startsOn: LocalDate, day: Int): LocalDate = firstDue(startsOn, MONTHLY, day, 1, 1)
+
+    /**
+     * 按频率算第一个到期日：
+     * - monthly：每月 [day] 号（小月夹到月末）
+     * - weekly：最近的一个星期 [weekday]（1=周一 … 7=周日）
+     * - yearly：[monthOfYear] 月 [day] 号，今年过了就明年
+     */
+    fun firstDue(
+        startsOn: LocalDate,
+        freq: String,
+        day: Int,
+        monthOfYear: Int = 1,
+        weekday: Int = 1
+    ): LocalDate = when (freq) {
+        WEEKLY -> startsOn.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(weekday.coerceIn(1, 7))))
+        YEARLY -> {
+            val thisYear = yearlyDate(startsOn.year, monthOfYear, day)
+            if (thisYear.isBefore(startsOn)) yearlyDate(startsOn.year + 1, monthOfYear, day) else thisYear
+        }
+        else -> {
+            val thisMonth = clampDay(startsOn, day)
+            if (thisMonth.isBefore(startsOn)) clampDay(startsOn.plusMonths(1), day) else thisMonth
+        }
     }
 
     /** 下一条该记的日期；返回 null 表示这条规则已经记完/停用。 */
@@ -158,16 +196,17 @@ object Recurring {
         }
     }
 
-    /** 记完一次之后的下一条规则（doneCount + 1、nextDate 推到下个月）。 */
+    /** 记完一次之后的下一条规则（doneCount + 1、nextDate 按频率推进）。 */
     fun advance(rule: RecurringRule): RecurringRule {
         val due = nextDue(rule) ?: return rule
         val done = rule.doneCount + 1
         val finished = rule.totalCount > 0 && done >= rule.totalCount
-        return rule.copy(
-            doneCount = done,
-            nextDate = clampDay(due.plusMonths(1), rule.dayOfMonth).toString(),
-            active = !finished
-        )
+        val next = when (rule.freq) {
+            WEEKLY -> due.plusWeeks(1)
+            YEARLY -> yearlyDate(due.year + 1, rule.monthOfYear, rule.dayOfMonth)
+            else -> clampDay(due.plusMonths(1), rule.dayOfMonth)
+        }
+        return rule.copy(doneCount = done, nextDate = next.toString(), active = !finished)
     }
 
     /** 把规则推进到「下次还没到期」的状态（补记之后落库用）。 */
@@ -221,11 +260,12 @@ object Ledger {
      *   3 → 维度表（projects / merchants / tags / posting_tags）
      *   4 → 按科目预算（budgets）
      *   5 → 周期/分期规则（recurring_rules）
+     *   6 → 周期规则支持每周 / 每年（freq / month_of_year / weekday）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 5
+    const val SCHEMA = 6
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {

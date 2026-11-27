@@ -64,7 +64,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createBudgetTable(db)
         createRecurringTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "5") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "6") })
     }
 
     /**
@@ -115,11 +115,21 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                  id INTEGER PRIMARY KEY, name TEXT NOT NULL,
                  category_id INTEGER NOT NULL, account_id INTEGER NOT NULL,
                  amount_minor INTEGER NOT NULL, memo TEXT NOT NULL DEFAULT '',
+                 freq TEXT NOT NULL DEFAULT 'monthly',
                  day_of_month INTEGER NOT NULL DEFAULT 1,
+                 month_of_year INTEGER NOT NULL DEFAULT 1,
+                 weekday INTEGER NOT NULL DEFAULT 1,
                  total_count INTEGER NOT NULL DEFAULT 0, done_count INTEGER NOT NULL DEFAULT 0,
                  next_date TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1,
                  updated_at INTEGER NOT NULL)"""
         )
+    }
+
+    /** v6：周期规则支持每周/每年。老库 ALTER 加列，默认 monthly，等价于原行为。 */
+    private fun addRecurringFreqColumns(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE recurring_rules ADD COLUMN freq TEXT NOT NULL DEFAULT 'monthly'")
+        db.execSQL("ALTER TABLE recurring_rules ADD COLUMN month_of_year INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE recurring_rules ADD COLUMN weekday INTEGER NOT NULL DEFAULT 1")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldV: Int, newV: Int) {
@@ -135,6 +145,10 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         if (oldV < 5) {
             createRecurringTable(db)
             db.execSQL("UPDATE meta SET value='5' WHERE key='schema'")
+        }
+        if (oldV < 6) {
+            addRecurringFreqColumns(db)
+            db.execSQL("UPDATE meta SET value='6' WHERE key='schema'")
         }
     }
 
@@ -394,7 +408,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
 
     fun rules(): List<RecurringRule> = readableDatabase.rawQuery(
         "SELECT id,name,category_id,account_id,amount_minor,memo,day_of_month," +
-            "total_count,done_count,next_date,active,updated_at FROM recurring_rules " +
+            "total_count,done_count,next_date,active,updated_at," +
+            "freq,month_of_year,weekday FROM recurring_rules " +
             "ORDER BY active DESC, id", null
     ).use { c ->
         val out = ArrayList<RecurringRule>(c.count)
@@ -412,7 +427,10 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     doneCount = c.getInt(8),
                     nextDate = c.getString(9),
                     active = c.getInt(10) == 1,
-                    updatedAt = c.getLong(11)
+                    updatedAt = c.getLong(11),
+                    freq = c.getString(12) ?: "monthly",
+                    monthOfYear = c.getInt(13),
+                    weekday = c.getInt(14)
                 )
             )
         }
@@ -426,7 +444,10 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             put("account_id", r.accountId)
             put("amount_minor", r.amountMinor)
             put("memo", r.memo)
+            put("freq", r.freq)
             put("day_of_month", r.dayOfMonth)
+            put("month_of_year", r.monthOfYear)
+            put("weekday", r.weekday)
             put("total_count", r.totalCount)
             put("done_count", r.doneCount)
             put("next_date", r.nextDate)
@@ -445,7 +466,10 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             put("account_id", r.accountId)
             put("amount_minor", r.amountMinor)
             put("memo", r.memo)
+            put("freq", r.freq)
             put("day_of_month", r.dayOfMonth)
+            put("month_of_year", r.monthOfYear)
+            put("weekday", r.weekday)
             put("total_count", r.totalCount)
             put("done_count", r.doneCount)
             put("next_date", r.nextDate)

@@ -156,6 +156,9 @@ class Store(ctx: Context) {
 
     fun addRule(r: RecurringRule): Long = db.insertRule(r)
 
+    /** 编辑已有规则：整条写回（进度与下次到期日由 UI 决定是否保留）。 */
+    fun updateRule(r: RecurringRule) = db.upsertRule(r.copy(updatedAt = System.currentTimeMillis()))
+
     fun setRuleActive(id: Long, active: Boolean) = db.setRuleActive(id, active)
 
     fun deleteRule(id: Long) = db.deleteRule(id)
@@ -378,7 +381,10 @@ class Store(ctx: Context) {
                 put("accountId", r.accountId)
                 put("amountMinor", r.amountMinor)
                 put("memo", r.memo)
+                put("freq", r.freq)
                 put("dayOfMonth", r.dayOfMonth)
+                put("monthOfYear", r.monthOfYear)
+                put("weekday", r.weekday)
                 put("totalCount", r.totalCount)
                 put("doneCount", r.doneCount)
                 put("nextDate", r.nextDate)
@@ -466,7 +472,10 @@ class Store(ctx: Context) {
                 accountId = o.optLong("accountId", 0L),
                 amountMinor = o.optLong("amountMinor", 0L),
                 memo = o.optString("memo", ""),
+                freq = o.optString("freq", "monthly"),
                 dayOfMonth = o.optInt("dayOfMonth", 1),
+                monthOfYear = o.optInt("monthOfYear", 1),
+                weekday = o.optInt("weekday", 1),
                 totalCount = o.optInt("totalCount", 0),
                 doneCount = o.optInt("doneCount", 0),
                 nextDate = o.optString("nextDate", ""),
