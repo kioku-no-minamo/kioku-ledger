@@ -6,7 +6,7 @@
 ## 当前状态
 
 - 版本 `3.4 / versionCode 18`，已打 tag `v3.4`；HEAD 见 `git log`
-- 数据层是**严格复式**：SQLite（`coinbook.db`）schema 7，`accounts / entries / postings /
+- 数据层是**严格复式**：SQLite（`coinbook.db`）schema 8，`accounts / entries / postings /
   projects / merchants / tags / entry_tags / budgets / recurring_rules` + `meta`
 - v1 → v2 迁移已跑过：683 条旧记录 → 683 条两腿凭证，**逐月金额 diff 全为 0**
   （校验工具：`tools/verify_migration.py`）
@@ -50,7 +50,7 @@
   `posting_tags` 的键是 DB 自增 posting id，跨设备不稳定，等标签 UI 时把键改成
   `(entry_id, account_id)`
 - 设备账面上有 4 条转账验证凭证 + 2 条期初余额验证凭证（都两两对冲、净额 0，
-  且不投影成记录）+ 4 条测试凭证与其红字（在回收站里）→ 条目 701、visible 689（多出的 4 条是键盘验证时建了又删的凭证与红字），
+  且不投影成记录）+ 4 条测试凭证与其红字（在回收站里）→ 条目 711、visible 689（多出的都是验证时建了又删的凭证与红字，全在回收站），
   **迁移基线仍是 683**；两个测试维度 `renox` / `testmerchant` 已归档（不进选择器）
 - **周期支持每周/每年 + 可编辑**（3.4 已发）：表单有「频率」行，按频率切换
   「几月 / 几号 / 星期几」；行菜单有「编辑」，排期没变时保留原 `nextDate`
@@ -74,8 +74,10 @@
   列表带用量（`N 张凭证`）；删除会连同 `entry_tags` 一起清掉并在确认框里写明影响面
 - **CSV 带维度与标签**（3.4 已发）：导出填 `Project` / `Merchant` / `Tags` 三列
   （Tags 用 `;` 分隔）；导入按名字映射回项目/商户 id（落科目腿）并把标签找/建后挂上，
-  没有标签的行不会清空已有标签- 纯逻辑断言 88 条全绿：`pwsh tools/test_ledger.ps1`（含凭证 CSV 往返与维度/标签、金额四则运算与括号）
-- 真机自检 12 项全绿（schema=7）；端到端另有 `tools/verify_smoke.ps1` 11 项：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
+  没有标签的行不会清空已有标签- **折扣与退款**（schema 已是 8，未发版）：金额栏左边显示实付、后面跟小字「Orig price: 原价」
+  （原价 = 实付 + 折扣），实付左对齐；折扣只记录、不参与分录。退款是**独立凭证**
+  （`entries.refund_of` 指回原凭证，分录是原凭证的镜像），编辑已有记录时才有「退款」行- 纯逻辑断言 88 条全绿：`pwsh tools/test_ledger.ps1`（含凭证 CSV 往返与维度/标签、金额四则运算与括号）
+- 真机自检 12 项全绿（schema=8）；端到端另有 `tools/verify_smoke.ps1` 11 项：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
   （含维度与周期规则的引用检查，日志里打 book / schema / 维度 / 规则计数）
 
 ## 已定决策（改动前先看，别推翻）
