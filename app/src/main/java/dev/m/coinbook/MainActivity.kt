@@ -186,7 +186,7 @@ class MainActivity : Activity() {
     /** 维度筛选 chip：不筛选时显示「维度 · 全部」，选中后显示具体项目/商户。 */
     private fun filterRow(): LinearLayout {
         val on = dimFilter != null
-        val label = L.t("dimensions") + " · " + (dimFilter?.label ?: L.t("all"))
+        val label = L.t("dimensions") + " · " + (dimFilter?.label ?: L.t("all")) + "  ✕"
         val chip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -804,9 +804,18 @@ class MainActivity : Activity() {
     private fun homePage(): View {
         refundMarks = store.refundMap()
         val (sv, col) = pageScroll()
-        col.addView(monthSwitcher(), lpw(top = 4f))
-        // 首页不再显示「维度 · 全部」筛选 chip；维度筛选入口只留在报表页
-        dimFilter = null
+        // 月份切换独占一行，右侧一个小的筛选按钮（不占地方，需要时才点）；筛选生效后才显示 chip
+        val monthRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        monthRow.addView(monthSwitcher(), LinearLayout.LayoutParams(0, WRAP, 1f))
+        monthRow.addView(
+            iconButton(R.drawable.ic_filter) { askFilter() },
+            LinearLayout.LayoutParams(dp(40f), dp(40f)).apply { leftMargin = dp(4f) }
+        )
+        col.addView(monthRow, lpw(top = 4f))
+        if (dimFilter != null) col.addView(filterRow(), lpw(top = 8f))
 
         val exp = store.expenseOf(month, dimFilter)
         val inc = store.incomeOf(month, dimFilter)
