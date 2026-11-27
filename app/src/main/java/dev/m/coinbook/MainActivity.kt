@@ -2336,10 +2336,10 @@ class MainActivity : Activity() {
             return
         }
         val entryId = if (editId >= 0) {
-            store.db.updateEntry(draft.copy(id = editId, updatedAt = System.currentTimeMillis()))
+            store.db.updateEntry(draftWithMeta.copy(id = editId, updatedAt = System.currentTimeMillis()))
             editId
         } else {
-            store.addEntry(draft)
+            store.addEntry(draftWithMeta)
         }
         // 标签挂在凭证上，得等 entry id 出来再写
         if (entryId > 0) store.setEntryTags(entryId, draftTagIds.toList())
