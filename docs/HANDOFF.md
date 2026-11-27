@@ -16,14 +16,22 @@
   - 两轮断言全绿：**净资产 −35,286.77 不变、凭证 +1**
 - **期初余额向导已完成**：账户菜单 → `期初余额` → 输目标余额，差额进权益科目
   「期初余额」；目标值语义幂等（同一个数再存一次只提示「余额未变」）
-- **报表页已完成**（底部导航第 3 项）：净资产 / 试算平衡 / 会计等式 / 账户余额
+- **报表页已完成**（底部导航第 3 项）：净资产 / 试算平衡 / 会计等式 / 账户余额 /
+  回收站
   - 设备实测：借贷各 ¥58,002.65、差额 0、等式成立、净资产 −35,286.77
   - 只读页，同时是「账本体检」：两条不变式任一不成立就说明库里的数据坏了
+- **维度已接 UI**（schema 已是 v3）：编辑器在「账户」下面有「项目 / 商户」两行
+  （无 / 已有 / 新增），维度挂在**科目那条腿**上；同步整包已带 projects/merchants，
+  导入接受 v2 旧包（维度为空属预期）
+- **回收站已完成**：删除是红字冲销，原件还在库里 → 报表页底部「回收站」列出可恢复的
+  记录，点一条即物理删掉红字、原件回到列表（这次真机自动化误删过一条真实记录，
+  就是靠它撤回的）
 - 设备账面上有 4 条转账验证凭证 + 2 条期初余额验证凭证（都两两对冲、净额 0，
-  且不投影成记录）+ 1 条测试凭证与其红字冲销 → 条目 691、visible 689，
-  **迁移基线仍是 683**
-- 纯逻辑断言 33 条全绿：`pwsh tools/test_ledger.ps1`
-- 真机自检 9 项全绿：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
+  且不投影成记录）+ 2 条测试凭证与其红字（在回收站里）→ 条目 693、visible 689，
+  **迁移基线仍是 683**；另外留了一个测试用项目 `Reno`（维度还没有改名/归档 UI）
+- 纯逻辑断言 36 条全绿：`pwsh tools/test_ledger.ps1`
+- 真机自检 11 项全绿：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
+  （新增「分录引用不得悬空」两条，并打印 schema / 维度计数）
 
 ## 已定决策（改动前先看，别推翻）
 
@@ -41,18 +49,20 @@
 | 转账交互 | 两步点击（先「转账到…」，再点目标账户）；转出账户存在 `MainActivity` 上，因为页面每次重建都换实例 |
 | 期初余额 | 输入**目标值**（不是增量），delta 进权益「期初余额」；幂等，重复同一值不产生凭证 |
 | 报表 | 只读；试算平衡（借方合计 = 贷方合计）与会计等式（资产 − 负债 = 权益 + 收支结余）都是硬断言，不平就显示红色而不是四舍五入 |
-| 维度 | `postings` 上加 projectId / merchantId（+ 标签表），**尚未接 UI** |
+| 维度 | `projects` / `merchants` 独立两张表（v3），分录上用 `projectId / merchantId` 指过去，挂在**科目那条腿**上；不参与平衡，删维度只归档 |
+| 回收站 | 恢复 = 物理删掉那条红字凭证（原件从未被删过，所以在库里就能撤回来） |
 | CSV | 按凭证导出：两腿 1 行、多腿 N−1 行 + `entryId`；回导按 entryId 合并（第 7 步） |
 | 周期/分期 | 同一张 `recurring_rules`，`totalCount` 区分；v1 只做前台补记 |
 
 ## 下一步（按优先级）
 
-1. **维度接 UI**：`postings.projectId / merchantId` 与 `tags` 表已在库里，但编辑器和
-   列表都没用上；先做「凭证 → 项目/商户」，再考虑按维度筛选与报表切片。
+1. **维度管理 + 切片**：现在只能选/新增，没有改名与归档入口（`Db.renameProject /
+   setProjectArchived` 已就绪）；再做「按项目/商户筛选」与报表切片，维度才算闭环。
 2. **预算按科目**：现在 `Store.budget` 还是 SharedPreferences 里的单个月度总额，
-   `budgets` 表空着；做完才有按科目预算进度。
-3. **周期/分期**：`recurring_rules` 已建表，前台补记逻辑还没有。
-4. **CSV 按凭证导出/回导**（第 7 步）：两腿 1 行、多腿 N−1 行，回导按 `entryId` 合并。
+   `budgets` 表还没建；做完才有按科目预算进度。
+3. **周期/分期**：`recurring_rules` 表也还没建，前台补记逻辑更没有。
+4. **CSV 按凭证导出/回导**（第 7 步）：两腿 1 行、多腿 N−1 行，回导按 `entryId` 合并；
+   Sprouts 的 Project / Merchant 两列可以直接填维度。
 5. 可选：**转账入口搬进编辑器**（分段控件加第三段）。耦合约五处，改动面大。
 6. 收尾：重写 `README.md`（仍写着「JSON 持久化」「MainActivity 约 1300 行」）→ 发 3.1
    （Manifest + `CHANGELOG.md` + `Changelog.kt` + tag + 推 termux）。
@@ -86,15 +96,21 @@
 - **手机走 Wi-Fi，SSH 会偶发 connect timeout（exit 255）**：验证脚本对 255 重试两次
 - **页面每次重建都换实例**：`showPage` 每次都 `new` 一个页面对象，跨两步交互的状态
   （如转账的转出账户）必须挂在 `MainActivity` 上，否则「点完第一步就没了」
+- **`adb shell input text` 只用 ASCII，且中文输入法会吞掉它**：拼音会停在候选区
+  （截图里能看到候选条），必须紧跟 `input keyevent 66`（回车）提交；要输成段英文
+  可以用 `ime set com.google.android.inputmethod.latin/...` 切到 Gboard 再切回
+  `com.baidu.input_oppo/.ImeService`。中文文字无法用 adb 输入，真机脚本里一律用 ASCII
+- **删记录别按坐标猜**：先 dump 出目标行的 `bounds`，再核对同一行的金额文字，然后长按
+  （`input swipe x y x y 900`）。曾经因为列表多了一行就错删了一条真实记录
 - **坐标别靠截图目测**：用 `uiautomator dump` 取 `bounds` 再点，最好直接按文本找节点
 - **文案**：所有用户可见文本按 `docs/COPY_STYLE.md`（去人称、术语化、中英句数对应）
 
 ## 验收基线（别让这些数字变差）
 
 ```
-tools/test_ledger.ps1        33 passed, 0 failed
+tools/test_ledger.ps1        36 passed, 0 failed
 tools/verify_migration.py    683 条，逐月 diff = 0，unbalanced none
 tools/verify_transfer.ps1    12 checks（单轮）/ 24 checks（+ 反向还原）
-SelfTest（真机）              9 项 PASS，visible = 总条数 − 红字对数
+SelfTest（真机）              11 项 PASS，visible = 总条数 − 红字对数
 报表页（真机）                借贷各 58,002.65 · 差额 0 · 等式成立 · 净资产 −35,286.77
 ```
