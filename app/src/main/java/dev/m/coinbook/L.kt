@@ -1,4 +1,4 @@
-﻿package dev.m.coinbook
+package dev.m.coinbook
 
 import java.time.LocalDate
 import java.time.YearMonth
@@ -75,6 +75,7 @@ object L {
         "subjects" to "科目",
         "dimensions" to "维度",
         "tags" to "标签",
+        "currency_later" to "多币种稍后支持，先在设置页切换显示符号。",
         "tags_hint" to "标签挂在凭证上，可多选；同一标签可在首页用来筛选。",
         "tag_new" to "新建标签…",
         "done" to "完成",
@@ -255,6 +256,7 @@ object L {
         "subjects" to "Categories",
         "dimensions" to "Dimensions",
         "tags" to "Tags",
+        "currency_later" to "Multi-currency comes later; switch the display symbol in Settings for now.",
         "tags_hint" to "Tags attach to the voucher; several may be selected and used as a filter on the home page.",
         "tag_new" to "New tag…",
         "done" to "Done",

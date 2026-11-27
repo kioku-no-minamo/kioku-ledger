@@ -232,6 +232,16 @@ fun main() {
     ok("calc: format keeps cents", Calc.format(12.5) == "12.5", Calc.format(12.5))
     ok("calc: format two decimals", Calc.format(1234.56) == "1234.56", Calc.format(1234.56))
     ok("calc: hasOperator", Calc.hasOperator("12.5*2") && !Calc.hasOperator("12.5"))
+    // 括号
+    ok("calc: parens", Calc.eval("(1+2)*3") == 9.0, "${Calc.eval("(1+2)*3")}")
+    ok("calc: nested parens", Calc.eval("((2+3))*2") == 10.0, "${Calc.eval("((2+3))*2")}")
+    ok("calc: parens change precedence", Calc.eval("2*(3+4)") == 14.0)
+    ok("calc: unary minus in parens", Calc.eval("-(3+2)") == -5.0, "${Calc.eval("-(3+2)")}")
+    ok("calc: unbalanced open", Calc.eval("(1+2") == null)
+    ok("calc: unbalanced close", Calc.eval("12)") == null)
+    ok("calc: empty parens", Calc.eval("()") == null)
+    ok("calc: division inside parens", Calc.eval("(10-4)/3") == 2.0)
+    ok("calc: openParens count", Calc.openParens("(1+2") == 1 && Calc.openParens("(1+2)") == 0)
 
     val after = Recurring.finalState(forever, java.time.LocalDate.of(2026, 4, 1))
     ok("finalState catches up", after.doneCount == 3 && after.nextDate == "2026-04-30", after.toString())

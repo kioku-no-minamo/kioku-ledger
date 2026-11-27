@@ -70,9 +70,8 @@ class MainActivity : Activity() {
     private var draftAccountId: Long = 0L
     private var draftDate: LocalDate = LocalDate.now()
     private var amountText = ""
-    private var amountView: TextView? = null
-    private var amountResultView: TextView? = null
     private var keypadView: View? = null
+    private var keypad: Keypad? = null
     private var draftNote = ""
     private var catGrid: LinearLayout? = null
     private var segExpense: TextView? = null
@@ -1418,29 +1417,10 @@ class MainActivity : Activity() {
         )
         col.addView(head)
 
-        // 金额
-        val amountCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(18f), dp(14f), dp(18f), dp(10f))
-        }
-        amountCard.addView(txt(L.t("amount"), 12f, c.onSurfaceVariant))
-        // 金额是「显示 + 内置键盘」：不再弹系统输入法，输入的是表达式（可含 + - * /）
-        val am = txt("", 38f, c.onSurface, true).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            maxLines = 1
-            setPadding(0, dp(6f), 0, dp(2f))
-        }
-        val amResult = txt("", 13f, c.onSurfaceVariant).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, 0, 0, dp(4f))
-        }
-        amountView = am
-        amountResultView = amResult
-        amountCard.addView(am, LinearLayout.LayoutParams(MATCH, WRAP))
-        amountCard.addView(amResult, LinearLayout.LayoutParams(MATCH, WRAP))
-        refreshAmount()
-        col.addView(amountCard, lpw(top = 16f))
+        // 金额的显示与输入都在底部键盘里（顶栏「货币符号 + 算式」）：这里只留一行提示
+        col.addView(
+            txt(L.t("amount"), 12f, c.onSurfaceVariant).apply { setPadding(dp(6f), dp(14f), 0, 0) }
+        )
 
         // 类型
         col.addView(segControl(), lpw(top = 12f, height = dp(40f)))
@@ -1532,14 +1512,6 @@ class MainActivity : Activity() {
         metaCard.addView(note, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(metaCard, lpw(top = 12f))
 
-        // 点金额卡片把焦点还给内置键盘：备注用了系统输入法之后，这是回到键盘最自然的手势
-        amountCard.isClickable = true
-        amountCard.setOnClickListener {
-            note.clearFocus()
-            hideKeyboard()
-            keypadView?.visibility = View.VISIBLE
-        }
-
         // 保存
         col.addView(saveButton(), LinearLayout.LayoutParams(MATCH, dp(40f)).apply { topMargin = dp(20f) })
 
@@ -1554,14 +1526,27 @@ class MainActivity : Activity() {
             )
         }
 
+        // 备注用系统输入法时内置键盘让位；点键盘顶栏可把键盘要回来
+        val pad = Keypad(this, c, store.currency, { v -> money(v) }, { key -> onKeypad(key) }) {
+            toast(L.t("currency_later"))
+        }.apply {
+            // 手势导航下 systemWindowInsetBottom 常报 0，所以再补一段固定留白，别让最后一排压在手势条上
+            view.setPadding(dp(8f), dp(4f), dp(8f), dp(16f) + navInset)
+            view.isClickable = true
+            view.setOnClickListener {
+                note.clearFocus()
+                hideKeyboard()
+                view.visibility = View.VISIBLE
+            }
+        }
+        keypad = pad
+        keypadView = pad.view
+
         // 内置键盘固定在底部：滚动区留在上面，记账时不用来回切输入法
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(sv, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        val pad = Keypad.build(this, c) { key -> onKeypad(key) }.apply {
-            setPadding(dp(8f), dp(6f), dp(8f), dp(8f) + navInset)
-        }
-        keypadView = pad
-        root.addView(pad, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(pad.view, LinearLayout.LayoutParams(MATCH, WRAP))
+        refreshAmount()
         return root
     }
 
@@ -1583,57 +1568,54 @@ class MainActivity : Activity() {
 
     /**
      * 往表达式里接一个键，顺手挡掉明显不合法的组合：
-     * 连续运算符（第二个替换第一个）、同一段里两个小数点、以小数点开头。
+     * 连续运算符（第二个替换第一个）、同一段里两个小数点、小数点开头、
+     * 括号前后的隐式乘法（`2(` 与 `)3` 都不接，宁可少一个字符也不要算出怪值）。
      */
     private fun appendKey(current: String, key: String): String {
-        val isOp = key.length == 1 && key in "+-*/"
         val last = current.lastOrNull()
         val lastIsOp = last != null && last in "+-*/"
-        return when {
-            isOp && current.isEmpty() -> if (key == "-") key else current
-            isOp && lastIsOp -> current.dropLast(1) + key
-            isOp && last == '.' -> current.dropLast(1) + key
-            key == "." && current.isEmpty() -> "0."
-            key == "." && lastIsOp -> current + "0."
-            key == "." && segmentHasDot(current) -> current
-            else -> current + key
+        val lastIsOpen = last == '('
+        val lastEndsValue = last != null && (last.isDigit() || last == ')')
+
+        if (key.length == 1 && key in "+-*/") {
+            return when {
+                current.isEmpty() -> if (key == "-") key else current
+                lastIsOp -> current.dropLast(1) + key
+                last == '(' -> if (key == "-") current + key else current
+                last == '.' -> current.dropLast(1) + key
+                else -> current + key
+            }
         }
+        if (key == Keypad.PAREN) {
+            val closing = Calc.openParens(current) > 0
+            return when {
+                closing && lastEndsValue -> current + ")"
+                !closing && (last == null || lastIsOp || lastIsOpen) -> current + "("
+                else -> current
+            }
+        }
+        if (key == ".") {
+            return when {
+                current.isEmpty() -> "0."
+                lastIsOp || lastIsOpen -> current + "0."
+                segmentHasDot(current) -> current
+                else -> current + key
+            }
+        }
+        // 数字：右括号后面不接（没有隐式乘法）
+        return if (last == ')') current else current + key
     }
 
-    /** 当前这一段（最后一个运算符之后）是否已经有小数点。 */
+    /** 当前这一段（最后一个运算符或左括号之后）是否已经有小数点。 */
     private fun segmentHasDot(current: String): Boolean {
-        val idx = current.indexOfLast { it in "+-*/" }
+        val idx = current.indexOfLast { it in "+-*/(" }
         val seg = if (idx >= 0) current.substring(idx + 1) else current
         return seg.contains('.')
     }
 
-    /** 刷新金额显示与「= 结果」提示。 */
+    /** 刷新键盘顶栏的算式与「= 结果」。 */
     private fun refreshAmount() {
-        val view = amountView ?: return
-        if (amountText.isEmpty()) {
-            view.text = "0.00"
-            view.setTextColor(withAlpha(c.onSurfaceVariant, 0.45f))
-        } else {
-            view.text = amountText
-            view.setTextColor(c.onSurface)
-        }
-        // 表达式长了就缩小字号，别让 `1234.56*12+99` 被裁掉
-        view.setTextSize(
-            android.util.TypedValue.COMPLEX_UNIT_SP,
-            when {
-                amountText.length <= 10 -> 38f
-                amountText.length <= 14 -> 30f
-                else -> 24f
-            }
-        )
-        val res = amountResultView ?: return
-        val v = if (Calc.hasOperator(amountText)) Calc.eval(amountText) else null
-        if (v != null) {
-            res.text = "= " + money(v)
-            res.visibility = View.VISIBLE
-        } else {
-            res.visibility = View.GONE
-        }
+        keypad?.refresh(amountText)
     }
 
     private fun segControl(): FrameLayout {
