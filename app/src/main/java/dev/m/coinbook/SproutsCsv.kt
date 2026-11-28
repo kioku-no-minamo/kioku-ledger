@@ -1,4 +1,4 @@
-﻿package dev.m.coinbook
+package dev.m.coinbook
 
 import java.time.Instant
 import java.time.LocalDate
@@ -96,15 +96,14 @@ object SproutsCsv {
 
     // ---------------------------------------------------------------- 导入
 
-    fun read(bytes: ByteArray): ParseResult {
-        val text = decode(bytes)
-        val lines = text.replace("\r\n", "\n").replace('\r', '\n')
-            .split('\n').filter { it.isNotBlank() }
-        if (lines.isEmpty()) return ParseResult(emptyList(), 0, 0)
 
-        val head = lines[0]
-        val sep = if (head.count { it == '\t' } >= head.count { it == ',' }) '\t' else ','
-        val header = head.split(sep).map { it.trim().lowercase(Locale.ROOT) }
+    fun read(bytes: ByteArray): ParseResult {
+        val text = decode(bytes).let { if (it.startsWith("\uFEFF")) it.substring(1) else it }
+        val firstLine = text.lineSequence().firstOrNull() ?: return ParseResult(emptyList(), 0, 0)
+        val sep = if (firstLine.count { it == '\t' } >= firstLine.count { it == ',' }) '\t' else ','
+        val records = Vouchers.splitRecords(text, sep)
+        if (records.isEmpty()) return ParseResult(emptyList(), 0, 0)
+        val header = records[0].map { it.trim().lowercase(Locale.ROOT) }
 
         fun idx(vararg names: String): Int {
             for (n in names) {
@@ -127,8 +126,8 @@ object SproutsCsv {
         var transfers = 0
         var total = 0
 
-        for (li in 1 until lines.size) {
-            val cells = lines[li].split(sep)
+        for (li in 1 until records.size) {
+            val cells = records[li]
             val type = cell(cells, iType).lowercase(Locale.ROOT)
             val rawAmount = cell(cells, iAmount)
             val amount = parseAmount(rawAmount)

@@ -377,6 +377,25 @@ fun main() {
         val wd = Recurring.advance(rule.copy(freq = Recurring.WEEKDAY))
         ok("workday advance from Friday gives Monday", wd.nextDate == "2026-11-30", wd.nextDate)
     }
+    // ---- CSV 解析：引号内的换行/分隔符不拆记录
+    run {
+        val tsv = "Type\tAmount\tNote\n" +
+            "Expense\t-\u00a514.90\t\"第一行\n第二行\"\n" +
+            "Income\t\u00a5100.00\tplain\n"
+        val rows = Vouchers.splitRecords(tsv, '\t')
+        ok("csv: header + 2 records despite the multi-line note", rows.size == 3, rows.size.toString())
+        ok("csv: multi-line note kept in one cell", rows[1][2] == "第一行\n第二行", rows[1][2])
+        ok("csv: following record not shifted", rows[2][1] == "\u00a5100.00", rows[2].toString())
+        // 引号内的分隔符不该切列
+        val one = Vouchers.splitRecords("a\t\"x\ty\"\tb", '\t')
+        ok("csv: quoted separator stays in the cell", one.size == 1 && one[0].size == 3, one.toString())
+        // "" 转义成 "
+        val esc = Vouchers.splitRecords("\"he said \"\"hi\"\"\"", '\t')
+        ok("csv: escaped quotes", esc[0][0] == "he said \"hi\"", esc[0][0])
+        // CRLF
+        val crlf = Vouchers.splitRecords("a\tb\r\nc\td\r\n", '\t')
+        ok("csv: CRLF rows", crlf.size == 2, crlf.size.toString())
+    }
     // ---- 法定节假日与调休（2026 国办发明电〔2025〕7 号）
     run {
         fun d(y: Int, m: Int, day: Int) = java.time.LocalDate.of(y, m, day)

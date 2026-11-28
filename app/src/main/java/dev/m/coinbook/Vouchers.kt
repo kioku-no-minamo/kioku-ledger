@@ -278,6 +278,57 @@ object Vouchers {
     // 这两个纯函数要能在 JVM 单测里直接跑。
 
     /** "-¥14.9" / "¥24" / "1,234.50" → 绝对值 */
+
+    /**
+     * 按分隔符切记录，**引号内的换行与分隔符不算边界**（RFC4180 的简化版）。
+     *
+     * 之前是整段按 `\n` 切成行、再按分隔符切单元格，于是多行备注（Sprouts 会把含换行的
+     * 字段用引号包起来）会被拆成好几条假记录，后面的列全部错位。
+     */
+    /** RFC4180 简化版：引号内的换行与分隔符不算边界。 */
+    fun splitRecords(text: String, sep: Char): List<List<String>> {
+        val rows = ArrayList<List<String>>()
+        var cells = ArrayList<String>()
+        val cur = StringBuilder()
+        var quoted = false
+        var i = 0
+        fun flushCell() {
+            cells.add(cur.toString())
+            cur.setLength(0)
+        }
+        fun flushRow() {
+            flushCell()
+            rows.add(cells)
+            cells = ArrayList()
+        }
+        while (i < text.length) {
+            val ch = text[i]
+            when {
+                // 引号："" 转义成 "，收尾时退出引号态
+                ch == '"' -> {
+                    if (quoted && i + 1 < text.length && text[i + 1] == '"') {
+                        cur.append('"')
+                        i++
+                    } else {
+                        quoted = !quoted
+                    }
+                }
+                quoted -> cur.append(ch)
+                ch == sep -> flushCell()
+                ch == '\r' -> {
+                    // \r\n 与单独的 \r 都当换行；吃掉后面的 \n 之后**仍要收行**
+                    if (i + 1 < text.length && text[i + 1] == '\n') i++
+                    flushRow()
+                }
+                ch == '\n' -> flushRow()
+                else -> cur.append(ch)
+            }
+            i++
+        }
+        if (cur.isNotEmpty() || cells.isNotEmpty()) flushRow()
+        return rows.filter { row -> row.any { it.isNotBlank() } }
+    }
+
     fun parseAmount(s: String): Double {
         val sb = StringBuilder()
         var dot = false
