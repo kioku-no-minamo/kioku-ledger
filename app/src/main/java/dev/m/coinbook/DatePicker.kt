@@ -51,7 +51,7 @@ class MiniDatePicker(
         headerRow.orientation = HORIZONTAL
         headerRow.gravity = Gravity.CENTER_VERTICAL
 
-        val label = act.txt(monthTitle(), 14.5f, c.onSurface, true).apply {
+        val label = act.txt(monthTitle(), TypeRole.BodyMedium.size, c.onSurface, true).apply {
             gravity = Gravity.CENTER
         }
         headerRow.addView(nav(R.drawable.ic_chevron_left) {
@@ -92,7 +92,7 @@ class MiniDatePicker(
         for (i in 0 until 7) {
             val d = firstDow.plus(i.toLong())
             wkRow.addView(
-                act.txt(d.getDisplayName(TextStyle.NARROW, locale), 11.5f, c.onSurfaceVariant)
+                act.txt(d.getDisplayName(TextStyle.NARROW, locale), TypeRole.BodySmall.size, c.onSurfaceVariant)
                     .apply { gravity = Gravity.CENTER },
                 LayoutParams(0, act.dp(26f), 1f)
             )
@@ -125,7 +125,7 @@ class MiniDatePicker(
         val isToday = date == LocalDate.now()
 
         val cell = FrameLayout(act)
-        val tv = act.txt(date.dayOfMonth.toString(), 13.5f, if (isSel) c.onPrimary else c.onSurface, isSel)
+        val tv = act.txt(date.dayOfMonth.toString(), TypeRole.BodyMedium.size, if (isSel) c.onPrimary else c.onSurface, isSel)
         tv.gravity = Gravity.CENTER
         tv.background = when {
             isSel -> act.roundBg(c.primary, Shape.FULL)

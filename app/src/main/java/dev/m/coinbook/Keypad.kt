@@ -43,7 +43,7 @@ class Keypad(
     init {
         view = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ctx.dp(8f), ctx.dp(6f), ctx.dp(8f), ctx.dp(8f))
+            setPadding(ctx.dp(Space.s), ctx.dp(6f), ctx.dp(Space.s), ctx.dp(Space.s))
             background = ctx.roundBg(c.surfaceContainerLow, Shape.L)
         }
 
@@ -51,12 +51,12 @@ class Keypad(
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dp(4f), 0, ctx.dp(10f), 0)
+            setPadding(ctx.dp(Space.xs), 0, ctx.dp(10f), 0)
         }
-        val coin = ctx.txt(currency, 20f, c.primary, true).apply {
+        val coin = ctx.txt(currency, TypeRole.TitleLarge.size, c.primary, true).apply {
             // 高度是 MATCH_PARENT，不显式居中会贴顶，和右边垂直居中的算式错开
             gravity = Gravity.CENTER
-            setPadding(ctx.dp(8f), 0, ctx.dp(8f), 0)
+            setPadding(ctx.dp(Space.s), 0, ctx.dp(Space.s), 0)
             background = ctx.rippleBg(0x00000000, Shape.S, withAlpha(c.primary, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { onCurrency() }
@@ -66,7 +66,7 @@ class Keypad(
             coin,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
-        exprView = ctx.txt("", 22f, c.onSurface, true).apply {
+        exprView = ctx.txt("", TypeRole.TitleLarge.size, c.onSurface, true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             maxLines = 1
             setPadding(ctx.dp(2f), 0, ctx.dp(6f), 0)
@@ -77,7 +77,7 @@ class Keypad(
             exprView,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
         )
-        resultView = ctx.txt("", 13f, c.onSurfaceVariant).apply {
+        resultView = ctx.txt("", TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1
         }

@@ -316,7 +316,7 @@ class MainActivity : Activity() {
         bar.setBackgroundColor(c.surface)
 
         // 展开态标题：DisplaySmall 36sp + Bold，字距收紧——这是"力量感"的来源
-        abBig = txt("", 36f, c.onSurface, heavy = true).apply {
+        abBig = txt("", TypeRole.DisplaySmall.size, c.onSurface, heavy = true).apply {
             letterSpacing = -0.5f / 36f
             includeFontPadding = false
             gravity = Gravity.BOTTOM
@@ -326,7 +326,7 @@ class MainActivity : Activity() {
         })
 
         // 收起态标题
-        abSmall = txt("", 22f, c.onSurface, heavy = true).apply {
+        abSmall = txt("", TypeRole.TitleLarge.size, c.onSurface, heavy = true).apply {
             includeFontPadding = false
             alpha = 0f
         }
@@ -334,9 +334,9 @@ class MainActivity : Activity() {
             bottomMargin = dp(20f)
         })
 
-        abSub = txt("", 14f, c.onSurfaceVariant)
+        abSub = txt("", TypeRole.BodyMedium.size, c.onSurfaceVariant)
         bar.addView(abSub, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START).apply {
-            bottomMargin = dp(16f)
+            bottomMargin = dp(Space.l)
         })
         return bar
     }
@@ -827,7 +827,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = roundBg(0x00000000, Shape.M, c.outlineVariant)
-            setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
+            setPadding(dp(Space.xs), dp(Space.xs), dp(Space.xs), dp(Space.xs))
         }
         val prev = iconButton(R.drawable.ic_chevron_left) {
             month = month.minusMonths(1)
@@ -837,7 +837,7 @@ class MainActivity : Activity() {
             month = month.plusMonths(1)
             showPage(page)
         }
-        val label = txt(L.monthLabel(month), 15f, c.onSurface, true).apply { gravity = Gravity.CENTER }
+        val label = txt(L.monthLabel(month), TypeRole.BodyMedium.size, c.onSurface, true).apply { gravity = Gravity.CENTER }
         row.addView(prev, LinearLayout.LayoutParams(dp(40f), dp(40f)))
         row.addView(label, LinearLayout.LayoutParams(0, WRAP, 1f))
         row.addView(next, LinearLayout.LayoutParams(dp(40f), dp(40f)))
@@ -867,7 +867,7 @@ class MainActivity : Activity() {
             setPadding(dp(18f), dp(30f), dp(18f), dp(30f))
         }
         v.addView(
-            txt(msg, 13f, c.onSurfaceVariant).apply {
+            txt(msg, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(10f), 0, 0)
             }
@@ -916,11 +916,11 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.primaryContainer, Shape.XL)
-            setPadding(dp(24f), dp(22f), dp(24f), dp(22f))
+            setPadding(dp(Space.xl), dp(22f), dp(Space.xl), dp(22f))
         }
-        card.addView(txt(L.t("expense_month"), 14f, withAlpha(c.onPrimaryContainer, 0.78f), true))
+        card.addView(txt(L.t("expense_month"), TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f), true))
         card.addView(
-            txt(money(exp), 45f, c.onPrimaryContainer, heavy = true)
+            txt(money(exp), TypeRole.DisplaySmall.size, c.onPrimaryContainer, heavy = true)
                 .apply { setPadding(0, dp(Space.xs), 0, 0) }
         )
 
@@ -942,12 +942,12 @@ class MainActivity : Activity() {
             card.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0))
             card.addView(
                 assistChip(L.t("set_budget"), R.drawable.ic_add) { askBudget() },
-                LinearLayout.LayoutParams(WRAP, dp(32f)).apply { topMargin = dp(14f) }
+                LinearLayout.LayoutParams(WRAP, dp(Space.xxl)).apply { topMargin = dp(14f) }
             )
         } else {
             card.addView(
                 assistChip(L.t("budget_hint"), R.drawable.ic_add) { askBudget() },
-                LinearLayout.LayoutParams(WRAP, dp(32f)).apply { topMargin = dp(18f) }
+                LinearLayout.LayoutParams(WRAP, dp(Space.xxl)).apply { topMargin = dp(18f) }
             )
         }
         col.addView(card, lpw(top = Space.cardGap))
@@ -1014,11 +1014,11 @@ class MainActivity : Activity() {
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(container, Shape.L)
-            setPadding(dp(18f), dp(16f), dp(18f), dp(16f))
+            setPadding(dp(18f), dp(Space.l), dp(18f), dp(Space.l))
         }
-        v.addView(txt(label, 12f, withAlpha(on, 0.8f), true))
+        v.addView(txt(label, TypeRole.BodySmall.size, withAlpha(on, 0.8f), true))
         v.addView(
-            txt(value, 20f, on, heavy = true).apply { setPadding(0, dp(Space.xs), 0, 0) }
+            txt(value, TypeRole.TitleLarge.size, on, heavy = true).apply { setPadding(0, dp(Space.xs), 0, 0) }
         )
         return v
     }
@@ -1035,7 +1035,7 @@ class MainActivity : Activity() {
     private fun budgetBlock(exp: Double, total: Double): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(16f), 0, 0)
+            setPadding(0, dp(Space.l), 0, 0)
             isClickable = true
             setOnClickListener { askBudget() }
         }
@@ -1044,7 +1044,7 @@ class MainActivity : Activity() {
 
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         top.addView(
-            txt("${L.t("budget")} ${money(total)}", 11.5f, withAlpha(c.onPrimaryContainer, 0.75f)),
+            txt("${L.t("budget")} ${money(total)}", TypeRole.BodySmall.size, withAlpha(c.onPrimaryContainer, 0.75f)),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         top.addView(
@@ -1062,7 +1062,7 @@ class MainActivity : Activity() {
             fillColor = if (over) c.error else c.onPrimaryContainer
             ratio = if (total > 0) (exp / total).toFloat() else 0f
         }
-        wrap.addView(bar, LinearLayout.LayoutParams(MATCH, dp(8f)).apply { topMargin = dp(8f) })
+        wrap.addView(bar, LinearLayout.LayoutParams(MATCH, dp(Space.s)).apply { topMargin = dp(Space.s) })
         return wrap
     }
 
@@ -1079,17 +1079,17 @@ class MainActivity : Activity() {
             background = roundBg(c.surfaceContainer, Shape.L)
             setPadding(dp(18f), dp(14f), dp(18f), dp(14f))
         }
-        box.addView(sectionLabel(L.t("budget")).apply { setPadding(0, 0, 0, dp(4f)) })
+        box.addView(sectionLabel(L.t("budget")).apply { setPadding(0, 0, 0, dp(Space.xs)) })
         for ((accId, limit) in budgets.entries.sortedBy { it.key }) {
             val a = accs[accId] ?: continue
             val used = spend[accId] ?: 0L
             val over = used > limit
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(8f), 0, dp(8f))
+                setPadding(0, dp(Space.s), 0, dp(Space.s))
             }
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            line.addView(txt(accountLabel(a), 13.5f, c.onSurface), LinearLayout.LayoutParams(0, WRAP, 1f))
+            line.addView(txt(accountLabel(a), TypeRole.BodyMedium.size, c.onSurface), LinearLayout.LayoutParams(0, WRAP, 1f))
             line.addView(
                 txt(
                     money(used / 100.0) + " / " + money(limit / 100.0),
@@ -1163,7 +1163,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(Space.m), 0, dp(Space.s), 0)
         }
-        mid.addView(txt(L.cat(r.category), 16f, c.onSurface, true))
+        mid.addView(txt(L.cat(r.category), TypeRole.BodyLarge.size, c.onSurface, true))
         // 第二行：维度 · 标签 · 备注 · 退款标注（都可能为空，拼在一起省一行高度）
         val refunded = refundMarks[r.id] ?: 0L
         val refundTag = if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else ""
@@ -1175,7 +1175,7 @@ class MainActivity : Activity() {
             .filter { it.isNotEmpty() }.joinToString(" · ")
         if (second.isNotEmpty()) {
             mid.addView(
-                txt(second, 14f, c.onSurfaceVariant).apply {
+                txt(second, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                 }
@@ -1230,8 +1230,8 @@ class MainActivity : Activity() {
             else -> month.atDay(1) to month.atEndOfMonth()
         }
         col.addView(
-            txt(rangeText(range.first, range.second), 12f, c.onSurfaceVariant).apply {
-                setPadding(dp(4f), dp(8f), 0, 0)
+            txt(rangeText(range.first, range.second), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setPadding(dp(Space.xs), dp(Space.s), 0, 0)
             },
             lpw()
         )
@@ -1251,7 +1251,7 @@ class MainActivity : Activity() {
         val donutCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(16f), dp(18f), dp(16f), dp(16f))
+            setPadding(dp(Space.l), dp(18f), dp(Space.l), dp(Space.l))
         }
         val donut = DonutView(this).apply {
             emptyColor = withAlpha(c.onSurfaceVariant, 0.12f)
@@ -1265,7 +1265,7 @@ class MainActivity : Activity() {
 
         val avgRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(12f), 0, 0)
+            setPadding(0, dp(Space.m), 0, 0)
         }
         val days = when (statsPeriod) {
             1 -> 7
@@ -1282,7 +1282,7 @@ class MainActivity : Activity() {
         val listCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(18f), dp(16f), dp(18f), dp(14f))
+            setPadding(dp(18f), dp(Space.l), dp(18f), dp(14f))
         }
         listCard.addView(sectionLabel(L.t("stats_by_cat")))
         for (item in byCat) {
@@ -1293,7 +1293,7 @@ class MainActivity : Activity() {
         val trendCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(18f), dp(16f), dp(18f), dp(10f))
+            setPadding(dp(18f), dp(Space.l), dp(18f), dp(10f))
         }
         trendCard.addView(
             sectionLabel(
@@ -1342,8 +1342,8 @@ class MainActivity : Activity() {
 
     private fun statLine(label: String, value: String): LinearLayout {
         val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        v.addView(txt(label, 11.5f, c.onSurfaceVariant))
-        v.addView(txt(value, 14f, c.onSurface, true).apply { setPadding(0, dp(3f), 0, 0) })
+        v.addView(txt(label, TypeRole.BodySmall.size, c.onSurfaceVariant))
+        v.addView(txt(value, TypeRole.BodyMedium.size, c.onSurface, true).apply { setPadding(0, dp(3f), 0, 0) })
         return v
     }
 
@@ -1360,12 +1360,12 @@ class MainActivity : Activity() {
         val dot = View(this).apply { background = roundBg(cc, Shape.FULL) }
         top.addView(dot, LinearLayout.LayoutParams(dp(9f), dp(9f)))
         top.addView(
-            txt(L.cat(key), 14f, c.onSurface).apply { setPadding(dp(9f), 0, 0, 0) },
+            txt(L.cat(key), TypeRole.BodyMedium.size, c.onSurface).apply { setPadding(dp(9f), 0, 0, 0) },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        top.addView(txt(money(value), 14f, c.onSurface, true))
+        top.addView(txt(money(value), TypeRole.BodyMedium.size, c.onSurface, true))
         val pct = if (total > 0) (value / total * 100).toInt() else 0
-        top.addView(txt("  $pct%", 12f, c.onSurfaceVariant))
+        top.addView(txt("  $pct%", TypeRole.BodySmall.size, c.onSurfaceVariant))
         wrap.addView(top)
 
         val bar = BarView(this).apply {
@@ -1437,13 +1437,13 @@ class MainActivity : Activity() {
         col.addView(g4, lpw(top = 12f))
 
         val g3 = cardBox()
-        val aboutTitle = txt(L.t("about"), 14f, c.onSurface, true)
+        val aboutTitle = txt(L.t("about"), TypeRole.BodyMedium.size, c.onSurface, true)
         g3.addView(aboutTitle, lpw())
         g3.addView(
-            txt(L.t("about_text"), 12.5f, c.onSurfaceVariant).apply {
+            txt(L.t("about_text"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                 // 段落下沿要留出和列表行同等的呼吸（行内边距 14dp + 分隔线 2dp），
                 // 否则最后一行几乎贴着分隔线，整段显得被切断
-                setPadding(0, dp(8f), 0, dp(14f))
+                setPadding(0, dp(Space.s), 0, dp(14f))
                 setLineSpacing(dpf(4f), 1f)
             }
         )
@@ -1451,7 +1451,7 @@ class MainActivity : Activity() {
         g3.addView(
             settingRow(L.t("changelog"), "v" + Changelog.latest().version, iconRes = R.drawable.ui_history) { showChangelog() }
         )
-        val versionLabel = txt("${L.t("version")} ${AppInfo.versionName(this)}", 12f, c.onSurfaceVariant)
+        val versionLabel = txt("${L.t("version")} ${AppInfo.versionName(this)}", TypeRole.BodySmall.size, c.onSurfaceVariant)
             .apply { setPadding(dp(Space.s), dp(Space.s), 0, 0) }
         // 长按版本号跑真机自检（adb logcat -s CoinbookSelfTest）
         versionLabel.isClickable = true
@@ -1585,20 +1585,20 @@ class MainActivity : Activity() {
             background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
         }
-        amountCard.addView(txt(L.t("amount"), 12f, c.onSurfaceVariant))
+        amountCard.addView(txt(L.t("amount"), TypeRole.BodySmall.size, c.onSurfaceVariant))
         // 实付靠左，右侧跟一行小字「Orig price: ¥原价」（原价 = 实付 + 折扣）
         val amountLine = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.BOTTOM
             setPadding(0, dp(Space.xs), 0, 0)
         }
-        val amountValue = txt("", 32f, c.onSurface, true).apply {
+        val amountValue = txt("", TypeRole.HeadlineLarge.size, c.onSurface, true).apply {
             gravity = Gravity.START
             maxLines = 1
         }
         amountValueView = amountValue
         amountLine.addView(amountValue, LinearLayout.LayoutParams(WRAP, WRAP))
-        val origPrice = txt("", 12f, c.onSurfaceVariant).apply {
+        val origPrice = txt("", TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
             setPadding(dp(Space.s), 0, 0, dp(Space.xs))
             visibility = View.GONE
         }
@@ -1613,7 +1613,7 @@ class MainActivity : Activity() {
             background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
         }
-        val dLabel = txt("", 13.5f, c.onSurface)
+        val dLabel = txt("", TypeRole.BodyMedium.size, c.onSurface)
         discountLabel = dLabel
         discountCard.addView(pickRow(L.t("discount"), dLabel) { askDiscount() })
         if (!draftTransfer) col.addView(discountCard, lpw(top = 12f))
@@ -1625,7 +1625,7 @@ class MainActivity : Activity() {
                 background = roundBg(c.surfaceContainer, Shape.M)
                 setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
             }
-            val rLabel = txt("", 13.5f, c.onSurface)
+            val rLabel = txt("", TypeRole.BodyMedium.size, c.onSurface)
             val refunded = store.refundedOf(editId)
             rLabel.text = if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else L.t("none")
             rLabel.setTextColor(if (refunded > 0) c.primary else c.onSurfaceVariant)
@@ -1666,7 +1666,7 @@ class MainActivity : Activity() {
             background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.s))
         }
-        catCard.addView(txt(L.t("category"), 12f, c.onSurfaceVariant).apply { setPadding(dp(6f), 0, 0, 0) })
+        catCard.addView(txt(L.t("category"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply { setPadding(dp(6f), 0, 0, 0) })
         catGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(Space.s), 0, 0) }
         catCard.addView(catGrid, LinearLayout.LayoutParams(MATCH, WRAP))
         refreshCats()
@@ -1679,7 +1679,7 @@ class MainActivity : Activity() {
             setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.s))
         }
         payCard.addView(
-            txt(if (draftTransfer) L.t("transfer_from_short") else L.t("account"), 12f, c.onSurfaceVariant)
+            txt(if (draftTransfer) L.t("transfer_from_short") else L.t("account"), TypeRole.BodySmall.size, c.onSurfaceVariant)
                 .apply { setPadding(dp(6f), 0, 0, 0) }
         )
         payCard.addView(accountRow(), lpw(top = 8f))
@@ -1689,7 +1689,7 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(MATCH, dp(1f)).apply { topMargin = dp(6f) }
             )
             payCard.addView(
-                txt(L.t("transfer_to_short"), 12f, c.onSurfaceVariant).apply {
+                txt(L.t("transfer_to_short"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                     setPadding(dp(Space.s), dp(Space.s), 0, 0)
                 }
             )
@@ -1709,7 +1709,7 @@ class MainActivity : Activity() {
                     background = roundBg(c.surfaceContainer, Shape.M)
                     setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
                 }
-                val fl = txt("", 13.5f, c.onSurface)
+                val fl = txt("", TypeRole.BodyMedium.size, c.onSurface)
                 feeLabel = fl
                 feeCard.addView(pickRow(L.t("fee"), fl) { askFee() })
                 col.addView(feeCard, lpw(top = 12f))
@@ -1754,8 +1754,8 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener { pickDate() }
         }
-        dateRow.addView(txt(L.t("date"), 13.5f, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
-        dateValue = txt(L.dayLabel(draftDate), 13.5f, c.onSurface)
+        dateRow.addView(txt(L.t("date"), TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
+        dateValue = txt(L.dayLabel(draftDate), TypeRole.BodyMedium.size, c.onSurface)
         dateRow.addView(dateValue)
         metaCard.addView(dateRow)
         metaCard.addView(View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
@@ -1800,10 +1800,10 @@ class MainActivity : Activity() {
 
         if (editId >= 0) {
             col.addView(
-                txt(L.t("delete"), 14f, c.error, true).apply {
+                txt(L.t("delete"), TypeRole.BodyMedium.size, c.error, true).apply {
                     gravity = Gravity.CENTER
                     isClickable = true
-                    setPadding(0, dp(18f), 0, dp(8f))
+                    setPadding(0, dp(18f), 0, dp(Space.s))
                     setOnClickListener { confirmDeleteById(editId) }
                 }
             )
@@ -1814,7 +1814,7 @@ class MainActivity : Activity() {
             toast(L.t("currency_later"))
         }.apply {
             // 手势导航下 systemWindowInsetBottom 常报 0，所以再补一段固定留白，别让最后一排压在手势条上
-            view.setPadding(dp(8f), dp(4f), dp(8f), dp(16f) + navInset)
+            view.setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.l) + navInset)
             view.isClickable = true
             view.setOnClickListener {
                 note.clearFocus()
@@ -1999,7 +1999,7 @@ class MainActivity : Activity() {
         val frame = FrameLayout(this)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val e = txt(L.t("expense"), 14f, c.onSurface, true).apply {
+        val e = txt(L.t("expense"), TypeRole.BodyMedium.size, c.onSurface, true).apply {
             gravity = Gravity.CENTER
             isClickable = true
             setOnClickListener {
@@ -2010,7 +2010,7 @@ class MainActivity : Activity() {
                 refreshCats()
             }
         }
-        val i = txt(L.t("income"), 14f, c.onSurface, true).apply {
+        val i = txt(L.t("income"), TypeRole.BodyMedium.size, c.onSurface, true).apply {
             gravity = Gravity.CENTER
             isClickable = true
             setOnClickListener {
@@ -2021,7 +2021,7 @@ class MainActivity : Activity() {
                 refreshCats()
             }
         }
-        val tr = txt(L.t("transfer"), 14f, c.onSurface, true).apply {
+        val tr = txt(L.t("transfer"), TypeRole.BodyMedium.size, c.onSurface, true).apply {
             gravity = Gravity.CENTER
             isClickable = true
             setOnClickListener {
@@ -2098,7 +2098,7 @@ class MainActivity : Activity() {
                 }
             }
             val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
-            chip.addView(txt(accountLabel(a), 14f, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
+            chip.addView(txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
             row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)).apply {
                 setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
             })
@@ -2128,7 +2128,7 @@ class MainActivity : Activity() {
                 }
             }
             val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
-            chip.addView(txt(accountLabel(a), 14f, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
+            chip.addView(txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
             row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)).apply {
                 setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
             })
@@ -2159,7 +2159,7 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener { onClick() }
         }
-        row.addView(txt(label, 13.5f, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(txt(label, TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
         row.addView(valueView)
         return row
     }
@@ -2244,8 +2244,8 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener { onClick() }
         }
-        row.addView(txt(label, 13.5f, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(txt(value, 13.5f, if (value == L.t("none")) c.onSurfaceVariant else c.onSurface))
+        row.addView(txt(label, TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(txt(value, TypeRole.BodyMedium.size, if (value == L.t("none")) c.onSurfaceVariant else c.onSurface))
         row.addView(
             ImageView(this).apply {
                 setImageResource(R.drawable.ic_chevron_right)
@@ -2382,7 +2382,7 @@ class MainActivity : Activity() {
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(8f), 0, dp(10f), 0)
+            setPadding(dp(Space.s), 0, dp(10f), 0)
             background = if (on) roundBg(c.secondaryContainer, Shape.S)
             else roundBg(0x00000000, Shape.S, c.outlineVariant)
             isClickable = true
@@ -2405,7 +2405,7 @@ class MainActivity : Activity() {
         }
         v.addView(ic, LinearLayout.LayoutParams(dp(18f), dp(18f)))
         v.addView(
-            txt(accountLabel(a), 14f, tint, on).apply {
+            txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on).apply {
                 setPadding(dp(6f), 0, 0, 0)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -2430,7 +2430,7 @@ class MainActivity : Activity() {
     }
 
     private fun saveButton(): TextView {
-        val b = txt(L.t("save"), 15.5f, c.onPrimary, true).apply {
+        val b = txt(L.t("save"), TypeRole.BodyLarge.size, c.onPrimary, true).apply {
             gravity = Gravity.CENTER
             background = rippleBg(c.primary, Shape.FULL, withAlpha(c.onPrimary, StateLayer.PRESSED))
             isClickable = true
@@ -2559,7 +2559,7 @@ class MainActivity : Activity() {
         background = outlinedFieldBg(0x00000000, c.outline)
         // M3 outlined text field：56dp 高、16dp 内边距
         minHeight = dp(56f)
-        setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
+        setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
         includeFontPadding = false
         setSingleLine(true)
         setSelection(text.length)
@@ -2709,7 +2709,7 @@ class MainActivity : Activity() {
     private fun showChangelog() {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, dp(8f), 0)
+            setPadding(0, 0, dp(Space.s), 0)
         }
         Changelog.entries.forEachIndexed { idx, e ->
             if (idx > 0) col.addView(View(this), LinearLayout.LayoutParams(MATCH, dp(16f)))
@@ -2717,15 +2717,15 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            head.addView(txt("v" + e.version, 15f, c.onSurface, true))
-            head.addView(txt("   " + e.date, 11.5f, c.onSurfaceVariant))
+            head.addView(txt("v" + e.version, TypeRole.BodyMedium.size, c.onSurface, true))
+            head.addView(txt("   " + e.date, TypeRole.BodySmall.size, c.onSurfaceVariant))
             if (idx == 0) {
                 head.addView(
-                    txt("NEW", 9f, c.onPrimary, true).apply {
+                    txt("NEW", TypeRole.LabelSmall.size, c.onPrimary, true).apply {
                         setPadding(dp(7f), dp(2f), dp(7f), dp(2f))
                         background = roundBg(c.primary, 9f)
                     },
-                    LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(8f) }
+                    LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(Space.s) }
                 )
             }
             col.addView(head)
@@ -2736,11 +2736,11 @@ class MainActivity : Activity() {
                     setPadding(0, dp(Space.xs), 0, 0)
                 }
                 row.addView(
-                    txt("·", 12.5f, c.onSurfaceVariant).apply { gravity = Gravity.TOP },
+                    txt("·", TypeRole.BodySmall.size, c.onSurfaceVariant).apply { gravity = Gravity.TOP },
                     LinearLayout.LayoutParams(dp(12f), WRAP)
                 )
                 row.addView(
-                    txt(item.text(), 12.5f, c.onSurfaceVariant).apply {
+                    txt(item.text(), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                         setLineSpacing(dpf(3f), 1f)
                     },
                     LinearLayout.LayoutParams(0, WRAP, 1f)
@@ -2770,8 +2770,8 @@ class MainActivity : Activity() {
         box.addView(urlField, lpw(bottom = 4f))
         // 地址要填到「文件」而不是目录：同步就是把整个 bundle 上传到这个 URL
         box.addView(
-            txt(L.t("dav_url_hint"), 11.5f, c.onSurfaceVariant).apply {
-                setPadding(dp(6f), 0, dp(6f), dp(8f))
+            txt(L.t("dav_url_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setPadding(dp(6f), 0, dp(6f), dp(Space.s))
             },
             lpw()
         )

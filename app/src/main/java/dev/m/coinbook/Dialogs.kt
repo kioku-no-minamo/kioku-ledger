@@ -76,7 +76,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                 }
             }
             row.addView(
-                act.txt(label, 15.5f, c.onSurface, i == selected),
+                act.txt(label, TypeRole.BodyLarge.size, c.onSurface, i == selected),
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             )
             if (i == selected) {
@@ -116,8 +116,8 @@ class MdDialog(private val act: Activity, private val c: Colors) {
 
         bodyText?.let {
             root.addView(
-                act.txt(it, 13.5f, c.onSurfaceVariant).apply {
-                    setPadding(0, act.dp(10f), act.dp(8f), 0)
+                act.txt(it, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                    setPadding(0, act.dp(10f), act.dp(Space.s), 0)
                     setLineSpacing(act.dpf(4f), 1f)
                 }
             )
@@ -217,7 +217,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
     }
 
     private fun textButton(label: String, color: Int, action: () -> Unit): TextView =
-        act.txt(label, 14f, color, true).apply {
+        act.txt(label, TypeRole.BodyMedium.size, color, true).apply {
             gravity = Gravity.CENTER
             minimumHeight = act.dp(Size.button)
             setPadding(act.dp(Space.m), 0, act.dp(Space.m), 0)

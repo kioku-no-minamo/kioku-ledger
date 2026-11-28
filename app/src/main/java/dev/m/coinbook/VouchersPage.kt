@@ -50,7 +50,7 @@ class VouchersPage(
         }
         if (list.isEmpty()) {
             box.addView(
-                ctx.txt(L.t("vouchers_empty"), 13f, c.onSurfaceVariant).apply {
+                ctx.txt(L.t("vouchers_empty"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                     setPadding(dp(Space.s), dp(Space.l), dp(Space.s), dp(Space.l))
                 }
             )
@@ -88,15 +88,15 @@ class VouchersPage(
         }
         val mid = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, dp(8f), 0)
+            setPadding(0, 0, dp(Space.s), 0)
         }
-        mid.addView(ctx.txt(summary(e, accs), 14f, c.onSurface))
+        mid.addView(ctx.txt(summary(e, accs), TypeRole.BodyMedium.size, c.onSurface))
         val fee = fees[e.id] ?: 0L
         val sub = second(e, accs) + if (fee > 0L) " · " + String.format(L.t("fee_note"), money(fee)) else ""
-        mid.addView(ctx.txt(sub, 12.5f, c.onSurfaceVariant))
+        mid.addView(ctx.txt(sub, TypeRole.BodySmall.size, c.onSurfaceVariant))
         line.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
         val amount = amountOf(e, accs)
-        if (amount != null) line.addView(ctx.txt(money(amount), 14f, c.onSurface, true))
+        if (amount != null) line.addView(ctx.txt(money(amount), TypeRole.BodyMedium.size, c.onSurface, true))
         return line
     }
 

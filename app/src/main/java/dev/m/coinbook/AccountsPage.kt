@@ -50,15 +50,15 @@ class AccountsPage(
 
         pendingFrom?.let { id -> accs.firstOrNull { it.id == id }?.let { banner(col, it) } }
 
-        section(col, ctx.txt(L.t("subjects"), 16f, c.onSurface, true))
+        section(col, ctx.txt(L.t("subjects"), TypeRole.BodyLarge.size, c.onSurface, true))
         card(col, accs.filter { it.type == AccType.EXPENSE || it.type == AccType.INCOME },
             listOf(AccType.EXPENSE, AccType.INCOME), balances)
-        section(col, ctx.txt(L.t("accounts"), 16f, c.onSurface, true))
+        section(col, ctx.txt(L.t("accounts"), TypeRole.BodyLarge.size, c.onSurface, true))
         card(col, accs.filter { it.isBalanceSide },
             listOf(AccType.ASSET, AccType.LIABILITY), balances)
 
         // 维度：项目 / 商户。只在凭证的科目腿上引用，不参与余额
-        section(col, ctx.txt(L.t("dimensions"), 16f, c.onSurface, true))
+        section(col, ctx.txt(L.t("dimensions"), TypeRole.BodyLarge.size, c.onSurface, true))
         dimCard(
             col, L.t("project"),
             store.allProjects().map { DimRow(it.id, it.name, it.archived) }, isProject = true
@@ -69,7 +69,7 @@ class AccountsPage(
         )
 
         // 标签：挂在凭证上（不是分录），可改名、可删除（删除会从所有凭证上摘掉）
-        section(col, ctx.txt(L.t("tags"), 16f, c.onSurface, true))
+        section(col, ctx.txt(L.t("tags"), TypeRole.BodyLarge.size, c.onSurface, true))
         tagCard(col)
         return sv
     }
@@ -85,7 +85,7 @@ class AccountsPage(
         val usage = store.tagUsage()
         if (tags.isEmpty()) {
             box.addView(
-                ctx.txt(L.t("tags_empty"), 13f, c.onSurfaceVariant).apply {
+                ctx.txt(L.t("tags_empty"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                     setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
                 }
             )
@@ -100,7 +100,7 @@ class AccountsPage(
                 setOnClickListener { tagMenu(t, usage[t.id] ?: 0) }
             }
             row.addView(
-                ctx.txt("#" + t.name, 14f, c.onSurface),
+                ctx.txt("#" + t.name, TypeRole.BodyMedium.size, c.onSurface),
                 LinearLayout.LayoutParams(0, WRAP, 1f)
             )
             row.addView(
@@ -109,7 +109,7 @@ class AccountsPage(
             box.addView(row)
         }
         box.addView(
-            ctx.txt("+ " + L.t("tag_new_short"), 14f, c.primary, true).apply {
+            ctx.txt("+ " + L.t("tag_new_short"), TypeRole.BodyMedium.size, c.primary, true).apply {
                 setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
                 isClickable = true
                 setOnClickListener { askTagName("", null) }
@@ -174,7 +174,7 @@ class AccountsPage(
         )
         for (r in rows) box.addView(dimRow(r, isProject))
         box.addView(
-            ctx.txt("+ " + L.t("add"), 14f, c.primary, true).apply {
+            ctx.txt("+ " + L.t("add"), TypeRole.BodyMedium.size, c.primary, true).apply {
                 setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
                 isClickable = true
                 setOnClickListener { askDimName("", isProject, null) }
@@ -193,10 +193,10 @@ class AccountsPage(
             setOnClickListener { dimMenu(r, isProject) }
         }
         row.addView(
-            ctx.txt(r.name, 14f, if (r.archived) c.onSurfaceVariant else c.onSurface),
+            ctx.txt(r.name, TypeRole.BodyMedium.size, if (r.archived) c.onSurfaceVariant else c.onSurface),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        if (r.archived) row.addView(ctx.txt(L.t("archived"), 12f, c.onSurfaceVariant))
+        if (r.archived) row.addView(ctx.txt(L.t("archived"), TypeRole.BodySmall.size, c.onSurfaceVariant))
         return row
     }
 
@@ -259,7 +259,7 @@ class AccountsPage(
         }
         for (a in rows) box.addView(row(a, balances))
         box.addView(
-            ctx.txt("+ " + L.t("add"), 14f, c.primary, true).apply {
+            ctx.txt("+ " + L.t("add"), TypeRole.BodyMedium.size, c.primary, true).apply {
                 setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
                 isClickable = true
                 setOnClickListener { askNewType(addTypes) }
@@ -280,15 +280,15 @@ class AccountsPage(
         val indent = if (a.parentId != null) dp(10f) else 0
         val label = accountLabel(a)
         row.addView(
-            ctx.txt(if (a.isGroup) label + " ·" else label, 14f,
+            ctx.txt(if (a.isGroup) label + " ·" else label, TypeRole.BodyMedium.size,
                 if (a.archived) c.onSurfaceVariant else c.onSurface),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = indent }
         )
         when {
-            a.archived -> row.addView(ctx.txt(L.t("archived"), 12f, c.onSurfaceVariant))
+            a.archived -> row.addView(ctx.txt(L.t("archived"), TypeRole.BodySmall.size, c.onSurfaceVariant))
             a.isBalanceSide -> {
                 val v = (balances[a.id] ?: 0L) / 100.0
-                row.addView(ctx.txt(money(v), 13f, c.onSurfaceVariant))
+                row.addView(ctx.txt(money(v), TypeRole.BodySmall.size, c.onSurfaceVariant))
             }
         }
         return row
@@ -530,7 +530,7 @@ class AccountsPage(
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         row.addView(
-            ctx.txt(L.t("cancel"), 13f, c.onSecondaryContainer, true).apply {
+            ctx.txt(L.t("cancel"), TypeRole.BodySmall.size, c.onSecondaryContainer, true).apply {
                 setPadding(dp(Space.m), dp(Space.s), dp(Space.m), dp(Space.s))
                 background = ctx.rippleBg(
                     0x00000000, Shape.FULL,

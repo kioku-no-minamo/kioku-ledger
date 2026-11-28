@@ -57,14 +57,14 @@ class RecurringPage(
         }
         if (rules.isEmpty()) {
             box.addView(
-                ctx.txt(L.t("recurring_empty"), 13f, c.onSurfaceVariant).apply {
-                    setPadding(dp(8f), dp(16f), dp(8f), dp(16f))
+                ctx.txt(L.t("recurring_empty"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                    setPadding(dp(Space.s), dp(Space.l), dp(Space.s), dp(Space.l))
                 }
             )
         }
         for (r in rules) box.addView(row(r, accs))
         box.addView(
-            ctx.txt("+ " + L.t("add"), 14f, c.primary, true).apply {
+            ctx.txt("+ " + L.t("add"), TypeRole.BodyMedium.size, c.primary, true).apply {
                 setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
                 isClickable = true
                 setOnClickListener { askRule() }
@@ -73,8 +73,8 @@ class RecurringPage(
         col.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
 
         col.addView(
-            ctx.txt(L.t("recurring_hint"), 12.5f, c.onSurfaceVariant).apply {
-                setPadding(dp(8f), dp(14f), dp(8f), 0)
+            ctx.txt(L.t("recurring_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setPadding(dp(Space.s), dp(14f), dp(Space.s), 0)
             }
         )
         return sv
@@ -91,9 +91,9 @@ class RecurringPage(
         }
         val mid = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, dp(8f), 0)
+            setPadding(0, 0, dp(Space.s), 0)
         }
-        mid.addView(ctx.txt(r.name, 14f, if (r.active) c.onSurface else c.onSurfaceVariant, true))
+        mid.addView(ctx.txt(r.name, TypeRole.BodyMedium.size, if (r.active) c.onSurface else c.onSurfaceVariant, true))
         val cat = store.accountMap()[r.categoryId]?.let { accountLabel(it) } ?: "—"
         val when2 = scheduleText(r) + " · " + cat
         val progress = if (r.totalCount > 0) {
@@ -101,9 +101,9 @@ class RecurringPage(
         } else {
             " · " + L.t("recurring_forever")
         }
-        mid.addView(ctx.txt(when2 + progress, 12.5f, c.onSurfaceVariant))
+        mid.addView(ctx.txt(when2 + progress, TypeRole.BodySmall.size, c.onSurfaceVariant))
         line.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
-        line.addView(ctx.txt(money(r.amountMinor), 14f, c.onSurface, true))
+        line.addView(ctx.txt(money(r.amountMinor), TypeRole.BodyMedium.size, c.onSurface, true))
         return line
     }
 
@@ -185,13 +185,13 @@ class RecurringPage(
         val weekdayField = field("", (existing?.weekday ?: 1).toString(), numeric = true)
         val count = field("", (existing?.totalCount ?: 0).toString(), numeric = true)
 
-        val dayLabel = ctx.txt(L.t("recurring_day"), 12f, c.onSurfaceVariant)
+        val dayLabel = ctx.txt(L.t("recurring_day"), TypeRole.BodySmall.size, c.onSurfaceVariant)
         val dayBox = labeledWith(dayLabel, day)
         val monthBox = labeled(L.t("recurring_month_of_year"), monthField)
         val weekdayBox = labeled(L.t("recurring_weekday"), weekdayField)
-        val freqLabel = ctx.txt("", 13.5f, c.onSurface)
-        val workdayHint = ctx.txt(L.t("recurring_workday_hint"), 11.5f, c.onSurfaceVariant).apply {
-            setPadding(dp(2f), dp(2f), dp(2f), dp(4f))
+        val freqLabel = ctx.txt("", TypeRole.BodyMedium.size, c.onSurface)
+        val workdayHint = ctx.txt(L.t("recurring_workday_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+            setPadding(dp(2f), dp(2f), dp(2f), dp(Space.xs))
             visibility = View.GONE
         }
 
@@ -245,8 +245,8 @@ class RecurringPage(
         val balances = store.accounts().filter { it.leaf && it.isBalanceSide && !it.archived }
         var catId = existing?.categoryId ?: (expenses.firstOrNull()?.id ?: 0L)
         var accId = existing?.accountId ?: (balances.firstOrNull()?.id ?: 0L)
-        val catLabel = ctx.txt("", 13.5f, c.onSurface)
-        val accLabel = ctx.txt("", 13.5f, c.onSurface)
+        val catLabel = ctx.txt("", TypeRole.BodyMedium.size, c.onSurface)
+        val accLabel = ctx.txt("", TypeRole.BodyMedium.size, c.onSurface)
         fun refresh() {
             catLabel.text = store.accountMap()[catId]?.let { accountLabel(it) } ?: "—"
             accLabel.text = store.accountMap()[accId]?.let { accountLabel(it) } ?: "—"
@@ -322,7 +322,7 @@ class RecurringPage(
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4f), dp(10f), dp(4f), dp(10f))
+            setPadding(dp(Space.xs), dp(10f), dp(Space.xs), dp(10f))
             isClickable = true
             background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             setOnClickListener {
@@ -333,14 +333,14 @@ class RecurringPage(
                     .show()
             }
         }
-        r.addView(ctx.txt(label, 13.5f, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
+        r.addView(ctx.txt(label, TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
         r.addView(valueView)
         return r
     }
 
     /** 小标签 + 输入框（数字框必填默认值，光靠 hint 看不出填的是什么）。 */
     private fun labeled(label: String, fieldView: EditText): LinearLayout =
-        labeledWith(ctx.txt(label, 12f, c.onSurfaceVariant), fieldView)
+        labeledWith(ctx.txt(label, TypeRole.BodySmall.size, c.onSurfaceVariant), fieldView)
 
     /** 同上，但标签由调用方持有，频率切换时要改字。 */
     private fun labeledWith(labelView: android.widget.TextView, fieldView: EditText): LinearLayout {
@@ -367,7 +367,7 @@ class RecurringPage(
             setTextColor(c.onSurface)
             setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
             background = ctx.outlinedFieldBg(0x00000000, c.outline)
-            setPadding(dp(16f), 0, dp(16f), 0)
+            setPadding(dp(Space.l), 0, dp(Space.l), 0)
             includeFontPadding = false
             setSingleLine(true)
         }

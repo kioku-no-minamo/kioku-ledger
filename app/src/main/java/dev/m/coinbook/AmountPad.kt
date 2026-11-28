@@ -89,21 +89,21 @@ object AmountPad {
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dp(8f), 0, ctx.dp(8f), 0)
+            setPadding(ctx.dp(Space.s), 0, ctx.dp(Space.s), 0)
         }
         head.addView(
-            ctx.txt(title, 15f, c.onSurface, true),
+            ctx.txt(title, TypeRole.BodyMedium.size, c.onSurface, true),
             LinearLayout.LayoutParams(0, ctx.dp(Size.keyHeight), 1f).apply { gravity = Gravity.CENTER_VERTICAL }
         )
-        head.addView(ctx.txt(L.t("cancel"), 14f, c.onSurfaceVariant, true).apply {
+        head.addView(ctx.txt(L.t("cancel"), TypeRole.BodyMedium.size, c.onSurfaceVariant, true).apply {
             gravity = Gravity.CENTER
-            setPadding(ctx.dp(12f), 0, ctx.dp(12f), 0)
+            setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), 0)
             isClickable = true
             setOnClickListener { dismiss() }
         }, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.keyHeight)))
-        head.addView(ctx.txt(L.t("save"), 14f, c.primary, true).apply {
+        head.addView(ctx.txt(L.t("save"), TypeRole.BodyMedium.size, c.primary, true).apply {
             gravity = Gravity.CENTER
-            setPadding(ctx.dp(12f), 0, ctx.dp(12f), 0)
+            setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), 0)
             isClickable = true
             setOnClickListener {
                 val v = Calc.eval(expr)
@@ -119,8 +119,8 @@ object AmountPad {
         }, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.keyHeight)))
         panel.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4f) })
         if (!hint.isNullOrEmpty()) {
-            panel.addView(ctx.txt(hint, 12f, c.onSurfaceVariant).apply {
-                setPadding(ctx.dp(10f), 0, ctx.dp(10f), ctx.dp(4f))
+            panel.addView(ctx.txt(hint, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setPadding(ctx.dp(10f), 0, ctx.dp(10f), ctx.dp(Space.xs))
             }, LinearLayout.LayoutParams(MATCH, WRAP))
         }
 
@@ -137,7 +137,7 @@ object AmountPad {
         )
         keypad.refresh(expr)
         // 与记账页的内置键盘保持同样的内边距与圆角背景，边距才一致
-        keypad.view.setPadding(ctx.dp(8f), ctx.dp(4f), ctx.dp(8f), ctx.dp(16f))
+        keypad.view.setPadding(ctx.dp(Space.s), ctx.dp(Space.xs), ctx.dp(Space.s), ctx.dp(Space.l))
         panel.addView(keypad.view, LinearLayout.LayoutParams(MATCH, WRAP))
         note.setOnFocusChangeListener { _, has ->
             keypad.view.visibility = if (has) View.GONE else View.VISIBLE

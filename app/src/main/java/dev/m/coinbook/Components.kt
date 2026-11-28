@@ -35,7 +35,7 @@ object Components {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(Size.chip)
-            setPadding(dp(12f), 0, dp(if (onClose != null) 8f else 16f), 0)
+            setPadding(dp(Space.m), 0, dp(if (onClose != null) 8f else 16f), 0)
             background = if (selected) {
                 rippleBg(
                     c.secondaryContainer,
@@ -73,7 +73,7 @@ object Components {
         if (onClose != null) {
             // M3 用 18dp 的关闭图标；项目里没有 ic_close，用文字 ✕ 但按图标尺寸摆放
             chip.addView(
-                txt("✕", 16f, tint, true).apply {
+                txt("✕", TypeRole.BodyLarge.size, tint, true).apply {
                     gravity = Gravity.CENTER
                     isClickable = true
                     setPadding(dp(Space.s), 0, dp(Space.xs), 0)
@@ -99,7 +99,7 @@ object Components {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(Size.chip)
-            setPadding(dp(12f), 0, dp(16f), 0)
+            setPadding(dp(Space.m), 0, dp(Space.l), 0)
             background = rippleOutlineBg(
                 Shape.S,
                 withAlpha(contentColor, StateLayer.PRESSED),
