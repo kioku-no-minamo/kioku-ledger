@@ -2,6 +2,31 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.8] — 2026-11-29 · versionCode 22
+
+### 设计 token（观感层）
+- 新增 `Tokens.kt`：`Space`（4dp 网格 + 页面/卡片/区块语义名）、`Size`（图标/按钮/chip/FAB/顶栏/底栏/对话框/列表行/按键的 M3 规范尺寸）、`Elev`（层级语义）
+- 硬编码尺寸从 528 处降到 249 处，token 引用 293 处；剩余多为一次性数值（圆角、进度条粗细、图表尺寸）
+- 同一类元素不再各自调数值：页面留白 16、卡片间距 12、区块间距 24、列表行 56/72
+
+### 组件（按规范重做）
+- 底栏：80dp 高、上下内边距 12/16、指示器 64×32、图标 24dp、label labelMedium(12/500)
+- 交互 chip：32dp、8dp 圆角、选中态 secondaryContainer + 18dp 勾选图标 + 关闭 ✕
+- 分段按钮：40dp、FULL 圆角、选中段带勾选
+- 列表项：单行 56dp / 双行 72dp、水平 16dp、前置图标 24dp 且间距 16dp
+- 对话框：标题 headline small(24sp)、菜单项 48dp、文本按钮 40dp
+- 图标按钮：40dp 容器 + 24dp 图标；区块标题 titleSmall(14/500) + onSurfaceVariant
+
+### 动效（交互层）
+- 新增 `MotionSpec` 三类语义入口：容器变换（MEDIUM4 + emphasizedDecelerate）、页面切换（退出 90ms 加速 / 进入 MEDIUM2 减速）、状态变化（SHORT4）
+- 16 处调用点迁移到语义入口；FAB 的 40 行内联触摸动画收进 `Components.pressScale`
+
+### 页面模板（结构层）
+- 首页三级文字层级：大标题 32sp → 区块标题 14sp 次级色 → 列表项 16sp 主色
+- 四个 Tab 与二级页面共享间距节奏；账户页/报表页/周期页/凭证页顶部让出 AppBar 的留白用 `Size.pageTopInset`
+
+### 修复
+- 批量替换脚本导致 `VouchersPage.kt` 被字符级误替换（`Posting` → `Poeting`），已还原并改用逐条精确替换
 ## [3.7] — 2026-11-29 · versionCode 21
 
 ### Sprouts 导入

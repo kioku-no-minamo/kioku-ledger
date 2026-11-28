@@ -17,6 +17,40 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.8", "2026-11-29", listOf(
+            i(
+                "界面按 Material 3 系统性重做：建立间距/尺寸/层级的设计 token（4dp 网格 + 组件规范尺寸），" +
+                    "把散落在各页的 528 处硬编码尺寸逐步换成可推导的 token",
+                "A systematic Material 3 pass: spacing/size/elevation design tokens (4dp grid plus spec component sizes) " +
+                    "replace hardcoded dimensions across the app",
+                "Material 3 に沿って全面的に作り直し：間隔・サイズ・階層のデザイントークンを導入し、" +
+                    "各画面に散らばっていたハードコード値を置き換えました"
+            ),
+            i(
+                "组件按规范重做：底栏 80dp + 64×32 指示器、筛选 chip 带勾选图标、分段按钮带勾选、" +
+                    "列表项 56/72dp、对话框标题 24sp / 列表项 48dp、图标按钮 40dp",
+                "Components rebuilt to spec: 80dp navigation bar with a 64×32 indicator, filter chips with a check icon, " +
+                    "segmented buttons with a check, 56/72dp list items, 24sp dialog titles with 48dp menu items, 40dp icon buttons",
+                "コンポーネントを仕様どおりに再構築：80dp のナビゲーションバーと 64×32 インジケータ、" +
+                    "チェック付きフィルタチップ、チェック付きセグメントボタン、56/72dp のリスト項目、" +
+                    "24sp のダイアログタイトルと 48dp のメニュー項目、40dp のアイコンボタン"
+            ),
+            i(
+                "动效体系化：容器变换、页面切换、状态变化三类过渡各自固定时长与曲线，为统一入口；" +
+                    "按下反馈与页面过渡不再各写一套参数",
+                "Motion is now systematic: container transforms, page transitions and state changes each have fixed durations " +
+                    "and curves from one place; press feedback and page transitions share parameters",
+                "モーションを体系化：コンテナ変換・画面遷移・状態変化のそれぞれに時間と曲線を固定し、" +
+                    "押下フィードバックと画面遷移でパラメータを共有します"
+            ),
+            i(
+                "页面模板统一：区块标题降为 titleSmall、列表子标题同档，四页的间距节奏（16 / 12 / 24）一致",
+                "Page templates unified: section headers use titleSmall, list subheaders match, and the four tabs share " +
+                    "the same spacing rhythm (16 / 12 / 24)",
+                "ページテンプレートを統一：セクション見出しは titleSmall、リスト小見出しも同格、" +
+                    "4 タブの余白リズム（16 / 12 / 24）を揃えました"
+            )
+        )),
         Entry("3.7", "2026-11-29", listOf(
             i(
                 "Sprouts 导入补齐：账户按名称映射（现金/微信/支付宝/银行卡）、商户与项目按名字建维度、标签自动挂到凭证、日期精确到分钟、" +
