@@ -34,6 +34,8 @@ object AmountPad {
         allowNote: Boolean = false,
         noteHint: String = "",
         allowZero: Boolean = false,
+        /** 允许负值（期初余额这类有符号输入用）。 */
+        allowNegative: Boolean = false,
         onOk: (minor: Long, note: String) -> Unit
     ) {
         dismiss()
@@ -108,7 +110,7 @@ object AmountPad {
                 if (v == null || (Math.abs(v) <= 0.0 && !allowZero)) {
                     android.widget.Toast.makeText(ctx, L.t("invalid_amount"), android.widget.Toast.LENGTH_SHORT).show()
                 } else {
-                    val minor = Math.round(Math.abs(v) * 100.0)
+                    val minor = Math.round((if (allowNegative) v else Math.abs(v)) * 100.0)
                     val text = note.text.toString().trim()
                     dismiss()
                     onOk(minor, text)

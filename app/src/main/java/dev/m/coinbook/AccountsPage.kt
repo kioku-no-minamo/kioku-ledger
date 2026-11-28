@@ -409,38 +409,29 @@ class AccountsPage(
             toast(L.t("opening_no_equity"))
             return
         }
-        val input = amountInput(signed = true)
-        MdDialog(act, c)
-            .title(L.t("opening_balance"))
-            .body(
-                accountLabel(a) + " · " + String.format(L.t("opening_current"), money(current / 100.0)) +
-                    "\n" + L.t("opening_hint")
-            )
-            .content(input)
-            .negative(L.t("cancel"))
-            .positive(L.t("save")) {
-                val target = input.text.toString().trim().toDoubleOrNull()
-                if (target == null) {
-                    toast(L.t("invalid_amount"))
+        // 期初余额用内置键盘输入目标值（有符号，可负；0 有效）
+        AmountPad.show(
+            act, c, store.currency, L.t("opening_balance"), current,
+            hint = accountLabel(a) + " · " + String.format(L.t("opening_current"), money(current / 100.0)) +
+                "\n" + L.t("opening_hint"),
+            allowZero = true, allowNegative = true
+        ) { minor, _ ->
+            val delta = minor - current
+            if (delta == 0L) {
+                toast(L.t("opening_no_change"))
+            } else {
+                val e = Ledger.opening(
+                    java.time.LocalDate.now().toString(), a.id, a.type, delta, equityId,
+                    L.t("opening_balance")
+                )
+                if (e != null && Ledger.validate(e, store.accountMap()) == null) {
+                    store.addEntry(e)
                 } else {
-                    val delta = Math.round(target * 100.0) - current
-                    if (delta == 0L) {
-                        toast(L.t("opening_no_change"))
-                    } else {
-                        val e = Ledger.opening(
-                            java.time.LocalDate.now().toString(), a.id, a.type, delta, equityId,
-                            L.t("opening_balance")
-                        )
-                        if (e != null && Ledger.validate(e, store.accountMap()) == null) {
-                            store.addEntry(e)
-                        } else {
-                            toast(L.t("invalid_amount"))
-                        }
-                    }
+                    toast(L.t("invalid_amount"))
                 }
-                reload()
             }
-            .show()
+            reload()
+        }
     }
 
     private fun askRename(a: Account) {

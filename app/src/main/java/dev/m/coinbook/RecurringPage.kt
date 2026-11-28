@@ -163,11 +163,21 @@ class RecurringPage(
         }
         var freq = existing?.freq ?: Recurring.MONTHLY
         val name = field(L.t("recurring_name"), existing?.name ?: "")
+        // 金额字段改成只读，点击弹内置键盘面板（和其他金额输入一致）
         val amount = field(
             L.t("amount"),
             existing?.let { numText(it.amountMinor / 100.0) } ?: "",
             numeric = true
-        )
+        ).apply {
+            isFocusable = false
+            isClickable = true
+            setOnClickListener {
+                val cur = text.toString().trim().toDoubleOrNull()?.let { Math.round(it * 100.0) } ?: 0L
+                AmountPad.show(act, c, store.currency, L.t("amount"), cur) { minor, _ ->
+                    setText(numText(minor / 100.0))
+                }
+            }
+        }
         val day = field("", (existing?.dayOfMonth ?: 1).toString(), numeric = true)
         val monthField = field("", (existing?.monthOfYear ?: 1).toString(), numeric = true)
         val weekdayField = field("", (existing?.weekday ?: 1).toString(), numeric = true)
