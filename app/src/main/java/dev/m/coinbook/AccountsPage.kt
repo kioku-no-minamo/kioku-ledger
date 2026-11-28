@@ -166,8 +166,11 @@ class AccountsPage(
             background = ctx.roundBg(c.surfaceContainer, Shape.L)
             setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.xs))
         }
+        // M3 区块标题（titleSmall / onSurfaceVariant）
         box.addView(
-            ctx.txt(title, 12f, c.onSurfaceVariant, true).apply { setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.xxs)) }
+            with(Components) { ctx.m3SectionHeader(title, "", c) }.apply {
+                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.xxs))
+            }
         )
         for (r in rows) box.addView(dimRow(r, isProject))
         box.addView(

@@ -184,15 +184,10 @@ class ReportsPage(
         return box
     }
 
+    /** M3 区块标题：titleSmall / onSurfaceVariant，右侧汇总同档。 */
     private fun header(parent: LinearLayout, label: String, value: String) {
-        val r = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(14f), 0, dp(2f))
-        }
-        r.addView(ctx.txt(label, 12f, c.onSurfaceVariant, true), LinearLayout.LayoutParams(0, WRAP, 1f))
-        r.addView(ctx.txt(value, 12f, c.onSurfaceVariant, true), LinearLayout.LayoutParams(WRAP, WRAP))
-        parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
+        val r = with(Components) { ctx.m3SectionHeader(label, value, c) }
+        parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
     }
 
     private fun row(parent: LinearLayout, label: String, value: String, strong: Boolean = false) {
