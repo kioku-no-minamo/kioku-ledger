@@ -66,7 +66,8 @@ class MdDialog(private val act: Activity, private val c: Colors) {
             val row = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(act.dp(10f), act.dp(13f), act.dp(10f), act.dp(13f))
+                minimumHeight = act.dp(Size.touchMin)
+                setPadding(act.dp(Space.l), act.dp(Space.m), act.dp(Space.l), act.dp(Space.m))
                 background = act.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
                 isClickable = true
                 setOnClickListener {
@@ -85,13 +86,13 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                 }
                 row.addView(
                     chk,
-                    LinearLayout.LayoutParams(act.dp(18f), act.dp(18f)).apply {
-                        marginStart = act.dp(4f)
+                    LinearLayout.LayoutParams(act.dp(Size.chipIcon), act.dp(Size.chipIcon)).apply {
+                        marginStart = act.dp(Space.xs)
                     }
                 )
             }
             col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                topMargin = act.dp(2f)
+                topMargin = act.dp(Space.xxs)
             })
         }
         contentView = col
@@ -102,11 +103,15 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         val root = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             background = act.roundBg(c.surfaceContainerHigh, Shape.XL)
-            setPadding(act.dp(24f), act.dp(22f), act.dp(16f), act.dp(12f))
+            setPadding(
+                act.dp(Space.xl), act.dp(Space.xl), act.dp(Space.xl),
+                act.dp(Space.m)
+            )
         }
 
         if (titleText.isNotEmpty()) {
-            root.addView(act.txt(titleText, 21f, c.onSurface, true))
+            // M3 dialog 标题 = headline small（24sp）
+            root.addView(act.txt(titleText, TypeRole.HeadlineSmall.size, c.onSurface, true))
         }
 
         bodyText?.let {
@@ -129,7 +134,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
             root.addView(
                 scroller,
                 LinearLayout.LayoutParams(MATCH, contentHeightDp?.let { h -> act.dp(h) } ?: WRAP)
-                    .apply { topMargin = act.dp(14f) }
+                    .apply { topMargin = act.dp(Space.l) }
             )
             if (contentHeightDp == null) {
                 // 先量再定高：之前用 post 在弹窗显示后才改高度，会导致弹窗「落定后又缩一下」，
@@ -149,7 +154,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         val actions = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
-            setPadding(0, act.dp(8f), act.dp(8f), 0)
+            setPadding(0, act.dp(Space.s), 0, 0)
         }
         negativeLabel?.let { label ->
             actions.addView(textButton(label, c.primary) { dismissAnimated() })
@@ -214,7 +219,8 @@ class MdDialog(private val act: Activity, private val c: Colors) {
     private fun textButton(label: String, color: Int, action: () -> Unit): TextView =
         act.txt(label, 14f, color, true).apply {
             gravity = Gravity.CENTER
-            setPadding(act.dp(16f), act.dp(11f), act.dp(16f), act.dp(11f))
+            minimumHeight = act.dp(Size.button)
+            setPadding(act.dp(Space.m), 0, act.dp(Space.m), 0)
             background = act.rippleBg(0x00000000, Shape.FULL, withAlpha(color, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { action() }
