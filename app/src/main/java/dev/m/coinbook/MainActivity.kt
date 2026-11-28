@@ -504,6 +504,9 @@ class MainActivity : Activity() {
 
     /** 复位到「可见」状态（切页或重建时用）。 */
     private fun resetFabScroll() {
+        // container transform 播放期间由它自己控制 FAB 的透明与位置，这里不要插手，
+        // 否则返回动画里 FAB 会「啪」地整块出现，看起来像闪一下。
+        if (transforming) return
         fabHiddenByScroll = false
         fab.animate().cancel()
         fab.translationY = 0f
