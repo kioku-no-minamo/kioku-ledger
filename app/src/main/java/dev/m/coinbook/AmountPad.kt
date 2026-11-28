@@ -74,7 +74,7 @@ object AmountPad {
             setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
             inputType = InputType.TYPE_CLASS_TEXT
             background = ctx.outlinedFieldBg(0x00000000, c.outline)
-            setPadding(ctx.dp(14f), ctx.dp(10f), ctx.dp(14f), ctx.dp(10f))
+            setPadding(ctx.dp(Space.m), ctx.dp(Space.s), ctx.dp(Space.m), ctx.dp(Space.s))
             visibility = if (allowNote) View.VISIBLE else View.GONE
         }
         if (allowNote) {
@@ -93,14 +93,14 @@ object AmountPad {
         }
         head.addView(
             ctx.txt(title, 15f, c.onSurface, true),
-            LinearLayout.LayoutParams(0, ctx.dp(44f), 1f).apply { gravity = Gravity.CENTER_VERTICAL }
+            LinearLayout.LayoutParams(0, ctx.dp(Size.keyHeight), 1f).apply { gravity = Gravity.CENTER_VERTICAL }
         )
         head.addView(ctx.txt(L.t("cancel"), 14f, c.onSurfaceVariant, true).apply {
             gravity = Gravity.CENTER
             setPadding(ctx.dp(12f), 0, ctx.dp(12f), 0)
             isClickable = true
             setOnClickListener { dismiss() }
-        }, LinearLayout.LayoutParams(WRAP, ctx.dp(44f)))
+        }, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.keyHeight)))
         head.addView(ctx.txt(L.t("save"), 14f, c.primary, true).apply {
             gravity = Gravity.CENTER
             setPadding(ctx.dp(12f), 0, ctx.dp(12f), 0)
@@ -116,7 +116,7 @@ object AmountPad {
                     onOk(minor, text)
                 }
             }
-        }, LinearLayout.LayoutParams(WRAP, ctx.dp(44f)))
+        }, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.keyHeight)))
         panel.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4f) })
         if (!hint.isNullOrEmpty()) {
             panel.addView(ctx.txt(hint, 12f, c.onSurfaceVariant).apply {

@@ -98,6 +98,8 @@ object Size {
     const val listRowVertical = 12f
     /** 列表项前置头像/图标容器。 */
     const val avatar = 40f
+    /** 键盘/面板里的按键高度（低于 48dp 触摸下限，但按键之间留白补足了距离）。 */
+    const val keyHeight = 44f
 
     // ---- 金额 ----
     /** 首页主金额的字号不跟 TypeRole，按可用宽度自适应，这里只给基准。 */

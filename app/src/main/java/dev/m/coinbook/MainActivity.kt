@@ -921,7 +921,7 @@ class MainActivity : Activity() {
         card.addView(txt(L.t("expense_month"), 14f, withAlpha(c.onPrimaryContainer, 0.78f), true))
         card.addView(
             txt(money(exp), 45f, c.onPrimaryContainer, heavy = true)
-                .apply { setPadding(0, dp(6f), 0, 0) }
+                .apply { setPadding(0, dp(Space.xs), 0, 0) }
         )
 
         // 预算：按科目设了就用「已设科目的额度合计 / 这些科目的已花」，没设过才回落到旧的单一总额。
@@ -1018,7 +1018,7 @@ class MainActivity : Activity() {
         }
         v.addView(txt(label, 12f, withAlpha(on, 0.8f), true))
         v.addView(
-            txt(value, 20f, on, heavy = true).apply { setPadding(0, dp(6f), 0, 0) }
+            txt(value, 20f, on, heavy = true).apply { setPadding(0, dp(Space.xs), 0, 0) }
         )
         return v
     }
@@ -1452,7 +1452,7 @@ class MainActivity : Activity() {
             settingRow(L.t("changelog"), "v" + Changelog.latest().version, iconRes = R.drawable.ui_history) { showChangelog() }
         )
         val versionLabel = txt("${L.t("version")} ${AppInfo.versionName(this)}", 12f, c.onSurfaceVariant)
-            .apply { setPadding(dp(6f), dp(10f), 0, 0) }
+            .apply { setPadding(dp(Space.s), dp(Space.s), 0, 0) }
         // 长按版本号跑真机自检（adb logcat -s CoinbookSelfTest）
         versionLabel.isClickable = true
         versionLabel.setOnLongClickListener {
@@ -1468,7 +1468,7 @@ class MainActivity : Activity() {
     private fun cardBox(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = roundBg(c.surfaceContainer, Shape.L)
-        setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
+        setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
     }
 
     /** 分隔线；带前置图标的列表要传 inset，让线从文字起点开始（M3 的缩进分隔线）。 */
@@ -1583,14 +1583,14 @@ class MainActivity : Activity() {
         val amountCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(18f), dp(12f), dp(18f), dp(14f))
+            setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
         }
         amountCard.addView(txt(L.t("amount"), 12f, c.onSurfaceVariant))
         // 实付靠左，右侧跟一行小字「Orig price: ¥原价」（原价 = 实付 + 折扣）
         val amountLine = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.BOTTOM
-            setPadding(0, dp(6f), 0, 0)
+            setPadding(0, dp(Space.xs), 0, 0)
         }
         val amountValue = txt("", 32f, c.onSurface, true).apply {
             gravity = Gravity.START
@@ -1599,7 +1599,7 @@ class MainActivity : Activity() {
         amountValueView = amountValue
         amountLine.addView(amountValue, LinearLayout.LayoutParams(WRAP, WRAP))
         val origPrice = txt("", 12f, c.onSurfaceVariant).apply {
-            setPadding(dp(10f), 0, 0, dp(6f))
+            setPadding(dp(Space.s), 0, 0, dp(Space.xs))
             visibility = View.GONE
         }
         origPriceView = origPrice
@@ -1611,7 +1611,7 @@ class MainActivity : Activity() {
         val discountCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
+            setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
         }
         val dLabel = txt("", 13.5f, c.onSurface)
         discountLabel = dLabel
@@ -1623,7 +1623,7 @@ class MainActivity : Activity() {
             val refundCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 background = roundBg(c.surfaceContainer, Shape.M)
-                setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
+                setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
             }
             val rLabel = txt("", 13.5f, c.onSurface)
             val refunded = store.refundedOf(editId)
@@ -1664,10 +1664,10 @@ class MainActivity : Activity() {
         val catCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(12f), dp(14f), dp(12f), dp(10f))
+            setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.s))
         }
         catCard.addView(txt(L.t("category"), 12f, c.onSurfaceVariant).apply { setPadding(dp(6f), 0, 0, 0) })
-        catGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8f), 0, 0) }
+        catGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(Space.s), 0, 0) }
         catCard.addView(catGrid, LinearLayout.LayoutParams(MATCH, WRAP))
         refreshCats()
         if (!draftTransfer) col.addView(catCard, lpw(top = 12f))
@@ -1676,7 +1676,7 @@ class MainActivity : Activity() {
         val payCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(12f), dp(14f), dp(12f), dp(10f))
+            setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.s))
         }
         payCard.addView(
             txt(if (draftTransfer) L.t("transfer_from_short") else L.t("account"), 12f, c.onSurfaceVariant)
@@ -1690,7 +1690,7 @@ class MainActivity : Activity() {
             )
             payCard.addView(
                 txt(L.t("transfer_to_short"), 12f, c.onSurfaceVariant).apply {
-                    setPadding(dp(6f), dp(10f), 0, 0)
+                    setPadding(dp(Space.s), dp(Space.s), 0, 0)
                 }
             )
             payCard.addView(toAccountRow(), lpw(top = 8f))
@@ -1707,7 +1707,7 @@ class MainActivity : Activity() {
                 val feeCard = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     background = roundBg(c.surfaceContainer, Shape.M)
-                    setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
+                    setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
                 }
                 val fl = txt("", 13.5f, c.onSurface)
                 feeLabel = fl
@@ -1723,7 +1723,7 @@ class MainActivity : Activity() {
         val dimCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
+            setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
         }
         // 项目/商户挂在**科目腿**上；转账没有科目，选了也会被丢掉，所以转账模式下不显示
         if (!draftTransfer) {
@@ -1750,7 +1750,7 @@ class MainActivity : Activity() {
         val dateRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4f), dp(12f), dp(4f), dp(12f))
+            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
             isClickable = true
             setOnClickListener { pickDate() }
         }
@@ -1773,7 +1773,7 @@ class MainActivity : Activity() {
             maxLines = 12
             minLines = 1
             isVerticalScrollBarEnabled = true
-            setPadding(dp(4f), dp(12f), dp(4f), dp(12f))
+            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
             // 备注要打中文，还是走系统输入法；此时把内置键盘让开，免得两套键盘叠在一起
             setOnFocusChangeListener { _, hasFocus -> setKeypadShown(!hasFocus) }
             addTextChangedListener(object : TextWatcher {
@@ -2088,7 +2088,7 @@ class MainActivity : Activity() {
             val chip = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                setPadding(dp(12f), 0, dp(14f), 0)
+                setPadding(dp(Space.m), 0, dp(Space.m), 0)
                 background = if (on) roundBg(c.primaryContainer, Shape.S)
                 else roundBg(0x00000000, Shape.S, c.outlineVariant)
                 isClickable = true
@@ -2100,7 +2100,7 @@ class MainActivity : Activity() {
             val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
             chip.addView(txt(accountLabel(a), 14f, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
             row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)).apply {
-                setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
+                setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
             })
         }
         return HorizontalScrollView(this).apply {
@@ -2118,7 +2118,7 @@ class MainActivity : Activity() {
             val chip = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                setPadding(dp(12f), 0, dp(14f), 0)
+                setPadding(dp(Space.m), 0, dp(Space.m), 0)
                 background = if (on) roundBg(c.primaryContainer, Shape.S)
                 else roundBg(0x00000000, Shape.S, c.outlineVariant)
                 isClickable = true
@@ -2130,7 +2130,7 @@ class MainActivity : Activity() {
             val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
             chip.addView(txt(accountLabel(a), 14f, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
             row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)).apply {
-                setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
+                setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
             })
         }
         return HorizontalScrollView(this).apply {
@@ -2154,7 +2154,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4f), dp(14f), dp(4f), dp(14f))
+            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
             background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { onClick() }
@@ -2239,7 +2239,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4f), dp(14f), dp(4f), dp(14f))
+            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
             background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { onClick() }
@@ -2363,7 +2363,7 @@ class MainActivity : Activity() {
                 row.addView(
                     catChip(a),
                     LinearLayout.LayoutParams(0, dp(32f), 1f).apply {
-                        setMargins(dp(3f), dp(3f), dp(3f), dp(3f))
+                        setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
                     }
                 )
             }
@@ -2733,7 +2733,7 @@ class MainActivity : Activity() {
                 // 悬挂缩进：圆点单独占一列，折行后与文字左缘对齐
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    setPadding(0, dp(6f), 0, 0)
+                    setPadding(0, dp(Space.xs), 0, 0)
                 }
                 row.addView(
                     txt("·", 12.5f, c.onSurfaceVariant).apply { gravity = Gravity.TOP },
