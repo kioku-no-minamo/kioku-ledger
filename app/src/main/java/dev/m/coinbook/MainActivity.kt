@@ -193,7 +193,8 @@ class MainActivity : Activity() {
     /** 维度筛选 chip：不筛选时显示「维度 · 全部」，选中后显示具体项目/商户。 */
     private fun filterRow(): LinearLayout {
         val on = dimFilter != null
-        val label = L.t("dimensions") + " · " + (dimFilter?.label ?: L.t("all")) + "  ✕"
+        // ✕ 现在是单独的可点控件，标签里不要再带一个
+        val label = L.t("dimensions") + " · " + (dimFilter?.label ?: L.t("all"))
         val chip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
