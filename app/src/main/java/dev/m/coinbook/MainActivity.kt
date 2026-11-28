@@ -681,141 +681,118 @@ class MainActivity : Activity() {
      *
      * 与"缩放一个色块"的做法相比：没有非等比缩放导致的圆角变形，内容从第一帧就参与裁切。
      */
+    /**
+     * 编辑页 ↔ 首页的过渡。
+     *
+     * 之前用自绘 MorphContainer + 手算矩形做「收进按钮」，需要把 FAB 的窗口坐标换算到
+     * host 坐标系，实测落点会偏出一个 bottomMargin，改了几轮都没收敛。现在改成直接用
+     * View 自己的变换：以 FAB 中心为 pivot，把整页缩放成按钮大小再淡出/淡入，
+     * 坐标全部交给框架，不再有手算矩形的空间。
+     */
     private fun containerTransform(origin: View?, closing: Boolean, prepare: () -> Unit) {
         if (transforming) return
         val destPage = if (closing) 0 else 3
-
         val hostW = host.width.toFloat()
         val hostH = host.height.toFloat()
-        if (origin == null || !Motion.enabled(this) || hostW <= 0f || hostH <= 0f) {
+        if (!Motion.enabled(this) || hostW <= 0f || hostH <= 0f) {
             prepare()
             showPage(destPage, if (closing) PageAnim.SLIDE_BACK else PageAnim.SLIDE_FORWARD)
             return
         }
 
-        // 动画两端都要用 FAB 的**规范位置**：先把下拉滚动造成的平移/透明清掉。
-        // 只清 closing 那一侧的话，前进时起点偏下、返回时终点对上，两个方向会不一致。
-        fabHiddenByScroll = false
-        fab.animate().cancel()
-        fab.translationY = 0f
-        fab.alpha = if (closing) fab.alpha else 1f
-
-        val hostLoc = IntArray(2)
-        host.getLocationInWindow(hostLoc)
-        val oLoc = IntArray(2)
-        origin.getLocationInWindow(oLoc)
-        val srcL = (oLoc[0] - hostLoc[0]).toFloat()
-        val srcT = (oLoc[1] - hostLoc[1]).toFloat()
-        val srcRect = RectF(srcL, srcT, srcL + origin.width, srcT + origin.height)
-        val fullRect = RectF(0f, 0f, hostW, hostH)
-        val corner = dpf(if (origin === fab) Shape.L else Shape.M)
+        // 目标：FAB 的中心与它相对整屏的缩放比例
+        val fl = IntArray(2)
+        fab.getLocationInWindow(fl)
+        val hl = IntArray(2)
+        host.getLocationInWindow(hl)
+        val cx = fl[0] - hl[0] + fab.width / 2f
+        val cy = fl[1] - hl[1] + fab.height / 2f
+        val sX = fab.width / hostW
+        val sY = fab.height / hostH
 
         prepare()
         if (!closing) setNavVisible(false)
-
-        // 返回时要裁切的是"当前编辑页"，前进时是"新的编辑页"
-        val editor = if (closing) host.getChildAt(0) else null
-        if (closing && editor == null) {
-            showPage(0, PageAnim.SLIDE_BACK)
-            return
-        }
-
         transforming = true
-        val morph = MorphContainer(this)
         val params = FrameLayout.LayoutParams(MATCH, MATCH)
 
-        val moving: View
         if (closing) {
-            host.removeView(editor)
+            val editor = if (host.childCount > 0) host.getChildAt(0) else null
+            if (editor == null) {
+                transforming = false
+                showPage(0, PageAnim.SLIDE_BACK)
+                return
+            }
+            host.removeAllViews()
             host.addView(buildPage(0), params)
-            moving = editor!!
-        } else {
-            moving = buildPage(3)
-        }
-        morph.addView(moving, FrameLayout.LayoutParams(MATCH, MATCH))
-        host.addView(morph, params)
-
-        val startRect = if (closing) RectF(fullRect) else RectF(srcRect)
-        val endRect = if (closing) RectF(srcRect) else RectF(fullRect)
-        val startRadius = if (closing) 0f else corner
-        val endRadius = if (closing) corner else 0f
-        val startBg = if (closing) c.surface else c.primaryContainer
-        val endBg = if (closing) c.primaryContainer else c.surface
-
-        morph.setMorph(startRect, startRadius, startBg)
-        moving.alpha = if (closing) 1f else 0f
-        if (closing) {
+            host.addView(editor, params)
+            editor.pivotX = cx
+            editor.pivotY = cy
             fab.visibility = View.VISIBLE
             fab.alpha = 0f
-        }
 
-        val tmp = RectF()
-        val anim = ValueAnimator.ofFloat(0f, 1f)
-        anim.duration = Motion.scaled(this, Motion.MEDIUM4)
-        anim.interpolator = Motion.emphasizedDecelerate
-        anim.addUpdateListener {
-            val t = it.animatedValue as Float
-            // FAB 的位置可能在动画过程中变（窗口 inset 重新下发会改 bottomMargin），
-            // 所以每帧都重新读一次它的真实位置，保证最后一帧正好落在按钮上。
-            if (origin === fab) {
-                val l = IntArray(2)
-                fab.getLocationInWindow(l)
-                endRect.set(
-                    (l[0] - hostLoc[0]).toFloat(),
-                    (l[1] - hostLoc[1]).toFloat(),
-                    (l[0] - hostLoc[0] + fab.width).toFloat(),
-                    (l[1] - hostLoc[1] + fab.height).toFloat()
-                )
-            }
-            // 矩形在 85% 就收缩到位并停住，最后 15% 只做 FAB 的淡入。
-            // 否则线性插值会让裁切框的下沿一直贴在按钮下方慢慢逼近，
-            // 看起来就是「收拢终点落在 FAB 下方」。
-            val pt = (t / 0.85f).coerceIn(0f, 1f)
-            tmp.set(
-                startRect.left + (endRect.left - startRect.left) * pt,
-                startRect.top + (endRect.top - startRect.top) * pt,
-                startRect.right + (endRect.right - startRect.right) * pt,
-                startRect.bottom + (endRect.bottom - startRect.bottom) * pt
-            )
-            morph.setMorph(
-                tmp,
-                startRadius + (endRadius - startRadius) * pt,
-                mix(startBg, endBg, pt)
-            )
-            if (closing) {
-                // 内容在 35%~80% 淡完，之后框里只剩按钮色；FAB 从 80% 开始淡入
-                moving.alpha = 1f - ((t - 0.35f) / 0.45f).coerceIn(0f, 1f)
+            val anim = ValueAnimator.ofFloat(0f, 1f)
+            anim.duration = Motion.scaled(this, Motion.MEDIUM4)
+            anim.interpolator = Motion.emphasizedDecelerate
+            anim.addUpdateListener {
+                val t = it.animatedValue as Float
+                // 85% 时已经缩到按钮大小，之后停住等按钮淡入
+                val pt = (t / 0.85f).coerceIn(0f, 1f)
+                editor.scaleX = 1f + (sX - 1f) * pt
+                editor.scaleY = 1f + (sY - 1f) * pt
+                editor.alpha = 1f - ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
                 fab.alpha = ((t - 0.8f) / 0.2f).coerceIn(0f, 1f)
-            } else {
-                moving.alpha = ((t - 0.15f) / 0.45f).coerceIn(0f, 1f)
-                origin.alpha = 1f - (t / 0.3f).coerceIn(0f, 1f)
             }
-        }
-        anim.addListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) {
-                if (closing) {
-                    host.removeView(morph)          // 编辑页随之丢弃
-                } else {
-                    // moving 的父容器仍是 morph，摘掉 morph 不会自动解除父子关系，
-                    // 直接 addView 会抛 "The specified child already has a parent"。
-                    (moving.parent as? ViewGroup)?.removeView(moving)
-                    host.removeView(morph)
-                    host.removeAllViews()
-                    host.addView(moving, params)    // 把裁切中的页面"扶正"
-                    moving.alpha = 1f
+            anim.addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    host.removeView(editor)
+                    editor.scaleX = 1f
+                    editor.scaleY = 1f
+                    editor.alpha = 1f
+                    fab.alpha = 1f
+                    setNavVisible(true)
+                    page = destPage
+                    fab.visibility = View.VISIBLE
+                    updateNav()
+                    transforming = false
                 }
-                origin.alpha = 1f
-                fab.alpha = 1f
-                if (closing) setNavVisible(true)
-                page = destPage
-                fab.visibility = if (destPage == 3) View.INVISIBLE else View.VISIBLE
-                updateNav()
-                transforming = false
-            }
-        })
-        anim.start()
-    }
+            })
+            anim.start()
+        } else {
+            setNavVisible(false)
+            val editor = buildPage(3)
+            host.addView(editor, params)
+            editor.pivotX = cx
+            editor.pivotY = cy
+            editor.scaleX = sX
+            editor.scaleY = sY
+            editor.alpha = 0f
+            fab.alpha = 1f
 
+            val anim = ValueAnimator.ofFloat(0f, 1f)
+            anim.duration = Motion.scaled(this, Motion.MEDIUM4)
+            anim.interpolator = Motion.emphasizedDecelerate
+            anim.addUpdateListener {
+                val t = it.animatedValue as Float
+                val pt = ((t - 0.1f) / 0.9f).coerceIn(0f, 1f)
+                editor.scaleX = sX + (1f - sX) * pt
+                editor.scaleY = sY + (1f - sY) * pt
+                editor.alpha = (pt * 1.15f).coerceIn(0f, 1f)
+                fab.alpha = 1f - (t / 0.25f).coerceIn(0f, 1f)
+            }
+            anim.addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    editor.scaleX = 1f
+                    editor.scaleY = 1f
+                    editor.alpha = 1f
+                    page = destPage
+                    fab.visibility = View.INVISIBLE
+                    updateNav()
+                    transforming = false
+                }
+            })
+            anim.start()
+        }
+    }
     override fun onBackPressed() {
         // 过渡动画进行中不响应返回：否则编辑页正在展开时按返回会把 App 关掉
         if (transforming) return
