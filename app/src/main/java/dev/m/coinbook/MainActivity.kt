@@ -784,6 +784,12 @@ class MainActivity : Activity() {
         }
     }
     override fun onBackPressed() {
+        // 底部金额/备注面板是叠在内容之上的 View，不属于页面栈：
+        // 返回键必须先收面板，否则会直接退出页面、面板却还留在屏幕上。
+        if (AmountPad.isShowing()) {
+            AmountPad.dismiss()
+            return
+        }
         // 过渡动画进行中不响应返回：否则编辑页正在展开时按返回会把 App 关掉
         if (transforming) return
         if (editorOpen || page == 3) {
@@ -1541,6 +1547,8 @@ class MainActivity : Activity() {
     ).build()
 
     private fun closeEditor() {
+        // 面板是独立 overlay，收页时必须一起收掉，否则会浮在首页上
+        AmountPad.dismiss()
         editorOpen = false
         containerTransform(fab, closing = true) { editId = -1L }
     }

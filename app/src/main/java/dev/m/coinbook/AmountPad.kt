@@ -24,6 +24,9 @@ object AmountPad {
 
     private var current: View? = null
 
+    /** 面板是否正在显示（返回键要先收面板，而不是直接退出页面）。 */
+    fun isShowing(): Boolean = current != null
+
     fun show(
         act: Activity,
         c: Colors,
