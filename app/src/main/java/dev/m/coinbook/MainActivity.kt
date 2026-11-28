@@ -609,10 +609,22 @@ class MainActivity : Activity() {
             return
         }
 
+        // 顶栏（标题/副标题）在 buildPage 里已经换成新页的文案。
+        // 如果让它立刻显示，就会出现「标题瞬间切换、内容 90ms 后才淡入」的两截感，
+        // 所以这里把顶栏一起纳入过渡：先透明，再随新页淡入。
+        appBar.alpha = 0f
+        fun fadeAppBarIn(delayMs: Long) {
+            appBar.animate().alpha(1f)
+                .setStartDelay(delayMs)
+                .setDuration(Motion.scaled(this, Motion.MEDIUM2))
+                .setInterpolator(Motion.standardDecelerate).start()
+        }
+
         when (anim) {
             // 淡出 90ms → 新页淡入并从 92% 放大（M3 fade through）
             PageAnim.FADE_THROUGH -> {
                 val outMs = Motion.scaled(this, 90)
+                fadeAppBarIn(outMs)
                 old.animate().alpha(0f).setDuration(outMs)
                     .setInterpolator(Motion.standardAccelerate).start()
                 v.alpha = 0f
@@ -630,6 +642,7 @@ class MainActivity : Activity() {
 
             // 新页从右侧 24dp 进入，旧页向左退 16dp（M3 shared axis X）
             PageAnim.SLIDE_FORWARD, PageAnim.SLIDE_BACK -> {
+                fadeAppBarIn(0L)
                 val dir = if (anim == PageAnim.SLIDE_FORWARD) 1f else -1f
                 old.animate()
                     .alpha(0f)
