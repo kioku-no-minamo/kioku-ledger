@@ -32,11 +32,23 @@ object SproutsCsv {
         val note: String
     )
 
+    /**
+     * Sprouts 把「退款」记成一笔**正数的 Expense**（正常支出是负数）。
+     * 导入时要把它对接成本库的内置退款凭证，而不是当成一笔新支出。
+     */
+    data class Refund(
+        val amountMinor: Long,
+        val date: String,
+        val merchant: String,
+        val note: String
+    )
+
     data class ParseResult(
         val rows: List<Record>,
         val transfers: Int,
         val total: Int,
-        val discounts: List<Discount> = emptyList()
+        val discounts: List<Discount> = emptyList(),
+        val refunds: List<Refund> = emptyList()
     )
 
     private val TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
@@ -139,6 +151,7 @@ object SproutsCsv {
 
         val rows = ArrayList<Record>()
         val discounts = ArrayList<Discount>()
+        val refunds = ArrayList<Refund>()
         var transfers = 0
         var total = 0
 
@@ -149,6 +162,8 @@ object SproutsCsv {
             val amount = parseAmount(rawAmount)
             if (amount <= 0.0) continue
             total++
+            // Sprouts 的符号约定：支出为负、收入为正；支出却是正数 => 这笔是退款
+            val negative = rawAmount.contains('-')
             val catRaw = cell(cells, iCat).lowercase(Locale.ROOT)
             if (type == "transfer") {
                 // Category=Discount 的「转账」其实是折扣金额，挂到对应支出上
@@ -164,6 +179,17 @@ object SproutsCsv {
                 } else {
                     transfers++
                 }
+                continue
+            }
+            if (type == "expense" && !negative) {
+                refunds.add(
+                    Refund(
+                        amountMinor = Math.round(amount * 100.0),
+                        date = parseDate(cell(cells, iDate)),
+                        merchant = cell(cells, iMerchant),
+                        note = cell(cells, iNote)
+                    )
+                )
                 continue
             }
             val income = type == "income" ||
@@ -190,7 +216,7 @@ object SproutsCsv {
                 )
             )
         }
-        return ParseResult(rows, transfers, total, discounts)
+        return ParseResult(rows, transfers, total, discounts, refunds)
     }
 
     private fun cell(cells: List<String>, i: Int): String =

@@ -208,6 +208,7 @@ object L {
         "filter_no_match" to "没有匹配项",
         "filter_clear" to "清除",
         "filter_apply" to "应用",
+        "import_refunds" to "退款：已对接 %1\$d 笔，%2\$d 笔未找到原支出",
         "import_none" to "无可导入的记录",
         "import_fail" to "导入失败",
         "import_skip_transfer" to "已跳过转账 %1\$d 条",
@@ -479,6 +480,7 @@ object L {
         "filter_no_match" to "No matches",
         "filter_clear" to "Clear",
         "filter_apply" to "Apply",
+        "import_refunds" to "Refunds: %1\$d linked to their purchase, %2\$d unmatched",
     )
 
     fun t(k: String): String = when {

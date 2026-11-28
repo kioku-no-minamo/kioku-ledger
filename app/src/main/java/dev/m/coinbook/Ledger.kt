@@ -119,6 +119,51 @@ data class DimFilter(
     val isTag: Boolean = false
 )
 
+/** 一笔「可被退款的原始支出」：日期、商户、金额（分）。 */
+data class RefundCandidate(
+    val id: Long,
+    val date: String,
+    val merchantId: Long?,
+    val amountMinor: Long
+)
+
+/** 一条待对接的退款（来自导入）：金额、日期、商户。 */
+data class RefundRequest(
+    val amountMinor: Long,
+    val date: String,
+    val merchantId: Long?
+)
+
+/**
+ * 退款对接的匹配规则（纯逻辑，便于单测）：
+ *
+ * 在**同一商户**、金额不超过原支出、日期不晚于退款的候选里，取日期最近的一笔；
+ * 每笔原支出只能用一次。商户为空的退款放宽为只按金额+日期匹配。
+ * 返回 (退款下标 → 原支出)，未匹配的退款不出现在结果里。
+ */
+fun matchRefunds(
+    requests: List<RefundRequest>,
+    candidates: List<RefundCandidate>
+): List<Pair<Int, RefundCandidate>> {
+    val used = HashSet<Long>()
+    val out = ArrayList<Pair<Int, RefundCandidate>>()
+    for ((i, r) in requests.withIndex()) {
+        var best: RefundCandidate? = null
+        for (c in candidates) {
+            if (c.id in used) continue
+            if (r.merchantId != null && c.merchantId != r.merchantId) continue
+            if (c.amountMinor < r.amountMinor) continue
+            if (c.date > r.date) continue
+            if (best == null || c.date > best.date) best = c
+        }
+        if (best != null) {
+            used.add(best.id)
+            out.add(i to best)
+        }
+    }
+    return out
+}
+
 /**
  * 一条凭证身上出现过的维度（项目 / 商户）与标签，供筛选匹配用。
  * 抽成纯数据是为了让**多选 AND 语义**能被 JVM 单测覆盖（Store 依赖 Android SQLite）。

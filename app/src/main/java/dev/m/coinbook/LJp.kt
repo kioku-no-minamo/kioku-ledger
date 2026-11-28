@@ -200,6 +200,7 @@ internal val JP: Map<String, String> = mapOf(
     "filter_no_match" to "該当なし",
     "filter_clear" to "クリア",
     "filter_apply" to "適用",
+    "import_refunds" to "返金：%1\$d 件を元の支出に紐づけ、%2\$d 件は該当なし",
     "import_none" to "取り込める記録がありません",
     "import_fail" to "読み込みに失敗しました",
     "import_skip_transfer" to "振替 %1\$d 件をスキップしました",

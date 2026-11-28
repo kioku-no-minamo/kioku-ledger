@@ -388,6 +388,41 @@ fun main() {
         // parseDate 仍只取日期，不能被时刻带偏
         ok("time: parseDate 不吃时刻", Vouchers.parseDate("2026-11-28 18:18") == "2026-11-28")
     }
+    // ---- 退款对接（Sprouts 用正数 Expense 表示退款）
+    run {
+        val orig = RefundCandidate(id = 1L, date = "2026-11-25", merchantId = 10L, amountMinor = 7060)
+        val orig2 = RefundCandidate(id = 2L, date = "2026-11-14", merchantId = 20L, amountMinor = 1000)
+        val candidates = listOf(orig, orig2)
+
+        val one = matchRefunds(listOf(RefundRequest(3526, "2026-11-26", 10L)), candidates)
+        ok("refund: 同商户金额更小的原支出可退", one.size == 1 && one[0].second.id == 1L)
+
+        val exact = matchRefunds(listOf(RefundRequest(1000, "2026-11-15", 20L)), candidates)
+        ok("refund: 金额相等也能匹配", exact.size == 1 && exact[0].second.id == 2L)
+
+        val tooBig = matchRefunds(listOf(RefundRequest(9999, "2026-11-26", 10L)), candidates)
+        ok("refund: 退款金额大于原支出不匹配", tooBig.isEmpty())
+
+        val future = matchRefunds(listOf(RefundRequest(1000, "2026-11-01", 20L)), candidates)
+        ok("refund: 原支出日期晚于退款不匹配", future.isEmpty())
+
+        val wrongMerchant = matchRefunds(listOf(RefundRequest(1000, "2026-11-26", 99L)), candidates)
+        ok("refund: 商户不同不匹配", wrongMerchant.isEmpty())
+
+        val noMerchant = matchRefunds(listOf(RefundRequest(1000, "2026-11-26", null)), candidates)
+        // 无商户时只按金额+日期，取日期最近的一笔（11-25 比 11-14 更近）
+        ok("refund: 退款无商户时按金额+日期取最近", noMerchant.size == 1 && noMerchant[0].second.id == 1L)
+
+        val twice = matchRefunds(
+            listOf(
+                RefundRequest(500, "2026-11-26", 10L),
+                RefundRequest(500, "2026-11-26", 10L)
+            ),
+            candidates
+        )
+        ok("refund: 同一笔原支出只用一次", twice.size == 1)
+    }
+
     // ---- 维度筛选：多选 AND 语义
     run {
         val p1 = DimFilter(true, 1L, "项目A")

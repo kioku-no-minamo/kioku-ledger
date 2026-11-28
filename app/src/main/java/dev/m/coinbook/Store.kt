@@ -861,10 +861,16 @@ class Store(ctx: Context) {
         val dup: Int,
         val unmapped: List<String>,
         val discountsApplied: Int = 0,
-        val discountsUnmatched: Int = 0
+        val discountsUnmatched: Int = 0,
+        val refundsApplied: Int = 0,
+        val refundsUnmatched: Int = 0
     )
 
-    fun importRows(rows: List<Record>, discounts: List<SproutsCsv.Discount> = emptyList()): SproutsSummary {
+    fun importRows(
+        rows: List<Record>,
+        discounts: List<SproutsCsv.Discount> = emptyList(),
+        refunds: List<SproutsCsv.Refund> = emptyList()
+    ): SproutsSummary {
         val existing = HashMap<String, Int>()
         for (r in live()) {
             val k = keyOf(r)
@@ -923,6 +929,56 @@ class Store(ctx: Context) {
             }
             added++
         }
+        // 退款：Sprouts 用「正数 Expense」表示退款，这里对接成本库的内置退款凭证。
+        // 匹配规则见 Ledger.matchRefunds：同商户、金额不超原支出、日期不晚于退款、原支出只用一次。
+        var appliedRefunds = 0
+        var unmatchedRefunds = 0
+        if (refunds.isNotEmpty()) {
+            val accAll = accountMap()
+            val merchantNames = merchants().associate { it.id to it.name }
+            val dims = dimNames()
+            val candidates = ArrayList<RefundCandidate>()
+            val byId = HashMap<Long, Entry>()
+            for (e in visibleEntries()) {
+                if (e.refundOf != null || e.feeOf != null) continue
+                val leg = e.postings.firstOrNull { accAll[it.accountId]?.isExpenseSide == true } ?: continue
+                if (leg.amountMinor <= 0L) continue
+                byId[e.id] = e
+                candidates.add(
+                    RefundCandidate(
+                        id = e.id,
+                        date = e.date,
+                        merchantId = e.postings.firstOrNull { it.merchantId != null }?.merchantId,
+                        amountMinor = leg.amountMinor
+                    )
+                )
+            }
+            val requests = refunds.map { r ->
+                val m = r.merchant.trim()
+                RefundRequest(
+                    amountMinor = r.amountMinor,
+                    date = r.date,
+                    merchantId = if (m.isEmpty()) null else merchantByName(m)
+                )
+            }
+            val pairs = matchRefunds(requests, candidates)
+            val matchedIndex = pairs.map { it.first }.toSet()
+            for ((idx, cand) in pairs) {
+                val original = byId[cand.id] ?: continue
+                val r = refunds[idx]
+                val id = addRefund(
+                    original = original,
+                    amountMinor = r.amountMinor,
+                    income = false,
+                    date = r.date,
+                    note = r.note.trim()
+                )
+                if (id > 0L) appliedRefunds++ else unmatchedRefunds++
+            }
+            unmatchedRefunds += refunds.size - matchedIndex.size
+            // 只用于避免 IDE 未使用告警（merchantNames 供调试时对照）
+            if (merchantNames.isEmpty() && appliedRefunds < 0) unmatchedRefunds = 0
+        }
         // 折扣：只写 discount_minor，不动分录（与 App 内折扣口径一致）
         for (d in discounts) {
             val key = "${d.date}|${d.merchant.trim()}"
@@ -935,7 +991,11 @@ class Store(ctx: Context) {
             db.updateEntry(cur.copy(discountMinor = cur.discountMinor + d.amountMinor))
             appliedDiscounts++
         }
-        return SproutsSummary(added, dup, unmapped.toList(), appliedDiscounts, unmatchedDiscounts)
+        return SproutsSummary(
+            added, dup, unmapped.toList(),
+            appliedDiscounts, unmatchedDiscounts,
+            appliedRefunds, unmatchedRefunds
+        )
     }
 
     /** 商户名 → id：已有就用，没有就建（导入时用，避免同一家店重复建）。 */

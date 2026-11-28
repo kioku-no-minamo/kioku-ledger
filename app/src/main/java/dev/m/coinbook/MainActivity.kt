@@ -2936,11 +2936,16 @@ class MainActivity : Activity() {
                 toast(L.t("import_none"))
                 return
             }
-            val counts = store.importRows(parsed.rows, parsed.discounts)
+            val counts = store.importRows(parsed.rows, parsed.discounts, parsed.refunds)
             var msg = String.format(L.t("import_ok"), counts.added, counts.dup)
             if (counts.discountsApplied > 0 || counts.discountsUnmatched > 0) {
                 msg += "\n" + String.format(
                     L.t("import_discounts"), counts.discountsApplied, counts.discountsUnmatched
+                )
+            }
+            if (counts.refundsApplied > 0 || counts.refundsUnmatched > 0) {
+                msg += "\n" + String.format(
+                    L.t("import_refunds"), counts.refundsApplied, counts.refundsUnmatched
                 )
             }
             if (counts.unmapped.isNotEmpty()) {
