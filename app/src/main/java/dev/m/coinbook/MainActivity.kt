@@ -2670,6 +2670,21 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (r.ok) {
                     toast(String.format(L.t("sync_ok"), r.pulled))
+                    // 两边都改过同一条记录：合并时按修改时间取新，但要让用户知道发生了覆盖
+                    if (store.lastConflicts > 0) {
+                        MdDialog(this, c)
+                            .title(L.t("sync_conflict"))
+                            .body(
+                                String.format(
+                                    L.t("sync_conflict_body"),
+                                    store.lastConflicts,
+                                    store.lastConflictRemoteWins,
+                                    store.lastConflicts - store.lastConflictRemoteWins
+                                )
+                            )
+                            .positive(L.t("ok")) { }
+                            .show()
+                    }
                 } else {
                     toast(L.t("sync_fail") + "  (" + r.message + ")")
                 }

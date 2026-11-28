@@ -180,6 +180,8 @@ internal val JP: Map<String, String> = mapOf(
     "syncing" to "同期中…",
     "sync_ok" to "同期完了。%1\$d 件を統合しました",
     "sync_fail" to "同期に失敗しました",
+    "sync_conflict" to "同期の競合",
+    "sync_conflict_body" to "%1\$d 件が両側で変更されました：%2\$d 件はサーバー側、%3\$d 件はこの端末側を採用（新しい方が優先）。上書きされた側は保存されません。必要なら同期前に CSV を書き出してください。",
     "no_url" to "先に WebDAV のサーバー URL を設定してください",
     "import_ok" to "%1\$d 件を取り込み、%2\$d 件の重複をスキップしました",
     "import_none" to "取り込める記録がありません",

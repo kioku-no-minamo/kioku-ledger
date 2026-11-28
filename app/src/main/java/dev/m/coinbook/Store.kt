@@ -760,6 +760,8 @@ class Store(ctx: Context) {
             }
         }
 
+        /** 本次合并里的冲突：true = 保留远端（本机被覆盖），false = 保留本机（远端被忽略）。 */
+        val conflicts = ArrayList<Boolean>()
         val localEnt = entries().associateBy { it.id }
         val entArr = root.optJSONArray("entries") ?: JSONArray()
         for (i in 0 until entArr.length()) {
@@ -779,14 +781,29 @@ class Store(ctx: Context) {
             )
             if (Ledger.validate(remote, localAcc) != null) continue
             val cur = localEnt[id]
+            // 冲突判定：同一条记录两边都有、内容不同，且**双方都在上次同步之后改过**。
+            // 只有一方改过属于正常同步，不算冲突。
+            if (cur != null && Ledger.isConflict(cur, remote, lastSync)) {
+                conflicts.add(remote.updatedAt > cur.updatedAt)
+            }
             if (cur == null || remote.updatedAt > cur.updatedAt) {
                 db.upsertEntry(remote)
                 changed++
             }
         }
+        lastConflicts = conflicts.size
+        lastConflictRemoteWins = conflicts.count { it }
         return changed
     }
 
+
+    /** 上次同步的冲突条数（供设置页展示）。 */
+    var lastConflicts: Int = 0
+        private set
+
+    /** 上次同步的冲突里，有多少条是「保留远端、本机被覆盖」。 */
+    var lastConflictRemoteWins: Int = 0
+        private set
     private fun parsePostings(arr: JSONArray?): List<Posting> {
         if (arr == null) return emptyList()
         val out = ArrayList<Posting>(arr.length())

@@ -467,6 +467,22 @@ object Ledger {
     }
 
     /** 红字冲销：金额全部取反，reversalOf 指向原件。 */
+    /**
+     * 同步冲突：同一条记录两边内容不同，且**双方都在上次同步之后改过**。
+     *
+     * 只有一方改过不算冲突（那是正常同步）；两边都改、且最终内容不同，才是需要提示的覆盖。
+     */
+    fun isConflict(local: Entry, remote: Entry, lastSyncAt: Long): Boolean {
+        if (local.id != remote.id) return false
+        if (!differs(local, remote)) return false
+        return local.updatedAt > lastSyncAt && remote.updatedAt > lastSyncAt
+    }
+
+    /** 内容是否不同（忽略 id 与 updatedAt）。 */
+    fun differs(a: Entry, b: Entry): Boolean =
+        a.date != b.date || a.memo != b.memo ||
+            a.discountMinor != b.discountMinor ||
+            a.postings != b.postings
     fun reversal(
         original: Entry,
         newId: Long,

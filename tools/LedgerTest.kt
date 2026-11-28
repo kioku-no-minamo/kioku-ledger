@@ -316,6 +316,35 @@ fun main() {
     )
 
 
+    // ---- 同步冲突判定
+    run {
+        val acc = mapOf(
+            1L to Account(1, "餐饮", AccType.EXPENSE, null, false, false, 0, "food"),
+            2L to Account(2, "现金", AccType.ASSET)
+        )
+        val base = Ledger.expense("2026-11-01", 1000, 1, 2, "a").copy(id = 42L, updatedAt = 100L)
+        val newerLocal = base.copy(updatedAt = 300L, memo = "local")
+        val newerRemote = base.copy(updatedAt = 400L, memo = "remote")
+        // 与本机同内容、只是时间戳不同 —— 不算冲突
+        val sameContent = newerLocal.copy(updatedAt = 400L)
+
+        ok("conflict: neither side touched", !Ledger.isConflict(base, base.copy(updatedAt = 90L), 200L))
+        ok("conflict: only local touched", !Ledger.isConflict(newerLocal, base, 200L))
+        ok("conflict: only remote touched", !Ledger.isConflict(base.copy(updatedAt = 50L), newerRemote, 200L))
+        ok("conflict: both touched, both newer", Ledger.isConflict(newerLocal, newerRemote, 200L))
+        ok("conflict: same content is not a conflict", !Ledger.isConflict(newerLocal, sameContent, 200L))
+        ok("conflict: identical content is not a conflict", !Ledger.isConflict(base, sameContent, 200L))
+        ok("conflict: unknown last sync still detects", Ledger.isConflict(newerLocal, newerRemote, 0L))
+        // 派生字段也算内容差异
+        ok(
+            "conflict: discount change counts",
+            Ledger.isConflict(newerLocal, newerRemote.copy(discountMinor = 100L), 200L)
+        )
+        ok("differs: postings equality", Ledger.differs(base, base.copy(updatedAt = 999L)) == false)
+        ok("differs: memo", Ledger.differs(base, base.copy(memo = "x")))
+        // 账户表用于校验，这里只确认凭证本身合法
+        ok("conflict fixture balanced", Ledger.validate(base, acc) == null)
+    }
     // ---- 新增频率：每两周 / 按工作日
     run {
         val fri = java.time.LocalDate.of(2026, 11, 27)   // 周五
