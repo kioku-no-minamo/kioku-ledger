@@ -17,6 +17,58 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.7", "2026-11-29", listOf(
+            i(
+                "Sprouts 导入补齐：账户按名称映射（现金/微信/支付宝/银行卡）、商户与项目按名字建维度、标签自动挂到凭证、日期精确到分钟、" +
+                    "多行备注完整保留",
+                "Sprouts import is now complete: accounts map by name (cash/WeChat/Alipay/bank card), merchants and projects become dimensions, " +
+                    "tags attach to vouchers, times keep their minutes, and multi-line notes are preserved",
+                "Sprouts の取り込みを補完：口座は名前で対応づけ（現金/WeChat/Alipay/銀行）、店舗とプロジェクトは軸として作成、" +
+                    "タグは仕訳に付与、時刻は分まで保持、複数行のメモもそのまま保持します"
+            ),
+            i(
+                "Sprouts 把「折扣」导出成 Transfer/Discount 行，现在按折扣口径挂到对应支出上（只记录、不进分录）",
+                "Sprouts exports discounts as Transfer/Discount rows; they are now attached to the matching expense as a discount (recorded, never posted)",
+                "Sprouts は「割引」を Transfer/Discount 行として出力します。対応する支出に割引として紐づけます（記録のみ、仕訳には入りません）"
+            ),
+            i(
+                "CSV 导入前先给预览：新增/更新/未变的条数一次看清，确认后才写入",
+                "CSV imports now show a preview first: new, updated and unchanged counts up front, written only after you confirm",
+                "CSV 取り込み前にプレビューを表示：追加・更新・変更なしの件数を確認してから書き込みます"
+            ),
+            i(
+                "统计页支持按月/按周/按年切换，趋势图跟随口径；周口径按 ISO 周一开始",
+                "The stats page switches between month, week and year, and the trend chart follows; weeks start on Monday",
+                "統計ページは月/週/年を切り替えでき、トレンドグラフも連動します。週は月曜始まりです"
+            ),
+            i(
+                "内置 2026 年法定节假日与调休，周期记账的「按工作日」会跳过假期",
+                "Legal holidays and makeup workdays for 2026 are built in, so workday rules skip them",
+                "2026 年の祝日と振替出勤を内蔵し、「平日」の定期記帳は祝日を飛ばします"
+            ),
+            i(
+                "首页下滑时收起右下角的「+」，上滑或回到顶部再出现，不再挡住列表",
+                "The + button tucks away when you scroll down and returns on scroll up, so it no longer covers the list",
+                "下にスクロールすると右下の「+」が隠れ、上に戻すと再表示されます"
+            ),
+            i(
+                "维度筛选更顺手：点右侧的 ✕ 直接清除筛选，长列表弹窗可以滚动",
+                "Dimension filtering is easier: tap the ✕ to clear it, and long picker lists scroll",
+                "軸の絞り込みが使いやすくなりました：右側の ✕ で解除、長い一覧はスクロールできます"
+            ),
+            i(
+                "折扣支持可选备注（如「满 100 减 10」），折扣行显示「¥3.00 · 满 100 减 10」",
+                "Discounts take an optional note such as 10 off over 100, shown as ¥3.00 · 10 off over 100",
+                "割引に任意のメモを付けられます（例：100 以上で 10 円引き）"
+            ),
+            i(
+                "编辑页的进入/返回动画重写：以右下角按钮为中心缩放，落点精确对齐；底栏点击当前页不再重载，也不再有多余的落回动画",
+                "The editor transition is rewritten: it scales around the + button and lands exactly on it. Tapping the current tab no longer " +
+                    "reloads the page or plays a stray drop-back animation",
+                "編集画面の出入りアニメーションを刷新：右下のボタンを中心に拡大縮小し、位置が正確に一致します。" +
+                    "現在のタブを押しても再読み込みせず、余計なアニメーションもありません"
+            )
+        )),
         Entry("3.6", "2026-11-28", listOf(
             i(
                 "周期记账新增「每两周」与「按工作日」：前者 +14 天、后者周一到周五，落在周末都会顺延到周一",
