@@ -67,8 +67,18 @@ fun accountLabel(a: Account): String {
  */
 object Font {
     private val cache = HashMap<Int, Typeface>()
+    private var cacheLang: String = ""
 
-    fun of(ctx: Context, weight: Int): Typeface = cache.getOrPut(weight) {
+    fun of(ctx: Context, weight: Int): Typeface {
+        // 语言一变，字体链也要换（中日共用汉字，但字形偏好不同），所以缓存按语言分组
+        if (cacheLang != L.lang) {
+            cache.clear()
+            cacheLang = L.lang
+        }
+        return cache.getOrPut(weight) { build(ctx, weight) }
+    }
+
+    private fun build(ctx: Context, weight: Int): Typeface {
         val w = when {
             weight >= 600 -> 700
             weight >= 500 -> 500
@@ -79,8 +89,15 @@ object Font {
             500 -> R.font.roboto_medium
             else -> R.font.roboto_regular
         }
-        // 中文只有 400 / 500 两档，700 时中文落到 500（CJK 的"粗"用 500 已经够）
-        val cjkRes = if (w >= 500) R.font.noto_sc_medium else R.font.noto_sc_regular
+        // 中日都只有 400 / 500 两档，700 时落到 500（CJK 的"粗"用 500 已经够）
+        // 日语界面用打包的 Noto Sans JP，汉字按日文字形渲染（SC 与 JP 的「直」「骨」等写法不同）
+        val jp = L.lang == "ja"
+        val cjkRes = when {
+            jp && w >= 500 -> R.font.noto_jp_medium
+            jp -> R.font.noto_jp_regular
+            w >= 500 -> R.font.noto_sc_medium
+            else -> R.font.noto_sc_regular
+        }
 
         // API 29+：Roboto 打底，缺的 CJK 字形回退到 Noto Sans SC，
         // 这样英文仍是 Roboto、中文不再落到 ROM 的 SysFont。
@@ -88,7 +105,7 @@ object Font {
             try {
                 val latin = AFontFamily.Builder(AFont.Builder(ctx.resources, latinRes).build()).build()
                 val cjk = AFontFamily.Builder(AFont.Builder(ctx.resources, cjkRes).build()).build()
-                return@getOrPut Typeface.CustomFallbackBuilder(latin)
+                return Typeface.CustomFallbackBuilder(latin)
                     .addCustomFallback(cjk)
                     .build()
             } catch (e: Exception) {
@@ -98,8 +115,8 @@ object Font {
 
         // API 26–28 没有多家族回退 API：直接全用 Noto Sans SC（它自带拉丁字形，
         // 至少中英文出自同一套字）。
-        load(ctx, cjkRes) ?: load(ctx, latinRes)
-        ?: Typeface.create(Typeface.SANS_SERIF, if (w >= 500) Typeface.BOLD else Typeface.NORMAL)
+        return load(ctx, cjkRes) ?: load(ctx, latinRes)
+            ?: Typeface.create(Typeface.SANS_SERIF, if (w >= 500) Typeface.BOLD else Typeface.NORMAL)
     }
 
     private fun load(ctx: Context, res: Int): Typeface? = try {

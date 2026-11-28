@@ -3,89 +3,111 @@ package dev.m.coinbook
 /** 应用内更新日志：每条带中英双语文案，跟随界面语言切换。 */
 object Changelog {
 
-    class Item(private val zh: String, private val en: String) {
-        // 変更履歴は中文・English のみ用意（日本語は英語にフォールバック）
-        fun text(): String = if (L.lang == "zh") zh else en
+    class Item(private val zh: String, private val en: String, private val ja: String = en) {
+        // 日本語は 3.5 / 3.4 のみ用意し、それ以前は英語にフォールバックする
+        fun text(): String = when (L.lang) {
+            "zh" -> zh
+            "ja" -> ja
+            else -> en
+        }
     }
 
     class Entry(val version: String, val date: String, val items: List<Item>)
 
-    private fun i(zh: String, en: String) = Item(zh, en)
+    private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
         Entry("3.5", "2026-11-28", listOf(
             i(
                 "记账页的类型扩成 支出 / 转账 / 收入：选转账后隐藏分类，账户卡变成「从账户 / 到账户」，直接生成两腿的转账凭证",
-                "Entry types are now Expense / Transfer / Income. Transfer hides the category card and shows From / To accounts, posting a two-leg voucher"
+                "Entry types are now Expense / Transfer / Income. Transfer hides the category card and shows From / To accounts, posting a two-leg voucher",
+                "記録の種類を 支出 / 振替 / 収入 に拡張。振替を選ぶと分類が隠れ、口座カードが「出金元 / 入金先」に変わり、2 本足の仕訳を作成します"
             ),
             i(
                 "微信/支付宝 到 银行卡 的转账可记手续费：默认 0.1%（微信最低 ¥0.01、支付宝最低 ¥0.10），记成独立支出凭证并挂回转账，列表里只做标注",
-                "Withdrawals from WeChat/Alipay to a bank card record a fee: 0.1% (min ¥0.01 / ¥0.10), posted as its own voucher linked to the transfer and shown only as an annotation"
+                "Withdrawals from WeChat/Alipay to a bank card record a fee: 0.1% (min ¥0.01 / ¥0.10), posted as its own voucher linked to the transfer and shown only as an annotation",
+                "WeChat/Alipay から銀行カードへの出金では手数料を記録できます。既定 0.1%（最低 ¥0.01 / ¥0.10）。独立した支出仕訳として振替に紐付け、一覧では注記のみ"
             ),
             i(
                 "账户新增「支付渠道」（普通账户 / 微信 / 支付宝 / 银行卡），手续费按属性判定，不再看账户名",
-                "Accounts gain a Channel attribute (plain / WeChat / Alipay / bank card); the fee rule reads it instead of matching account names"
+                "Accounts gain a Channel attribute (plain / WeChat / Alipay / bank card); the fee rule reads it instead of matching account names",
+                "口座に「決済チャネル」（通常 / WeChat / Alipay / 銀行カード）を追加。手数料は口座名ではなく属性で判定します"
             ),
             i(
                 "凭证流水支持长按删除（红字冲销），转账也能删，并连带清掉它的手续费与退款凭证",
-                "The voucher stream supports long-press delete (red-letter reversal); transfers can be removed together with their fee and refund vouchers"
+                "The voucher stream supports long-press delete (red-letter reversal); transfers can be removed together with their fee and refund vouchers",
+                "仕訳一覧の長押しで削除（赤伝）に対応。振替も削除でき、手数料・返金の仕訳も同時に片付けます"
             ),
             i(
                 "折扣：只记录原价、不参与分录，金额栏左侧显示实付、后面跟小字「原价：¥x」",
-                "Discount: recorded only, never posted; the amount card shows the paid amount on the left with a small Original price note after it"
+                "Discount: recorded only, never posted; the amount card shows the paid amount on the left with a small Original price note after it",
+                "割引：元価格の記録用で仕訳には入りません。金額欄は左に実払額、その右に小さく「元価格：¥x」"
             ),
             i(
                 "退款：生成独立镜像凭证并指回原记录，列表里只在原记录标注「已退款 ¥x」，可再记或删除",
-                "Refund: posts a mirrored voucher linked to the original record, annotated as Refunded ¥x on it, with add and delete from the same row"
+                "Refund: posts a mirrored voucher linked to the original record, annotated as Refunded ¥x on it, with add and delete from the same row",
+                "返金：鏡像の仕訳を作り元の記録に紐付けます。一覧では元の記録に「返金済み ¥x」と注記し、追加・削除もそこから"
             ),
             i(
                 "金额输入统一走内置键盘：新增底部面板（像系统 IME 一样撑起半屏），折扣、退款、单科目预算都用它",
-                "All amount inputs use the built-in keypad: a new bottom panel that rises like a system IME, used by discount, refund and per-subject budget"
+                "All amount inputs use the built-in keypad: a new bottom panel that rises like a system IME, used by discount, refund and per-subject budget",
+                "金額入力はすべて内蔵キーパッドに統一。システム IME のように下半分を占めるパネルを新設し、割引・返金・科目別予算で使用"
             ),
             i(
                 "金额按语言格式化：符号位置、千分位与小数点跟随 locale，始终 2 位小数；存储与算式仍是纯 ASCII",
-                "Amounts follow the locale (symbol position, grouping, decimal mark) with 2 fixed decimals; storage and expressions stay ASCII"
+                "Amounts follow the locale (symbol position, grouping, decimal mark) with 2 fixed decimals; storage and expressions stay ASCII",
+                "金額は言語に合わせて整形（記号の位置・桁区切り・小数点）。小数は常に 2 桁。保存と計算式は ASCII のまま"
             ),
             i(
                 "第三种界面语言：日本語（仕訳 / 赤伝 / 開始残高 / 試算表 / 純資産），语言设置支持跟随系统",
-                "A third UI language: Japanese, with the language setting able to follow the system"
+                "A third UI language: Japanese, with the language setting able to follow the system",
+                "3 つ目の表示言語として日本語を追加。言語設定は「システムに従う」にも対応"
             ),
             i(
                 "科目名改为显示时翻译：种子科目跟随语言，改过名的按用户文本显示",
-                "Subject names are translated at render time: seeded subjects follow the language, renamed ones keep the user's text"
+                "Subject names are translated at render time: seeded subjects follow the language, renamed ones keep the user's text",
+                "科目名は表示時に翻訳。初期科目は言語に追従し、改名したものは入力した名前を表示"
             ),
             i(
                 "首页去掉常驻的「维度 · 全部」，筛选收进月份行右侧的图标，生效后才显示 chip",
-                "The permanent dimension chip is gone from home; filtering moved to an icon next to the month row and only shows a chip when active"
+                "The permanent dimension chip is gone from home; filtering moved to an icon next to the month row and only shows a chip when active",
+                "ホームの常設「軸 · すべて」を廃止。絞り込みは月行の右のアイコンに移し、適用時のみチップを表示"
             ),
             i(
                 "修复：折扣没有落库；金额面板按键看似无响应；冲销前缀与手续费科目名硬编码中文",
-                "Fixed: discount was never persisted; amount panel keys looked unresponsive; reversal prefix and fee subject name were hardcoded in Chinese"
+                "Fixed: discount was never persisted; amount panel keys looked unresponsive; reversal prefix and fee subject name were hardcoded in Chinese",
+                "修正：割引が保存されていなかった／金額パネルのキーが反応しないように見えた／取消の接頭辞と手数料科目名が中国語固定だった"
             )
         )),        Entry("3.4", "2026-11-28", listOf(
             i(
                 "记账页有了内置键盘：不再弹系统输入法，金额输入的是一条算式，保存时求值、落库的是结果",
-                "The entry page gets a built-in keypad: no system keyboard, the amount is an expression that is evaluated once on save"
+                "The entry page gets a built-in keypad: no system keyboard, the amount is an expression that is evaluated once on save",
+                "金額入力でシステム IME を出さず、記帳ページ下部に固定の自前キーパッドを表示。入力は「計算式」で、保存時に一度だけ評価して結果を保存"
             ),
             i(
                 "算式支持加减乘除与括号，顶栏右侧实时显示「= 金额」，按 = 直接把算式折成结果",
-                "The expression supports the four operators and parentheses, with a live result on the right; = collapses it"
+                "The expression supports the four operators and parentheses, with a live result on the right; = collapses it",
+                "式は四則演算と括弧に対応。上部右側に「= 金額」をリアルタイム表示し、= で式を結果に確定"
             ),
             i(
                 "算式里显示 × ÷ −，非法输入（括号不配对、除零等）判为金额无效，不会当成 0",
-                "× ÷ − are used in the expression, and malformed input is rejected instead of silently becoming zero"
+                "× ÷ − are used in the expression, and malformed input is rejected instead of silently becoming zero",
+                "式には × ÷ − を表示。不正な入力（括弧の不一致・ゼロ除算など）は金額無効として扱い、0 にはしない"
             ),
             i(
                 "标签管理：账户与科目页可新增、重命名、删除标签，并显示每个标签挂了多少张凭证",
-                "Tag management: create, rename and delete tags on the accounts page, with per-tag voucher counts"
+                "Tag management: create, rename and delete tags on the accounts page, with per-tag voucher counts",
+                "タグ管理：口座と科目のページで追加・改名・削除ができ、各タグに何件の仕訳が付いているか表示"
             ),
             i(
                 "CSV 带上项目、商户与标签，回导时一并还原（缺少标签的行不会清空已有标签）",
-                "CSV now carries project, merchant and tags, restored on import without clearing tags when absent"
+                "CSV now carries project, merchant and tags, restored on import without clearing tags when absent",
+                "CSV にプロジェクト・店舗・タグを含め、読み込み時に復元（タグの無い行は既存タグを消しません）"
             ),
             i(
                 "设备侧 build.sh 修好 aapt2 的资源编译（字体一直没进资源表），手机可以独立出包",
-                "The device-side build script now compiles all resources, so the phone can build the APK on its own"
+                "The device-side build script now compiles all resources, so the phone can build the APK on its own",
+                "端末側 build.sh の aapt2 リソースコンパイルを修正（フォントがリソース表に入っていなかった）。スマホ単体で APK を出せます"
             )
         )),
         Entry("3.3", "2026-11-28", listOf(
