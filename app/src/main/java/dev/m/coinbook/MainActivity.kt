@@ -192,45 +192,29 @@ class MainActivity : Activity() {
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     private fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
-    /** 维度筛选 chip：不筛选时显示「维度 · 全部」，选中后显示具体项目/商户。 */
+    /**
+     * 维度筛选：M3 Input chip。
+     * 点主体改筛选，点 ✕ 直接清除（不再回到弹窗）。
+     */
     private fun filterRow(): LinearLayout {
         val on = dimFilter != null
-        // ✕ 现在是单独的可点控件，标签里不要再带一个
         val label = L.t("dimensions") + " · " + (dimFilter?.label ?: L.t("all"))
-        val chip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14f), 0, dp(14f), 0)
-            background = if (on) {
-                rippleBg(c.secondaryContainer, Shape.S, withAlpha(c.onSecondaryContainer, StateLayer.PRESSED))
-            } else {
-                rippleOutlineBg(
-                    Shape.S,
-                    withAlpha(c.onSurface, StateLayer.PRESSED),
-                    c.outlineVariant
-                )
-            }
+        val chip = with(Components) {
+            m3InputChip(
+                label = label,
+                selected = on,
+                onBody = { askFilter() },
+                onClose = if (on) {
+                    { dimFilter = null; showPage(0) }
+                } else {
+                    null
+                },
+                c = c
+            )
         }
-        // 文字部分：重新选择维度；✕：直接清除筛选（不再弹窗）
-        chip.addView(
-            txt(label, 13f, if (on) c.onSecondaryContainer else c.onSurfaceVariant, true).apply {
-                isClickable = true
-                setOnClickListener { askFilter() }
-            }
-        )
-        chip.addView(
-            txt("✕", 13f, if (on) c.onSecondaryContainer else c.onSurfaceVariant, true).apply {
-                setPadding(dp(8f), 0, dp(2f), 0)
-                isClickable = true
-                setOnClickListener {
-                    dimFilter = null
-                    showPage(0)
-                }
-            }
-        )
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)))
+            addView(chip, LinearLayout.LayoutParams(WRAP, WRAP))
         }
     }
 
@@ -1061,44 +1045,11 @@ class MainActivity : Activity() {
      * M3 AssistChip：32dp 高、8dp 圆角、1dp 描边 + 前置图标，按下有缩放反馈。
      * 预算设置从"一段正文"改成"一个可点的 chip"，因为它本来就是个操作。
      */
-    private fun assistChip(label: String, iconRes: Int, onClick: () -> Unit): LinearLayout {
-        val fg = c.onPrimaryContainer
-        val v = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12f), 0, dp(14f), 0)
-            background = rippleOutlineBg(
-                Shape.S,
-                withAlpha(fg, StateLayer.PRESSED),
-                withAlpha(fg, 0.35f)
-            )
-            isClickable = true
-            setOnClickListener { onClick() }
-            setOnTouchListener { view, e ->
-                when (e.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN ->
-                        view.animate().scaleX(0.96f).scaleY(0.96f)
-                            .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT2))
-                            .setInterpolator(Motion.standardAccelerate).start()
-
-                    android.view.MotionEvent.ACTION_UP,
-                    android.view.MotionEvent.ACTION_CANCEL ->
-                        view.animate().scaleX(1f).scaleY(1f)
-                            .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT4))
-                            .setInterpolator(Motion.emphasizedDecelerate).start()
-                }
-                false
-            }
+    /** M3 Assist chip（见 Components）：卡片里的次要动作。 */
+    private fun assistChip(label: String, iconRes: Int, onClick: () -> Unit): LinearLayout =
+        with(Components) {
+            m3AssistChip(label, iconRes, c, c.onPrimaryContainer, onClick)
         }
-        val ic = ImageView(this).apply {
-            setImageResource(iconRes)
-            setColorFilter(fg)
-        }
-        v.addView(ic, LinearLayout.LayoutParams(dp(16f), dp(16f)).apply { rightMargin = dp(6f) })
-        v.addView(txt(label, 14f, fg, true))
-        return v
-    }
-
     private fun budgetBlock(exp: Double, total: Double): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
