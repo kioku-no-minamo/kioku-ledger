@@ -848,8 +848,8 @@ class MainActivity : Activity() {
         ImageView(this).apply {
             setImageResource(res)
             setColorFilter(c.onSurface)
-            // M3 icon button：24dp 图标 + 48dp 触摸区（这里受容器高度约束取 40dp）。
-            val p = dp(8f)
+            // M3 icon button：24dp 图标装在 40dp 容器里（padding = (40-24)/2 = 8）
+            val p = dp((Size.iconButton - Size.icon) / 2f)
             setPadding(p, p, p, p)
             background = rippleBg(0x00000000, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
@@ -857,7 +857,7 @@ class MainActivity : Activity() {
         }
 
     private fun sectionLabel(s: String): TextView =
-        txt(s, 12f, c.onSurfaceVariant, true)
+        txt(s, TypeRole.LabelMedium.size, c.onSurfaceVariant, true)
 
     private fun emptyCard(msg: String): LinearLayout {
         val v = LinearLayout(this).apply {
@@ -901,7 +901,9 @@ class MainActivity : Activity() {
         monthRow.addView(monthSwitcher(), LinearLayout.LayoutParams(0, WRAP, 1f))
         monthRow.addView(
             iconButton(R.drawable.ic_filter) { askFilter() },
-            LinearLayout.LayoutParams(dp(40f), dp(40f)).apply { leftMargin = dp(4f) }
+            LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)).apply {
+                leftMargin = dp(Space.xs)
+            }
         )
         col.addView(monthRow, lpw(top = Space.xs))
         if (dimFilter != null) col.addView(filterRow(), lpw(top = Space.s))
