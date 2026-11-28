@@ -100,6 +100,8 @@ class MainActivity : Activity() {
 
     /** 首页的维度筛选；null = 不看维度。 */
     private var dimFilter: DimFilter? = null
+    /** 统计页口径：0 = 月，1 = 周，2 = 年 */
+    private var statsPeriod = 0
 
     /** 转账的转出账户。放在 Activity 上而不是页面里：页面每次重建都会换实例。 */
     private var pendingTransferFrom: Long? = null
@@ -1139,12 +1141,53 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- stats
 
+    /** 统计页的区间说明：2026-11-30 至 2026-12-06（本周）。 */
+    private fun rangeText(from: LocalDate, to: LocalDate): String =
+        String.format(L.t("stats_range"), from.toString(), to.toString())
+
     private fun statsPage(): View {
         val (sv, col) = pageScroll()
-        col.addView(monthSwitcher(), lpw(top = 14f))
+
+        // 口径切换：月 / 周 / 年。周取本周（周一至周日），年取所选月份的年份。
+        val seg = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = roundBg(0x00000000, Shape.S, c.outlineVariant)
+            setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
+        }
+        val segLabels = listOf(L.t("stats_period_month"), L.t("stats_period_week"), L.t("stats_period_year"))
+        for ((i, label) in segLabels.withIndex()) {
+            val on = i == statsPeriod
+            seg.addView(
+                txt(label, 13f, if (on) c.onSecondaryContainer else c.onSurface, on).apply {
+                    gravity = Gravity.CENTER
+                    background = if (on) roundBg(c.secondaryContainer, Shape.S) else null
+                    isClickable = true
+                    setOnClickListener {
+                        statsPeriod = i
+                        showPage(page)
+                    }
+                },
+                LinearLayout.LayoutParams(0, dp(32f), 1f)
+            )
+        }
+        col.addView(seg, lpw(top = 14f))
+        if (statsPeriod == 0) col.addView(monthSwitcher(), lpw(top = 10f))
+
+        val today = LocalDate.now()
+        val range: Pair<java.time.LocalDate, java.time.LocalDate> = when (statsPeriod) {
+            1 -> today.with(java.time.DayOfWeek.MONDAY).let { it to it.plusDays(6) }
+            2 -> LocalDate.of(month.year, 1, 1) to LocalDate.of(month.year, 12, 31)
+            else -> month.atDay(1) to month.atEndOfMonth()
+        }
+        col.addView(
+            txt(rangeText(range.first, range.second), 12f, c.onSurfaceVariant).apply {
+                setPadding(dp(4f), dp(8f), 0, 0)
+            },
+            lpw()
+        )
 
         // 统计只算支出；筛选维度/标签时跟首页保持一致
-        val exp = store.monthRecords(month, dimFilter).filter { !it.income }
+        val exp = store.recordsIn(range.first, range.second, dimFilter).filter { !it.income }
         val total = exp.sumOf { it.amount }
         if (exp.isEmpty()) {
             col.addView(emptyCard(L.t("stats_no_data")), lpw(top = 16f))
@@ -1174,8 +1217,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(12f), 0, 0)
         }
-        val days = LocalDate.now().let { now ->
-            if (YearMonth.from(now) == month) now.dayOfMonth else month.lengthOfMonth()
+        val days = when (statsPeriod) {
+            1 -> 7
+            2 -> range.second.dayOfYear
+            else -> LocalDate.now().let { now ->
+                if (YearMonth.from(now) == month) now.dayOfMonth else month.lengthOfMonth()
+            }
         }
         avgRow.addView(statLine(L.t("stats_avg"), money(total / days.coerceAtLeast(1))), LinearLayout.LayoutParams(0, WRAP, 1f))
         avgRow.addView(statLine(L.t("stats_count"), "${exp.size}"), LinearLayout.LayoutParams(0, WRAP, 1f))

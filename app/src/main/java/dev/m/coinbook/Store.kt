@@ -401,6 +401,19 @@ class Store(ctx: Context) {
         return monthEntries(ym, filter).mapNotNull { project(it, acc, dims) }
     }
 
+    /** 任意日期区间的记录（统计页按周/按年用），口径与 monthRecords 一致。 */
+    fun recordsIn(from: java.time.LocalDate, to: java.time.LocalDate, filter: DimFilter? = null): List<Record> {
+        val acc = accountMap()
+        val dims = dimNames()
+        val tagMap = if (filter?.isTag == true) db.entryTagMap() else emptyMap()
+        return visibleEntries()
+            .filter { e ->
+                val d = try { java.time.LocalDate.parse(e.date) } catch (ex: Exception) { null }
+                d != null && !d.isBefore(from) && !d.isAfter(to) && matches(e, filter, tagMap)
+            }
+            .mapNotNull { project(it, acc, dims) }
+    }
+
     fun live(): List<Record> {
         val acc = accountMap()
         val dims = dimNames()
