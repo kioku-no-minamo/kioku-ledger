@@ -36,7 +36,7 @@ class ReportsPage(
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             // 与账户页一致：顶部让出 112dp 的 AppBar，底部让出 FAB 与导航
-            setPadding(dp(16f), dp(112f), dp(16f), dp(140f))
+            setPadding(dp(Space.page), dp(Size.pageTopInset), dp(Space.page), dp(Size.pageBottomInset))
         }
         val sv = ScrollView(ctx).apply {
             isFillViewport = true
