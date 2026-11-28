@@ -97,6 +97,9 @@ object Size {
     // ---- 金额 ----
     /** 首页主金额的字号不跟 TypeRole，按可用宽度自适应，这里只给基准。 */
     const val amountBase = 40f
+
+    /** 页面内容底部留白：要躲开 80dp 底栏 + 56dp FAB。 */
+    const val pageBottomInset = 140f
 }
 
 /**

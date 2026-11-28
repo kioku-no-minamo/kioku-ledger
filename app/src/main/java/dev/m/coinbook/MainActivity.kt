@@ -294,9 +294,9 @@ class MainActivity : Activity() {
             val bottom = insets.systemWindowInsetBottom
             host.setPadding(0, top, 0, 0)
             statusInset = top
-            appBar.setPadding(dp(16f), top, dp(16f), 0)
+            appBar.setPadding(dp(Space.page), top, dp(Space.page), 0)
             applyAppBarHeight(lastScrollY)
-            navRow.setPadding(0, dp(5f), 0, dp(5f) + bottom)
+            navRow.setPadding(0, dp(Space.xs), 0, dp(Space.xs) + bottom)
             navInset = bottom
             (fab.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(86f) + bottom
             fab.requestLayout()
@@ -819,7 +819,7 @@ class MainActivity : Activity() {
         val topPad = if (buildingPage == 3) 16f else abExpanded
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16f), dp(topPad), dp(16f), dp(140f))
+            setPadding(dp(Space.page), dp(topPad), dp(Space.page), dp(Size.pageBottomInset))
         }
         val sv = ScrollView(this).apply {
             isFillViewport = true
@@ -916,8 +916,8 @@ class MainActivity : Activity() {
             iconButton(R.drawable.ic_filter) { askFilter() },
             LinearLayout.LayoutParams(dp(40f), dp(40f)).apply { leftMargin = dp(4f) }
         )
-        col.addView(monthRow, lpw(top = 4f))
-        if (dimFilter != null) col.addView(filterRow(), lpw(top = 8f))
+        col.addView(monthRow, lpw(top = Space.xs))
+        if (dimFilter != null) col.addView(filterRow(), lpw(top = Space.s))
 
         val exp = store.expenseOf(month, dimFilter)
         val inc = store.incomeOf(month, dimFilter)
@@ -961,7 +961,7 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(WRAP, dp(32f)).apply { topMargin = dp(18f) }
             )
         }
-        col.addView(card, lpw(top = 12f))
+        col.addView(card, lpw(top = Space.cardGap))
 
         // 收入 / 结余做成两块 tonal tile：给动态色多两个角色（secondary / tertiary），
         // 也让 hero 卡片不再塞三行信息。
@@ -976,9 +976,9 @@ class MainActivity : Activity() {
             statTile(L.t("balance"), money(inc - exp), c.tertiaryContainer, c.onTertiaryContainer),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6f) }
         )
-        col.addView(tiles, lpw(top = 12f))
+        col.addView(tiles, lpw(top = Space.cardGap))
 
-        budgetCard(budgets, budgetSpend)?.let { col.addView(it, lpw(top = 12f)) }
+        budgetCard(budgets, budgetSpend)?.let { col.addView(it, lpw(top = Space.cardGap)) }
 
         val recs = store.monthRecords(month, dimFilter)
         val entrance = ArrayList<View>()
@@ -995,13 +995,13 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         head.addView(txt("${sorted.size}", 14f, c.onSurfaceVariant))
-        col.addView(head, lpw(top = 26f, bottom = 2f))
+        col.addView(head, lpw(top = Space.sectionGap, bottom = Space.xxs))
 
         if (sorted.isEmpty()) {
-            col.addView(emptyCard(L.t("no_records")), lpw(top = 8f))
+            col.addView(emptyCard(L.t("no_records")), lpw(top = Space.s))
         } else {
             for (group in sorted.groupBy { it.date }) {
-                col.addView(dayHeader(group.key, group.value), lpw(top = 20f, bottom = 2f))
+                col.addView(dayHeader(group.key, group.value), lpw(top = Space.xl, bottom = Space.xxs))
                 for (r in group.value) {
                     val row = recordRow(r)
                     col.addView(row, lpw())
