@@ -312,6 +312,8 @@ class ReportsPage(
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            // 胶囊上方留 12dp、下方 8dp：既离分隔线够远，又不让卡片底部显得空
+            setPadding(0, dp(Space.m), 0, dp(Space.s))
         }
         val pill = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
