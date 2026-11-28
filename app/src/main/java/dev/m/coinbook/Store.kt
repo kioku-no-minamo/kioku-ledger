@@ -863,13 +863,16 @@ class Store(ctx: Context) {
         val discountsApplied: Int = 0,
         val discountsUnmatched: Int = 0,
         val refundsApplied: Int = 0,
-        val refundsUnmatched: Int = 0
+        val refundsUnmatched: Int = 0,
+        val transfersApplied: Int = 0,
+        val transfersUnmatched: Int = 0
     )
 
     fun importRows(
         rows: List<Record>,
         discounts: List<SproutsCsv.Discount> = emptyList(),
-        refunds: List<SproutsCsv.Refund> = emptyList()
+        refunds: List<SproutsCsv.Refund> = emptyList(),
+        transfers: List<SproutsCsv.TransferRow> = emptyList()
     ): SproutsSummary {
         val existing = HashMap<String, Int>()
         for (r in live()) {
@@ -928,6 +931,31 @@ class Store(ctx: Context) {
                 if (ids.isNotEmpty()) setEntryTags(entryId, ids)
             }
             added++
+        }
+        // 转账：Payment account → Account receivable。两侧都要能映射到本库账户、且不是同一个账户，
+        // 否则无法构成一笔平衡的转账，只计数不瞎猜。
+        var appliedTransfers = 0
+        var unmatchedTransfers = 0
+        for (tr in transfers) {
+            val fromName = Vouchers.mapSproutsAccount(tr.from)
+            val toName = Vouchers.mapSproutsAccount(tr.to)
+            val fromAcc = fromName?.let { n ->
+                acc.values.firstOrNull { it.leaf && !it.archived && it.name == n }
+            }
+            val toAcc = toName?.let { n ->
+                acc.values.firstOrNull { it.leaf && !it.archived && it.name == n }
+            }
+            // 两侧映射到同一个账户（如 ICBC 与 CCB 都落到「银行卡」）时，
+            // 在本库模型里它只是同一账户内部划转，净额不变，因此跳过并计数。
+            if (fromAcc == null || toAcc == null || fromAcc.id == toAcc.id) {
+                unmatchedTransfers++
+                if (fromName == null && tr.from.isNotBlank()) unmapped.add(tr.from.trim())
+                if (toName == null && tr.to.isNotBlank()) unmapped.add(tr.to.trim())
+                continue
+            }
+            val e = Ledger.transfer(tr.date, tr.amountMinor, fromAcc, toAcc, tr.note.trim())
+            val id = db.insertEntry(e.copy(updatedAt = System.currentTimeMillis()))
+            if (id > 0L) appliedTransfers++ else unmatchedTransfers++
         }
         // 退款：Sprouts 用「正数 Expense」表示退款，这里对接成本库的内置退款凭证。
         // 匹配规则见 Ledger.matchRefunds：同商户、金额不超原支出、日期不晚于退款、原支出只用一次。
@@ -994,7 +1022,8 @@ class Store(ctx: Context) {
         return SproutsSummary(
             added, dup, unmapped.toList(),
             appliedDiscounts, unmatchedDiscounts,
-            appliedRefunds, unmatchedRefunds
+            appliedRefunds, unmatchedRefunds,
+            appliedTransfers, unmatchedTransfers
         )
     }
 

@@ -465,6 +465,9 @@ fun main() {
         ok("map: 中文名直通", Vouchers.mapSproutsAccount("微信") == "微信")
         ok("map: Home 认不出", Vouchers.mapSproutsAccount("Home") == null)
         ok("map: 空串认不出", Vouchers.mapSproutsAccount("  ") == null)
+        ok("map: ICBC Visa 人民币 → 银行卡", Vouchers.mapSproutsAccount("ICBC Visa Renminbi") == "银行卡")
+        ok("map: ICBC Visa Yen → 银行卡", Vouchers.mapSproutsAccount("ICBC Visa Yen") == "银行卡")
+        ok("map: Lend 认不出（转账会计入未匹配）", Vouchers.mapSproutsAccount("Lend") == null)
     }
     // ---- CSV 解析：引号内的换行/分隔符不拆记录
     run {

@@ -43,9 +43,23 @@ object SproutsCsv {
         val note: String
     )
 
+    /**
+     * Sprouts 的转账：「Payment account」（转出）→「Account receivable」（转入），
+     * Account 列对转账是空的。导入时映射成本库的转账凭证。
+     */
+    data class TransferRow(
+        val amountMinor: Long,
+        val date: String,
+        /** 转出账户名（Sprouts 原文）。 */
+        val from: String,
+        /** 转入账户名（Sprouts 原文）。 */
+        val to: String,
+        val note: String
+    )
+
     data class ParseResult(
         val rows: List<Record>,
-        val transfers: Int,
+        val transfers: List<TransferRow>,
         val total: Int,
         val discounts: List<Discount> = emptyList(),
         val refunds: List<Refund> = emptyList()
@@ -123,10 +137,10 @@ object SproutsCsv {
 
     fun read(bytes: ByteArray): ParseResult {
         val text = decode(bytes).let { if (it.startsWith("\uFEFF")) it.substring(1) else it }
-        val firstLine = text.lineSequence().firstOrNull() ?: return ParseResult(emptyList(), 0, 0)
+        val firstLine = text.lineSequence().firstOrNull() ?: return ParseResult(emptyList(), emptyList(), 0)
         val sep = if (firstLine.count { it == '\t' } >= firstLine.count { it == ',' }) '\t' else ','
         val records = Vouchers.splitRecords(text, sep)
-        if (records.isEmpty()) return ParseResult(emptyList(), 0, 0)
+        if (records.isEmpty()) return ParseResult(emptyList(), emptyList(), 0)
         val header = records[0].map { it.trim().lowercase(Locale.ROOT) }
 
         fun idx(vararg names: String): Int {
@@ -146,13 +160,15 @@ object SproutsCsv {
         val iMerchant = idx("merchant")
         val iAccount = idx("account", "payment account")
         val iTags = idx("tags")
+        val iPay = idx("payment account")
+        val iRecv = idx("account receivable")
         val iProject = idx("project")
-        if (iAmount < 0) return ParseResult(emptyList(), 0, 0)
+        if (iAmount < 0) return ParseResult(emptyList(), emptyList(), 0)
 
         val rows = ArrayList<Record>()
         val discounts = ArrayList<Discount>()
         val refunds = ArrayList<Refund>()
-        var transfers = 0
+        val transfers = ArrayList<TransferRow>()
         var total = 0
 
         for (li in 1 until records.size) {
@@ -177,7 +193,15 @@ object SproutsCsv {
                         )
                     )
                 } else {
-                    transfers++
+                    transfers.add(
+                        TransferRow(
+                            amountMinor = Math.round(amount * 100.0),
+                            date = parseDate(cell(cells, iDate)),
+                            from = cell(cells, iPay),
+                            to = cell(cells, iRecv),
+                            note = cell(cells, iNote)
+                        )
+                    )
                 }
                 continue
             }

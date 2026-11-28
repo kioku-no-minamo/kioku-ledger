@@ -2936,7 +2936,9 @@ class MainActivity : Activity() {
                 toast(L.t("import_none"))
                 return
             }
-            val counts = store.importRows(parsed.rows, parsed.discounts, parsed.refunds)
+            val counts = store.importRows(
+                parsed.rows, parsed.discounts, parsed.refunds, parsed.transfers
+            )
             // 导入结果是多行汇总：Toast 在多数 ROM 上只显示 2 行，
             // 改成 M3 对话框把「导入数 / 重复数 / 折扣 / 退款 / 未映射账户 / 跳过转账」一次列清。
             val lines = ArrayList<String>()
@@ -2960,8 +2962,13 @@ class MainActivity : Activity() {
             if (counts.unmapped.isNotEmpty()) {
                 lines.add(String.format(L.t("import_unmapped"), counts.unmapped.joinToString("、")))
             }
-            if (parsed.transfers > 0) {
-                lines.add(String.format(L.t("import_skip_transfer"), parsed.transfers))
+            if (counts.transfersApplied > 0 || counts.transfersUnmatched > 0) {
+                lines.add(
+                    String.format(
+                        L.t("import_transfers"),
+                        counts.transfersApplied, counts.transfersUnmatched
+                    )
+                )
             }
             month = YearMonth.now()
             showPage(page)

@@ -209,6 +209,7 @@ object L {
         "filter_clear" to "清除",
         "filter_apply" to "应用",
         "import_refunds" to "退款：已对接 %1\$d 笔，%2\$d 笔未找到原支出",
+        "import_transfers" to "转账：已导入 %1\$d 笔，%2\$d 笔跳过（同一账户内划转或账户无法映射）",
         "import_done" to "导入完成",
         "import_none" to "无可导入的记录",
         "import_fail" to "导入失败",
@@ -482,6 +483,7 @@ object L {
         "filter_clear" to "Clear",
         "filter_apply" to "Apply",
         "import_refunds" to "Refunds: %1\$d linked to their purchase, %2\$d unmatched",
+        "import_transfers" to "Transfers: %1\$d imported, %2\$d skipped (same account or unmappable)",
         "import_done" to "Import complete",
     )
 
