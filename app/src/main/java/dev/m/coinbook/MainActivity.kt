@@ -207,11 +207,23 @@ class MainActivity : Activity() {
                     c.outlineVariant
                 )
             }
-            isClickable = true
-            setOnClickListener { askFilter() }
         }
+        // 文字部分：重新选择维度；✕：直接清除筛选（不再弹窗）
         chip.addView(
-            txt(label, 13f, if (on) c.onSecondaryContainer else c.onSurfaceVariant, true)
+            txt(label, 13f, if (on) c.onSecondaryContainer else c.onSurfaceVariant, true).apply {
+                isClickable = true
+                setOnClickListener { askFilter() }
+            }
+        )
+        chip.addView(
+            txt("✕", 13f, if (on) c.onSecondaryContainer else c.onSurfaceVariant, true).apply {
+                setPadding(dp(8f), 0, dp(2f), 0)
+                isClickable = true
+                setOnClickListener {
+                    dimFilter = null
+                    showPage(0)
+                }
+            }
         )
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -404,6 +416,8 @@ class MainActivity : Activity() {
         val drop = if (navRow.height > 0) navRow.height.toFloat() else dpf(72f)
         val ms = Motion.scaled(this, Motion.MEDIUM2)
         if (visible) {
+            // 已经在位就不要重复播「从下方落回」的动画（每次 showPage 都会调到这里）
+            if (navRow.visibility == View.VISIBLE && navRow.translationY == 0f) return
             navRow.visibility = View.VISIBLE
             navRow.alpha = 0f
             navRow.translationY = drop
@@ -433,7 +447,11 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(0, dp(10f), 0, dp(8f))
                 isClickable = true
-                setOnClickListener { showPage(NAV_PAGES[i], PageAnim.FADE_THROUGH) }
+                setOnClickListener {
+                    // 已经在这一页时什么都不做：不重建页面、不播过渡
+                    if (page == NAV_PAGES[i]) return@setOnClickListener
+                    showPage(NAV_PAGES[i], PageAnim.FADE_THROUGH)
+                }
             }
             val pill = FrameLayout(this)
             val icon = ImageView(this).apply {
