@@ -37,7 +37,7 @@ class MiniDatePicker(
     init {
         orientation = VERTICAL
         addView(headerRow, LayoutParams(MATCH, WRAP))
-        addView(gridBox, LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(10f) })
+        addView(gridBox, LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(Space.m) })
         rebuild()
     }
 
@@ -57,12 +57,12 @@ class MiniDatePicker(
         headerRow.addView(nav(R.drawable.ic_chevron_left) {
             shown = shown.minusMonths(1)
             rebuild()
-        }, LayoutParams(act.dp(36f), act.dp(34f)))
+        }, LayoutParams(act.dp(Size.dateArrowW), act.dp(Size.dateArrowH)))
         headerRow.addView(label, LayoutParams(0, WRAP, 1f))
         headerRow.addView(nav(R.drawable.ic_chevron_right) {
             shown = shown.plusMonths(1)
             rebuild()
-        }, LayoutParams(act.dp(36f), act.dp(34f)))
+        }, LayoutParams(act.dp(Size.dateArrowW), act.dp(Size.dateArrowH)))
     }
 
     private fun monthTitle(): String = if (L.lang == "en") {
@@ -94,7 +94,7 @@ class MiniDatePicker(
             wkRow.addView(
                 act.txt(d.getDisplayName(TextStyle.NARROW, locale), TypeRole.BodySmall.size, c.onSurfaceVariant)
                     .apply { gravity = Gravity.CENTER },
-                LayoutParams(0, act.dp(26f), 1f)
+                LayoutParams(0, act.dp(Size.dateWeekHeader), 1f)
             )
         }
         gridBox.addView(wkRow, LayoutParams(MATCH, WRAP))
@@ -110,9 +110,9 @@ class MiniDatePicker(
             for (col in 0 until 7) {
                 val idx = r * 7 + col
                 if (idx < offset || day > len) {
-                    row.addView(View(act), LayoutParams(0, act.dp(42f), 1f))
+                    row.addView(View(act), LayoutParams(0, act.dp(Size.dateCell), 1f))
                 } else {
-                    row.addView(dayCell(shown.atDay(day)), LayoutParams(0, act.dp(42f), 1f))
+                    row.addView(dayCell(shown.atDay(day)), LayoutParams(0, act.dp(Size.dateCell), 1f))
                     day++
                 }
             }
@@ -138,7 +138,7 @@ class MiniDatePicker(
             onSelect(date)
             rebuild()
         }
-        cell.addView(tv, FrameLayout.LayoutParams(act.dp(40f), act.dp(40f), Gravity.CENTER))
+        cell.addView(tv, FrameLayout.LayoutParams(act.dp(Size.avatar), act.dp(Size.avatar), Gravity.CENTER))
         return cell
     }
 }

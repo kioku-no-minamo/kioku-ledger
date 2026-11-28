@@ -66,6 +66,14 @@ object Size {
     // ---- FAB ----
     const val fab = 56f
     const val fabIcon = 24f
+    /** FAB 与底栏之间的距离（80dp 底栏 + 6dp 呼吸）。 */
+    const val fabBottomMargin = 86f
+
+    // ---- 日期选择器 ----
+    const val dateCell = 42f
+    const val dateWeekHeader = 26f
+    const val dateArrowW = 36f
+    const val dateArrowH = 34f
 
     // ---- 顶栏 ----
     /** 收起态 TopAppBar 高度。 */

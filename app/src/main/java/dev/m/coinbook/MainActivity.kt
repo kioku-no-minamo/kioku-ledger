@@ -282,9 +282,9 @@ class MainActivity : Activity() {
         root.addView(navRow, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
 
         fab = buildFab()
-        val flp = FrameLayout.LayoutParams(dp(56f), dp(56f), Gravity.BOTTOM or Gravity.END)
-        flp.rightMargin = dp(18f)
-        flp.bottomMargin = dp(86f)
+        val flp = FrameLayout.LayoutParams(dp(Size.fab), dp(Size.fab), Gravity.BOTTOM or Gravity.END)
+        flp.rightMargin = dp(Space.l)
+        flp.bottomMargin = dp(Size.fabBottomMargin)
         root.addView(fab, flp)
 
         setContentView(root)
@@ -298,7 +298,7 @@ class MainActivity : Activity() {
             applyAppBarHeight(lastScrollY)
             navRow.setPadding(0, dp(Space.xs), 0, dp(Space.xs) + bottom)
             navInset = bottom
-            (fab.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(86f) + bottom
+            (fab.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(Size.fabBottomMargin) + bottom
             fab.requestLayout()
             insets
         }
@@ -331,7 +331,7 @@ class MainActivity : Activity() {
             alpha = 0f
         }
         bar.addView(abSmall, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START).apply {
-            bottomMargin = dp(20f)
+            bottomMargin = dp(Space.xl)
         })
 
         abSub = txt("", TypeRole.BodyMedium.size, c.onSurfaceVariant)
@@ -864,12 +864,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(18f), dp(30f), dp(18f), dp(30f))
+            setPadding(dp(Space.l), dp(Space.xxl), dp(Space.l), dp(Space.xxl))
         }
         v.addView(
             txt(msg, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                 gravity = Gravity.CENTER
-                setPadding(0, dp(10f), 0, 0)
+                setPadding(0, dp(Space.m), 0, 0)
             }
         )
         return v
@@ -916,7 +916,7 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.primaryContainer, Shape.XL)
-            setPadding(dp(Space.xl), dp(22f), dp(Space.xl), dp(22f))
+            setPadding(dp(Space.xl), dp(Space.xl), dp(Space.xl), dp(Space.xl))
         }
         card.addView(txt(L.t("expense_month"), TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f), true))
         card.addView(
@@ -942,12 +942,12 @@ class MainActivity : Activity() {
             card.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0))
             card.addView(
                 assistChip(L.t("set_budget"), R.drawable.ic_add) { askBudget() },
-                LinearLayout.LayoutParams(WRAP, dp(Space.xxl)).apply { topMargin = dp(14f) }
+                LinearLayout.LayoutParams(WRAP, dp(Space.xxl)).apply { topMargin = dp(Space.l) }
             )
         } else {
             card.addView(
                 assistChip(L.t("budget_hint"), R.drawable.ic_add) { askBudget() },
-                LinearLayout.LayoutParams(WRAP, dp(Space.xxl)).apply { topMargin = dp(18f) }
+                LinearLayout.LayoutParams(WRAP, dp(Space.xxl)).apply { topMargin = dp(Space.l) }
             )
         }
         col.addView(card, lpw(top = Space.cardGap))
@@ -959,11 +959,11 @@ class MainActivity : Activity() {
         }
         tiles.addView(
             statTile(L.t("income_month"), money(inc), c.secondaryContainer, c.onSecondaryContainer),
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(6f) }
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(Space.s) }
         )
         tiles.addView(
             statTile(L.t("balance"), money(inc - exp), c.tertiaryContainer, c.onTertiaryContainer),
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(6f) }
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.s) }
         )
         col.addView(tiles, lpw(top = Space.cardGap))
 
@@ -1014,7 +1014,7 @@ class MainActivity : Activity() {
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(container, Shape.L)
-            setPadding(dp(18f), dp(Space.l), dp(18f), dp(Space.l))
+            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
         }
         v.addView(txt(label, TypeRole.BodySmall.size, withAlpha(on, 0.8f), true))
         v.addView(
@@ -1077,7 +1077,7 @@ class MainActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(18f), dp(14f), dp(18f), dp(14f))
+            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
         }
         box.addView(sectionLabel(L.t("budget")).apply { setPadding(0, 0, 0, dp(Space.xs)) })
         for ((accId, limit) in budgets.entries.sortedBy { it.key }) {
@@ -1105,7 +1105,7 @@ class MainActivity : Activity() {
                     fillColor = if (over) c.error else c.primary
                     ratio = if (limit > 0) (used.toFloat() / limit) else 0f
                 },
-                LinearLayout.LayoutParams(MATCH, dp(6f)).apply { topMargin = dp(6f) }
+                LinearLayout.LayoutParams(MATCH, dp(Space.s)).apply { topMargin = dp(Space.s) }
             )
             box.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
         }
@@ -1251,7 +1251,7 @@ class MainActivity : Activity() {
         val donutCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(Space.l), dp(18f), dp(Space.l), dp(Space.l))
+            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
         }
         val donut = DonutView(this).apply {
             emptyColor = withAlpha(c.onSurfaceVariant, 0.12f)
@@ -1282,7 +1282,7 @@ class MainActivity : Activity() {
         val listCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(18f), dp(Space.l), dp(18f), dp(14f))
+            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
         }
         listCard.addView(sectionLabel(L.t("stats_by_cat")))
         for (item in byCat) {
@@ -1293,7 +1293,7 @@ class MainActivity : Activity() {
         val trendCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(18f), dp(Space.l), dp(18f), dp(10f))
+            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.m))
         }
         trendCard.addView(
             sectionLabel(
@@ -1335,7 +1335,7 @@ class MainActivity : Activity() {
                 trend.values.add(store.expenseOf(m).toFloat())
             }
         }
-        trendCard.addView(trend, LinearLayout.LayoutParams(MATCH, dp(150f)).apply { topMargin = dp(10f) })
+        trendCard.addView(trend, LinearLayout.LayoutParams(MATCH, dp(150f)).apply { topMargin = dp(Space.m) })
         col.addView(trendCard, lpw(top = 12f))
         return sv
     }
@@ -1343,14 +1343,14 @@ class MainActivity : Activity() {
     private fun statLine(label: String, value: String): LinearLayout {
         val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         v.addView(txt(label, TypeRole.BodySmall.size, c.onSurfaceVariant))
-        v.addView(txt(value, TypeRole.BodyMedium.size, c.onSurface, true).apply { setPadding(0, dp(3f), 0, 0) })
+        v.addView(txt(value, TypeRole.BodyMedium.size, c.onSurface, true).apply { setPadding(0, dp(Space.xs), 0, 0) })
         return v
     }
 
     private fun catRow(key: String, value: Double, total: Double): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(11f), 0, 0)
+            setPadding(0, dp(Space.m), 0, 0)
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1360,7 +1360,7 @@ class MainActivity : Activity() {
         val dot = View(this).apply { background = roundBg(cc, Shape.FULL) }
         top.addView(dot, LinearLayout.LayoutParams(dp(9f), dp(9f)))
         top.addView(
-            txt(L.cat(key), TypeRole.BodyMedium.size, c.onSurface).apply { setPadding(dp(9f), 0, 0, 0) },
+            txt(L.cat(key), TypeRole.BodyMedium.size, c.onSurface).apply { setPadding(dp(Space.s), 0, 0, 0) },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         top.addView(txt(money(value), TypeRole.BodyMedium.size, c.onSurface, true))
@@ -1373,7 +1373,7 @@ class MainActivity : Activity() {
             fillColor = cc
             ratio = if (total > 0) (value / total).toFloat() else 0f
         }
-        wrap.addView(bar, LinearLayout.LayoutParams(MATCH, dp(6f)).apply { topMargin = dp(7f) })
+        wrap.addView(bar, LinearLayout.LayoutParams(MATCH, dp(Space.s)).apply { topMargin = dp(Space.s) })
         return wrap
     }
 
@@ -1443,7 +1443,7 @@ class MainActivity : Activity() {
             txt(L.t("about_text"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                 // 段落下沿要留出和列表行同等的呼吸（行内边距 14dp + 分隔线 2dp），
                 // 否则最后一行几乎贴着分隔线，整段显得被切断
-                setPadding(0, dp(Space.s), 0, dp(14f))
+                setPadding(0, dp(Space.s), 0, dp(Space.l))
                 setLineSpacing(dpf(4f), 1f)
             }
         )
@@ -1476,8 +1476,8 @@ class MainActivity : Activity() {
         setBackgroundColor(withAlpha(c.outlineVariant, 0.6f))
     }.also {
         it.layoutParams = LinearLayout.LayoutParams(MATCH, dp(1f)).apply {
-            topMargin = dp(2f)
-            bottomMargin = dp(2f)
+            topMargin = dp(Space.xxs)
+            bottomMargin = dp(Space.xxs)
             marginStart = dp(insetDp)
         }
     }
@@ -1658,7 +1658,7 @@ class MainActivity : Activity() {
         dLabel.setTextColor(if (draftDiscount > 0) c.onSurface else c.onSurfaceVariant)
 
         // 类型
-        col.addView(segControl(), lpw(top = 12f, height = dp(40f)))
+        col.addView(segControl(), lpw(top = Space.m, height = dp(Size.button)))
 
         // 分类
         val catCard = LinearLayout(this).apply {
@@ -1666,7 +1666,7 @@ class MainActivity : Activity() {
             background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.s))
         }
-        catCard.addView(txt(L.t("category"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply { setPadding(dp(6f), 0, 0, 0) })
+        catCard.addView(txt(L.t("category"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply { setPadding(dp(Space.s), 0, 0, 0) })
         catGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(Space.s), 0, 0) }
         catCard.addView(catGrid, LinearLayout.LayoutParams(MATCH, WRAP))
         refreshCats()
@@ -1680,13 +1680,13 @@ class MainActivity : Activity() {
         }
         payCard.addView(
             txt(if (draftTransfer) L.t("transfer_from_short") else L.t("account"), TypeRole.BodySmall.size, c.onSurfaceVariant)
-                .apply { setPadding(dp(6f), 0, 0, 0) }
+                .apply { setPadding(dp(Space.s), 0, 0, 0) }
         )
         payCard.addView(accountRow(), lpw(top = 8f))
         if (draftTransfer) {
             payCard.addView(
                 View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-                LinearLayout.LayoutParams(MATCH, dp(1f)).apply { topMargin = dp(6f) }
+                LinearLayout.LayoutParams(MATCH, dp(1f)).apply { topMargin = dp(Space.s) }
             )
             payCard.addView(
                 txt(L.t("transfer_to_short"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
@@ -1745,7 +1745,7 @@ class MainActivity : Activity() {
         val metaCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(14f), dp(6f), dp(14f), dp(10f))
+            setPadding(dp(Space.l), dp(Space.s), dp(Space.l), dp(Space.m))
         }
         val dateRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1796,14 +1796,14 @@ class MainActivity : Activity() {
         }
 
         // 保存
-        col.addView(saveButton(), LinearLayout.LayoutParams(MATCH, dp(40f)).apply { topMargin = dp(20f) })
+        col.addView(saveButton(), LinearLayout.LayoutParams(MATCH, dp(Size.button)).apply { topMargin = dp(Space.xl) })
 
         if (editId >= 0) {
             col.addView(
                 txt(L.t("delete"), TypeRole.BodyMedium.size, c.error, true).apply {
                     gravity = Gravity.CENTER
                     isClickable = true
-                    setPadding(0, dp(18f), 0, dp(Space.s))
+                    setPadding(0, dp(Space.l), 0, dp(Space.s))
                     setOnClickListener { confirmDeleteById(editId) }
                 }
             )
@@ -2099,7 +2099,7 @@ class MainActivity : Activity() {
             }
             val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
             chip.addView(txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
-            row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)).apply {
+            row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(Size.chip)).apply {
                 setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
             })
         }
@@ -2129,7 +2129,7 @@ class MainActivity : Activity() {
             }
             val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
             chip.addView(txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
-            row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(32f)).apply {
+            row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(Size.chip)).apply {
                 setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
             })
         }
@@ -2251,7 +2251,7 @@ class MainActivity : Activity() {
                 setImageResource(R.drawable.ic_chevron_right)
                 setColorFilter(c.onSurfaceVariant)
             },
-            LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { leftMargin = dp(6f) }
+            LinearLayout.LayoutParams(dp(18f), dp(Space.l)).apply { leftMargin = dp(Space.s) }
         )
         return row
     }
@@ -2382,7 +2382,7 @@ class MainActivity : Activity() {
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(Space.s), 0, dp(10f), 0)
+            setPadding(dp(Space.s), 0, dp(Space.m), 0)
             background = if (on) roundBg(c.secondaryContainer, Shape.S)
             else roundBg(0x00000000, Shape.S, c.outlineVariant)
             isClickable = true
@@ -2406,7 +2406,7 @@ class MainActivity : Activity() {
         v.addView(ic, LinearLayout.LayoutParams(dp(18f), dp(18f)))
         v.addView(
             txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on).apply {
-                setPadding(dp(6f), 0, 0, 0)
+                setPadding(dp(Space.s), 0, 0, 0)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             },
@@ -2722,7 +2722,7 @@ class MainActivity : Activity() {
             if (idx == 0) {
                 head.addView(
                     txt("NEW", TypeRole.LabelSmall.size, c.onPrimary, true).apply {
-                        setPadding(dp(7f), dp(2f), dp(7f), dp(2f))
+                        setPadding(dp(Space.s), dp(2f), dp(Space.s), dp(2f))
                         background = roundBg(c.primary, 9f)
                     },
                     LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(Space.s) }
@@ -2771,7 +2771,7 @@ class MainActivity : Activity() {
         // 地址要填到「文件」而不是目录：同步就是把整个 bundle 上传到这个 URL
         box.addView(
             txt(L.t("dav_url_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                setPadding(dp(6f), 0, dp(6f), dp(Space.s))
+                setPadding(dp(Space.s), 0, dp(Space.s), dp(Space.s))
             },
             lpw()
         )

@@ -79,9 +79,9 @@ object AmountPad {
         }
         if (allowNote) {
             panel.addView(note, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                leftMargin = ctx.dp(8f)
-                rightMargin = ctx.dp(8f)
-                bottomMargin = ctx.dp(8f)
+                leftMargin = ctx.dp(Space.s)
+                rightMargin = ctx.dp(Space.s)
+                bottomMargin = ctx.dp(Space.s)
             })
         }
 
@@ -117,10 +117,10 @@ object AmountPad {
                 }
             }
         }, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.keyHeight)))
-        panel.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4f) })
+        panel.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.xs) })
         if (!hint.isNullOrEmpty()) {
             panel.addView(ctx.txt(hint, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                setPadding(ctx.dp(10f), 0, ctx.dp(10f), ctx.dp(Space.xs))
+                setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), ctx.dp(Space.xs))
             }, LinearLayout.LayoutParams(MATCH, WRAP))
         }
 

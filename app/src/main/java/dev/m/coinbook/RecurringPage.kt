@@ -53,7 +53,7 @@ class RecurringPage(
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
+            setPadding(dp(Space.m), dp(Space.s), dp(Space.m), dp(Space.s))
         }
         if (rules.isEmpty()) {
             box.addView(
@@ -65,7 +65,7 @@ class RecurringPage(
         for (r in rules) box.addView(row(r, accs))
         box.addView(
             ctx.txt("+ " + L.t("add"), TypeRole.BodyMedium.size, c.primary, true).apply {
-                setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+                setPadding(dp(Space.s), dp(Space.l), dp(Space.s), dp(Space.l))
                 isClickable = true
                 setOnClickListener { askRule() }
             }, LinearLayout.LayoutParams(MATCH, WRAP)
@@ -74,7 +74,7 @@ class RecurringPage(
 
         col.addView(
             ctx.txt(L.t("recurring_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                setPadding(dp(Space.s), dp(14f), dp(Space.s), 0)
+                setPadding(dp(Space.s), dp(Space.l), dp(Space.s), 0)
             }
         )
         return sv
@@ -85,7 +85,7 @@ class RecurringPage(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            setPadding(dp(6f), dp(10f), dp(6f), dp(10f))
+            setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
             isClickable = true
             setOnClickListener { menu(r) }
         }
@@ -322,7 +322,7 @@ class RecurringPage(
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(Space.xs), dp(10f), dp(Space.xs), dp(10f))
+            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
             isClickable = true
             background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             setOnClickListener {
@@ -346,7 +346,7 @@ class RecurringPage(
     private fun labeledWith(labelView: android.widget.TextView, fieldView: EditText): LinearLayout {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(6f), 0, 0)
+            setPadding(0, dp(Space.s), 0, 0)
         }
         box.addView(labelView.apply { setPadding(dp(2f), 0, 0, dp(2f)) })
         box.addView(fieldView, LinearLayout.LayoutParams(MATCH, dp(48f)))

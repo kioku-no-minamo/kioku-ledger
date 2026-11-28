@@ -51,7 +51,7 @@ class ReportsPage(
                 ctx.txt(String.format(L.t("filter_banner"), filter.label), 12.5f, c.onSurfaceVariant)
                     .apply {
                         background = ctx.roundBg(withAlpha(c.secondaryContainer, 0.5f), Shape.S)
-                        setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+                        setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
                     },
                 LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(Space.m) }
             )
@@ -78,11 +78,11 @@ class ReportsPage(
         hero.addView(ctx.txt(L.t("net_assets"), TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f), true))
         hero.addView(
             ctx.txt(money(net), TypeRole.DisplaySmall.size, c.onPrimaryContainer, heavy = true)
-                .apply { setPadding(0, dp(6f), 0, 0) }
+                .apply { setPadding(0, dp(Space.s), 0, 0) }
         )
         hero.addView(
             ctx.txt(L.t("report_formula"), TypeRole.BodySmall.size, withAlpha(c.onPrimaryContainer, 0.7f))
-                .apply { setPadding(0, dp(6f), 0, 0) }
+                .apply { setPadding(0, dp(Space.s), 0, 0) }
         )
         col.addView(hero, LinearLayout.LayoutParams(MATCH, WRAP))
 
@@ -168,8 +168,8 @@ class ReportsPage(
         parent.addView(
             ctx.txt(title, TypeRole.BodyLarge.size, c.onSurface, true),
             LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                topMargin = dp(20f)
-                bottomMargin = dp(6f)
+                topMargin = dp(Space.xl)
+                bottomMargin = dp(Space.s)
             }
         )
     }
@@ -194,7 +194,7 @@ class ReportsPage(
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10f), 0, dp(10f))
+            setPadding(0, dp(Space.m), 0, dp(Space.m))
         }
         r.addView(
             ctx.txt(label, TypeRole.BodyMedium.size, if (strong) c.onSurface else c.onSurfaceVariant, strong),
@@ -218,7 +218,7 @@ class ReportsPage(
     private fun hint(parent: LinearLayout, text: String) {
         parent.addView(
             ctx.txt(text, TypeRole.BodySmall.size, c.onSurfaceVariant),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10f); bottomMargin = dp(10f) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m); bottomMargin = dp(Space.m) }
         )
     }
 
@@ -227,7 +227,7 @@ class ReportsPage(
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(14f), 0, dp(14f))
+            setPadding(0, dp(Space.l), 0, dp(Space.l))
             background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { onClick() }
@@ -239,7 +239,7 @@ class ReportsPage(
                 setImageResource(R.drawable.ic_chevron_right)
                 setColorFilter(c.onSurfaceVariant)
             },
-            LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { leftMargin = dp(6f) }
+            LinearLayout.LayoutParams(dp(18f), dp(Space.l)).apply { leftMargin = dp(Space.s) }
         )
         parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
     }
@@ -249,13 +249,13 @@ class ReportsPage(
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(Space.s), 0, dp(6f))
+            setPadding(0, dp(Space.s), 0, dp(Space.s))
         }
         val icon = ImageView(ctx).apply {
             setImageResource(if (ok) R.drawable.ic_check else R.drawable.ui_error)
             setColorFilter(if (ok) c.primary else c.error)
         }
-        r.addView(icon, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { rightMargin = dp(Space.s) })
+        r.addView(icon, LinearLayout.LayoutParams(dp(18f), dp(Space.l)).apply { rightMargin = dp(Space.s) })
         r.addView(ctx.txt(text, TypeRole.BodySmall.size, if (ok) c.onSurfaceVariant else c.error, true))
         parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
     }

@@ -43,7 +43,7 @@ class Keypad(
     init {
         view = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ctx.dp(Space.s), ctx.dp(6f), ctx.dp(Space.s), ctx.dp(Space.s))
+            setPadding(ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.s))
             background = ctx.roundBg(c.surfaceContainerLow, Shape.L)
         }
 
@@ -51,7 +51,7 @@ class Keypad(
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dp(Space.xs), 0, ctx.dp(10f), 0)
+            setPadding(ctx.dp(Space.xs), 0, ctx.dp(Space.m), 0)
         }
         val coin = ctx.txt(currency, TypeRole.TitleLarge.size, c.primary, true).apply {
             // 高度是 MATCH_PARENT，不显式居中会贴顶，和右边垂直居中的算式错开
@@ -69,7 +69,7 @@ class Keypad(
         exprView = ctx.txt("", TypeRole.TitleLarge.size, c.onSurface, true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             maxLines = 1
-            setPadding(ctx.dp(2f), 0, ctx.dp(6f), 0)
+            setPadding(ctx.dp(2f), 0, ctx.dp(Space.s), 0)
             // 太长就从左边截：右边是「= 结果」，不能被挤掉
             ellipsize = android.text.TextUtils.TruncateAt.START
         }
@@ -111,7 +111,7 @@ class Keypad(
                 ).apply {
                     width = 0
                     height = ctx.dp(if (rowSpan == 1) keyH else keyH * 2 + 6f)
-                    setMargins(ctx.dp(3f), ctx.dp(3f), ctx.dp(3f), ctx.dp(3f))
+                    setMargins(ctx.dp(Space.xs), ctx.dp(Space.xs), ctx.dp(Space.xs), ctx.dp(Space.xs))
                 }
                 grid.addView(keyView(key), lp)
             }

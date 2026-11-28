@@ -117,7 +117,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         bodyText?.let {
             root.addView(
                 act.txt(it, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
-                    setPadding(0, act.dp(10f), act.dp(Space.s), 0)
+                    setPadding(0, act.dp(Space.m), act.dp(Space.s), 0)
                     setLineSpacing(act.dpf(4f), 1f)
                 }
             )

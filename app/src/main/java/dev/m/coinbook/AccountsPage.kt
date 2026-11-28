@@ -242,7 +242,7 @@ class AccountsPage(
     private fun section(parent: LinearLayout, title: View) {
         parent.addView(title, LinearLayout.LayoutParams(MATCH, WRAP).apply {
             topMargin = dp(if (parent.childCount == 0) 0f else 20f)
-            bottomMargin = dp(6f)
+            bottomMargin = dp(Space.s)
         })
     }
 
@@ -277,7 +277,7 @@ class AccountsPage(
             isClickable = true
             setOnClickListener { onAccountTap(a) }
         }
-        val indent = if (a.parentId != null) dp(10f) else 0
+        val indent = if (a.parentId != null) dp(Space.m) else 0
         val label = accountLabel(a)
         row.addView(
             ctx.txt(if (a.isGroup) label + " ·" else label, TypeRole.BodyMedium.size,
