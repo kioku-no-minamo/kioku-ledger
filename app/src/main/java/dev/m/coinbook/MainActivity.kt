@@ -975,15 +975,8 @@ class MainActivity : Activity() {
             compareByDescending<Record> { it.date }.thenByDescending { it.id }
         )
 
-        val head = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        head.addView(
-            txt(L.t("recent"), 16f, c.onSurface, true),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-        head.addView(txt("${sorted.size}", 14f, c.onSurfaceVariant))
+        // M3 区块标题：titleSmall / onSurfaceVariant，右侧计数用 bodyMedium
+        val head = with(Components) { m3SectionHeader(L.t("recent"), "${sorted.size}", c) }
         col.addView(head, lpw(top = Space.sectionGap, bottom = Space.xxs))
 
         if (sorted.isEmpty()) {
@@ -1129,11 +1122,15 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             LocalDate.now()
         }
-        v.addView(txt(L.dayLabel(d), 14f, c.onSurface, true), LinearLayout.LayoutParams(0, WRAP, 1f))
         val dayExp = list.filter { !it.income }.sumOf { it.amount }
         val dayInc = list.filter { it.income }.sumOf { it.amount }
         val txtRight = if (dayExp > 0) "-" + money(dayExp) else if (dayInc > 0) "+" + money(dayInc) else ""
-        v.addView(txt(txtRight, 14f, c.onSurfaceVariant, true))
+        // M3 列表子标题：与区块标题同档（titleSmall / onSurfaceVariant）
+        v.addView(
+            txt(L.dayLabel(d), TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        v.addView(txt(txtRight, TypeRole.BodyMedium.size, c.onSurfaceVariant))
         return v
     }
 
@@ -1569,16 +1566,22 @@ class MainActivity : Activity() {
         val back = ImageView(this).apply {
             setImageResource(R.drawable.ic_back)
             setColorFilter(c.onSurface)
-            val p = dp(9f)
+            // M3 icon button：24dp 图标 + 40dp 容器（padding = (40-24)/2）
+            val p = dp((Size.iconButton - Size.icon) / 2f)
             setPadding(p, p, p, p)
-            background = rippleBg(c.surfaceContainer, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
+            background = rippleBg(c.surfaceContainer, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { closeEditor() }
+            with(Components) { pressScale() }
         }
-        head.addView(back, LinearLayout.LayoutParams(dp(38f), dp(38f)))
+        head.addView(back, LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)))
         head.addView(
-            txt(if (editId >= 0) L.t("edit_entry") else L.t("new_entry"), 18f, c.onSurface, true)
-                .apply { setPadding(dp(12f), 0, 0, 0) }
+            // M3 top app bar 标题 = titleLarge(22sp)
+            txt(
+                if (editId >= 0) L.t("edit_entry") else L.t("new_entry"),
+                TypeRole.TitleLarge.size,
+                c.onSurface
+            ).apply { setPadding(dp(Space.m), 0, 0, 0) }
         )
         col.addView(head)
 

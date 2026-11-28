@@ -215,6 +215,34 @@ object Components {
         }
     }
 
+    /**
+     * M3 区块标题（section header）：titleSmall 14sp/500 + onSurfaceVariant，
+     * 右侧可带计数/汇总（bodyMedium）。页面里的「最近记录 227」「昨天 -¥136.22」都用它。
+     */
+    fun Context.m3SectionHeader(
+        title: String,
+        trailing: String,
+        c: Colors,
+        leadingAction: (() -> Unit)? = null
+    ): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(
+            txt(title, TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        if (trailing.isNotEmpty()) {
+            row.addView(txt(trailing, TypeRole.BodyMedium.size, c.onSurfaceVariant))
+        }
+        if (leadingAction != null) {
+            row.isClickable = true
+            row.setOnClickListener { leadingAction() }
+        }
+        return row
+    }
+
     /** 按钮样式：M3 的五种变体里本项目用得上的四种。 */
     enum class ButtonStyle { FILLED, TONAL, OUTLINED, TEXT }
 
