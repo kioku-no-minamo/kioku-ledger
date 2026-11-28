@@ -73,7 +73,7 @@ class ReportsPage(
         val hero = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.primaryContainer, Shape.XL)
-            setPadding(dp(24f), dp(22f), dp(24f), dp(22f))
+            setPadding(dp(Space.xl), dp(Space.xl), dp(Space.xl), dp(Space.xl))
         }
         hero.addView(ctx.txt(L.t("net_assets"), 14f, withAlpha(c.onPrimaryContainer, 0.78f), true))
         hero.addView(
@@ -178,7 +178,7 @@ class ReportsPage(
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(16f), dp(10f), dp(16f), dp(10f))
+            setPadding(dp(Space.l), dp(Space.s), dp(Space.l), dp(Space.s))
         }
         parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         return box

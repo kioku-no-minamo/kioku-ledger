@@ -46,12 +46,12 @@ class VouchersPage(
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
+            setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.xs))
         }
         if (list.isEmpty()) {
             box.addView(
                 ctx.txt(L.t("vouchers_empty"), 13f, c.onSurfaceVariant).apply {
-                    setPadding(dp(8f), dp(16f), dp(8f), dp(16f))
+                    setPadding(dp(Space.s), dp(Space.l), dp(Space.s), dp(Space.l))
                 }
             )
         }
@@ -62,7 +62,7 @@ class VouchersPage(
             ctx.txt(
                 String.format(L.t("vouchers_hint"), list.size),
                 12.5f, c.onSurfaceVariant
-            ).apply { setPadding(dp(8f), dp(14f), dp(8f), 0) }
+            ).apply { setPadding(dp(Space.s), dp(Space.m), dp(Space.s), 0) }
         )
         return sv
     }
@@ -71,7 +71,7 @@ class VouchersPage(
         val line = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6f), dp(11f), dp(6f), dp(11f))
+            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
             isClickable = true
             // 长按删除：转账这类不进记录列表的凭证，只能从这里删（红字冲销，连带删手续费/退款）
             setOnLongClickListener {

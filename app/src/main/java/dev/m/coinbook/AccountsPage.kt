@@ -79,14 +79,14 @@ class AccountsPage(
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
+            setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.xs))
         }
         val tags = store.tags()
         val usage = store.tagUsage()
         if (tags.isEmpty()) {
             box.addView(
                 ctx.txt(L.t("tags_empty"), 13f, c.onSurfaceVariant).apply {
-                    setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+                    setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
                 }
             )
         }
@@ -95,7 +95,7 @@ class AccountsPage(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-                setPadding(dp(6f), dp(12f), dp(6f), dp(12f))
+                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
                 isClickable = true
                 setOnClickListener { tagMenu(t, usage[t.id] ?: 0) }
             }
@@ -110,12 +110,12 @@ class AccountsPage(
         }
         box.addView(
             ctx.txt("+ " + L.t("tag_new_short"), 14f, c.primary, true).apply {
-                setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
                 isClickable = true
                 setOnClickListener { askTagName("", null) }
             }, LinearLayout.LayoutParams(MATCH, WRAP)
         )
-        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6f) })
+        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) })
     }
 
     private fun tagMenu(t: Tag, used: Int) {
@@ -164,20 +164,20 @@ class AccountsPage(
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
+            setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.xs))
         }
         box.addView(
-            ctx.txt(title, 12f, c.onSurfaceVariant, true).apply { setPadding(dp(6f), dp(12f), dp(6f), dp(2f)) }
+            ctx.txt(title, 12f, c.onSurfaceVariant, true).apply { setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.xxs)) }
         )
         for (r in rows) box.addView(dimRow(r, isProject))
         box.addView(
             ctx.txt("+ " + L.t("add"), 14f, c.primary, true).apply {
-                setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
                 isClickable = true
                 setOnClickListener { askDimName("", isProject, null) }
             }, LinearLayout.LayoutParams(MATCH, WRAP)
         )
-        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6f) })
+        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) })
     }
 
     private fun dimRow(r: DimRow, isProject: Boolean): LinearLayout {
@@ -185,7 +185,7 @@ class AccountsPage(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            setPadding(dp(6f), dp(12f), dp(6f), dp(12f))
+            setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
             isClickable = true
             setOnClickListener { dimMenu(r, isProject) }
         }
@@ -252,12 +252,12 @@ class AccountsPage(
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
+            setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.xs))
         }
         for (a in rows) box.addView(row(a, balances))
         box.addView(
             ctx.txt("+ " + L.t("add"), 14f, c.primary, true).apply {
-                setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
+                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
                 isClickable = true
                 setOnClickListener { askNewType(addTypes) }
             }, LinearLayout.LayoutParams(MATCH, WRAP)
@@ -270,7 +270,7 @@ class AccountsPage(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            setPadding(dp(6f), dp(12f), dp(6f), dp(12f))
+            setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
             isClickable = true
             setOnClickListener { onAccountTap(a) }
         }
@@ -494,8 +494,8 @@ class AccountsPage(
         setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
         hint = "0.00"
         background = ctx.outlinedFieldBg(0x00000000, c.outline)
-        minHeight = dp(56f)
-        setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
+        minHeight = dp(Size.listRowMin)
+        setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
         includeFontPadding = false
         setSingleLine(true)
     }
@@ -507,8 +507,8 @@ class AccountsPage(
         typeface = Font.of(ctx, 400)
         setTextColor(c.onSurface)
         background = ctx.outlinedFieldBg(0x00000000, c.outline)
-        minHeight = dp(56f)
-        setPadding(dp(16f), dp(16f), dp(16f), dp(16f))
+        minHeight = dp(Size.listRowMin)
+        setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
         includeFontPadding = false
         setSingleLine(true)
         setSelection(text.length)
@@ -520,7 +520,7 @@ class AccountsPage(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = ctx.roundBg(c.secondaryContainer, Shape.L)
-            setPadding(dp(14f), dp(6f), dp(6f), dp(6f))
+            setPadding(dp(Space.m), dp(Space.xs), dp(Space.xs), dp(Space.xs))
         }
         row.addView(
             ctx.txt(String.format(L.t("transfer_from"), accountLabel(from)), 13f, c.onSecondaryContainer),
@@ -528,7 +528,7 @@ class AccountsPage(
         )
         row.addView(
             ctx.txt(L.t("cancel"), 13f, c.onSecondaryContainer, true).apply {
-                setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+                setPadding(dp(Space.m), dp(Space.s), dp(Space.m), dp(Space.s))
                 background = ctx.rippleBg(
                     0x00000000, Shape.FULL,
                     withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
