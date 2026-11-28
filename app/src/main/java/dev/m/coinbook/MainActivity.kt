@@ -1245,16 +1245,45 @@ class MainActivity : Activity() {
             background = roundBg(c.surfaceContainer, Shape.M)
             setPadding(dp(18f), dp(16f), dp(18f), dp(10f))
         }
-        trendCard.addView(sectionLabel(L.t("stats_trend")))
+        trendCard.addView(
+            sectionLabel(
+                when (statsPeriod) {
+                    1 -> L.t("stats_trend_week")
+                    2 -> L.t("stats_trend_year")
+                    else -> L.t("stats_trend")
+                }
+            )
+        )
         val trend = TrendView(this).apply {
             barColor = withAlpha(c.primary, 0.45f)
             barColorCurrent = c.primary
             labelColor = c.onSurfaceVariant
         }
-        for (i in 0..5) {
-            val m = month.minusMonths((5 - i).toLong())
-            trend.labels.add(L.shortMonth(m))
-            trend.values.add(store.expenseOf(m).toFloat())
+        // 趋势图跟随口径：月看最近 6 个月，周看最近 8 周，年看最近 5 年
+        when (statsPeriod) {
+            1 -> {
+                val thisWeek = today.with(java.time.DayOfWeek.MONDAY)
+                for (i in 0..7) {
+                    val from = thisWeek.minusWeeks((7 - i).toLong())
+                    val to = from.plusDays(6)
+                    trend.labels.add("${from.monthValue}/${from.dayOfMonth}")
+                    trend.values.add(store.recordsIn(from, to, dimFilter).filter { !it.income }.sumOf { it.amount }.toFloat())
+                }
+            }
+            2 -> {
+                for (i in 0..4) {
+                    val y = month.year - (4 - i)
+                    val from = LocalDate.of(y, 1, 1)
+                    val to = LocalDate.of(y, 12, 31)
+                    trend.labels.add(y.toString())
+                    trend.values.add(store.recordsIn(from, to, dimFilter).filter { !it.income }.sumOf { it.amount }.toFloat())
+                }
+            }
+            else -> for (i in 0..5) {
+                val m = month.minusMonths((5 - i).toLong())
+                trend.labels.add(L.shortMonth(m))
+                trend.values.add(store.expenseOf(m).toFloat())
+            }
         }
         trendCard.addView(trend, LinearLayout.LayoutParams(MATCH, dp(150f)).apply { topMargin = dp(10f) })
         col.addView(trendCard, lpw(top = 12f))

@@ -29,6 +29,7 @@ $sources = @(
     (Join-Path $root "app\src\main\java\dev\m\coinbook\Vouchers.kt"),
     (Join-Path $root "app\src\main\java\dev\m\coinbook\Calc.kt"),
     (Join-Path $root "app\src\main\java\dev\m\coinbook\Money.kt"),
+    (Join-Path $root "app\src\main\java\dev\m\coinbook\Holidays.kt"),
     (Join-Path $root "tools\LedgerTest.kt")
 )
 foreach ($s in $sources) { if (-not (Test-Path $s)) { throw "missing source: $s" } }

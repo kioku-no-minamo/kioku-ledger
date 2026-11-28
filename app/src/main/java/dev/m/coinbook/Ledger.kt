@@ -178,12 +178,11 @@ object Recurring {
     /** 不早于 d 的第一个工作日（周一至周五）。 */
     fun nextWeekday(d: LocalDate): LocalDate = nextWorkday(d)
 
-    /** 从 d 开始（含）往后找第一个周一至周五。 */
-    private fun nextWorkday(d: LocalDate): LocalDate {
-        var x = d
-        while (x.dayOfWeek == DayOfWeek.SATURDAY || x.dayOfWeek == DayOfWeek.SUNDAY) x = x.plusDays(1)
-        return x
-    }
+    /**
+     * 从 d 开始（含）往后找第一个工作日：跳过周末与法定节假日，
+     * 但调休上班日（周末却要上班）算工作日。判定在 [Holidays] 里，纯逻辑可测。
+     */
+    private fun nextWorkday(d: LocalDate): LocalDate = Holidays.nextWorkday(d)
 
     /** 从 [startsOn] 起第一个不早于它的「每月 day 号」。 */
     fun firstDue(startsOn: LocalDate, day: Int): LocalDate = firstDue(startsOn, MONTHLY, day, 1, 1)

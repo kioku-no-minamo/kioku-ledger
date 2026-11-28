@@ -377,6 +377,40 @@ fun main() {
         val wd = Recurring.advance(rule.copy(freq = Recurring.WEEKDAY))
         ok("workday advance from Friday gives Monday", wd.nextDate == "2026-11-30", wd.nextDate)
     }
+    // ---- 法定节假日与调休（2026 国办发明电〔2025〕7 号）
+    run {
+        fun d(y: Int, m: Int, day: Int) = java.time.LocalDate.of(y, m, day)
+        ok("holiday: 国庆首日", Holidays.isHoliday(d(2026, 10, 1)))
+        ok("holiday: 春节中段", Holidays.isHoliday(d(2026, 2, 20)))
+        ok("holiday: 普通周三不是假期", !Holidays.isHoliday(d(2026, 11, 18)))
+        ok("holiday: 中秋周日是假期", Holidays.isHoliday(d(2026, 9, 27)))
+        ok("makeup: 2/14 周六上班", Holidays.isMakeupWorkday(d(2026, 2, 14)))
+        ok("makeup: 10/10 周六上班", Holidays.isMakeupWorkday(d(2026, 10, 10)))
+        ok("workday: 普通周六不算工作日", !Holidays.isWorkday(d(2026, 11, 21)))
+        ok("workday: 调休周六算工作日", Holidays.isWorkday(d(2026, 2, 14)))
+        ok("workday: 法定节假日不算工作日", !Holidays.isWorkday(d(2026, 10, 5)))
+        ok(
+            "workday: 国庆假期顺延到 10/8",
+            Holidays.nextWorkday(d(2026, 10, 1)) == d(2026, 10, 8),
+            Holidays.nextWorkday(d(2026, 10, 1)).toString()
+        )
+        ok(
+            "workday: 调休周六当天即工作日",
+            Holidays.nextWorkday(d(2026, 2, 14)) == d(2026, 2, 14),
+            Holidays.nextWorkday(d(2026, 2, 14)).toString()
+        )
+        ok(
+            "workday: 普通工作日原样返回",
+            Holidays.nextWorkday(d(2026, 9, 30)) == d(2026, 9, 30)
+        )
+        // 周期规则按工作日：跳过国庆假期
+        val rule = RecurringRule(
+            id = 1L, name = "x", categoryId = 1L, accountId = 2L, amountMinor = 100L,
+            freq = Recurring.WEEKDAY, nextDate = "2026-09-30"
+        )
+        val next = Recurring.advance(rule)
+        ok("recurring workday skips the national day holiday", next.nextDate == "2026-10-08", next.nextDate)
+    }
     // ---- 金额按 locale 格式化（符号位置 / 千分位 / 小数点）
     ok(
         "money zh", Money.format(195753, "¥", java.util.Locale.SIMPLIFIED_CHINESE) == "¥1,957.53",

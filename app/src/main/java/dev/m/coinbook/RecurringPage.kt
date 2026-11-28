@@ -190,6 +190,10 @@ class RecurringPage(
         val monthBox = labeled(L.t("recurring_month_of_year"), monthField)
         val weekdayBox = labeled(L.t("recurring_weekday"), weekdayField)
         val freqLabel = ctx.txt("", 13.5f, c.onSurface)
+        val workdayHint = ctx.txt(L.t("recurring_workday_hint"), 11.5f, c.onSurfaceVariant).apply {
+            setPadding(dp(2f), dp(2f), dp(2f), dp(4f))
+            visibility = View.GONE
+        }
 
         fun refreshFreq() {
             freqLabel.text = when (freq) {
@@ -206,9 +210,12 @@ class RecurringPage(
             dayBox.visibility = if (needsWeekday || freq == Recurring.WEEKDAY) View.GONE else View.VISIBLE
             dayLabel.text =
                 if (freq == Recurring.YEARLY) L.t("recurring_day_short") else L.t("recurring_day")
+            // 按工作日会跳过法定节假日、并把调休上班日算作工作日
+            workdayHint.visibility = if (freq == Recurring.WEEKDAY) View.VISIBLE else View.GONE
         }
 
         inputs.addView(name, LinearLayout.LayoutParams(MATCH, dp(52f)))
+        inputs.addView(workdayHint, LinearLayout.LayoutParams(MATCH, WRAP))
         inputs.addView(amount, LinearLayout.LayoutParams(MATCH, dp(52f)))
         inputs.addView(
             pickerRow(
