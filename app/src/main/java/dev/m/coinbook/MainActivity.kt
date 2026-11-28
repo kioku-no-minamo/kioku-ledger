@@ -105,7 +105,8 @@ class MainActivity : Activity() {
     private val draftTagIds = LinkedHashSet<Long>()
 
     /** 首页的维度筛选；null = 不看维度。 */
-    private var dimFilter: DimFilter? = null
+    /** 维度筛选：多选，语义为 AND。 */
+    private var dimFilters: List<DimFilter> = emptyList()
     /** 统计页口径：0 = 月，1 = 周，2 = 年 */
     private var statsPeriod = 0
 
@@ -196,53 +197,58 @@ class MainActivity : Activity() {
      * 维度筛选：M3 Input chip。
      * 点主体改筛选，点 ✕ 直接清除（不再回到弹窗）。
      */
-    private fun filterRow(): LinearLayout {
-        val on = dimFilter != null
-        val label = L.t("dimensions") + " · " + (dimFilter?.label ?: L.t("all"))
-        val chip = with(Components) {
-            m3InputChip(
-                label = label,
-                selected = on,
-                onBody = { askFilter() },
-                onClose = if (on) {
-                    { dimFilter = null; showPage(0) }
-                } else {
-                    null
-                },
-                c = c
-            )
-        }
-        return LinearLayout(this).apply {
+    /**
+     * 维度筛选 chip 行：每个已选维度一个 chip（点 ✕ 移除），末尾一个「+ 维度」打开筛选面板。
+     * 未选中时只显示一个「维度」chip。
+     */
+    private fun filterRow(): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val chips = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(chip, LinearLayout.LayoutParams(WRAP, WRAP))
+            gravity = Gravity.CENTER_VERTICAL
         }
+        for (f in dimFilters) {
+            val chip = with(Components) {
+                m3InputChip(
+                    label = f.label,
+                    selected = true,
+                    onBody = { openFilterSheet() },
+                    onClose = {
+                        dimFilters = dimFilters.filterNot { it == f }
+                        showPage(0)
+                    },
+                    c = c
+                )
+            }
+            chips.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply {
+                rightMargin = dp(Space.s)
+            })
+        }
+        chips.addView(
+            with(Components) {
+                m3AssistChip(
+                    label = if (dimFilters.isEmpty()) L.t("dimensions") else L.t("filter_title"),
+                    iconRes = R.drawable.ic_filter,
+                    c = c,
+                    contentColor = if (dimFilters.isEmpty()) c.onSurfaceVariant else c.primary,
+                    onClick = { openFilterSheet() }
+                )
+            }
+        )
+        val hsv = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(chips)
+        }
+        row.addView(hsv, LinearLayout.LayoutParams(MATCH, WRAP))
+        return row
     }
 
-    /** 维度筛选菜单：全部 / 各项目 / 各商户。 */
-    private fun askFilter() {
-        val labels = arrayListOf(L.t("all"))
-        val values = arrayListOf<DimFilter?>(null)
-        for (p in store.projects()) {
-            labels.add(L.t("project") + " · " + p.name)
-            values.add(DimFilter(true, p.id, p.name))
+    /** 打开维度筛选面板（M3 bottom sheet，多选 AND）。 */
+    private fun openFilterSheet() {
+        FilterSheet.show(this, c, store, dimFilters) { picked ->
+            dimFilters = picked
+            showPage(0)
         }
-        for (m in store.merchants()) {
-            labels.add(L.t("merchant") + " · " + m.name)
-            values.add(DimFilter(false, m.id, m.name))
-        }
-        val usedTags = store.usedTagIds()
-        for (t in store.tags().filter { it.id in usedTags }) {
-            labels.add(L.t("tags") + " · " + t.name)
-            values.add(DimFilter(false, t.id, t.name, isTag = true))
-        }
-        MdDialog(this, c)
-            .title(L.t("dimensions"))
-            .items(labels, -1) { i ->
-                dimFilter = values[i]
-                showPage(0, PageAnim.NONE)
-            }
-            .negative(L.t("cancel"))
-            .show()
     }
 
     private fun money(v: Double): String = moneyText(v, store.currency)
@@ -571,9 +577,9 @@ class MainActivity : Activity() {
             1 -> statsPage()
             2 -> settingsPage()
             4 -> accountsPage()
-            5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }, dimFilter).build()
+            5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }, dimFilters).build()
             6 -> RecurringPage(this, c, store) { showPage(6) }.build()
-            7 -> VouchersPage(this, c, store, dimFilter) { showPage(7) }.build()
+            7 -> VouchersPage(this, c, store, dimFilters) { showPage(7) }.build()
             else -> editorPage()
         }
     }
@@ -906,16 +912,16 @@ class MainActivity : Activity() {
         }
         monthRow.addView(monthSwitcher(), LinearLayout.LayoutParams(0, WRAP, 1f))
         monthRow.addView(
-            iconButton(R.drawable.ic_filter) { askFilter() },
+            iconButton(R.drawable.ic_filter) { openFilterSheet() },
             LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)).apply {
                 leftMargin = dp(Space.xs)
             }
         )
         col.addView(monthRow, lpw(top = Space.xs))
-        if (dimFilter != null) col.addView(filterRow(), lpw(top = Space.s))
+        if (dimFilters != null) col.addView(filterRow(), lpw(top = Space.s))
 
-        val exp = store.expenseOf(month, dimFilter)
-        val inc = store.incomeOf(month, dimFilter)
+        val exp = store.expenseOf(month, dimFilters)
+        val inc = store.incomeOf(month, dimFilters)
 
         // Hero 卡片：XL(28dp) 圆角 + primaryContainer，数字用 700 字重压住版面。
         // 预算从正文里挪出来，做成 AssistChip——它是个操作，不是一段说明。
@@ -933,7 +939,7 @@ class MainActivity : Activity() {
         // 预算：按科目设了就用「已设科目的额度合计 / 这些科目的已花」，没设过才回落到旧的单一总额。
         // （用「全月支出 vs 部分科目额度」比会把没设预算的科目也算成超支，看着莫名其妙。）
         val budgets = store.budgetsOf(month)
-        val budgetSpend = store.subjectSpendOf(month, dimFilter)
+        val budgetSpend = store.subjectSpendOf(month, dimFilters)
         val budgetTotalMinor = if (budgets.isEmpty()) {
             Math.round(store.budget * 100.0)
         } else {
@@ -975,7 +981,7 @@ class MainActivity : Activity() {
 
         budgetCard(budgets, budgetSpend)?.let { col.addView(it, lpw(top = Space.cardGap)) }
 
-        val recs = store.monthRecords(month, dimFilter)
+        val recs = store.monthRecords(month, dimFilters)
         val entrance = ArrayList<View>()
         val sorted = recs.sortedWith(
             compareByDescending<Record> { it.date }.thenByDescending { it.id }
@@ -1243,7 +1249,7 @@ class MainActivity : Activity() {
         )
 
         // 统计只算支出；筛选维度/标签时跟首页保持一致
-        val exp = store.recordsIn(range.first, range.second, dimFilter).filter { !it.income }
+        val exp = store.recordsIn(range.first, range.second, dimFilters).filter { !it.income }
         val total = exp.sumOf { it.amount }
         if (exp.isEmpty()) {
             col.addView(emptyCard(L.t("stats_no_data")), lpw(top = 16f))
@@ -1323,7 +1329,7 @@ class MainActivity : Activity() {
                     val from = thisWeek.minusWeeks((7 - i).toLong())
                     val to = from.plusDays(6)
                     trend.labels.add("${from.monthValue}/${from.dayOfMonth}")
-                    trend.values.add(store.recordsIn(from, to, dimFilter).filter { !it.income }.sumOf { it.amount }.toFloat())
+                    trend.values.add(store.recordsIn(from, to, dimFilters).filter { !it.income }.sumOf { it.amount }.toFloat())
                 }
             }
             2 -> {
@@ -1332,7 +1338,7 @@ class MainActivity : Activity() {
                     val from = LocalDate.of(y, 1, 1)
                     val to = LocalDate.of(y, 12, 31)
                     trend.labels.add(y.toString())
-                    trend.values.add(store.recordsIn(from, to, dimFilter).filter { !it.income }.sumOf { it.amount }.toFloat())
+                    trend.values.add(store.recordsIn(from, to, dimFilters).filter { !it.income }.sumOf { it.amount }.toFloat())
                 }
             }
             else -> for (i in 0..5) {

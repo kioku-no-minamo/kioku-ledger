@@ -85,35 +85,45 @@ class Store(ctx: Context) {
     /** 界面上显示的凭证：被冲销的原件与原红字都不单独出现。 */
     fun visibleEntries(): List<Entry> = Ledger.visible(entries())
 
-    /** 维度筛选：凭证里只要有一条腿带上该项就算命中（维度本来就只挂在科目腿上）。 */
-    private fun matches(e: Entry, filter: DimFilter?, tagMap: Map<Long, List<Long>>): Boolean {
-        if (filter == null) return true
-        if (filter.isTag) return filter.id in (tagMap[e.id] ?: emptyList())
-        return e.postings.any {
-            if (filter.isProject) it.projectId == filter.id else it.merchantId == filter.id
-        }
+    /**
+     * 维度筛选：**多选语义是 AND** —— 选中的每一条都要命中。
+     *
+     * 同一维度内多选（两个项目）几乎不会出现，AND 主要服务于跨维度组合：
+     * 「项目 X 且 商户 Y 且 标签 Z」。
+     */
+    private fun matches(e: Entry, filters: List<DimFilter>, tagMap: Map<Long, List<Long>>): Boolean {
+        if (filters.isEmpty()) return true
+        val dims = EntryDims(
+            projectIds = e.postings.mapNotNull { it.projectId }.toSet(),
+            merchantIds = e.postings.mapNotNull { it.merchantId }.toSet(),
+            tagIds = (tagMap[e.id] ?: emptyList()).toSet()
+        )
+        return matchesFilters(filters, dims)
     }
 
-    fun monthEntries(ym: YearMonth, filter: DimFilter? = null): List<Entry> {
-        val tagMap = if (filter?.isTag == true) db.entryTagMap() else emptyMap()
-        return visibleEntries().filter { it.month() == ym && matches(it, filter, tagMap) }
+    fun monthEntries(ym: YearMonth, filters: List<DimFilter> = emptyList()): List<Entry> {
+        val tagMap = if (filters.any { it.isTag }) db.entryTagMap() else emptyMap()
+        return visibleEntries().filter { it.month() == ym && matches(it, filters, tagMap) }
     }
 
     /** 按维度/标签筛选后的全部可见凭证（报表与流水用）。 */
-    fun entriesMatching(filter: DimFilter?, limit: Int = Int.MAX_VALUE): List<Entry> {
-        val tagMap = if (filter?.isTag == true) db.entryTagMap() else emptyMap()
+    fun entriesMatching(
+        filters: List<DimFilter> = emptyList(),
+        limit: Int = Int.MAX_VALUE
+    ): List<Entry> {
+        val tagMap = if (filters.any { it.isTag }) db.entryTagMap() else emptyMap()
         return visibleEntries()
-            .filter { matches(it, filter, tagMap) }
+            .filter { matches(it, filters, tagMap) }
             .sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
             .take(limit)
     }
 
     /** 按维度筛选后的各账户余额（只统计被筛中的凭证里的腿）。 */
-    fun balancesMatching(filter: DimFilter?): Map<Long, Long> {
-        if (filter == null) return balances()
+    fun balancesMatching(filters: List<DimFilter> = emptyList()): Map<Long, Long> {
+        if (filters.isEmpty()) return balances()
         val acc = accountMap()
         val out = HashMap<Long, Long>()
-        for (e in entriesMatching(filter)) {
+        for (e in entriesMatching(filters)) {
             for (p in e.postings) {
                 val a = acc[p.accountId] ?: continue
                 out[a.id] = (out[a.id] ?: 0L) + p.amountMinor * a.type.balanceSign
@@ -128,11 +138,11 @@ class Store(ctx: Context) {
             .sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
             .take(limit)
 
-    fun expenseOf(ym: YearMonth, filter: DimFilter? = null): Double =
-        Ledger.flowTotal(accounts(), monthEntries(ym, filter), AccType.EXPENSE) / 100.0
+    fun expenseOf(ym: YearMonth, filters: List<DimFilter> = emptyList()): Double =
+        Ledger.flowTotal(accounts(), monthEntries(ym, filters), AccType.EXPENSE) / 100.0
 
-    fun incomeOf(ym: YearMonth, filter: DimFilter? = null): Double =
-        Ledger.flowTotal(accounts(), monthEntries(ym, filter), AccType.INCOME) / 100.0
+    fun incomeOf(ym: YearMonth, filters: List<DimFilter> = emptyList()): Double =
+        Ledger.flowTotal(accounts(), monthEntries(ym, filters), AccType.INCOME) / 100.0
 
     fun netAssets(): Double =
         Ledger.netAssets(accounts(), visibleEntries()) / 100.0
@@ -155,11 +165,11 @@ class Store(ctx: Context) {
     }
 
     /** 某月各支出科目的发生额（分），供预算进度用。 */
-    fun subjectSpendOf(ym: YearMonth, filter: DimFilter? = null): Map<Long, Long> {
+    fun subjectSpendOf(ym: YearMonth, filters: List<DimFilter> = emptyList()): Map<Long, Long> {
         val acc = accountMap()
         val expenseIds = acc.values.filter { it.leaf && it.type == AccType.EXPENSE }.map { it.id }.toSet()
         val out = HashMap<Long, Long>()
-        for (e in monthEntries(ym, filter)) {
+        for (e in monthEntries(ym, filters)) {
             for (p in e.postings) {
                 if (p.accountId in expenseIds) out[p.accountId] = (out[p.accountId] ?: 0L) + p.amountMinor
             }
@@ -395,21 +405,25 @@ class Store(ctx: Context) {
      * 兼容投影：一条两腿凭证 → 一条旧版 `Record`。
      * 转账等没有费用/收入腿的凭证不出现在旧视图里（它们本来也不该算进支出）。
      */
-    fun monthRecords(ym: YearMonth, filter: DimFilter? = null): List<Record> {
+    fun monthRecords(ym: YearMonth, filters: List<DimFilter> = emptyList()): List<Record> {
         val acc = accountMap()
         val dims = dimNames()
-        return monthEntries(ym, filter).mapNotNull { project(it, acc, dims) }
+        return monthEntries(ym, filters).mapNotNull { project(it, acc, dims) }
     }
 
     /** 任意日期区间的记录（统计页按周/按年用），口径与 monthRecords 一致。 */
-    fun recordsIn(from: java.time.LocalDate, to: java.time.LocalDate, filter: DimFilter? = null): List<Record> {
+    fun recordsIn(
+        from: java.time.LocalDate,
+        to: java.time.LocalDate,
+        filters: List<DimFilter> = emptyList()
+    ): List<Record> {
         val acc = accountMap()
         val dims = dimNames()
-        val tagMap = if (filter?.isTag == true) db.entryTagMap() else emptyMap()
+        val tagMap = if (filters.any { it.isTag }) db.entryTagMap() else emptyMap()
         return visibleEntries()
             .filter { e ->
                 val d = try { java.time.LocalDate.parse(e.date) } catch (ex: Exception) { null }
-                d != null && !d.isBefore(from) && !d.isAfter(to) && matches(e, filter, tagMap)
+                d != null && !d.isBefore(from) && !d.isAfter(to) && matches(e, filters, tagMap)
             }
             .mapNotNull { project(it, acc, dims) }
     }

@@ -24,7 +24,7 @@ class ReportsPage(
     private val onReload: () -> Unit = {},
     private val onVouchers: () -> Unit = {},
     /** 首页设的维度/标签筛选；报表里「账户余额」与「凭证流水」跟随它，全账口径的项目会标注。 */
-    private val filter: DimFilter? = null
+    private val filters: List<DimFilter> = emptyList()
 ) {
     private val ctx = act as android.content.Context
 
@@ -46,9 +46,9 @@ class ReportsPage(
         }
 
         val accs = store.accounts()
-        if (filter != null) {
+        if (filters.isNotEmpty()) {
             col.addView(
-                ctx.txt(String.format(L.t("filter_banner"), filter.label), 12.5f, c.onSurfaceVariant)
+                ctx.txt(String.format(L.t("filter_banner"), filters.joinToString(" + ") { it.label }), 12.5f, c.onSurfaceVariant)
                     .apply {
                         background = ctx.roundBg(withAlpha(c.secondaryContainer, 0.5f), Shape.S)
                         setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
@@ -125,7 +125,7 @@ class ReportsPage(
         actionRow(
             vCard,
             L.t("vouchers_list"),
-            String.format(L.t("vouchers_count"), store.entriesMatching(filter).size)
+            String.format(L.t("vouchers_count"), store.entriesMatching(filters).size)
         ) { onVouchers() }
 
         // 回收站：删除是红字冲销，原件还在库里，可以撤回来

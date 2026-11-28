@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -364,4 +365,48 @@ object Components {
         background = roundBg(fill, Shape.M)
         setPadding(dp(Space.card), dp(Space.card), dp(Space.card), dp(Space.card))
     }
+}
+
+/**
+ * 带复选框的筛选行（M3 list item + trailing checkbox）。
+ * 选中：主色填充 + 白色勾；未选中：2dp 描边空框。
+ */
+fun Context.m3CheckRow(
+    label: String,
+    checked: Boolean,
+    c: Colors,
+    onClick: () -> Unit
+): LinearLayout {
+    val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(Size.touchMin)
+        isClickable = true
+        setOnClickListener { onClick() }
+        background = rippleBg(0x00000000, Shape.S, withAlpha(c.onSurface, StateLayer.PRESSED))
+    }
+    row.addView(
+        txt(label, TypeRole.BodyLarge.size, c.onSurface),
+        LinearLayout.LayoutParams(0, WRAP, 1f)
+    )
+    val box = FrameLayout(this).apply {
+        background = if (checked) {
+            roundBg(c.primary, Shape.XS)
+        } else {
+            roundBg(0x00000000, Shape.XS, c.outline)
+        }
+    }
+    if (checked) {
+        box.addView(
+            ImageView(this).apply {
+                setImageResource(R.drawable.ic_check)
+                setColorFilter(c.onPrimary)
+            },
+            FrameLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon), Gravity.CENTER)
+        )
+    }
+    row.addView(box, LinearLayout.LayoutParams(dp(20f), dp(20f)).apply {
+        leftMargin = dp(Space.m)
+    })
+    return row
 }

@@ -119,6 +119,31 @@ data class DimFilter(
     val isTag: Boolean = false
 )
 
+/**
+ * 一条凭证身上出现过的维度（项目 / 商户）与标签，供筛选匹配用。
+ * 抽成纯数据是为了让**多选 AND 语义**能被 JVM 单测覆盖（Store 依赖 Android SQLite）。
+ */
+data class EntryDims(
+    val projectIds: Set<Long> = emptySet(),
+    val merchantIds: Set<Long> = emptySet(),
+    val tagIds: Set<Long> = emptySet()
+)
+
+/**
+ * 维度筛选的匹配规则：**多选是 AND** —— 选中的每一条都必须命中。
+ *
+ * 同一维度内选两个值通常无意义（一个项目不可能同时等于两个 id），AND 的价值在跨维度：
+ * 「项目 X 且 商户 Y 且 标签 Z」。空列表表示不筛选。
+ */
+fun matchesFilters(filters: List<DimFilter>, dims: EntryDims): Boolean =
+    filters.all { f ->
+        when {
+            f.isTag -> f.id in dims.tagIds
+            f.isProject -> f.id in dims.projectIds
+            else -> f.id in dims.merchantIds
+        }
+    }
+
 /** 标签：挂在整张凭证上（键是 entry_id + tag_id），跨设备稳定。 */
 data class Tag(val id: Long = 0L, val name: String)
 

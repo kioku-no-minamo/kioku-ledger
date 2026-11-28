@@ -388,6 +388,28 @@ fun main() {
         // parseDate 仍只取日期，不能被时刻带偏
         ok("time: parseDate 不吃时刻", Vouchers.parseDate("2026-11-28 18:18") == "2026-11-28")
     }
+    // ---- 维度筛选：多选 AND 语义
+    run {
+        val p1 = DimFilter(true, 1L, "项目A")
+        val p2 = DimFilter(true, 2L, "项目B")
+        val m1 = DimFilter(false, 10L, "商户甲")
+        val m2 = DimFilter(false, 11L, "商户乙")
+        val t1 = DimFilter(false, 100L, "标签X", isTag = true)
+        val t2 = DimFilter(false, 101L, "标签Y", isTag = true)
+        val dims = EntryDims(setOf(1L), setOf(10L), setOf(100L))
+
+        ok("filter: 空筛选全通过", matchesFilters(emptyList(), dims))
+        ok("filter: 项目命中", matchesFilters(listOf(p1), dims))
+        ok("filter: 项目不命中", !matchesFilters(listOf(p2), dims))
+        ok("filter: 商户命中", matchesFilters(listOf(m1), dims))
+        ok("filter: 标签命中", matchesFilters(listOf(t1), dims))
+        ok("filter: AND 全命中", matchesFilters(listOf(p1, m1, t1), dims))
+        ok("filter: AND 缺一项即失败", !matchesFilters(listOf(p1, m2), dims))
+        ok("filter: AND 标签不命中即失败", !matchesFilters(listOf(p1, t2), dims))
+        ok("filter: 同一维度选两个值不可能同时命中", !matchesFilters(listOf(m1, m2), dims))
+        ok("filter: 空 dims 只在不筛选时通过", matchesFilters(emptyList(), EntryDims()) && !matchesFilters(listOf(p1), EntryDims()))
+    }
+
     // ---- Sprouts 标签拆分
     run {
         ok("tags: 单值", Vouchers.splitTags("外卖") == listOf("外卖"))
