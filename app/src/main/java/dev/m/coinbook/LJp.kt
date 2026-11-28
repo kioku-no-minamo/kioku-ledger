@@ -83,7 +83,7 @@ internal val JP: Map<String, String> = mapOf(
     "tag_delete_q" to "タグ「%1\$s」を削除しますか？%2\$d 件の仕訳から外れます（仕訳は残ります）。",
     "discount" to "割引",
     "discount_hint" to "元価格の記録用。仕訳には入りません。0 で解除。",
-    "discount_note_hint" to "割引のメモ（任意）。例：100 以上で 10 円引き",
+    "discount_note_hint" to "割引のメモ（任意）",
     "orig_price" to "元価格：%1\$s",
     "refund" to "返金",
     "refund_q" to "返金額（別仕訳として記録し、この記録に紐付けます）",
