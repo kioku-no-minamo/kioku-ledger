@@ -49,7 +49,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         db.execSQL(
             """CREATE TABLE entries(
                  id INTEGER PRIMARY KEY, date TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '',
-                 reversal_of INTEGER, discount_minor INTEGER NOT NULL DEFAULT 0,
+                 reversal_of INTEGER, discount_minor INTEGER NOT NULL DEFAULT 0, discount_note TEXT,
                  refund_of INTEGER, fee_of INTEGER, time_min TEXT, updated_at INTEGER NOT NULL)"""
         )
         db.execSQL(
@@ -66,7 +66,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createRecurringTable(db)
         createEntryTagTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "11") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "12") })
     }
 
     /**
@@ -179,6 +179,11 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             // v9：提现手续费关联
             db.execSQL("ALTER TABLE entries ADD COLUMN fee_of INTEGER")
             db.execSQL("UPDATE meta SET value='9' WHERE key='schema'")
+        }
+        if (oldV < 12) {
+            // v12：折扣备注
+            db.execSQL("ALTER TABLE entries ADD COLUMN discount_note TEXT")
+            db.execSQL("UPDATE meta SET value='12' WHERE key='schema'")
         }
         if (oldV < 11) {
             // v11：记录的时刻（HH:mm），导入时保留精确到分钟的时间
@@ -690,6 +695,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 put("memo", e.memo)
                 if (e.reversalOf != null) put("reversal_of", e.reversalOf)
                 put("discount_minor", e.discountMinor)
+                if (e.discountNote.isNotEmpty()) put("discount_note", e.discountNote)
                 if (e.refundOf != null) put("refund_of", e.refundOf)
                 if (e.feeOf != null) put("fee_of", e.feeOf)
                 if (e.timeMin.isNotEmpty()) put("time_min", e.timeMin)
@@ -722,7 +728,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     private fun queryEntries(where: String, args: Array<String>?): List<Entry> {
         val heads = ArrayList<Entry>()
         readableDatabase.rawQuery(
-            "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of,fee_of,time_min FROM entries " +
+            "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of,fee_of,time_min,discount_note " +
+                "FROM entries " +
                 "WHERE $where ORDER BY date DESC, id DESC",
             args
         ).use { c ->
@@ -737,7 +744,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                         discountMinor = c.getLong(5),
                         refundOf = if (c.isNull(6)) null else c.getLong(6),
                         feeOf = if (c.isNull(7)) null else c.getLong(7),
-                        timeMin = if (c.isNull(8)) "" else c.getString(8)
+                        timeMin = if (c.isNull(8)) "" else c.getString(8),
+                        discountNote = if (c.isNull(9)) "" else c.getString(9)
                     )
                 )
             }
@@ -810,6 +818,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     put("date", e.date)
                     put("memo", e.memo)
                     put("discount_minor", e.discountMinor)
+                    if (e.discountNote.isNotEmpty()) put("discount_note", e.discountNote) else putNull("discount_note")
                     if (e.refundOf != null) put("refund_of", e.refundOf) else putNull("refund_of")
                     if (e.feeOf != null) put("fee_of", e.feeOf) else putNull("fee_of")
                     if (e.timeMin.isNotEmpty()) put("time_min", e.timeMin) else putNull("time_min")

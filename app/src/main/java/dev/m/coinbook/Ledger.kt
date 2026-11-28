@@ -65,6 +65,8 @@ data class Entry(
     val reversalOf: Long? = null,
     /** 折扣金额（分，0 = 没有）：只记录，不参与分录；金额栏用它显示原价。 */
     val discountMinor: Long = 0L,
+    /** 折扣的备注（可选）：例如「满 100 减 10」。 */
+    val discountNote: String = "",
     /** 非空 = 这是一条退款凭证，指向被退款的原凭证。 */
     val refundOf: Long? = null,
     /** 非空 = 这是一条手续费凭证（提现），指向那笔转账。 */
@@ -298,11 +300,12 @@ object Ledger {
      *   9 → 提现手续费关联（entries.fee_of）
      *  10 → 账户渠道属性（accounts.channel）
      *  11 → 记录时刻（entries.time_min，HH:mm）
+     *  12 → 折扣备注（entries.discount_note）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 11
+    const val SCHEMA = 12
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {

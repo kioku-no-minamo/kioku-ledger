@@ -79,6 +79,8 @@ class MainActivity : Activity() {
     private var origPriceView: TextView? = null
     private var discountLabel: TextView? = null
     private var draftDiscount: Long = 0L
+    /** 折扣备注（可选）：例如「满 100 减 10」。 */
+    private var draftDiscountNote = ""
     /** 记账类型：支出 / 收入 / 转账 */
     private var draftTransfer = false
     private var draftToAccountId: Long = 0L
@@ -1527,7 +1529,9 @@ class MainActivity : Activity() {
         draftProjectId = dims.first
         draftMerchantId = dims.second
         draftTagIds.clear()
-        draftDiscount = if (r != null) (store.db.entry(r.id)?.discountMinor ?: 0L) else 0L
+        val discEntry = if (r != null) store.db.entry(r.id) else null
+        draftDiscount = discEntry?.discountMinor ?: 0L
+        draftDiscountNote = discEntry?.discountNote ?: ""
         draftTransfer = false
         if (r != null) draftTagIds.addAll(store.entryTagIds(r.id))
 
@@ -1654,7 +1658,9 @@ class MainActivity : Activity() {
             )
             col.addView(refundCard, lpw(top = 12f))
         }
-        dLabel.text = if (draftDiscount > 0) money(draftDiscount / 100.0) else L.t("none")
+        dLabel.text = if (draftDiscount > 0) {
+            money(draftDiscount / 100.0) + if (draftDiscountNote.isNotEmpty()) " · " + draftDiscountNote else ""
+        } else L.t("none")
         dLabel.setTextColor(if (draftDiscount > 0) c.onSurface else c.onSurfaceVariant)
 
         // 类型
@@ -2168,9 +2174,10 @@ class MainActivity : Activity() {
     private fun askDiscount() {
         AmountPad.show(
             this, c, store.currency, L.t("discount"), draftDiscount,
-            hint = L.t("discount_hint")
-        ) { minor, _ ->
+            hint = L.t("discount_hint"), allowNote = true, noteHint = L.t("discount_note_hint")
+        ) { minor, note ->
             draftDiscount = minor
+            draftDiscountNote = note
             discountLabel?.text = if (minor > 0) money(minor / 100.0) else L.t("none")
             discountLabel?.setTextColor(if (minor > 0) c.onSurface else c.onSurfaceVariant)
             refreshAmount()
@@ -2475,7 +2482,7 @@ class MainActivity : Activity() {
                 draftProjectId, draftMerchantId
             )
         }
-        val draftWithMeta = draft.copy(discountMinor = draftDiscount)
+        val draftWithMeta = draft.copy(discountMinor = draftDiscount, discountNote = draftDiscountNote)
         val err = Ledger.validate(draftWithMeta, store.accountMap())
         if (err != null) {
             toast(L.t("invalid_amount"))

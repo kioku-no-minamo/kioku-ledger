@@ -787,6 +787,7 @@ class Store(ctx: Context) {
                 memo = o.optString("memo", ""),
                 reversalOf = if (o.has("reversalOf")) o.optLong("reversalOf") else null,
                 discountMinor = o.optLong("discountMinor", 0L),
+                discountNote = o.optString("discountNote", ""),
                 refundOf = if (o.has("refundOf")) o.optLong("refundOf") else null,
                 feeOf = if (o.has("feeOf")) o.optLong("feeOf") else null,
                 updatedAt = o.optLong("updatedAt", 0L),
