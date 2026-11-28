@@ -329,6 +329,12 @@ object Vouchers {
         return rows.filter { row -> row.any { it.isNotBlank() } }
     }
 
+    /** Sprouts 的 Tags 列 → 标签名列表：空格、逗号、分号、竖线都算分隔符，去空去重。 */
+    fun splitTags(raw: String): List<String> =
+        raw.split(' ', ',', ';', '|', '\t', '，', '；')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
     /**
      * Sprouts 的账户名 → 记账本里的账户名；认不出来返回 null（由调用方决定兜底）。
      *

@@ -876,17 +876,31 @@ class Store(ctx: Context) {
             if (bookName != null && payAcc == null) unmapped.add(r.account.trim())
             if (bookName == null && r.account.isNotBlank()) unmapped.add(r.account.trim())
             val payId = payAcc?.id ?: cash.id
+            // 商户：按名字找，没有就建一个；空名字不建
+            val mName = r.merchant.trim()
+            val merchantId = if (mName.isEmpty()) null else merchantByName(mName)
             val e = if (r.income) {
-                Ledger.income(r.date, minor, cat.id, payId, r.note)
+                Ledger.income(r.date, minor, cat.id, payId, r.note, null, merchantId)
             } else {
-                Ledger.expense(r.date, minor, cat.id, payId, r.note)
+                Ledger.expense(r.date, minor, cat.id, payId, r.note, null, merchantId)
             }
-            db.insertEntry(e.copy(updatedAt = System.currentTimeMillis()))
+            val entryId = db.insertEntry(e.copy(updatedAt = System.currentTimeMillis()))
+            // 标签：拆开、找/建，挂到凭证上
+            val names = Vouchers.splitTags(r.tags)
+            if (entryId > 0 && names.isNotEmpty()) {
+                val ids = names.mapNotNull { tagOf(it)?.id }
+                if (ids.isNotEmpty()) setEntryTags(entryId, ids)
+            }
             added++
         }
         return SproutsSummary(added, dup, unmapped.toList())
     }
 
+    /** 商户名 → id：已有就用，没有就建（导入时用，避免同一家店重复建）。 */
+    private fun merchantByName(name: String): Long {
+        merchants().firstOrNull { it.name == name }?.let { return it.id }
+        return db.insertMerchant(name)
+    }
     private fun keyOf(r: Record): String =
         "${r.date}|${r.income}|${"%.2f".format(Locale.US, r.amount)}|${r.category}|${r.note}"
 

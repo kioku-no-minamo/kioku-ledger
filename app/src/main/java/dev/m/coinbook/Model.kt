@@ -15,6 +15,10 @@ data class Record(
     var updatedAt: Long = 0L,
     /** 墓碑标记：删除不物理摘除，否则同步会把别的设备上的旧记录"复活"。 */
     var deleted: Boolean = false,
+    /** Sprouts 的 Merchant 列（商户名），导入时按名字找/建商户维度。 */
+    var merchant: String = "",
+    /** Sprouts 的 Tags 列原文（多个标签用空格/逗号/分号分隔）。 */
+    var tags: String = "",
     /** Sprouts 导出里的 Account 列原文（付款账户名），导入时按映射表落地。 */
     var account: String = "",
     /** 维度展示文本（项目 / 商户，已解析成名字）；只用于列表，不进 JSON。 */

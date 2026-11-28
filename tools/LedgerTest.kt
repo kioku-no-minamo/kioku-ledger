@@ -377,6 +377,15 @@ fun main() {
         val wd = Recurring.advance(rule.copy(freq = Recurring.WEEKDAY))
         ok("workday advance from Friday gives Monday", wd.nextDate == "2026-11-30", wd.nextDate)
     }
+    // ---- Sprouts 标签拆分
+    run {
+        ok("tags: 单值", Vouchers.splitTags("外卖") == listOf("外卖"))
+        ok("tags: 空格分隔", Vouchers.splitTags("外卖 购汇") == listOf("外卖", "购汇"))
+        ok("tags: 逗号与分号", Vouchers.splitTags("a,b;c") == listOf("a", "b", "c"))
+        ok("tags: 全角逗号", Vouchers.splitTags("甲，乙") == listOf("甲", "乙"))
+        ok("tags: 去重与去空", Vouchers.splitTags("a  a ,, b") == listOf("a", "b"))
+        ok("tags: 空串", Vouchers.splitTags("  ").isEmpty())
+    }
     // ---- Sprouts 账户名映射
     run {
         ok("map: Cash → 现金", Vouchers.mapSproutsAccount("Cash") == "现金")
