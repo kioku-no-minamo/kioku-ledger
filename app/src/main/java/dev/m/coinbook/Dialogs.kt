@@ -119,11 +119,27 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         }
 
         contentView?.let {
+            // 长列表（如维度筛选的几十个商户）必须能滚，否则超出屏幕的部分被裁掉还滑不动。
+            // 内容不高时保持自然高度，超过上限才把高度卡住。
+            val scroller = android.widget.ScrollView(act).apply {
+                isFillViewport = false
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                addView(it, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
+            }
             root.addView(
-                it,
+                scroller,
                 LinearLayout.LayoutParams(MATCH, contentHeightDp?.let { h -> act.dp(h) } ?: WRAP)
                     .apply { topMargin = act.dp(14f) }
             )
+            if (contentHeightDp == null) {
+                val cap = (act.resources.displayMetrics.heightPixels * 0.62f).toInt()
+                it.post {
+                    if (it.height > cap) {
+                        scroller.layoutParams = scroller.layoutParams.apply { height = cap }
+                        scroller.requestLayout()
+                    }
+                }
+            }
         }
 
         val actions = LinearLayout(act).apply {
