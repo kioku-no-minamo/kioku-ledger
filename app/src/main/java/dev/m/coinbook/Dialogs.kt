@@ -132,13 +132,17 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                     .apply { topMargin = act.dp(14f) }
             )
             if (contentHeightDp == null) {
-                val cap = (act.resources.displayMetrics.heightPixels * 0.62f).toInt()
-                it.post {
-                    if (it.height > cap) {
-                        scroller.layoutParams = scroller.layoutParams.apply { height = cap }
-                        scroller.requestLayout()
-                    }
-                }
+                // 先量再定高：之前用 post 在弹窗显示后才改高度，会导致弹窗「落定后又缩一下」，
+                // 看起来像整块往下移动。这里在 addView 之前就把高度算好。
+                val dm = act.resources.displayMetrics
+                val cap = (dm.heightPixels * 0.62f).toInt()
+                val wSpec = View.MeasureSpec.makeMeasureSpec(
+                    (dm.widthPixels * 0.88f).toInt(), View.MeasureSpec.AT_MOST
+                )
+                val hSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                it.measure(wSpec, hSpec)
+                val h = it.measuredHeight.coerceAtMost(cap)
+                scroller.layoutParams = scroller.layoutParams.apply { height = h }
             }
         }
 
