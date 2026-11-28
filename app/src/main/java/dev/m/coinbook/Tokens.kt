@@ -91,8 +91,13 @@ object Size {
     const val dialogActionsPadding = 8f
 
     // ---- 列表行 ----
+    /** 单行（标题 + 值）列表项。 */
     const val listRowMin = 56f
+    /** 双行列表项（标题 + 副标题）。 */
+    const val listRowTwoLine = 72f
     const val listRowVertical = 12f
+    /** 列表项前置头像/图标容器。 */
+    const val avatar = 40f
 
     // ---- 金额 ----
     /** 首页主金额的字号不跟 TypeRole，按可用宽度自适应，这里只给基准。 */

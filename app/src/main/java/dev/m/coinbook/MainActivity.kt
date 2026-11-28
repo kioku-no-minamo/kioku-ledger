@@ -1155,8 +1155,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = rippleBg(0x00000000, 0f, withAlpha(c.onSurface, StateLayer.PRESSED))
-            minimumHeight = dp(88f)
-            setPadding(0, dp(12f), 0, dp(12f))
+            minimumHeight = dp(Size.listRowTwoLine)
+            setPadding(0, dp(Size.listRowVertical), 0, dp(Size.listRowVertical))
             isClickable = true
             setOnClickListener { openEditor(r, this) }
             setOnLongClickListener {
@@ -1169,13 +1169,13 @@ class MainActivity : Activity() {
             setImageResource(categoryIconRes(r.category))
             setColorFilter(cc)
             background = roundBg(categoryContainer(this@MainActivity, r.category, c), Shape.FULL)
-            setPadding(dp(9f), dp(9f), dp(9f), dp(9f))
+            setPadding(dp(Space.s), dp(Space.s), dp(Space.s), dp(Space.s))
         }
-        row.addView(badge, LinearLayout.LayoutParams(dp(40f), dp(40f)))
+        row.addView(badge, LinearLayout.LayoutParams(dp(Size.avatar), dp(Size.avatar)))
 
         val mid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12f), 0, dp(8f), 0)
+            setPadding(dp(Space.m), 0, dp(Space.s), 0)
         }
         mid.addView(txt(L.cat(r.category), 16f, c.onSurface, true))
         // 第二行：维度 · 标签 · 备注 · 退款标注（都可能为空，拼在一起省一行高度）
