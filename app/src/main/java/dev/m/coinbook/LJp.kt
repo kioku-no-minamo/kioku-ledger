@@ -39,6 +39,8 @@ internal val JP: Map<String, String> = mapOf(
     "recurring_day_short" to "日（1–28）",
     "recurring_weekly" to "毎週",
     "recurring_yearly" to "毎年",
+    "recurring_biweekly" to "隔週",
+    "recurring_workday" to "平日",
     "recurring_freq" to "頻度",
     "recurring_weekday" to "曜日（1 = 月、7 = 日）",
     "recurring_month_of_year" to "月（1–12）",

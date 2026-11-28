@@ -316,6 +316,38 @@ fun main() {
     )
 
 
+    // ---- 新增频率：每两周 / 按工作日
+    run {
+        val fri = java.time.LocalDate.of(2026, 11, 27)   // 周五
+        val sat = java.time.LocalDate.of(2026, 11, 28)
+        ok(
+            "biweekly firstDue lands on the weekday",
+            Recurring.firstDue(fri, Recurring.BIWEEKLY, 1, 1, 1) == java.time.LocalDate.of(2026, 11, 30),
+            Recurring.firstDue(fri, Recurring.BIWEEKLY, 1, 1, 1).toString()
+        )
+        ok(
+            "workday firstDue skips the weekend",
+            Recurring.firstDue(sat, Recurring.WEEKDAY, 1, 1, 1) == java.time.LocalDate.of(2026, 11, 30),
+            Recurring.firstDue(sat, Recurring.WEEKDAY, 1, 1, 1).toString()
+        )
+        ok(
+            "workday advance skips the weekend",
+            Recurring.nextWeekday(fri.plusDays(1)) == java.time.LocalDate.of(2026, 11, 30),
+            Recurring.nextWeekday(fri.plusDays(1)).toString()
+        )
+        val rule = RecurringRule(
+            id = 1L, name = "x", categoryId = 1L, accountId = 2L, amountMinor = 100L,
+            freq = Recurring.MONTHLY, nextDate = "2026-11-27"
+        )
+        val bi = Recurring.advance(rule.copy(freq = Recurring.BIWEEKLY))
+        ok(
+            "biweekly advance adds two weeks then skips weekend",
+            bi.nextDate == "2026-12-11",
+            bi.nextDate
+        )
+        val wd = Recurring.advance(rule.copy(freq = Recurring.WEEKDAY))
+        ok("workday advance from Friday gives Monday", wd.nextDate == "2026-11-30", wd.nextDate)
+    }
     // ---- 金额按 locale 格式化（符号位置 / 千分位 / 小数点）
     ok(
         "money zh", Money.format(195753, "¥", java.util.Locale.SIMPLIFIED_CHINESE) == "¥1,957.53",

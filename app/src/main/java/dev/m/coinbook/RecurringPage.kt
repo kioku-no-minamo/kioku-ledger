@@ -110,6 +110,8 @@ class RecurringPage(
     /** 一句话描述周期：每月 N 日 / 每周周X / 每年 M 月 D 日。 */
     private fun scheduleText(r: RecurringRule): String = when (r.freq) {
         Recurring.WEEKLY -> L.t("recurring_weekly") + " " + weekdayName(r.weekday)
+        Recurring.BIWEEKLY -> L.t("recurring_biweekly") + " " + weekdayName(r.weekday)
+        Recurring.WEEKDAY -> L.t("recurring_workday")
         Recurring.YEARLY -> L.t("recurring_yearly") + " " + r.monthOfYear + " " +
             L.t("recurring_month_unit") + " " + r.dayOfMonth + " " + L.t("day")
         else -> L.t("recurring_monthly") + " " + r.dayOfMonth + " " + L.t("day")
@@ -192,12 +194,16 @@ class RecurringPage(
         fun refreshFreq() {
             freqLabel.text = when (freq) {
                 Recurring.WEEKLY -> L.t("recurring_weekly")
+                Recurring.BIWEEKLY -> L.t("recurring_biweekly")
+                Recurring.WEEKDAY -> L.t("recurring_workday")
                 Recurring.YEARLY -> L.t("recurring_yearly")
                 else -> L.t("recurring_monthly")
             }
+            val needsWeekday = freq == Recurring.WEEKLY || freq == Recurring.BIWEEKLY
             monthBox.visibility = if (freq == Recurring.YEARLY) View.VISIBLE else View.GONE
-            weekdayBox.visibility = if (freq == Recurring.WEEKLY) View.VISIBLE else View.GONE
-            dayBox.visibility = if (freq == Recurring.WEEKLY) View.GONE else View.VISIBLE
+            weekdayBox.visibility = if (needsWeekday) View.VISIBLE else View.GONE
+            // 按工作日不需要填日期（每周一至周五自动排）
+            dayBox.visibility = if (needsWeekday || freq == Recurring.WEEKDAY) View.GONE else View.VISIBLE
             dayLabel.text =
                 if (freq == Recurring.YEARLY) L.t("recurring_day_short") else L.t("recurring_day")
         }
@@ -207,11 +213,16 @@ class RecurringPage(
         inputs.addView(
             pickerRow(
                 L.t("recurring_freq"), freqLabel,
-                listOf(L.t("recurring_monthly"), L.t("recurring_weekly"), L.t("recurring_yearly"))
+                listOf(
+                    L.t("recurring_monthly"), L.t("recurring_weekly"),
+                    L.t("recurring_biweekly"), L.t("recurring_workday"), L.t("recurring_yearly")
+                )
             ) { i ->
                 freq = when (i) {
                     1 -> Recurring.WEEKLY
-                    2 -> Recurring.YEARLY
+                    2 -> Recurring.BIWEEKLY
+                    3 -> Recurring.WEEKDAY
+                    4 -> Recurring.YEARLY
                     else -> Recurring.MONTHLY
                 }
                 refreshFreq()

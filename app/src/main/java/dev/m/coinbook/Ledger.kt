@@ -162,6 +162,10 @@ object Recurring {
     const val MONTHLY = "monthly"
     const val WEEKLY = "weekly"
     const val YEARLY = "yearly"
+    /** 每两周（14 天）。 */
+    const val BIWEEKLY = "biweekly"
+    /** 按工作日：周一至周五，跳过周六周日。 */
+    const val WEEKDAY = "weekday"
 
     private fun clampDay(d: LocalDate, day: Int): LocalDate =
         d.withDayOfMonth(day.coerceIn(1, d.lengthOfMonth()))
@@ -169,6 +173,16 @@ object Recurring {
     private fun yearlyDate(year: Int, month: Int, day: Int): LocalDate {
         val m = month.coerceIn(1, 12)
         return LocalDate.of(year, m, 1).let { it.withDayOfMonth(day.coerceIn(1, it.lengthOfMonth())) }
+    }
+
+    /** 不早于 d 的第一个工作日（周一至周五）。 */
+    fun nextWeekday(d: LocalDate): LocalDate = nextWorkday(d)
+
+    /** 从 d 开始（含）往后找第一个周一至周五。 */
+    private fun nextWorkday(d: LocalDate): LocalDate {
+        var x = d
+        while (x.dayOfWeek == DayOfWeek.SATURDAY || x.dayOfWeek == DayOfWeek.SUNDAY) x = x.plusDays(1)
+        return x
     }
 
     /** 从 [startsOn] 起第一个不早于它的「每月 day 号」。 */
@@ -188,6 +202,8 @@ object Recurring {
         weekday: Int = 1
     ): LocalDate = when (freq) {
         WEEKLY -> startsOn.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(weekday.coerceIn(1, 7))))
+        BIWEEKLY -> startsOn.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(weekday.coerceIn(1, 7))))
+        WEEKDAY -> nextWeekday(startsOn)
         YEARLY -> {
             val thisYear = yearlyDate(startsOn.year, monthOfYear, day)
             if (thisYear.isBefore(startsOn)) yearlyDate(startsOn.year + 1, monthOfYear, day) else thisYear
@@ -216,6 +232,8 @@ object Recurring {
         val finished = rule.totalCount > 0 && done >= rule.totalCount
         val next = when (rule.freq) {
             WEEKLY -> due.plusWeeks(1)
+            BIWEEKLY -> nextWorkday(due.plusWeeks(2))
+            WEEKDAY -> nextWorkday(due.plusDays(1))
             YEARLY -> yearlyDate(due.year + 1, rule.monthOfYear, rule.dayOfMonth)
             else -> clampDay(due.plusMonths(1), rule.dayOfMonth)
         }
