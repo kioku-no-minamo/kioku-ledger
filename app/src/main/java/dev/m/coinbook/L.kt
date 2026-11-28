@@ -12,6 +12,7 @@ object L {
     private fun langPrefValue(): String? = langPrefProvider()
 
     private fun en() = lang == "en"
+    private fun ja() = lang == "ja"
 
     private val zh = mapOf(
         "app_name" to "记账本",
@@ -431,7 +432,11 @@ object L {
         "cat_other_in" to "Other"
     )
 
-    fun t(k: String): String = (if (en()) eng[k] else zh[k]) ?: k
+    fun t(k: String): String = when {
+        en() -> eng[k]
+        ja() -> JP[k]
+        else -> zh[k]
+    } ?: k
 
     fun cat(key: String): String = t("cat_$key")
 
@@ -447,7 +452,11 @@ object L {
         "支出" to "Expenses", "收入" to "Income"
     )
 
-    fun account(name: String): String = if (en()) engAccounts[name] ?: name else name
+    fun account(name: String): String = when {
+        en() -> engAccounts[name] ?: name
+        ja() -> JP_ACCOUNTS[name] ?: name
+        else -> name
+    }
 
     private val enMonths = arrayOf(
         "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -463,6 +472,7 @@ object L {
         return when (pref) {
             "zh" -> java.util.Locale.SIMPLIFIED_CHINESE
             "en" -> java.util.Locale.ENGLISH
+            "ja" -> java.util.Locale.JAPAN
             else -> java.util.Locale.getDefault()
         }
     }

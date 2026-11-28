@@ -1263,6 +1263,7 @@ class MainActivity : Activity() {
                 when (store.langPref) {
                     null -> L.t("lang_system")
                     "en" -> "English"
+                    "ja" -> "日本語"
                     else -> "中文"
                 },
                 iconRes = R.drawable.ui_language
@@ -2388,10 +2389,10 @@ class MainActivity : Activity() {
         MdDialog(this, c)
             .title(L.t("language"))
             .items(
-                listOf(L.t("lang_system"), "中文", "English"),
-                when (store.langPref) { null -> 0; "zh" -> 1; else -> 2 }
+                listOf(L.t("lang_system"), "中文", "English", "日本語"),
+                when (store.langPref) { null -> 0; "zh" -> 1; "en" -> 2; else -> 3 }
             ) { i ->
-                store.langPref = when (i) { 0 -> null; 1 -> "zh"; else -> "en" }
+                store.langPref = when (i) { 0 -> null; 1 -> "zh"; 2 -> "en"; else -> "ja" }
                 L.lang = store.lang
         L.langPrefProvider = { store.langPref }
                 recreate()

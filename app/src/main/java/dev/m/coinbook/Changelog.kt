@@ -4,7 +4,8 @@ package dev.m.coinbook
 object Changelog {
 
     class Item(private val zh: String, private val en: String) {
-        fun text(): String = if (L.lang == "en") en else zh
+        // 変更履歴は中文・English のみ用意（日本語は英語にフォールバック）
+        fun text(): String = if (L.lang == "zh") zh else en
     }
 
     class Entry(val version: String, val date: String, val items: List<Item>)
