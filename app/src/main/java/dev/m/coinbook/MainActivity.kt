@@ -755,6 +755,18 @@ class MainActivity : Activity() {
         anim.interpolator = Motion.emphasizedDecelerate
         anim.addUpdateListener {
             val t = it.animatedValue as Float
+            // FAB 的位置可能在动画过程中变（窗口 inset 重新下发会改 bottomMargin），
+            // 所以每帧都重新读一次它的真实位置，保证最后一帧正好落在按钮上。
+            if (origin === fab) {
+                val l = IntArray(2)
+                fab.getLocationInWindow(l)
+                endRect.set(
+                    (l[0] - hostLoc[0]).toFloat(),
+                    (l[1] - hostLoc[1]).toFloat(),
+                    (l[0] - hostLoc[0] + fab.width).toFloat(),
+                    (l[1] - hostLoc[1] + fab.height).toFloat()
+                )
+            }
             tmp.set(
                 startRect.left + (endRect.left - startRect.left) * t,
                 startRect.top + (endRect.top - startRect.top) * t,
