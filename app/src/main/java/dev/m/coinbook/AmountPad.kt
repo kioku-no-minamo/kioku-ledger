@@ -71,7 +71,7 @@ object AmountPad {
             View(ctx).apply {
                 background = ctx.roundBg(withAlpha(c.onSurfaceVariant, 0.4f), Shape.FULL)
             },
-            LinearLayout.LayoutParams(ctx.dp(32f), ctx.dp(4f)).apply {
+            LinearLayout.LayoutParams(ctx.dp(Size.sheetHandleW), ctx.dp(Size.sheetHandleH)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 topMargin = ctx.dp(Space.m)
             }
@@ -107,7 +107,7 @@ object AmountPad {
             setTextColor(c.onSurface)
             setHintTextColor(withAlpha(c.onSurfaceVariant, 0.7f))
             inputType = InputType.TYPE_CLASS_TEXT
-            minHeight = ctx.dp(56f)
+            minHeight = ctx.dp(Size.textField)
             background = ctx.outlinedFieldBg(0x00000000, c.outline)
             setPadding(ctx.dp(Space.l), 0, ctx.dp(Space.l), 0)
             visibility = if (allowNote) View.VISIBLE else View.GONE

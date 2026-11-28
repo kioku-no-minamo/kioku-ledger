@@ -189,3 +189,12 @@ tools/verify_transfer.ps1    12 checks（单轮）/ 24 checks（+ 反向还原�
 SelfTest（真机）              11 项 PASS，visible = 总条数 − 红字对数
 报表页（真机）                借贷各 58,002.65 · 差额 0 · 等式成立 · 净资产 −35,286.77
 ```
+## UI 铁律（3.8 起）
+
+新增/修改 UI **必须严格按 M3 规范**，完整条款见 `README.md` 的「UI 规范（强制）」。三条最容易犯的：
+
+1. 尺寸/间距只用 `Tokens.kt` 的 `Space.*` / `Size.*`；字号只用 `TypeRole.*`；圆角只用 `Shape.*`
+2. 组件只用 `Components.kt` 的工厂（chip / button / card / listItem / sectionHeader / segmentedButton / pressScale），不要在页面里手拼形状与内边距
+3. 动效只用 `MotionSpec.*` 三类语义入口；状态层只用 `StateLayer.*`，可点元素必须有 ripple，FAB/图标按钮额外 `pressScale()`
+
+提交前跑 README 「提交前自检」里的四条 grep，没有例外说明就不许提交。

@@ -256,6 +256,54 @@ coinbook/
 其余页面已经按文件拆开（`AccountsPage` / `ReportsPage` / `RecurringPage`）；
 账务规则全在 `Ledger.kt`，不依赖 Android，所以 `tools/test_ledger.ps1` 能直接跑断言。
 
+## UI 规范（强制）
+
+> **从 3.8 起，所有新增/修改的 UI 必须严格按 Material 3 规范实现，不接受「看着像 M3」。**
+> 3.8 之前的问题正是「照样子拼」：528 处硬编码尺寸、21 种字号、7 种圆角，整体像却不成体系。
+
+### 四条硬性约束
+
+1. **尺寸与间距只允许用 token**（`Tokens.kt`）
+   - 间距用 `Space.*`（4dp 网格：`xxs 2 / xs 4 / s 8 / m 12 / l 16 / xl 24 / xxl 32`，语义别名 `page / card / cardGap / listGap / sectionGap`）
+   - 组件尺寸用 `Size.*`（`icon 24 / iconSmall 18 / button 40 / chip 32 / fab 56 / touchMin 48 / navBar 80 / listRowMin 56 / listRowTwoLine 72 / pageTopInset 112 / pageBottomInset 140` …）
+   - **禁止**在页面里写裸 `dp(13f)` 这类数字。确实是一次性数值（图表高度 150/210、1dp 分割线）时，必须就地注释为什么不能 token 化。
+2. **字号只允许用排版角色**（`Type.kt`）
+   - 用 `TypeRole.HeadlineSmall.size` / `TypeRole.BodyMedium.size` 这类显式角色，**禁止**裸 `14f`、`13.5f`
+   - 强调用 `txt(..., medium = true)`（500）；700 只给大标题与 hero 金额
+3. **组件只允许用组件工厂**（`Components.kt`）
+   - 可选：`m3InputChip` / `m3AssistChip` / `m3Button`（FILLED/TONAL/OUTLINED/TEXT）/ `m3Card` / `m3ListItem` / `m3SectionHeader` / `m3SegmentedButton` / `pressScale`
+   - **禁止**在页面里手拼这些组件的形状、内边距与状态层；缺什么就先往工厂里加一个方法，再在页面调用
+4. **颜色 / 圆角 / 状态层 / 动效只允许用既有常量**
+   - 颜色：`Colors` 的 15 个角色 + 5 级 surface 容器；混色用 `mix()`、透明度用 `withAlpha()`，**禁止**字面量色值
+   - 圆角：`Shape.XS(4) / S(8) / M(12) / L(16) / XL(28) / FULL`
+   - 状态层：`StateLayer.PRESSED(0.10) / HOVER(0.08) / FOCUS(0.10) / DRAG(0.16)`
+   - 动效：只用 `MotionSpec.*` 三类语义入口 —— 容器变换（`containerMs`）、页面切换（`pageOutMs/pageInMs` + `pageOut/pageIn` 曲线）、状态变化（`stateMs` + `enter/exit`）；**禁止**在新代码里写裸 `300L` 与自定义插值器
+
+### 页面模板
+
+| 场景 | 约定 |
+| --- | --- |
+| 大标题页（首页） | 展开 152dp / 收起 64dp；滚动 0–72dp 之间平滑收起；标题 `TitleLarge`、副标题 `BodyLarge` |
+| 列表页 / 二级页 | 顶部让出 `Size.pageTopInset`，底部让出 `Size.pageBottomInset`；左右 `Space.page` |
+| 区块标题 | `m3SectionHeader`：`titleSmall` + `onSurfaceVariant`，右侧计数 `BodyMedium` |
+| 列表项 | 单行 56dp / 双行 72dp；水平 16dp；前置图标 24dp 且间距 16dp；箭头 24dp |
+| 底部输入面板 | M3 modal bottom sheet：28dp 顶圆角 + 32×4 拖拽条 + `TitleLarge` 标题 + outlined 输入框（56dp）+ 右对齐 text/filled 按钮 |
+| 层级 | 靠 surface 容器（`Elev.page/card/raised/overlay`）表达，不靠阴影 |
+
+### 提交前自检
+
+```powershell
+# 1) 裸尺寸（应为 0 或仅剩已注释的一次性值）
+Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern 'dp\([0-9.]+f\)'
+# 2) 裸字号
+Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern '\btxt\([^,]+, *[0-9.]+f'
+# 3) 硬编码颜色（允许：Palette 的兜底种子色、遮罩 0x66000000、透明 0x00000000）
+Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern '0x[0-9A-Fa-f]{8}'
+# 4) 裸时长/插值器
+Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern 'setDuration\([0-9]+'
+```
+
+现状（3.8）：裸尺寸 **49**（仅图表高度 150/210、dialog 宽度 400、1dp 分割线等一次性值）、裸字号 **0**、裸时长 **0**、组件工厂 **8 个**、`MotionSpec` 调用 **16 处**、硬编码颜色 **7**（均为调色板兜底种子色与遮罩，不可能 token 化）。
 ## 界面实现（Material 3 一致性）
 
 没有 AndroidX/Compose，全部是 framework View 手工拼装。1.x 的问题很具体：**照着 M3 的样子拼，而不是按规格生成**

@@ -93,6 +93,15 @@ object Size {
     /** 指示器与文字之间。 */
     const val navLabelGap = 4f
 
+    // ---- 文本输入 ----
+    /** M3 outlined/filled text field 高度。 */
+    const val textField = 56f
+
+    // ---- Bottom sheet ----
+    /** 拖拽条：32 × 4。 */
+    const val sheetHandleW = 32f
+    const val sheetHandleH = 4f
+
     // ---- 对话框 ----
     const val dialogCorner = 28f
     const val dialogPadding = 24f
