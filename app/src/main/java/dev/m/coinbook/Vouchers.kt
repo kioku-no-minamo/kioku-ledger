@@ -350,6 +350,13 @@ object Vouchers {
      *
      * Sprouts 里是英文/拼音写法（Cash、WeChat、Yu 'E Bao、ICBC…），我们库里是中文名。
      */
+    /**
+     * Sprouts 的账户名 → 本库账户名。
+     *
+     * 钱包类合并到内置账户（现金 / 微信 / 支付宝）；
+     * **银行卡保留原始卡名**（ICBC、CCB、ICBC Visa Renminbi…），每张卡一个独立资产账户，
+     * 这样转账才能表达「从哪张卡转到哪张卡」。导入时账户不存在会自动创建。
+     */
     fun mapSproutsAccount(raw: String): String? {
         val s = raw.trim().lowercase(java.util.Locale.ROOT).replace("'", "").replace(" ", "")
         if (s.isEmpty()) return null
@@ -357,11 +364,13 @@ object Vouchers {
             s == "cash" || s.contains("现金") -> "现金"
             s.contains("wechat") || s.contains("微信") -> "微信"
             s.contains("alipay") || s.contains("支付宝") || s.contains("yuebao") || s.contains("余额宝") -> "支付宝"
-            s.contains("icbc") || s.contains("ccb") || s.contains("boc") || s.contains("abc") ||
-                s.contains("cmb") || s.contains("bank") || s.contains("银行卡") -> "银行卡"
+            s.contains("icbc") || s.contains("ccb") || s.contains("boc") ||
+                s.contains("abc") || s.contains("cmb") -> raw.trim()
+            s.contains("bank") || s.contains("银行卡") -> "银行卡"
             else -> null
         }
     }
+
     fun parseAmount(s: String): Double {
         val sb = StringBuilder()
         var dot = false
