@@ -103,6 +103,16 @@ object Vouchers {
         )
     }
 
+    /**
+     * CSV 单元格转义：含制表符/换行/引号时用双引号包起来，内部引号翻倍。
+     * 不转义的话，多行备注一导出就会把后续列顶歪。
+     */
+    internal fun esc(v: String): String =
+        if (v.any { it == '\t' || it == '\n' || it == '\r' || it == '"' }) {
+            "\"" + v.replace("\"", "\"\"") + "\""
+        } else {
+            v
+        }
     fun write(rows: List<VoucherRow>, currencySymbol: String, currencyCode: String): ByteArray {
         val sb = StringBuilder()
         sb.append(HEADER.joinToString("\t")).append('\n')
@@ -126,13 +136,13 @@ object Vouchers {
                 r.date + " 00:00",
                 clean(r.tags.joinToString(TAG_SEP)),
                 "",
-                clean(r.note),
+                esc(r.note),   // 备注保留换行（含换行时 esc 会加引号）
                 "",
                 "",
                 "",
                 r.entryId.toString()
             )
-            sb.append(cells.joinToString("\t")).append('\n')
+            sb.append(cells.joinToString("\t") { esc(it) }).append('\n')
         }
         return encodeUtf16Le(sb.toString())
     }

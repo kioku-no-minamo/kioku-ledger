@@ -1115,12 +1115,14 @@ class MainActivity : Activity() {
         // 第二行：维度 · 标签 · 备注 · 退款标注（都可能为空，拼在一起省一行高度）
         val refunded = refundMarks[r.id] ?: 0L
         val refundTag = if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else ""
-        val second = listOf(r.dimLabel, store.tagLabelOf(r.id), r.note, refundTag)
+        // 备注里的换行压成空格再拼：否则多行备注在列表里只显示第一行，看着像被截断
+        val noteOneLine = r.note.replace(Regex("[\\r\\n]+"), " ").trim()
+        val second = listOf(r.dimLabel, store.tagLabelOf(r.id), noteOneLine, refundTag)
             .filter { it.isNotEmpty() }.joinToString(" · ")
         if (second.isNotEmpty()) {
             mid.addView(
                 txt(second, 14f, c.onSurfaceVariant).apply {
-                    maxLines = 1
+                    maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                 }
             )
@@ -1724,7 +1726,9 @@ class MainActivity : Activity() {
             setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
             background = null
             includeFontPadding = false
-            maxLines = 3
+            maxLines = 12
+            minLines = 1
+            isVerticalScrollBarEnabled = true
             setPadding(dp(4f), dp(12f), dp(4f), dp(12f))
             // 备注要打中文，还是走系统输入法；此时把内置键盘让开，免得两套键盘叠在一起
             setOnFocusChangeListener { _, hasFocus -> setKeypadShown(!hasFocus) }
