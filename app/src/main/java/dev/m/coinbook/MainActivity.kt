@@ -2642,7 +2642,14 @@ class MainActivity : Activity() {
         val urlField = fieldInput(store.davUrl, numeric = false, hint = "https://host/dav/coinbook.json")
         val userField = fieldInput(store.davUser, numeric = false, hint = L.t("dav_user"))
         val passField = fieldInput(store.davPass, numeric = false, password = true, hint = L.t("dav_pass"))
-        box.addView(urlField, lpw(bottom = 8f))
+        box.addView(urlField, lpw(bottom = 4f))
+        // 地址要填到「文件」而不是目录：同步就是把整个 bundle 上传到这个 URL
+        box.addView(
+            txt(L.t("dav_url_hint"), 11.5f, c.onSurfaceVariant).apply {
+                setPadding(dp(6f), 0, dp(6f), dp(8f))
+            },
+            lpw()
+        )
         box.addView(userField, lpw(bottom = 8f))
         box.addView(passField)
         MdDialog(this, c)

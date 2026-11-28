@@ -171,6 +171,7 @@ internal val JP: Map<String, String> = mapOf(
     "import_csv" to "CSV 読み込み",
     "dav_section" to "WebDAV 同期",
     "dav_url" to "サーバー URL",
+    "dav_url_hint" to "コレクションではなくファイルを指定してください（例 https://host/dav/coinbook.json）。ディレクトリだと 409 になります。",
     "dav_user" to "ユーザー",
     "dav_pass" to "パスワード",
     "dav_sync_now" to "今すぐ同期",

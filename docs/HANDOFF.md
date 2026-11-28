@@ -76,7 +76,12 @@
   （Tags 用 `;` 分隔）；导入按名字映射回项目/商户 id（落科目腿）并把标签找/建后挂上，
   没有标签的行不会清空已有标签- **折扣与退款**（schema 已是 8，未发版）：金额栏左边显示实付、后面跟小字「Orig price: 原价」
   （原价 = 实付 + 折扣），实付左对齐；折扣只记录、不参与分录。退款是**独立凭证**
-  （`entries.refund_of` 指回原凭证，分录是原凭证的镜像），编辑已有记录时才有「退款」行- 纯逻辑断言 88 条全绿：`pwsh tools/test_ledger.ps1`（含凭证 CSV 往返与维度/标签、金额四则运算与括号）
+  （`entries.refund_of` 指回原凭证，分录是原凭证的镜像），编辑已有记录时才有「退款」行- **AFWall+（或同类防火墙）会拦住侧载 App 的局域网访问**：`iptables -L -n -v` 里
+  `afwall` 链按 uid 放行，被拦的 App 在放行规则上命中计数是 `0 0`，包直接落到
+  `afwall-vpn-reject` 之类的 REJECT 链 —— 现象是「Termux curl 能通、App 连不上」。
+  排查顺序：先看 `iptables -S | grep uid-owner <appuid>` 与各链计数，再去怀疑 VPN 或代码
+- **`davUrl` 是「bundle 文件」的完整 URL，不是目录**：同步就是把整个 JSON PUT 到这个地址，
+  填 `…/dav/` 会得到 `PUT /dav/ → 409`。设置页的地址对话框里已经有这句提示- 纯逻辑断言 88 条全绿：`pwsh tools/test_ledger.ps1`（含凭证 CSV 往返与维度/标签、金额四则运算与括号）
 - 真机自检 12 项全绿（schema=8）；端到端另有 `tools/verify_smoke.ps1` 11 项：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
   （含维度与周期规则的引用检查，日志里打 book / schema / 维度 / 规则计数）
 
