@@ -876,13 +876,15 @@ class Store(ctx: Context) {
             if (bookName != null && payAcc == null) unmapped.add(r.account.trim())
             if (bookName == null && r.account.isNotBlank()) unmapped.add(r.account.trim())
             val payId = payAcc?.id ?: cash.id
-            // 商户：按名字找，没有就建一个；空名字不建
+            // 商户 / 项目：按名字找，没有就建一个；空名字不建
             val mName = r.merchant.trim()
             val merchantId = if (mName.isEmpty()) null else merchantByName(mName)
+            val pName = r.project.trim()
+            val projectId = if (pName.isEmpty()) null else projectByName(pName)
             val e = if (r.income) {
-                Ledger.income(r.date, minor, cat.id, payId, r.note, null, merchantId)
+                Ledger.income(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
             } else {
-                Ledger.expense(r.date, minor, cat.id, payId, r.note, null, merchantId)
+                Ledger.expense(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
             }
             val entryId = db.insertEntry(e.copy(updatedAt = System.currentTimeMillis()))
             // 标签：拆开、找/建，挂到凭证上
@@ -897,6 +899,11 @@ class Store(ctx: Context) {
     }
 
     /** 商户名 → id：已有就用，没有就建（导入时用，避免同一家店重复建）。 */
+    /** 项目名 → id：已有就用，没有就建。 */
+    private fun projectByName(name: String): Long {
+        projects().firstOrNull { it.name == name }?.let { return it.id }
+        return db.insertProject(name)
+    }
     private fun merchantByName(name: String): Long {
         merchants().firstOrNull { it.name == name }?.let { return it.id }
         return db.insertMerchant(name)
