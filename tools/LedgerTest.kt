@@ -316,6 +316,26 @@ fun main() {
     )
 
 
+    // ---- 金额按 locale 格式化（符号位置 / 千分位 / 小数点）
+    ok(
+        "money zh", Money.format(195753, "¥", java.util.Locale.SIMPLIFIED_CHINESE) == "¥1,957.53",
+        Money.format(195753, "¥", java.util.Locale.SIMPLIFIED_CHINESE)
+    )
+    ok(
+        "money en", Money.format(195753, "¥", java.util.Locale.ENGLISH) == "¥1,957.53",
+        Money.format(195753, "¥", java.util.Locale.ENGLISH)
+    )
+    // 德语是符号后缀 + 不换行空格
+    val de = Money.format(195753, "¥", java.util.Locale.GERMANY).replace('\u00A0', ' ')
+    ok("money de suffix", de == "1.957,53 ¥", de.replace("¥", "<sym>"))
+    ok(
+        "money negative", Money.format(-1490, "¥", java.util.Locale.ENGLISH) == "-¥14.90",
+        Money.format(-1490, "¥", java.util.Locale.ENGLISH)
+    )
+    ok(
+        "money japan locale still 2dp", Money.format(100, "¥", java.util.Locale.JAPAN) == "¥1.00",
+        Money.format(100, "¥", java.util.Locale.JAPAN)
+    )
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

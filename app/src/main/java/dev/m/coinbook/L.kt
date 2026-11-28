@@ -7,6 +7,10 @@ import java.time.YearMonth
 object L {
     var lang: String = "zh"
 
+    /** 语言偏好（null = 跟随系统）；由 Store 在启动时注入，避开 L 对 Android Context 的依赖。 */
+    var langPrefProvider: () -> String? = { null }
+    private fun langPrefValue(): String? = langPrefProvider()
+
     private fun en() = lang == "en"
 
     private val zh = mapOf(
@@ -449,6 +453,19 @@ object L {
         "Jan", "Feb", "Mar", "Apr", "May", "Jun",
         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
     )
+
+    /**
+     * 金额格式化用的 locale：跟随系统时就用系统 locale（德语设备显示 1.957,53 ¥），
+     * 明确选了语言时固定在中文/英文，避免「英文界面里出现逗号小数点」。
+     */
+    fun moneyLocale(): java.util.Locale {
+        val pref = langPrefValue()
+        return when (pref) {
+            "zh" -> java.util.Locale.SIMPLIFIED_CHINESE
+            "en" -> java.util.Locale.ENGLISH
+            else -> java.util.Locale.getDefault()
+        }
+    }
 
     fun monthLabel(ym: YearMonth): String =
         if (en()) "${enMonths[ym.monthValue - 1]} ${ym.year}" else "${ym.year}年${ym.monthValue}月"

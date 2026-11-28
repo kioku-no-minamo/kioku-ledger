@@ -1,4 +1,4 @@
-﻿# 编译并运行复式记账的纯逻辑断言（不需要 Gradle，也不需要设备）。
+# 编译并运行复式记账的纯逻辑断言（不需要 Gradle，也不需要设备）。
 #
 #   .\tools\test_ledger.ps1
 #
@@ -28,6 +28,7 @@ $sources = @(
     (Join-Path $root "app\src\main\java\dev\m\coinbook\Ledger.kt"),
     (Join-Path $root "app\src\main\java\dev\m\coinbook\Vouchers.kt"),
     (Join-Path $root "app\src\main\java\dev\m\coinbook\Calc.kt"),
+    (Join-Path $root "app\src\main\java\dev\m\coinbook\Money.kt"),
     (Join-Path $root "tools\LedgerTest.kt")
 )
 foreach ($s in $sources) { if (-not (Test-Path $s)) { throw "missing source: $s" } }

@@ -125,6 +125,7 @@ class MainActivity : Activity() {
         val migrated = store.migrateIfNeeded()
         migrationReport = migrated
         L.lang = store.lang
+        L.langPrefProvider = { store.langPref }
         month = YearMonth.now()
         c = AppTheme.of(this, isDark())
         // 周期/分期：启动时补记到今天（凭证日期取到期日），数条数给个提示
@@ -2392,6 +2393,7 @@ class MainActivity : Activity() {
             ) { i ->
                 store.langPref = when (i) { 0 -> null; 1 -> "zh"; else -> "en" }
                 L.lang = store.lang
+        L.langPrefProvider = { store.langPref }
                 recreate()
             }
             .negative(L.t("cancel"))
