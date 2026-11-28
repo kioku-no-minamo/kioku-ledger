@@ -449,8 +449,20 @@ class MainActivity : Activity() {
                 setPadding(0, dp(10f), 0, dp(8f))
                 isClickable = true
                 setOnClickListener {
-                    // 已经在这一页时什么都不做：不重建页面、不播过渡
-                    if (page == NAV_PAGES[i]) return@setOnClickListener
+                    // 已经在这一页：不重建、不播页面过渡，但按钮本身要有按一下的反馈
+                    if (page == NAV_PAGES[i]) {
+                        val pill = navPills.getOrNull(i)
+                        if (pill != null && Motion.enabled(this@MainActivity)) {
+                            pill.animate().cancel()
+                            pill.scaleX = 0.88f
+                            pill.scaleY = 0.88f
+                            pill.animate().scaleX(1f).scaleY(1f)
+                                .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT4))
+                                .setInterpolator(Motion.emphasizedDecelerate)
+                                .start()
+                        }
+                        return@setOnClickListener
+                    }
                     showPage(NAV_PAGES[i], PageAnim.FADE_THROUGH)
                 }
             }
