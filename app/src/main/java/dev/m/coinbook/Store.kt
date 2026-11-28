@@ -901,8 +901,14 @@ class Store(ctx: Context) {
         merchants().firstOrNull { it.name == name }?.let { return it.id }
         return db.insertMerchant(name)
     }
+    /**
+     * 去重键：日期 + 收/支 + 金额 + 分类 + 备注。
+     *
+     * 备注为空时退回商户名 —— 旧版本会把商户名塞进备注，用同一个键才能让「修好之后再导入
+     * 同一个文件」仍算重复，而不是凭空多出一批记录。
+     */
     private fun keyOf(r: Record): String =
-        "${r.date}|${r.income}|${"%.2f".format(Locale.US, r.amount)}|${r.category}|${r.note}"
+        "${r.date}|${r.income}|${"%.2f".format(Locale.US, r.amount)}|${r.category}|${r.note.ifEmpty { r.merchant }}"
 
     // ---------------------------------------------------------------- 凭证 CSV
 

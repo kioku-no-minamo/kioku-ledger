@@ -143,7 +143,8 @@ object SproutsCsv {
                 (type.isEmpty() && rawAmount.trim().startsWith("¥") && !rawAmount.contains('-'))
             val catText = cell(cells, iCat)
             val parentText = cell(cells, iParent)
-            val noteText = cell(cells, iNote).ifBlank { cell(cells, iMerchant) }
+            // 备注只取 Note 列：Merchant 现在是独立维度，不再借它顶替备注
+            val noteText = cell(cells, iNote)
             rows.add(
                 Record(
                     id = 0L,
