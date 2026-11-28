@@ -2874,7 +2874,10 @@ class MainActivity : Activity() {
                 return
             }
             val counts = store.importRows(parsed.rows)
-            var msg = String.format(L.t("import_ok"), counts.first, counts.second)
+            var msg = String.format(L.t("import_ok"), counts.added, counts.dup)
+            if (counts.unmapped.isNotEmpty()) {
+                msg += "\n" + String.format(L.t("import_unmapped"), counts.unmapped.joinToString("、"))
+            }
             if (parsed.transfers > 0) {
                 msg += " · " + String.format(L.t("import_skip_transfer"), parsed.transfers)
             }

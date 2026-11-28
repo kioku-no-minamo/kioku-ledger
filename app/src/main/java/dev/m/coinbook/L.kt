@@ -194,6 +194,7 @@ object L {
         "sync_conflict_body" to "有 %1\$d 条记录两边都改过：%2\$d 条保留远端、%3\$d 条保留本机（按修改时间取新）。被覆盖的一份没有留存，需要的话请先导出 CSV 再同步。",
         "no_url" to "请先配置 WebDAV 服务器地址",
         "import_ok" to "已导入 %1\$d 条记录，跳过 %2\$d 条重复",
+        "import_unmapped" to "未映射的账户（已落到默认账户）：%1\$s",
         "import_none" to "无可导入的记录",
         "import_fail" to "导入失败",
         "import_skip_transfer" to "已跳过转账 %1\$d 条",

@@ -329,6 +329,23 @@ object Vouchers {
         return rows.filter { row -> row.any { it.isNotBlank() } }
     }
 
+    /**
+     * Sprouts 的账户名 → 记账本里的账户名；认不出来返回 null（由调用方决定兜底）。
+     *
+     * Sprouts 里是英文/拼音写法（Cash、WeChat、Yu 'E Bao、ICBC…），我们库里是中文名。
+     */
+    fun mapSproutsAccount(raw: String): String? {
+        val s = raw.trim().lowercase(java.util.Locale.ROOT).replace("'", "").replace(" ", "")
+        if (s.isEmpty()) return null
+        return when {
+            s == "cash" || s.contains("现金") -> "现金"
+            s.contains("wechat") || s.contains("微信") -> "微信"
+            s.contains("alipay") || s.contains("支付宝") || s.contains("yuebao") || s.contains("余额宝") -> "支付宝"
+            s.contains("icbc") || s.contains("ccb") || s.contains("boc") || s.contains("abc") ||
+                s.contains("cmb") || s.contains("bank") || s.contains("银行卡") -> "银行卡"
+            else -> null
+        }
+    }
     fun parseAmount(s: String): Double {
         val sb = StringBuilder()
         var dot = false

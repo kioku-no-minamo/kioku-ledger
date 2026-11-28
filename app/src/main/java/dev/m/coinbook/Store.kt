@@ -840,7 +840,10 @@ class Store(ctx: Context) {
      * CSV 导入：每条旧格式记录 → 一条两腿凭证（走默认现金账户）。
      * 去重口径沿用旧规则（同键按出现次数比对），保证重复导入幂等。
      */
-    fun importRows(rows: List<Record>): Pair<Int, Int> {
+    /** Sprouts 导入的汇总：新增 / 重复跳过 / 认不出的账户名（会落到默认账户）。 */
+    data class SproutsSummary(val added: Int, val dup: Int, val unmapped: List<String>)
+
+    fun importRows(rows: List<Record>): SproutsSummary {
         val existing = HashMap<String, Int>()
         for (r in live()) {
             val k = keyOf(r)
@@ -851,10 +854,11 @@ class Store(ctx: Context) {
         val byLegacy = acc.values.filter { it.legacyKey != null }.associateBy { it.legacyKey!! }
         val cash = acc.values.firstOrNull { it.name == "现金" && it.leaf }
             ?: acc.values.firstOrNull { it.type == AccType.ASSET && it.leaf }
-            ?: return 0 to rows.size
+            ?: return SproutsSummary(0, rows.size, emptyList())
 
         var added = 0
         var dup = 0
+        val unmapped = LinkedHashSet<String>()
         for (r in rows) {
             val k = keyOf(r)
             val idx = seen[k] ?: 0
@@ -866,15 +870,21 @@ class Store(ctx: Context) {
             val cat = byLegacy[r.category] ?: byLegacy[if (r.income) "other_in" else "other"] ?: continue
             val minor = Math.round(r.amount * 100.0)
             if (minor <= 0L) continue
+            // 账户：按 Sprouts 的 Account 列映射到本库账户；认不出来就落到默认账户并记下来
+            val bookName = Vouchers.mapSproutsAccount(r.account)
+            val payAcc = bookName?.let { name -> acc.values.firstOrNull { it.leaf && !it.archived && it.name == name } }
+            if (bookName != null && payAcc == null) unmapped.add(r.account.trim())
+            if (bookName == null && r.account.isNotBlank()) unmapped.add(r.account.trim())
+            val payId = payAcc?.id ?: cash.id
             val e = if (r.income) {
-                Ledger.income(r.date, minor, cat.id, cash.id, r.note)
+                Ledger.income(r.date, minor, cat.id, payId, r.note)
             } else {
-                Ledger.expense(r.date, minor, cat.id, cash.id, r.note)
+                Ledger.expense(r.date, minor, cat.id, payId, r.note)
             }
             db.insertEntry(e.copy(updatedAt = System.currentTimeMillis()))
             added++
         }
-        return added to dup
+        return SproutsSummary(added, dup, unmapped.toList())
     }
 
     private fun keyOf(r: Record): String =

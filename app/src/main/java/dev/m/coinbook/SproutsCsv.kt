@@ -120,6 +120,7 @@ object SproutsCsv {
         val iDate = idx("date time", "datetime", "date")
         val iNote = idx("note")
         val iMerchant = idx("merchant")
+        val iAccount = idx("account", "payment account")
         if (iAmount < 0) return ParseResult(emptyList(), 0, 0)
 
         val rows = ArrayList<Record>()
@@ -149,6 +150,7 @@ object SproutsCsv {
                     amount = amount,
                     category = mapCategory(catText + " " + parentText, income),
                     note = noteText.trim(),
+                    account = cell(cells, iAccount),
                     date = parseDate(cell(cells, iDate)),
                     updatedAt = System.currentTimeMillis(),
                     deleted = false

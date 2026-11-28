@@ -377,6 +377,18 @@ fun main() {
         val wd = Recurring.advance(rule.copy(freq = Recurring.WEEKDAY))
         ok("workday advance from Friday gives Monday", wd.nextDate == "2026-11-30", wd.nextDate)
     }
+    // ---- Sprouts 账户名映射
+    run {
+        ok("map: Cash → 现金", Vouchers.mapSproutsAccount("Cash") == "现金")
+        ok("map: WeChat → 微信", Vouchers.mapSproutsAccount("WeChat") == "微信")
+        ok("map: Yu 'E Bao → 支付宝", Vouchers.mapSproutsAccount("Yu 'E Bao") == "支付宝")
+        ok("map: Alipay → 支付宝", Vouchers.mapSproutsAccount("Alipay") == "支付宝")
+        ok("map: ICBC → 银行卡", Vouchers.mapSproutsAccount("ICBC") == "银行卡")
+        ok("map: CCB → 银行卡", Vouchers.mapSproutsAccount("CCB") == "银行卡")
+        ok("map: 中文名直通", Vouchers.mapSproutsAccount("微信") == "微信")
+        ok("map: Home 认不出", Vouchers.mapSproutsAccount("Home") == null)
+        ok("map: 空串认不出", Vouchers.mapSproutsAccount("  ") == null)
+    }
     // ---- CSV 解析：引号内的换行/分隔符不拆记录
     run {
         val tsv = "Type\tAmount\tNote\n" +
