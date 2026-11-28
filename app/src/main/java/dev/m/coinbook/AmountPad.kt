@@ -44,13 +44,10 @@ object AmountPad {
 
         var expr = if (initialMinor > 0) Calc.format(initialMinor / 100.0) else ""
 
-        // 容器用竖直 LinearLayout：上半是遮罩（点击取消），下半是面板。
-        // 之前用 FrameLayout + gravity=bottom，命中测试不稳定（看起来在、点不到）。
+        // 容器：上半是遮罩（点击取消），下半是面板（像系统 IME 一样从底部撑起）。
         val overlay = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            )
+            layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
         }
         val scrim = View(ctx).apply {
             setBackgroundColor(0x66000000)
@@ -59,70 +56,105 @@ object AmountPad {
         }
         overlay.addView(scrim, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
+        // M3 modal bottom sheet：surfaceContainerLow + 28dp 顶部圆角 + 拖拽条 + titleLarge 标题。
+        // 之前是一个直角面板、标题只有 14sp、取消/保存挤在标题右侧，所以看着不像 M3。
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(c.surfaceContainer)
+            background = ctx.roundBgCorners(
+                c.surfaceContainerLow, floatArrayOf(28f, 28f, 0f, 0f)
+            )
         }
         overlay.addView(panel, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        // 备注（退款用）：放最上面，打字时把键盘收起，避免系统输入法盖住它
+        // 拖拽条：32 × 4，居中
+        panel.addView(
+            View(ctx).apply {
+                background = ctx.roundBg(withAlpha(c.onSurfaceVariant, 0.4f), Shape.FULL)
+            },
+            LinearLayout.LayoutParams(ctx.dp(32f), ctx.dp(4f)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = ctx.dp(Space.m)
+            }
+        )
+
+        // 标题：titleLarge（22sp），左右 24dp
+        panel.addView(
+            ctx.txt(title, TypeRole.TitleLarge.size, c.onSurface),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                leftMargin = ctx.dp(Space.xl)
+                rightMargin = ctx.dp(Space.xl)
+                topMargin = ctx.dp(Space.l)
+            }
+        )
+        if (!hint.isNullOrEmpty()) {
+            panel.addView(
+                ctx.txt(hint, TypeRole.BodyMedium.size, c.onSurfaceVariant),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    leftMargin = ctx.dp(Space.xl)
+                    rightMargin = ctx.dp(Space.xl)
+                    topMargin = ctx.dp(Space.xs)
+                }
+            )
+        }
+
+        // 备注：M3 outlined text field —— 56dp 高、4dp 圆角、1dp 描边、16dp 水平内边距
         val note = EditText(ctx).apply {
             setHint(noteHint.ifEmpty { L.t("note_hint") })
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(
+                android.util.TypedValue.COMPLEX_UNIT_SP, TypeRole.BodyLarge.size
+            )
             typeface = Font.of(ctx, 400)
             setTextColor(c.onSurface)
-            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
+            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.7f))
             inputType = InputType.TYPE_CLASS_TEXT
+            minHeight = ctx.dp(56f)
             background = ctx.outlinedFieldBg(0x00000000, c.outline)
-            setPadding(ctx.dp(Space.m), ctx.dp(Space.s), ctx.dp(Space.m), ctx.dp(Space.s))
+            setPadding(ctx.dp(Space.l), 0, ctx.dp(Space.l), 0)
             visibility = if (allowNote) View.VISIBLE else View.GONE
         }
         if (allowNote) {
             panel.addView(note, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                leftMargin = ctx.dp(Space.s)
-                rightMargin = ctx.dp(Space.s)
-                bottomMargin = ctx.dp(Space.s)
+                leftMargin = ctx.dp(Space.xl)
+                rightMargin = ctx.dp(Space.xl)
+                topMargin = ctx.dp(Space.l)
             })
         }
 
-        // 顶栏：标题（左）· 取消/保存（右）
-        val head = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dp(Space.s), 0, ctx.dp(Space.s), 0)
-        }
-        head.addView(
-            ctx.txt(title, TypeRole.BodyMedium.size, c.onSurface, true),
-            LinearLayout.LayoutParams(0, ctx.dp(Size.keyHeight), 1f).apply { gravity = Gravity.CENTER_VERTICAL }
-        )
-        head.addView(ctx.txt(L.t("cancel"), TypeRole.BodyMedium.size, c.onSurfaceVariant, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), 0)
-            isClickable = true
-            setOnClickListener { dismiss() }
-        }, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.keyHeight)))
-        head.addView(ctx.txt(L.t("save"), TypeRole.BodyMedium.size, c.primary, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), 0)
-            isClickable = true
-            setOnClickListener {
-                val v = Calc.eval(expr)
-                if (v == null || (Math.abs(v) <= 0.0 && !allowZero)) {
-                    android.widget.Toast.makeText(ctx, L.t("invalid_amount"), android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    val minor = Math.round((if (allowNegative) v else Math.abs(v)) * 100.0)
-                    val text = note.text.toString().trim()
-                    dismiss()
-                    onOk(minor, text)
-                }
+        // 保存动作抽出来给按钮用
+        fun confirm() {
+            val v = Calc.eval(expr)
+            if (v == null || (Math.abs(v) <= 0.0 && !allowZero)) {
+                android.widget.Toast.makeText(
+                    ctx, L.t("invalid_amount"), android.widget.Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                val minor = Math.round((if (allowNegative) v else Math.abs(v)) * 100.0)
+                val text = note.text.toString().trim()
+                dismiss()
+                onOk(minor, text)
             }
-        }, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.keyHeight)))
-        panel.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.xs) })
-        if (!hint.isNullOrEmpty()) {
-            panel.addView(ctx.txt(hint, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), ctx.dp(Space.xs))
-            }, LinearLayout.LayoutParams(MATCH, WRAP))
         }
+
+        // 动作区：M3 右对齐 —— 取消是 text button，保存是 filled button，都 40dp 高
+        val actions = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            setPadding(
+                ctx.dp(Space.xl), ctx.dp(Space.s), ctx.dp(Space.xl), ctx.dp(Space.s)
+            )
+        }
+        actions.addView(
+            with(Components) {
+                ctx.m3Button(L.t("cancel"), Components.ButtonStyle.TEXT, c) { dismiss() }
+            }
+        )
+        actions.addView(
+            with(Components) {
+                ctx.m3Button(L.t("save"), Components.ButtonStyle.FILLED, c) { confirm() }
+            },
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(Space.s) }
+        )
+        panel.addView(actions, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // 按键后必须 refresh：面板里的算式显示不会自己更新（记账页那边是 refreshAmount 做的）
         var keypad: Keypad? = null
@@ -136,13 +168,11 @@ object AmountPad {
             { }
         )
         keypad.refresh(expr)
-        // 与记账页的内置键盘保持同样的内边距与圆角背景，边距才一致
         keypad.view.setPadding(ctx.dp(Space.s), ctx.dp(Space.xs), ctx.dp(Space.s), ctx.dp(Space.l))
         panel.addView(keypad.view, LinearLayout.LayoutParams(MATCH, WRAP))
         note.setOnFocusChangeListener { _, has ->
             keypad.view.visibility = if (has) View.GONE else View.VISIBLE
         }
-
         val root = act.findViewById<ViewGroup>(android.R.id.content)
         root.addView(overlay)
         current = overlay
