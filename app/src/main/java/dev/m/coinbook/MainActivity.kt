@@ -773,17 +773,26 @@ class MainActivity : Activity() {
                 startRect.right + (endRect.right - startRect.right) * t,
                 startRect.bottom + (endRect.bottom - startRect.bottom) * t
             )
+            // C 方案：让内容先淡掉，后半段只留纯色块收拢，
+            // 避免「竖条状的裁切框里还露着半个键盘」的杂讯。
+            val colorT = if (closing) {
+                ((t - 0.18f) / 0.34f).coerceIn(0f, 1f)
+            } else {
+                ((t - 0.36f) / 0.44f).coerceIn(0f, 1f)
+            }
             morph.setMorph(
                 tmp,
                 startRadius + (endRadius - startRadius) * t,
-                mix(startBg, endBg, t)
+                mix(startBg, endBg, colorT)
             )
             if (closing) {
-                moving.alpha = 1f - ((t - 0.45f) / 0.55f).coerceIn(0f, 1f)
-                fab.alpha = ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
+                // 15%~50% 淡出内容；55% 之后颜色已经是按钮色，最后 40% 只露 FAB
+                moving.alpha = 1f - ((t - 0.15f) / 0.35f).coerceIn(0f, 1f)
+                fab.alpha = ((t - 0.6f) / 0.4f).coerceIn(0f, 1f)
             } else {
-                moving.alpha = ((t - 0.15f) / 0.45f).coerceIn(0f, 1f)
-                origin.alpha = 1f - (t / 0.3f).coerceIn(0f, 1f)
+                // 反过来：纯色块先把框撑开，55% 之后内容再淡入
+                moving.alpha = ((t - 0.55f) / 0.35f).coerceIn(0f, 1f)
+                origin.alpha = 1f - (t / 0.2f).coerceIn(0f, 1f)
             }
         }
         anim.addListener(object : AnimatorListenerAdapter() {
