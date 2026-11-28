@@ -2937,24 +2937,39 @@ class MainActivity : Activity() {
                 return
             }
             val counts = store.importRows(parsed.rows, parsed.discounts, parsed.refunds)
-            var msg = String.format(L.t("import_ok"), counts.added, counts.dup)
+            // 导入结果是多行汇总：Toast 在多数 ROM 上只显示 2 行，
+            // 改成 M3 对话框把「导入数 / 重复数 / 折扣 / 退款 / 未映射账户 / 跳过转账」一次列清。
+            val lines = ArrayList<String>()
+            lines.add(String.format(L.t("import_ok"), counts.added, counts.dup))
             if (counts.discountsApplied > 0 || counts.discountsUnmatched > 0) {
-                msg += "\n" + String.format(
-                    L.t("import_discounts"), counts.discountsApplied, counts.discountsUnmatched
+                lines.add(
+                    String.format(
+                        L.t("import_discounts"),
+                        counts.discountsApplied, counts.discountsUnmatched
+                    )
                 )
             }
             if (counts.refundsApplied > 0 || counts.refundsUnmatched > 0) {
-                msg += "\n" + String.format(
-                    L.t("import_refunds"), counts.refundsApplied, counts.refundsUnmatched
+                lines.add(
+                    String.format(
+                        L.t("import_refunds"),
+                        counts.refundsApplied, counts.refundsUnmatched
+                    )
                 )
             }
             if (counts.unmapped.isNotEmpty()) {
-                msg += "\n" + String.format(L.t("import_unmapped"), counts.unmapped.joinToString("、"))
+                lines.add(String.format(L.t("import_unmapped"), counts.unmapped.joinToString("、")))
             }
             if (parsed.transfers > 0) {
-                msg += " · " + String.format(L.t("import_skip_transfer"), parsed.transfers)
+                lines.add(String.format(L.t("import_skip_transfer"), parsed.transfers))
             }
-            toast(msg)
+            month = YearMonth.now()
+            showPage(page)
+            MdDialog(this, c)
+                .title(L.t("import_done"))
+                .body(lines.joinToString("\n"))
+                .positive(L.t("ok")) { }
+                .show()
             month = YearMonth.now()
             showPage(page)
         } catch (e: Exception) {
