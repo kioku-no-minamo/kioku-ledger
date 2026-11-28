@@ -691,6 +691,14 @@ class MainActivity : Activity() {
             return
         }
 
+        // 返回动画要落到 FAB 的**真实位置**：先把下拉滚动造成的位移清掉，
+        // 否则 srcRect 取到的是被平移过的位置，动画终点和实际按钮对不上。
+        if (closing) {
+            fabHiddenByScroll = false
+            fab.animate().cancel()
+            fab.translationY = 0f
+        }
+
         val hostLoc = IntArray(2)
         host.getLocationInWindow(hostLoc)
         val oLoc = IntArray(2)
