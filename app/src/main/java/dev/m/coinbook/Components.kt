@@ -123,6 +123,76 @@ object Components {
         return chip
     }
 
+    /**
+     * M3 列表项（list item）：最小高 56dp、水平内边距 16dp、前置图标 24dp 且与文字间隔 16dp，
+     * 标题 bodyLarge(16)、支持文字 bodyMedium(14)、尾部图标/箭头 24dp。
+     *
+     * 设置页、账户页这类「标题 + 值 + 箭头」的行全部走这里，避免每处自己调 22dp/14dp 这类数字。
+     */
+    fun Context.m3ListItem(
+        title: String,
+        supporting: String = "",
+        titleColor: Int,
+        supportingColor: Int,
+        c: Colors,
+        leadingIcon: Int = 0,
+        trailingIcon: Int = 0,
+        supportAsValue: Boolean = false,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(Size.listRowMin)
+            setPadding(dp(Space.l), dp(Size.listRowVertical), dp(Space.l), dp(Size.listRowVertical))
+            background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        if (leadingIcon != 0) {
+            row.addView(
+                ImageView(this).apply {
+                    setImageResource(leadingIcon)
+                    setColorFilter(c.onSurfaceVariant)
+                },
+                LinearLayout.LayoutParams(dp(Size.icon), dp(Size.icon)).apply {
+                    rightMargin = dp(Space.l)
+                }
+            )
+        }
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        titleCol.addView(txt(title, TypeRole.BodyLarge.size, titleColor))
+        if (supporting.isNotEmpty() && !supportAsValue) {
+            titleCol.addView(
+                txt(supporting, TypeRole.BodyMedium.size, supportingColor).apply {
+                    setPadding(0, dp(Space.xxs), 0, 0)
+                }
+            )
+        }
+        row.addView(titleCol, LinearLayout.LayoutParams(0, WRAP, 1f))
+        if (supportAsValue && supporting.isNotEmpty()) {
+            row.addView(
+                txt(supporting, TypeRole.BodyMedium.size, supportingColor).apply {
+                    setPadding(dp(Space.s), 0, dp(Space.xs), 0)
+                }
+            )
+        }
+        if (trailingIcon != 0) {
+            row.addView(
+                ImageView(this).apply {
+                    setImageResource(trailingIcon)
+                    setColorFilter(c.onSurfaceVariant)
+                },
+                LinearLayout.LayoutParams(dp(Size.icon), dp(Size.icon)).apply {
+                    leftMargin = dp(Space.xs)
+                }
+            )
+        }
+        return row
+    }
+
     /** 按钮样式：M3 的五种变体里本项目用得上的四种。 */
     enum class ButtonStyle { FILLED, TONAL, OUTLINED, TEXT }
 

@@ -1502,42 +1502,26 @@ class MainActivity : Activity() {
         }
     }
 
+    /** M3 列表项：标题 / 值 / 箭头，见 Components.m3ListItem。 */
     private fun settingRow(
         title: String,
         value: String = "",
         titleColor: Int? = null,
         iconRes: Int = 0,
         onClick: () -> Unit
-    ): LinearLayout {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            setPadding(dp(6f), dp(14f), dp(6f), dp(14f))
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-        // M3 的设置列表带前置图标：22dp、onSurfaceVariant、与文字间隔 14dp
-        if (iconRes != 0) {
-            val ic = ImageView(this).apply {
-                setImageResource(iconRes)
-                setColorFilter(titleColor ?: c.onSurfaceVariant)
-            }
-            row.addView(ic, LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { rightMargin = dp(14f) })
-        }
-        row.addView(
-            txt(title, 14f, titleColor ?: c.onSurface),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+    ): LinearLayout = with(Components) {
+        m3ListItem(
+            title = title,
+            supporting = value,
+            titleColor = titleColor ?: c.onSurface,
+            supportingColor = c.onSurfaceVariant,
+            c = c,
+            leadingIcon = iconRes,
+            trailingIcon = R.drawable.ic_chevron_right,
+            supportAsValue = true,
+            onClick = onClick
         )
-        row.addView(txt(value, 13f, c.onSurfaceVariant))
-        val chev = ImageView(this).apply {
-            setImageResource(R.drawable.ic_chevron_right)
-            setColorFilter(c.onSurfaceVariant)
-        }
-        row.addView(chev, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { leftMargin = dp(6f) })
-        return row
     }
-
     // ---------------------------------------------------------------- editor
 
     private fun openEditor(r: Record?, origin: View? = fab) {
