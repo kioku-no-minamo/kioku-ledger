@@ -243,6 +243,65 @@ object Components {
         return row
     }
 
+    /**
+     * M3 Segmented button：容器高 40dp、FULL 圆角、1dp outline 描边；
+     * 选中段填 secondaryContainer，并在文字前显示 18dp 勾选图标。
+     * 段之间不画分隔线——靠「选中段圆角收在外侧、其余为直角」表达分界（与编辑器里的三段控件一致）。
+     */
+    fun Context.m3SegmentedButton(
+        labels: List<String>,
+        selected: Int,
+        c: Colors,
+        onPick: (Int) -> Unit
+    ): LinearLayout {
+        val r = (Size.button / 2f)
+        val seg = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rippleOutlineBg(
+                Shape.FULL,
+                withAlpha(c.onSurface, StateLayer.PRESSED),
+                c.outlineVariant
+            )
+        }
+        for (i in labels.indices) {
+            val on = i == selected
+            val radii = floatArrayOf(
+                if (i == 0) r else 0f,
+                if (i == labels.lastIndex) r else 0f,
+                if (i == labels.lastIndex) r else 0f,
+                if (i == 0) r else 0f
+            )
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                background = if (on) roundBgCorners(c.secondaryContainer, radii) else null
+                isClickable = true
+                setOnClickListener { onPick(i) }
+            }
+            if (on) {
+                cell.addView(
+                    ImageView(this).apply {
+                        setImageResource(R.drawable.ic_check)
+                        setColorFilter(c.onSecondaryContainer)
+                    },
+                    LinearLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon)).apply {
+                        rightMargin = dp(Space.s)
+                    }
+                )
+            }
+            cell.addView(
+                txt(
+                    labels[i],
+                    TypeRole.LabelLarge.size,
+                    if (on) c.onSecondaryContainer else c.onSurface,
+                    true
+                )
+            )
+            seg.addView(cell, LinearLayout.LayoutParams(0, dp(Size.button), 1f))
+        }
+        return seg
+    }
+
     /** 按钮样式：M3 的五种变体里本项目用得上的四种。 */
     enum class ButtonStyle { FILLED, TONAL, OUTLINED, TEXT }
 

@@ -1205,28 +1205,22 @@ class MainActivity : Activity() {
         val (sv, col) = pageScroll()
 
         // 口径切换：月 / 周 / 年。周取本周（周一至周日），年取所选月份的年份。
-        val seg = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = roundBg(0x00000000, Shape.S, c.outlineVariant)
-            setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
+        // M3 segmented button：40dp 高、FULL 圆角、选中段带勾选图标
+        val seg = with(Components) {
+            m3SegmentedButton(
+                listOf(
+                    L.t("stats_period_month"),
+                    L.t("stats_period_week"),
+                    L.t("stats_period_year")
+                ),
+                statsPeriod,
+                c
+            ) { i ->
+                statsPeriod = i
+                showPage(page)
+            }
         }
-        val segLabels = listOf(L.t("stats_period_month"), L.t("stats_period_week"), L.t("stats_period_year"))
-        for ((i, label) in segLabels.withIndex()) {
-            val on = i == statsPeriod
-            seg.addView(
-                txt(label, 13f, if (on) c.onSecondaryContainer else c.onSurface, on).apply {
-                    gravity = Gravity.CENTER
-                    background = if (on) roundBg(c.secondaryContainer, Shape.S) else null
-                    isClickable = true
-                    setOnClickListener {
-                        statsPeriod = i
-                        showPage(page)
-                    }
-                },
-                LinearLayout.LayoutParams(0, dp(32f), 1f)
-            )
-        }
-        col.addView(seg, lpw(top = 14f))
+        col.addView(seg, lpw(top = Space.l))
         if (statsPeriod == 0) col.addView(monthSwitcher(), lpw(top = 10f))
 
         val today = LocalDate.now()
