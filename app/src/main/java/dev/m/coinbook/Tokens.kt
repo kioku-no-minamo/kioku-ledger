@@ -1,0 +1,115 @@
+package dev.m.coinbook
+
+/**
+ * 设计 token：间距、组件尺寸。
+ *
+ * 为什么要有这个文件：之前全项目散着 500 多处 `dp(13f)`、`dp(7f)` 这种数字，看着「差不多」，
+ * 但没有一个是可推导的——改主题、改密度、改字号时没有任何东西跟着变，于是整体像 M3 却不像
+ * 一个系统。这里把「4dp 网格」和「M3 组件规范尺寸」显式命名出来，组件只允许引用这些名字。
+ *
+ * 间距：4dp 网格。语义名（page/listGap/cardPadding）与刻度名（xs/s/m/l）同时提供，
+ * 前者用在页面骨架，后者用在组件内部，避免出现 13、17 这种不在网格上的值。
+ */
+object Space {
+    const val none = 0f
+    const val xxs = 2f
+    const val xs = 4f
+    const val s = 8f
+    const val m = 12f
+    const val l = 16f
+    const val xl = 24f
+    const val xxl = 32f
+
+    /** 页面左右留白（M3 常规为 16dp）。 */
+    const val page = 16f
+
+    /** 列表项之间的间距。 */
+    const val listGap = 8f
+
+    /** 卡片内边距。 */
+    const val card = 16f
+
+    /** 卡片之间的间距。 */
+    const val cardGap = 12f
+
+    /** 分段/区块标题与内容之间。 */
+    const val sectionGap = 24f
+}
+
+/**
+ * 组件尺寸：全部取 M3 规范值。
+ *
+ * 命名带上了组件名，这样看到 `Size.navIndicatorW` 就知道它属于哪个组件，
+ * 而不是一个孤立的 64。
+ */
+object Size {
+    // ---- 触摸目标 ----
+    /** M3 最小触摸目标。 */
+    const val touchMin = 48f
+
+    // ---- 图标 ----
+    const val icon = 24f
+    const val iconSmall = 18f
+    const val iconLarge = 32f
+
+    // ---- 按钮 ----
+    /** Filled / Tonal / Outlined / Text 按钮高度。 */
+    const val button = 40f
+    /** 图标按钮（含 40dp 容器）。 */
+    const val iconButton = 40f
+
+    // ---- Chip ----
+    const val chip = 32f
+    /** 选中态的前置勾选图标。 */
+    const val chipIcon = 18f
+
+    // ---- FAB ----
+    const val fab = 56f
+    const val fabIcon = 24f
+
+    // ---- 顶栏 ----
+    /** 收起态 TopAppBar 高度。 */
+    const val topBarCollapsed = 64f
+    /** 大标题 TopAppBar 展开高度（含副标题）。 */
+    const val topBarExpanded = 152f
+
+    // ---- 底栏 ----
+    /** M3 NavigationBar 容器高度（不含系统手势区）。 */
+    const val navBar = 80f
+    /** 选中指示器：64 × 32 胶囊。 */
+    const val navIndicatorW = 64f
+    const val navIndicatorH = 32f
+    /** 底栏顶部/底部内边距：12 + 32 + 4 + 16 + 16 = 80。 */
+    const val navTop = 12f
+    const val navBottom = 16f
+    /** 指示器与文字之间。 */
+    const val navLabelGap = 4f
+
+    // ---- 对话框 ----
+    const val dialogCorner = 28f
+    const val dialogPadding = 24f
+    const val dialogActionsPadding = 8f
+
+    // ---- 列表行 ----
+    const val listRowMin = 56f
+    const val listRowVertical = 12f
+
+    // ---- 金额 ----
+    /** 首页主金额的字号不跟 TypeRole，按可用宽度自适应，这里只给基准。 */
+    const val amountBase = 40f
+}
+
+/**
+ * 层级：M3 不用阴影堆层级（除 FAB/对话框），主要靠 surface 容器的色调。
+ * 这里把「这一层用什么容器」写成语义名，避免每处自己挑 surfaceContainerX。
+ */
+object Elev {
+    /** 页面底色。 */
+    const val page = 0
+    /** 卡片 / 列表容器（low）。 */
+    const val card = 1
+    /** 浮起的分组（high）。 */
+    const val raised = 2
+    /** 对话框 / 菜单（highest）。 */
+    const val overlay = 3
+}

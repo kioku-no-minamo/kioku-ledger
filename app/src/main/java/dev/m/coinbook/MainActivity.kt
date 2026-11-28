@@ -434,10 +434,12 @@ class MainActivity : Activity() {
         }
     }
 
+    /** M3 NavigationBar：容器 80dp 高（不含手势区），选中指示器 64×32 胶囊，图标 24dp，label 12sp/500。 */
     private fun buildNav(): LinearLayout {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(c.surfaceContainer)
+            minimumHeight = dp(Size.navBar)
         }
         val icons = intArrayOf(
             R.drawable.ic_home, R.drawable.ic_stats, R.drawable.ui_balance, R.drawable.ic_settings
@@ -448,7 +450,7 @@ class MainActivity : Activity() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(10f), 0, dp(8f))
+                setPadding(0, dp(Size.navTop), 0, dp(Size.navBottom))
                 isClickable = true
                 setOnClickListener {
                     // 已经在这一页：不重建、不播页面过渡，但按钮本身要有按一下的反馈
@@ -473,12 +475,22 @@ class MainActivity : Activity() {
                 setImageResource(icons[i])
                 setColorFilter(c.onSurfaceVariant)
             }
-            pill.addView(icon, FrameLayout.LayoutParams(dp(24f), dp(24f), Gravity.CENTER))
-            item.addView(pill, LinearLayout.LayoutParams(dp(64f), dp(32f)))
+            pill.addView(
+                icon,
+                FrameLayout.LayoutParams(dp(Size.icon), dp(Size.icon), Gravity.CENTER)
+            )
+            item.addView(
+                pill,
+                LinearLayout.LayoutParams(dp(Size.navIndicatorW), dp(Size.navIndicatorH))
+            )
 
-            val label = txt(L.t(keys[i]), 12f, c.onSurfaceVariant)
+            // labelMedium：12sp / 500。以前用 400，看着比 M3 弱一档
+            val label = txt(L.t(keys[i]), TypeRole.LabelMedium.size, c.onSurfaceVariant, true)
             label.gravity = Gravity.CENTER
-            item.addView(label, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4f) })
+            item.addView(
+                label,
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(Size.navLabelGap) }
+            )
 
             navPills.add(pill)
             navIcons.add(icon)
