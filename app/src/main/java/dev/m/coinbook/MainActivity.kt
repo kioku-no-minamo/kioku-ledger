@@ -53,6 +53,8 @@ class MainActivity : Activity() {
     private lateinit var host: FrameLayout
     private lateinit var navRow: LinearLayout
     private lateinit var fab: ImageView
+    /** FAB 是否因为首页下滑而收起（只在首页生效）。 */
+    private var fabHiddenByScroll = false
     private lateinit var appBar: FrameLayout
     private lateinit var abBig: TextView
     private lateinit var abSmall: TextView
@@ -451,6 +453,31 @@ class MainActivity : Activity() {
         return row
     }
 
+    /** 首页下滑收起 FAB、上滑或回到顶部再放出。 */
+    private fun setFabScrolled(hidden: Boolean) {
+        if (fabHiddenByScroll == hidden) return
+        fabHiddenByScroll = hidden
+        if (fab.visibility != View.VISIBLE) return
+        val dy = fab.height.toFloat() + dp(24f)
+        fab.animate().cancel()
+        fab.animate()
+            .translationY(if (hidden) dy else 0f)
+            .alpha(if (hidden) 0f else 1f)
+            .setDuration(Motion.scaled(this, if (hidden) Motion.SHORT4 else Motion.MEDIUM2))
+            .setInterpolator(if (hidden) Motion.emphasizedAccelerate else Motion.emphasizedDecelerate)
+            .withEndAction { fab.isClickable = !fabHiddenByScroll }
+            .start()
+    }
+
+    /** 复位到「可见」状态（切页或重建时用）。 */
+    private fun resetFabScroll() {
+        fabHiddenByScroll = false
+        fab.animate().cancel()
+        fab.translationY = 0f
+        fab.alpha = 1f
+        fab.isClickable = true
+    }
+
     private fun buildFab(): ImageView = ImageView(this).apply {
         setImageResource(R.drawable.ic_add)
         setColorFilter(c.onPrimaryContainer)
@@ -538,6 +565,8 @@ class MainActivity : Activity() {
         hideKeyboard()
         val v = buildPage(p)
         fab.visibility = if (p == 3) View.INVISIBLE else View.VISIBLE
+        // 每次重建都复位：新页面滚动位置在顶部，FAB 该出现
+        resetFabScroll()
         if (p == 3) setNavVisible(false) else setNavVisible(true)
         updateNav()
 
@@ -807,6 +836,19 @@ class MainActivity : Activity() {
     private fun homePage(): View {
         refundMarks = store.refundMap()
         val (sv, col) = pageScroll()
+        // 下滑收起右下角的「+」，上滑或回到顶部再出现，避免挡住列表
+        var lastScroll = 0
+        sv.setOnScrollChangeListener { _, _, y, _, _ ->
+            val dy = y - lastScroll
+            if (dy > dp(12f) && y > dp(64f)) {
+                setFabScrolled(true)
+            } else if (dy < -dp(12f) || y <= dp(8f)) {
+                setFabScrolled(false)
+            }
+            lastScroll = y
+            // 这里替换了 pageScroll 里挂的监听器，大标题收起要照旧执行
+            if (page == buildingPage) applyAppBarHeight(y)
+        }
         // 月份切换独占一行，右侧一个小的筛选按钮（不占地方，需要时才点）；筛选生效后才显示 chip
         val monthRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
