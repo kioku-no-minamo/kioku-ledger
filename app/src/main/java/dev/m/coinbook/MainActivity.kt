@@ -2849,10 +2849,23 @@ class MainActivity : Activity() {
                     toast(L.t("import_none"))
                     return
                 }
-                val (added, updated) = store.importVouchers(vouchers)
-                toast(String.format(L.t("import_vouchers"), added, updated))
-                month = YearMonth.now()
-                showPage(page)
+                // 先预览再确认：把「会新增几条、会更新几条、重复导入无变化几条」摆出来
+                val plan = store.previewVouchers(vouchers)
+                MdDialog(this, c)
+                    .title(L.t("import_preview"))
+                    .body(
+                        String.format(
+                            L.t("import_preview_body"), plan.added, plan.updated, plan.same, plan.invalid
+                        )
+                    )
+                    .negative(L.t("cancel"))
+                    .positive(L.t("import_confirm")) {
+                        val (added, updated) = store.importVouchers(vouchers)
+                        toast(String.format(L.t("import_vouchers"), added, updated))
+                        month = YearMonth.now()
+                        showPage(page)
+                    }
+                    .show()
                 return
             }
             val parsed = SproutsCsv.read(bytes)

@@ -906,6 +906,39 @@ class Store(ctx: Context) {
      * 按 Entry ID 合并导入：已存在的凭证整条替换（重复导入幂等），否则新增。
      * 返回（新增, 更新）。
      */
+    /**
+     * 导入预览：只算不写。返回 (新增, 更新, 无变化, 无法解析)。
+     *
+     * 与 [importVouchers] 用同一套解析（Vouchers.entryOf），所以预览数字就是导入结果；
+     * 内容完全一致的不算「更新」，避免把重复导入报成改动。
+     */
+    fun previewVouchers(rows: List<VoucherRow>): ImportPlan {
+        val byName = nameIndex()
+        val acc = accountMap()
+        val projectIds = projects().associate { it.name to it.id }
+        val merchantIds = merchants().associate { it.name to it.id }
+        val existing = entries().associateBy { it.id }
+        var added = 0
+        var updated = 0
+        var same = 0
+        var invalid = 0
+        for (group in Vouchers.groupByEntry(rows)) {
+            val e = Vouchers.entryOf(group, byName, projectIds, merchantIds)
+            if (e == null || Ledger.validate(e, acc) != null) {
+                invalid++
+                continue
+            }
+            val cur = existing[e.id]
+            when {
+                cur == null -> added++
+                Ledger.differs(cur, e) -> updated++
+                else -> same++
+            }
+        }
+        return ImportPlan(added, updated, same, invalid)
+    }
+
+    data class ImportPlan(val added: Int, val updated: Int, val same: Int, val invalid: Int)
     fun importVouchers(rows: List<VoucherRow>): Pair<Int, Int> {
         val byName = nameIndex()
         val acc = accountMap()
