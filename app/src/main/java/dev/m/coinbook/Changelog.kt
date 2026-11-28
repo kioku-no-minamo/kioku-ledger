@@ -13,7 +13,56 @@ object Changelog {
     private fun i(zh: String, en: String) = Item(zh, en)
 
     val entries: List<Entry> = listOf(
-        Entry("3.4", "2026-11-28", listOf(
+        Entry("3.5", "2026-11-28", listOf(
+            i(
+                "记账页的类型扩成 支出 / 转账 / 收入：选转账后隐藏分类，账户卡变成「从账户 / 到账户」，直接生成两腿的转账凭证",
+                "Entry types are now Expense / Transfer / Income. Transfer hides the category card and shows From / To accounts, posting a two-leg voucher"
+            ),
+            i(
+                "微信/支付宝 到 银行卡 的转账可记手续费：默认 0.1%（微信最低 ¥0.01、支付宝最低 ¥0.10），记成独立支出凭证并挂回转账，列表里只做标注",
+                "Withdrawals from WeChat/Alipay to a bank card record a fee: 0.1% (min ¥0.01 / ¥0.10), posted as its own voucher linked to the transfer and shown only as an annotation"
+            ),
+            i(
+                "账户新增「支付渠道」（普通账户 / 微信 / 支付宝 / 银行卡），手续费按属性判定，不再看账户名",
+                "Accounts gain a Channel attribute (plain / WeChat / Alipay / bank card); the fee rule reads it instead of matching account names"
+            ),
+            i(
+                "凭证流水支持长按删除（红字冲销），转账也能删，并连带清掉它的手续费与退款凭证",
+                "The voucher stream supports long-press delete (red-letter reversal); transfers can be removed together with their fee and refund vouchers"
+            ),
+            i(
+                "折扣：只记录原价、不参与分录，金额栏左侧显示实付、后面跟小字「原价：¥x」",
+                "Discount: recorded only, never posted; the amount card shows the paid amount on the left with a small Original price note after it"
+            ),
+            i(
+                "退款：生成独立镜像凭证并指回原记录，列表里只在原记录标注「已退款 ¥x」，可再记或删除",
+                "Refund: posts a mirrored voucher linked to the original record, annotated as Refunded ¥x on it, with add and delete from the same row"
+            ),
+            i(
+                "金额输入统一走内置键盘：新增底部面板（像系统 IME 一样撑起半屏），折扣、退款、单科目预算都用它",
+                "All amount inputs use the built-in keypad: a new bottom panel that rises like a system IME, used by discount, refund and per-subject budget"
+            ),
+            i(
+                "金额按语言格式化：符号位置、千分位与小数点跟随 locale，始终 2 位小数；存储与算式仍是纯 ASCII",
+                "Amounts follow the locale (symbol position, grouping, decimal mark) with 2 fixed decimals; storage and expressions stay ASCII"
+            ),
+            i(
+                "第三种界面语言：日本語（仕訳 / 赤伝 / 開始残高 / 試算表 / 純資産），语言设置支持跟随系统",
+                "A third UI language: Japanese, with the language setting able to follow the system"
+            ),
+            i(
+                "科目名改为显示时翻译：种子科目跟随语言，改过名的按用户文本显示",
+                "Subject names are translated at render time: seeded subjects follow the language, renamed ones keep the user's text"
+            ),
+            i(
+                "首页去掉常驻的「维度 · 全部」，筛选收进月份行右侧的图标，生效后才显示 chip",
+                "The permanent dimension chip is gone from home; filtering moved to an icon next to the month row and only shows a chip when active"
+            ),
+            i(
+                "修复：折扣没有落库；金额面板按键看似无响应；冲销前缀与手续费科目名硬编码中文",
+                "Fixed: discount was never persisted; amount panel keys looked unresponsive; reversal prefix and fee subject name were hardcoded in Chinese"
+            )
+        )),        Entry("3.4", "2026-11-28", listOf(
             i(
                 "记账页有了内置键盘：不再弹系统输入法，金额输入的是一条算式，保存时求值、落库的是结果",
                 "The entry page gets a built-in keypad: no system keyboard, the amount is an expression that is evaluated once on save"
