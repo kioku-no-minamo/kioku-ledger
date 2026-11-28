@@ -64,3 +64,31 @@ object Motion {
         (duration * DEBUG_SLOWMO).toLong()
     }
 }
+/**
+ * M3 motion 的**语义入口**。
+ *
+ * 之前调用点各自写 `Motion.scaled(this, Motion.MEDIUM2)` 并自己挑曲线，同一种过渡在不同地方
+ * 用了不同参数（页面切换、容器变换、状态变化混着来）。这里把 M3 的三类过渡固定下来：
+ *
+ * - **容器变换**（编辑页 ↔ FAB）：MEDIUM4 + emphasizedDecelerate
+ * - **页面切换**（fade through / shared axis）：退出 SHORT2 加速、进入 MEDIUM2 减速
+ * - **状态变化**（选中、按下、显隐）：SHORT4 + emphasizedDecelerate
+ */
+object MotionSpec {
+    /** 容器变换（大 ↔ 小，跨页面层级的共享元素）。 */
+    fun containerMs(ctx: Context): Long = Motion.scaled(ctx, Motion.MEDIUM4)
+
+    /** 页面切换退出段：短、加速（M3 fade through 的 scale-out 用 90ms）。 */
+    fun pageOutMs(ctx: Context): Long = Motion.scaled(ctx, 90)
+
+    /** 页面切换进入段。 */
+    fun pageInMs(ctx: Context): Long = Motion.scaled(ctx, Motion.MEDIUM2)
+
+    /** 状态变化（chip 选中、FAB 显隐、导航指示器）。 */
+    fun stateMs(ctx: Context): Long = Motion.scaled(ctx, Motion.SHORT4)
+
+    val enter: TimeInterpolator get() = Motion.emphasizedDecelerate
+    val exit: TimeInterpolator get() = Motion.emphasizedAccelerate
+    val pageOut: TimeInterpolator get() = Motion.standardAccelerate
+    val pageIn: TimeInterpolator get() = Motion.standardDecelerate
+}

@@ -494,8 +494,8 @@ class MainActivity : Activity() {
         fab.animate()
             .translationY(if (hidden) dy else 0f)
             .alpha(if (hidden) 0f else 1f)
-            .setDuration(Motion.scaled(this, if (hidden) Motion.SHORT4 else Motion.MEDIUM2))
-            .setInterpolator(if (hidden) Motion.emphasizedAccelerate else Motion.emphasizedDecelerate)
+            .setDuration(if (hidden) MotionSpec.stateMs(this) else MotionSpec.pageInMs(this))
+            .setInterpolator(if (hidden) MotionSpec.exit else MotionSpec.enter)
             .withEndAction { fab.isClickable = !fabHiddenByScroll }
             .start()
     }
@@ -521,21 +521,8 @@ class MainActivity : Activity() {
         elevation = dpf(3f)
         isClickable = true
         setOnClickListener { openEditor(null) }
-        setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN ->
-                    v.animate().scaleX(0.94f).scaleY(0.94f)
-                        .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT1))
-                        .setInterpolator(Motion.standardAccelerate).start()
-
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL ->
-                    v.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT3))
-                        .setInterpolator(Motion.emphasizedDecelerate).start()
-            }
-            false
-        }
+        // 按下反馈统一走 pressScale，别在页面里另写一套时长/曲线
+        with(Components) { pressScale() }
     }
 
     private fun updateNav() {
@@ -555,8 +542,8 @@ class MainActivity : Activity() {
                 navPills[i].scaleY = 0.6f
                 navPills[i].alpha = 0.4f
                 navPills[i].animate().scaleX(1f).scaleY(1f).alpha(1f)
-                    .setDuration(Motion.scaled(this, Motion.SHORT4))
-                    .setInterpolator(Motion.emphasizedDecelerate).start()
+                    .setDuration(MotionSpec.stateMs(this))
+                    .setInterpolator(MotionSpec.enter).start()
             }
             navLabels[i].setTextColor(if (sel) c.onSurface else c.onSurfaceVariant)
         }
@@ -624,18 +611,18 @@ class MainActivity : Activity() {
         when (anim) {
             // 淡出 90ms → 新页淡入并从 92% 放大（M3 fade through）
             PageAnim.FADE_THROUGH -> {
-                val outMs = Motion.scaled(this, 90)
+                val outMs = MotionSpec.pageOutMs(this)
                 fadeAppBarIn(outMs)
                 old.animate().alpha(0f).setDuration(outMs)
-                    .setInterpolator(Motion.standardAccelerate).start()
+                    .setInterpolator(MotionSpec.pageOut).start()
                 v.alpha = 0f
                 v.scaleX = 0.92f
                 v.scaleY = 0.92f
                 host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
                 v.animate().alpha(1f).scaleX(1f).scaleY(1f)
                     .setStartDelay(outMs)
-                    .setDuration(Motion.scaled(this, Motion.MEDIUM2))
-                    .setInterpolator(Motion.standardDecelerate).start()
+                    .setDuration(MotionSpec.pageInMs(this))
+                    .setInterpolator(MotionSpec.pageIn).start()
                 host.postDelayed({
                     if (old.parent === host) host.removeView(old)
                 }, outMs + Motion.scaled(this, 40))
@@ -728,8 +715,8 @@ class MainActivity : Activity() {
             fab.alpha = 0f
 
             val anim = ValueAnimator.ofFloat(0f, 1f)
-            anim.duration = Motion.scaled(this, Motion.MEDIUM4)
-            anim.interpolator = Motion.emphasizedDecelerate
+            anim.duration = MotionSpec.containerMs(this)
+            anim.interpolator = MotionSpec.enter
             anim.addUpdateListener {
                 val t = it.animatedValue as Float
                 // 85% 时已经缩到按钮大小，之后停住等按钮淡入
@@ -769,8 +756,8 @@ class MainActivity : Activity() {
             fab.alpha = 1f
 
             val anim = ValueAnimator.ofFloat(0f, 1f)
-            anim.duration = Motion.scaled(this, Motion.MEDIUM4)
-            anim.interpolator = Motion.emphasizedDecelerate
+            anim.duration = MotionSpec.containerMs(this)
+            anim.interpolator = MotionSpec.enter
             anim.addUpdateListener {
                 val t = it.animatedValue as Float
                 val pt = ((t - 0.1f) / 0.9f).coerceIn(0f, 1f)

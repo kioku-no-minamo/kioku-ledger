@@ -193,6 +193,28 @@ object Components {
         return row
     }
 
+    /**
+     * 统一的按下反馈：M3 里 ripple 是默认状态层，而 FAB / 图标按钮这类自绘容器
+     * 还需要一点点缩放才有「按下去了」的感觉。参数走 MotionSpec，别在页面里另写一套。
+     */
+    fun View.pressScale(pressed: Float = 0.94f) {
+        setOnTouchListener { view, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN ->
+                    view.animate().scaleX(pressed).scaleY(pressed)
+                        .setDuration(android.view.ViewConfiguration.getTapTimeout() / 2L)
+                        .setInterpolator(Motion.standardAccelerate).start()
+
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL ->
+                    view.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(MotionSpec.stateMs(view.context))
+                        .setInterpolator(MotionSpec.enter).start()
+            }
+            false
+        }
+    }
+
     /** 按钮样式：M3 的五种变体里本项目用得上的四种。 */
     enum class ButtonStyle { FILLED, TONAL, OUTLINED, TEXT }
 
