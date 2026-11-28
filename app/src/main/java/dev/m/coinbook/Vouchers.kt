@@ -377,6 +377,16 @@ object Vouchers {
         return sb.toString().toDoubleOrNull() ?: 0.0
     }
 
+    /** 从 "2026-11-28 18:18"（或 ISO 的 T 分隔）取 HH:mm；没有时间部分返回空串。 */
+    fun parseTime(s: String): String {
+        val t = s.trim()
+        val m = Regex("(?:^|[ T])(\\d{1,2}):(\\d{2})").find(t) ?: return ""
+        val h = m.groupValues[1].toIntOrNull() ?: return ""
+        val mi = m.groupValues[2].toIntOrNull() ?: return ""
+        if (h !in 0..23 || mi !in 0..59) return ""
+        return String.format(java.util.Locale.US, "%02d:%02d", h, mi)
+    }
+
     fun parseDate(s: String): String {
         val t = s.trim()
         if (t.length >= 10) {

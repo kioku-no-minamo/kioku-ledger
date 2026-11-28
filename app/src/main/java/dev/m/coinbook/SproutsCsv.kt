@@ -184,6 +184,7 @@ object SproutsCsv {
                     merchant = cell(cells, iMerchant),
                     tags = cell(cells, iTags),
                     date = parseDate(cell(cells, iDate)),
+                    time = parseTime(cell(cells, iDate)),
                     updatedAt = System.currentTimeMillis(),
                     deleted = false
                 )
@@ -214,6 +215,9 @@ object SproutsCsv {
     fun parseAmount(s: String): Double = Vouchers.parseAmount(s)
 
     fun parseDate(s: String): String = Vouchers.parseDate(s)
+
+    /** 从 "2026-11-28 18:18" 取 HH:mm；没有时间部分返回空串。 */
+    fun parseTime(s: String): String = Vouchers.parseTime(s)
 
     // ---------------------------------------------------------------- 分类映射
 

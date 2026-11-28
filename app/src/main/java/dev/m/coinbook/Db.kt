@@ -50,7 +50,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             """CREATE TABLE entries(
                  id INTEGER PRIMARY KEY, date TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '',
                  reversal_of INTEGER, discount_minor INTEGER NOT NULL DEFAULT 0,
-                 refund_of INTEGER, fee_of INTEGER, updated_at INTEGER NOT NULL)"""
+                 refund_of INTEGER, fee_of INTEGER, time_min TEXT, updated_at INTEGER NOT NULL)"""
         )
         db.execSQL(
             """CREATE TABLE postings(
@@ -66,7 +66,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createRecurringTable(db)
         createEntryTagTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "10") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "11") })
     }
 
     /**
@@ -179,6 +179,11 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             // v9：提现手续费关联
             db.execSQL("ALTER TABLE entries ADD COLUMN fee_of INTEGER")
             db.execSQL("UPDATE meta SET value='9' WHERE key='schema'")
+        }
+        if (oldV < 11) {
+            // v11：记录的时刻（HH:mm），导入时保留精确到分钟的时间
+            db.execSQL("ALTER TABLE entries ADD COLUMN time_min TEXT")
+            db.execSQL("UPDATE meta SET value='11' WHERE key='schema'")
         }
         if (oldV < 10) {
             // v10：账户渠道属性（wechat / alipay / bank），一次性按老名字回填
@@ -687,6 +692,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 put("discount_minor", e.discountMinor)
                 if (e.refundOf != null) put("refund_of", e.refundOf)
                 if (e.feeOf != null) put("fee_of", e.feeOf)
+                if (e.timeMin.isNotEmpty()) put("time_min", e.timeMin)
                 put("updated_at", if (e.updatedAt != 0L) e.updatedAt else System.currentTimeMillis())
             }
             db.insertOrThrow("entries", null, cv)
@@ -716,7 +722,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     private fun queryEntries(where: String, args: Array<String>?): List<Entry> {
         val heads = ArrayList<Entry>()
         readableDatabase.rawQuery(
-            "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of,fee_of FROM entries " +
+            "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of,fee_of,time_min FROM entries " +
                 "WHERE $where ORDER BY date DESC, id DESC",
             args
         ).use { c ->
@@ -730,7 +736,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                         updatedAt = c.getLong(4),
                         discountMinor = c.getLong(5),
                         refundOf = if (c.isNull(6)) null else c.getLong(6),
-                        feeOf = if (c.isNull(7)) null else c.getLong(7)
+                        feeOf = if (c.isNull(7)) null else c.getLong(7),
+                        timeMin = if (c.isNull(8)) "" else c.getString(8)
                     )
                 )
             }
@@ -805,6 +812,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     put("discount_minor", e.discountMinor)
                     if (e.refundOf != null) put("refund_of", e.refundOf) else putNull("refund_of")
                     if (e.feeOf != null) put("fee_of", e.feeOf) else putNull("fee_of")
+                    if (e.timeMin.isNotEmpty()) put("time_min", e.timeMin) else putNull("time_min")
                     put("updated_at", e.updatedAt)
                 }, "id=?", arrayOf(e.id.toString())
             )

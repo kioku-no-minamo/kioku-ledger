@@ -896,7 +896,9 @@ class Store(ctx: Context) {
             } else {
                 Ledger.expense(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
             }
-            val entryId = db.insertEntry(e.copy(updatedAt = System.currentTimeMillis()))
+            val entryId = db.insertEntry(
+                e.copy(updatedAt = System.currentTimeMillis(), timeMin = r.time)
+            )
             if (entryId > 0L && !r.income) touched["${r.date}|${mName}"] = entryId
             // 标签：拆开、找/建，挂到凭证上
             val names = Vouchers.splitTags(r.tags)

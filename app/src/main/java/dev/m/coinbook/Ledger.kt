@@ -69,6 +69,8 @@ data class Entry(
     val refundOf: Long? = null,
     /** 非空 = 这是一条手续费凭证（提现），指向那笔转账。 */
     val feeOf: Long? = null,
+    /** 时刻 HH:mm（可空）；只有「记到分钟」的来源（如 Sprouts 导入）会带。 */
+    val timeMin: String = "",
     val updatedAt: Long = 0L,
     val postings: List<Posting> = emptyList()
 ) {
@@ -295,11 +297,12 @@ object Ledger {
      *   8 → 折扣（只记录）与退款关联（entries.discount_minor / refund_of）
      *   9 → 提现手续费关联（entries.fee_of）
      *  10 → 账户渠道属性（accounts.channel）
+     *  11 → 记录时刻（entries.time_min，HH:mm）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 10
+    const val SCHEMA = 11
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {

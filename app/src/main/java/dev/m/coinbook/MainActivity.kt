@@ -1117,7 +1117,9 @@ class MainActivity : Activity() {
         val refundTag = if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else ""
         // 备注里的换行压成空格再拼：否则多行备注在列表里只显示第一行，看着像被截断
         val noteOneLine = r.note.replace(Regex("[\\r\\n]+"), " ").trim()
-        val second = listOf(r.dimLabel, store.tagLabelOf(r.id), noteOneLine, refundTag)
+        // 有时刻就显示在副行最前面（Sprouts 导入的记录精确到分钟）
+        val timeLabel = store.db.entry(r.id)?.timeMin?.takeIf { it.isNotEmpty() } ?: ""
+        val second = listOf(timeLabel, r.dimLabel, store.tagLabelOf(r.id), noteOneLine, refundTag)
             .filter { it.isNotEmpty() }.joinToString(" · ")
         if (second.isNotEmpty()) {
             mid.addView(

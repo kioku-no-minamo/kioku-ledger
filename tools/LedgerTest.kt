@@ -377,6 +377,17 @@ fun main() {
         val wd = Recurring.advance(rule.copy(freq = Recurring.WEEKDAY))
         ok("workday advance from Friday gives Monday", wd.nextDate == "2026-11-30", wd.nextDate)
     }
+    // ---- Sprouts 的 Date time：时刻保留到分钟
+    run {
+        ok("time: 18:18", Vouchers.parseTime("2026-11-28 18:18") == "18:18")
+        ok("time: 补零", Vouchers.parseTime("2026-11-28 9:05") == "09:05")
+        ok("time: ISO T", Vouchers.parseTime("2026-11-28T07:30") == "07:30")
+        ok("time: 只有日期", Vouchers.parseTime("2026-11-28") == "")
+        ok("time: 越界小时", Vouchers.parseTime("2026-11-28 25:00") == "")
+        ok("time: 空串", Vouchers.parseTime("") == "")
+        // parseDate 仍只取日期，不能被时刻带偏
+        ok("time: parseDate 不吃时刻", Vouchers.parseDate("2026-11-28 18:18") == "2026-11-28")
+    }
     // ---- Sprouts 标签拆分
     run {
         ok("tags: 单值", Vouchers.splitTags("外卖") == listOf("外卖"))

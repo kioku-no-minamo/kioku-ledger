@@ -16,6 +16,8 @@ data class Record(
     /** 墓碑标记：删除不物理摘除，否则同步会把别的设备上的旧记录"复活"。 */
     var deleted: Boolean = false,
     /** Sprouts 的 Merchant 列（商户名），导入时按名字找/建商户维度。 */
+    /** 时刻 HH:mm（Sprouts 的 Date time 列）；仅用于显示与回写。 */
+    var time: String = "",
     /** Sprouts 的 Project 列（项目名），导入时按名字找/建项目维度。 */
     var project: String = "",
     var merchant: String = "",
