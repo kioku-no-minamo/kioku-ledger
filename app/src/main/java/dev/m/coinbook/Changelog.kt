@@ -17,6 +17,38 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.6", "2026-11-28", listOf(
+            i(
+                "周期记账新增「每两周」与「按工作日」：前者 +14 天、后者周一到周五，落在周末都会顺延到周一",
+                "Recurring rules gain Every 2 weeks and Weekdays: the former adds 14 days, the latter runs Monday to Friday, both shifting weekends to Monday",
+                "定期記帳に「隔週」と「平日」を追加。隔週は 14 日ごと、平日は月〜金で、週末に当たる場合は月曜にずらします"
+            ),
+            i(
+                "首页的维度/标签筛选贯通统计页与报表的凭证流水；净资产、试算平衡仍是全账口径并标注说明",
+                "The home dimension/tag filter now also drives the stats page and the report voucher stream; net assets and trial balance stay ledger-wide with a note",
+                "ホームの軸/タグ絞り込みが統計ページとレポートの仕訳一覧にも効きます。純資産と試算表は帳簿全体のままで、その旨を表示します"
+            ),
+            i(
+                "WebDAV 同步冲突提示：两边都改过同一条记录时说明共几条、保留远端几条、保留本机几条",
+                "WebDAV sync now reports conflicts: when the same entry changed on both sides it says how many were kept from the server and how many locally",
+                "WebDAV 同期で競合を通知：同じ記録が両側で変更された場合、合計件数とサーバー側・端末側の採用件数を表示します"
+            ),
+            i(
+                "日语：同捆 Noto Sans JP，汉字改用日文字形；更新日志 3.5 / 3.4 补上日文",
+                "Japanese: bundles Noto Sans JP so kanji use Japanese glyphs; the 3.5 and 3.4 changelog entries are now in Japanese too",
+                "日本語：Noto Sans JP を同梱し漢字を日本語字形に。更新履歴 3.5 / 3.4 も日本語化しました"
+            ),
+            i(
+                "期初余额与周期规则的金额也改用底部面板式内置键盘；所有金额输入至此统一",
+                "Opening balances and recurring rule amounts now use the bottom-sheet keypad too, so every amount input is unified",
+                "開始残高と定期ルールの金額も下部パネルの内蔵キーパッドに統一しました"
+            ),
+            i(
+                "设置页的 WebDAV 地址加了说明：填到文件而非目录，填目录会得到 409",
+                "The WebDAV URL dialog now explains that it wants the bundle file, not the collection — a directory URL returns 409",
+                "WebDAV の URL 欄に説明を追加：コレクションではなくファイルを指定します（ディレクトリだと 409）"
+            )
+        )),
         Entry("3.5", "2026-11-28", listOf(
             i(
                 "记账页的类型扩成 支出 / 转账 / 收入：选转账后隐藏分类，账户卡变成「从账户 / 到账户」，直接生成两腿的转账凭证",
