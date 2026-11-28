@@ -767,20 +767,25 @@ class MainActivity : Activity() {
                     (l[1] - hostLoc[1] + fab.height).toFloat()
                 )
             }
+            // 矩形在 85% 就收缩到位并停住，最后 15% 只做 FAB 的淡入。
+            // 否则线性插值会让裁切框的下沿一直贴在按钮下方慢慢逼近，
+            // 看起来就是「收拢终点落在 FAB 下方」。
+            val pt = (t / 0.85f).coerceIn(0f, 1f)
             tmp.set(
-                startRect.left + (endRect.left - startRect.left) * t,
-                startRect.top + (endRect.top - startRect.top) * t,
-                startRect.right + (endRect.right - startRect.right) * t,
-                startRect.bottom + (endRect.bottom - startRect.bottom) * t
+                startRect.left + (endRect.left - startRect.left) * pt,
+                startRect.top + (endRect.top - startRect.top) * pt,
+                startRect.right + (endRect.right - startRect.right) * pt,
+                startRect.bottom + (endRect.bottom - startRect.bottom) * pt
             )
             morph.setMorph(
                 tmp,
-                startRadius + (endRadius - startRadius) * t,
-                mix(startBg, endBg, t)
+                startRadius + (endRadius - startRadius) * pt,
+                mix(startBg, endBg, pt)
             )
             if (closing) {
-                moving.alpha = 1f - ((t - 0.45f) / 0.55f).coerceIn(0f, 1f)
-                fab.alpha = ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
+                // 内容在 35%~80% 淡完，之后框里只剩按钮色；FAB 从 80% 开始淡入
+                moving.alpha = 1f - ((t - 0.35f) / 0.45f).coerceIn(0f, 1f)
+                fab.alpha = ((t - 0.8f) / 0.2f).coerceIn(0f, 1f)
             } else {
                 moving.alpha = ((t - 0.15f) / 0.45f).coerceIn(0f, 1f)
                 origin.alpha = 1f - (t / 0.3f).coerceIn(0f, 1f)
