@@ -66,6 +66,8 @@ class MainActivity : Activity() {
     private var navSel = -1
 
     private var editId: Long = -1L
+    /** 编辑页是否正在显示。page 是在过渡动画结束时才置 3 的，动画中途按返回会误判成首页。 */
+    private var editorOpen = false
     private var migrationReport: Migration.Result? = null
     private var draftIncome = false
     private var draftCatId: Long = 0L
@@ -798,7 +800,9 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        if (page == 3) {
+        // 过渡动画进行中不响应返回：否则编辑页正在展开时按返回会把 App 关掉
+        if (transforming) return
+        if (editorOpen || page == 3) {
             closeEditor()
             return
         }
@@ -1573,6 +1577,7 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- editor
 
     private fun openEditor(r: Record?, origin: View? = fab) {
+        editorOpen = true
         editId = r?.id ?: -1L
         draftIncome = r?.income ?: false
         draftDate = r?.day() ?: LocalDate.now()
@@ -1608,6 +1613,7 @@ class MainActivity : Activity() {
     ).build()
 
     private fun closeEditor() {
+        editorOpen = false
         containerTransform(fab, closing = true) { editId = -1L }
     }
 
