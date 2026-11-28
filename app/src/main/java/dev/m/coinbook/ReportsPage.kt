@@ -110,16 +110,24 @@ class ReportsPage(
         status(eq, L.t(if (net == equity + surplus) "report_ok" else "report_bad"), net == equity + surplus)
 
         // 账户余额：按类型分组，组头带小计（含权益——账户页不显示它）
+        // 账户余额：**每个类型单独一张卡**，卡头是小计（titleMedium），明细行缩进 + 细分隔线。
+        // 之前所有类型挤在一张卡里、组头和明细同一档字重，整块看起来是平的，没有层级。
         section(col, L.t("report_accounts"))
-        val list = card(col)
         for (type in listOf(AccType.ASSET, AccType.LIABILITY, AccType.EQUITY)) {
             val leaves = accs.filter { it.leaf && it.type == type }
             if (leaves.isEmpty()) continue
-            header(list, typeName(type), money(Ledger.typeTotal(accs, bal, type)))
-            for (a in leaves) row(list, accountLabel(a), money(bal[a.id] ?: 0L))
+            val box = card(col)
+            if (col.indexOfChild(box) > 1) {
+                (box.layoutParams as LinearLayout.LayoutParams).topMargin = dp(Space.cardGap)
+            }
+            groupHeader(box, typeName(type), money(Ledger.typeTotal(accs, bal, type)))
+            divider(box, strong = true)
+            leaves.forEachIndexed { i, a ->
+                if (i > 0) divider(box)
+                accountRow(box, accountLabel(a), money(bal[a.id] ?: 0L))
+            }
         }
 
-        // 凭证流水：转账/期初/周期补记的凭证在首页列表里看不到，从这里进
         section(col, L.t("vouchers"))
         val vCard = card(col)
         actionRow(
@@ -190,6 +198,46 @@ class ReportsPage(
         parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
     }
 
+    /**
+     * 分组头（资产 / 负债 / 权益）：标签 titleSmall 次级色、小计 titleMedium 主色，行高 48dp。
+     * 比明细行高一档字重 + 下面一条实线，用来区分「汇总」和「明细」。
+     */
+    private fun groupHeader(parent: LinearLayout, label: String, total: String) {
+        val r = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(Size.touchMin)
+        }
+        r.addView(
+            ctx.txt(label, TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        r.addView(
+            ctx.txt(total, TypeRole.TitleMedium.size, c.onSurface, true),
+            LinearLayout.LayoutParams(WRAP, WRAP)
+        )
+        parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    /** 明细账户行：左缩进 16dp、bodyMedium 标签 / 次级色金额，行高 48dp。 */
+    private fun accountRow(parent: LinearLayout, label: String, value: String) {
+        val r = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(Size.touchMin)
+            setPadding(dp(Space.l), 0, 0, 0)
+        }
+        r.addView(
+            ctx.txt(label, TypeRole.BodyMedium.size, c.onSurface),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        r.addView(
+            ctx.txt(value, TypeRole.BodyMedium.size, c.onSurfaceVariant, true),
+            LinearLayout.LayoutParams(WRAP, WRAP)
+        )
+        parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+
     private fun row(parent: LinearLayout, label: String, value: String, strong: Boolean = false) {
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -197,19 +245,34 @@ class ReportsPage(
             setPadding(0, dp(Space.m), 0, dp(Space.m))
         }
         r.addView(
-            ctx.txt(label, TypeRole.BodyMedium.size, if (strong) c.onSurface else c.onSurfaceVariant, strong),
+            ctx.txt(
+                label,
+                if (strong) TypeRole.TitleSmall.size else TypeRole.BodyMedium.size,
+                if (strong) c.onSurface else c.onSurfaceVariant,
+                strong
+            ),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        r.addView(ctx.txt(value, TypeRole.BodyMedium.size, c.onSurface, true), LinearLayout.LayoutParams(WRAP, WRAP))
+        r.addView(
+            ctx.txt(
+                value,
+                if (strong) TypeRole.TitleMedium.size else TypeRole.BodyMedium.size,
+                c.onSurface,
+                true
+            ),
+            LinearLayout.LayoutParams(WRAP, WRAP)
+        )
         parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
-    private fun divider(parent: LinearLayout) {
+    private fun divider(parent: LinearLayout, strong: Boolean = false) {
         parent.addView(
-            View(ctx).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.6f)) },
+            View(ctx).apply {
+                setBackgroundColor(withAlpha(c.outlineVariant, if (strong) 1f else 0.45f))
+            },
             LinearLayout.LayoutParams(MATCH, dp(1f)).apply {
-                topMargin = dp(Space.xs)
-                bottomMargin = dp(Space.xs)
+                topMargin = dp(if (strong) Space.xs else Space.none)
+                bottomMargin = dp(if (strong) Space.xs else Space.none)
             }
         )
     }
@@ -244,19 +307,39 @@ class ReportsPage(
         parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
-    /** 校验结果行：图标 + 文字，失败用 error 色（不靠感叹号或 emoji）。 */
+    /** 校验结果：M3 tonal 胶囊（chip 形态）+ 18dp 图标 + labelLarge，失败用 errorContainer。 */
     private fun status(parent: LinearLayout, text: String, ok: Boolean) {
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(Space.s), 0, dp(Space.s))
         }
-        val icon = ImageView(ctx).apply {
-            setImageResource(if (ok) R.drawable.ic_check else R.drawable.ui_error)
-            setColorFilter(if (ok) c.primary else c.error)
+        val pill = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(Size.chip)
+            setPadding(dp(Space.m), 0, dp(Space.m), 0)
+            background = ctx.roundBg(
+                if (ok) c.secondaryContainer else c.errorContainer, Shape.S
+            )
         }
-        r.addView(icon, LinearLayout.LayoutParams(dp(18f), dp(Space.l)).apply { rightMargin = dp(Space.s) })
-        r.addView(ctx.txt(text, TypeRole.BodySmall.size, if (ok) c.onSurfaceVariant else c.error, true))
+        pill.addView(
+            ImageView(ctx).apply {
+                setImageResource(if (ok) R.drawable.ic_check else R.drawable.ui_error)
+                setColorFilter(if (ok) c.onSecondaryContainer else c.onErrorContainer)
+            },
+            LinearLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon)).apply {
+                rightMargin = dp(Space.s)
+            }
+        )
+        pill.addView(
+            ctx.txt(
+                text,
+                TypeRole.LabelLarge.size,
+                if (ok) c.onSecondaryContainer else c.onErrorContainer,
+                true
+            )
+        )
+        r.addView(pill, LinearLayout.LayoutParams(WRAP, WRAP))
         parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
