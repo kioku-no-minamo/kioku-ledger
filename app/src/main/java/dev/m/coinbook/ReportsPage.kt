@@ -22,7 +22,9 @@ class ReportsPage(
     private val c: Colors,
     private val store: Store,
     private val onReload: () -> Unit = {},
-    private val onVouchers: () -> Unit = {}
+    private val onVouchers: () -> Unit = {},
+    /** 首页设的维度/标签筛选；报表里「账户余额」与「凭证流水」跟随它，全账口径的项目会标注。 */
+    private val filter: DimFilter? = null
 ) {
     private val ctx = act as android.content.Context
 
@@ -44,7 +46,18 @@ class ReportsPage(
         }
 
         val accs = store.accounts()
+        if (filter != null) {
+            col.addView(
+                ctx.txt(String.format(L.t("filter_banner"), filter.label), 12.5f, c.onSurfaceVariant)
+                    .apply {
+                        background = ctx.roundBg(withAlpha(c.secondaryContainer, 0.5f), Shape.S)
+                        setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+                    },
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12f) }
+            )
+        }
         val entries = store.visibleEntries()
+        // 净资产 / 试算平衡 / 会计等式都是**全账口径**，不跟随维度筛选
         val bal = store.balances()
 
         val assets = Ledger.typeTotal(accs, bal, AccType.ASSET)
@@ -112,7 +125,7 @@ class ReportsPage(
         actionRow(
             vCard,
             L.t("vouchers_list"),
-            String.format(L.t("vouchers_count"), store.streamEntries(Int.MAX_VALUE).size)
+            String.format(L.t("vouchers_count"), store.entriesMatching(filter).size)
         ) { onVouchers() }
 
         // 回收站：删除是红字冲销，原件还在库里，可以撤回来

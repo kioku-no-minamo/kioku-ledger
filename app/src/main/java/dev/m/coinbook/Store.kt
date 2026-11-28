@@ -99,6 +99,29 @@ class Store(ctx: Context) {
         return visibleEntries().filter { it.month() == ym && matches(it, filter, tagMap) }
     }
 
+    /** 按维度/标签筛选后的全部可见凭证（报表与流水用）。 */
+    fun entriesMatching(filter: DimFilter?, limit: Int = Int.MAX_VALUE): List<Entry> {
+        val tagMap = if (filter?.isTag == true) db.entryTagMap() else emptyMap()
+        return visibleEntries()
+            .filter { matches(it, filter, tagMap) }
+            .sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
+            .take(limit)
+    }
+
+    /** 按维度筛选后的各账户余额（只统计被筛中的凭证里的腿）。 */
+    fun balancesMatching(filter: DimFilter?): Map<Long, Long> {
+        if (filter == null) return balances()
+        val acc = accountMap()
+        val out = HashMap<Long, Long>()
+        for (e in entriesMatching(filter)) {
+            for (p in e.postings) {
+                val a = acc[p.accountId] ?: continue
+                out[a.id] = (out[a.id] ?: 0L) + p.amountMinor * a.type.balanceSign
+            }
+        }
+        return out
+    }
+
     /** 凭证流水：全部可见凭证，日期倒序，最多 [limit] 条。 */
     fun streamEntries(limit: Int = 400): List<Entry> =
         visibleEntries()

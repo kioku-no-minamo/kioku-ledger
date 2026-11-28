@@ -18,6 +18,7 @@ class VouchersPage(
     private val act: Activity,
     private val c: Colors,
     private val store: Store,
+    private val filter: DimFilter? = null,
     private val onReload: () -> Unit
 ) {
     private val ctx = act as android.content.Context
@@ -39,7 +40,7 @@ class VouchersPage(
         }
 
         val accs = store.accountMap()
-        val list = store.streamEntries(LIMIT).filter { it.feeOf == null }
+        val list = store.entriesMatching(filter, LIMIT).filter { it.feeOf == null }
         val fees = store.feeMap()
 
         val box = LinearLayout(ctx).apply {

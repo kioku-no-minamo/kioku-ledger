@@ -521,9 +521,9 @@ class MainActivity : Activity() {
             1 -> statsPage()
             2 -> settingsPage()
             4 -> accountsPage()
-            5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }).build()
+            5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }, dimFilter).build()
             6 -> RecurringPage(this, c, store) { showPage(6) }.build()
-            7 -> VouchersPage(this, c, store) { showPage(7) }.build()
+            7 -> VouchersPage(this, c, store, dimFilter) { showPage(7) }.build()
             else -> editorPage()
         }
     }

@@ -28,6 +28,7 @@ internal val JP: Map<String, String> = mapOf(
     "vouchers_empty" to "今月の仕訳はありません",
     "vouchers_hint" to "表示中の仕訳は %1\$d 件。赤伝で相殺された元仕訳はここに出ません。",
     "vouchers_list" to "すべての仕訳",
+    "filter_banner" to "「%1\$s」で絞り込み中：比率と残高チェックは帳簿全体、仕訳一覧のみ絞り込みます。",
     "vouchers_count" to "%1\$d 件",
     "voucher_transfer" to "振替",
     "voucher_opening" to "開始残高",
