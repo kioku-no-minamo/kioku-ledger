@@ -2877,8 +2877,13 @@ class MainActivity : Activity() {
                 toast(L.t("import_none"))
                 return
             }
-            val counts = store.importRows(parsed.rows)
+            val counts = store.importRows(parsed.rows, parsed.discounts)
             var msg = String.format(L.t("import_ok"), counts.added, counts.dup)
+            if (counts.discountsApplied > 0 || counts.discountsUnmatched > 0) {
+                msg += "\n" + String.format(
+                    L.t("import_discounts"), counts.discountsApplied, counts.discountsUnmatched
+                )
+            }
             if (counts.unmapped.isNotEmpty()) {
                 msg += "\n" + String.format(L.t("import_unmapped"), counts.unmapped.joinToString("、"))
             }

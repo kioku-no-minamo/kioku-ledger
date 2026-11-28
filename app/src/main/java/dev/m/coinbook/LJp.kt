@@ -187,6 +187,7 @@ internal val JP: Map<String, String> = mapOf(
     "no_url" to "先に WebDAV のサーバー URL を設定してください",
     "import_ok" to "%1\$d 件を取り込み、%2\$d 件の重複をスキップしました",
     "import_unmapped" to "未対応の口座（既定の口座に計上）：%1\$s",
+    "import_discounts" to "割引：%1\$d 件の支出に反映、%2\$d 件は対応する支出なし",
     "import_none" to "取り込める記録がありません",
     "import_fail" to "読み込みに失敗しました",
     "import_skip_transfer" to "振替 %1\$d 件をスキップしました",

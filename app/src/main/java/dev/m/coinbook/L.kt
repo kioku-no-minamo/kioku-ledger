@@ -195,6 +195,7 @@ object L {
         "no_url" to "请先配置 WebDAV 服务器地址",
         "import_ok" to "已导入 %1\$d 条记录，跳过 %2\$d 条重复",
         "import_unmapped" to "未映射的账户（已落到默认账户）：%1\$s",
+        "import_discounts" to "折扣：已挂到 %1\$d 笔支出，%2\$d 笔未找到对应支出",
         "import_none" to "无可导入的记录",
         "import_fail" to "导入失败",
         "import_skip_transfer" to "已跳过转账 %1\$d 条",

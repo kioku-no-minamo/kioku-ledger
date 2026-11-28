@@ -21,10 +21,22 @@ object SproutsCsv {
         "Note", "Image 1", "Image 2", "Image 3"
     )
 
+    /**
+     * Sprouts 把「折扣」导出成 Type=Transfer、Category=Discount 的一行。
+     * 它不是转账，而是挂在某笔支出上的折扣金额（只记录、不进分录），所以单独收集。
+     */
+    data class Discount(
+        val amountMinor: Long,
+        val date: String,
+        val merchant: String,
+        val note: String
+    )
+
     data class ParseResult(
         val rows: List<Record>,
         val transfers: Int,
-        val total: Int
+        val total: Int,
+        val discounts: List<Discount> = emptyList()
     )
 
     private val TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
@@ -126,6 +138,7 @@ object SproutsCsv {
         if (iAmount < 0) return ParseResult(emptyList(), 0, 0)
 
         val rows = ArrayList<Record>()
+        val discounts = ArrayList<Discount>()
         var transfers = 0
         var total = 0
 
@@ -136,8 +149,21 @@ object SproutsCsv {
             val amount = parseAmount(rawAmount)
             if (amount <= 0.0) continue
             total++
+            val catRaw = cell(cells, iCat).lowercase(Locale.ROOT)
             if (type == "transfer") {
-                transfers++
+                // Category=Discount 的「转账」其实是折扣金额，挂到对应支出上
+                if (catRaw == "discount") {
+                    discounts.add(
+                        Discount(
+                            amountMinor = Math.round(amount * 100.0),
+                            date = parseDate(cell(cells, iDate)),
+                            merchant = cell(cells, iMerchant),
+                            note = cell(cells, iNote)
+                        )
+                    )
+                } else {
+                    transfers++
+                }
                 continue
             }
             val income = type == "income" ||
@@ -163,7 +189,7 @@ object SproutsCsv {
                 )
             )
         }
-        return ParseResult(rows, transfers, total)
+        return ParseResult(rows, transfers, total, discounts)
     }
 
     private fun cell(cells: List<String>, i: Int): String =

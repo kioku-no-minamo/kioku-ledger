@@ -841,9 +841,15 @@ class Store(ctx: Context) {
      * 去重口径沿用旧规则（同键按出现次数比对），保证重复导入幂等。
      */
     /** Sprouts 导入的汇总：新增 / 重复跳过 / 认不出的账户名（会落到默认账户）。 */
-    data class SproutsSummary(val added: Int, val dup: Int, val unmapped: List<String>)
+    data class SproutsSummary(
+        val added: Int,
+        val dup: Int,
+        val unmapped: List<String>,
+        val discountsApplied: Int = 0,
+        val discountsUnmatched: Int = 0
+    )
 
-    fun importRows(rows: List<Record>): SproutsSummary {
+    fun importRows(rows: List<Record>, discounts: List<SproutsCsv.Discount> = emptyList()): SproutsSummary {
         val existing = HashMap<String, Int>()
         for (r in live()) {
             val k = keyOf(r)
@@ -858,7 +864,11 @@ class Store(ctx: Context) {
 
         var added = 0
         var dup = 0
+        var appliedDiscounts = 0
+        var unmatchedDiscounts = 0
         val unmapped = LinkedHashSet<String>()
+        // 折扣行要挂到同一天、同一商户的那笔支出上，先记下插入结果
+        val touched = HashMap<String, Long>()
         for (r in rows) {
             val k = keyOf(r)
             val idx = seen[k] ?: 0
@@ -887,6 +897,7 @@ class Store(ctx: Context) {
                 Ledger.expense(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
             }
             val entryId = db.insertEntry(e.copy(updatedAt = System.currentTimeMillis()))
+            if (entryId > 0L && !r.income) touched["${r.date}|${mName}"] = entryId
             // 标签：拆开、找/建，挂到凭证上
             val names = Vouchers.splitTags(r.tags)
             if (entryId > 0 && names.isNotEmpty()) {
@@ -895,7 +906,19 @@ class Store(ctx: Context) {
             }
             added++
         }
-        return SproutsSummary(added, dup, unmapped.toList())
+        // 折扣：只写 discount_minor，不动分录（与 App 内折扣口径一致）
+        for (d in discounts) {
+            val key = "${d.date}|${d.merchant.trim()}"
+            val id = touched[key]
+            if (id == null) {
+                unmatchedDiscounts++
+                continue
+            }
+            val cur = db.entry(id) ?: continue
+            db.updateEntry(cur.copy(discountMinor = cur.discountMinor + d.amountMinor))
+            appliedDiscounts++
+        }
+        return SproutsSummary(added, dup, unmapped.toList(), appliedDiscounts, unmatchedDiscounts)
     }
 
     /** 商户名 → id：已有就用，没有就建（导入时用，避免同一家店重复建）。 */
