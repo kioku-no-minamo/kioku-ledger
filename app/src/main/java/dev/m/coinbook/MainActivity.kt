@@ -724,6 +724,7 @@ class MainActivity : Activity() {
             }
             host.removeAllViews()
             host.addView(buildPage(0), params)
+            editor.setBackgroundColor(c.surface)
             host.addView(editor, params)
             editor.pivotX = cx
             editor.pivotY = cy
@@ -760,6 +761,9 @@ class MainActivity : Activity() {
         } else {
             setNavVisible(false)
             val editor = buildPage(3)
+            // 编辑页这次是叠在首页之上做缩放，页面本身没有底色，必须补一个不透明背景，
+            // 否则过渡结束后首页会从下面透出来。
+            editor.setBackgroundColor(c.surface)
             host.addView(editor, params)
             editor.pivotX = cx
             editor.pivotY = cy
@@ -784,6 +788,9 @@ class MainActivity : Activity() {
                     editor.scaleX = 1f
                     editor.scaleY = 1f
                     editor.alpha = 1f
+                    // 动画期间首页还垫在下面，收尾时摘掉，避免残留 + 透底
+                    host.removeAllViews()
+                    host.addView(editor, params)
                     page = destPage
                     fab.visibility = View.INVISIBLE
                     updateNav()
