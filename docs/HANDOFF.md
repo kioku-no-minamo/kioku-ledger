@@ -1,89 +1,90 @@
-# 交接（复式记账重构 · 3.1 已发）
+# 交接（Material 3 重做完成 · 3.8 已发，HEAD 领先 10 个提交）
 
-> 这份文档是给「下一个接手的人（或 AI 会话）」的：当前状态、已定决策、下一步、
-> 以及这个仓库特有的坑。读完 `README.md` 与 `docs/COPY_STYLE.md` 再动手。
+> 给「下一个接手的人（或 AI 会话）」：当前状态、已定决策、下一步、这个仓库特有的坑。
+> 动手前先读 `README.md`（含**强制的 UI 规范**）与 `docs/COPY_STYLE.md`。
+
+## 一分钟上手
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass -Force
+.\build.ps1                 # 构建（产物 Coinbook-<version>.apk）
+.\deploy.ps1 -NoShot        # 构建 + 推包到手机 + 安装 + 启动 + 健康检查
+.\tools\test_ledger.ps1     # 纯逻辑断言（当前 171 项）
+```
+
+- 真机自检：**长按**设置页「版本 x.y」→ `adb logcat -s CoinbookSelfTest`
+- 手机通道：`ssh u0_a484@192.168.1.1 -p 8022`（key `~/.ssh/id_ed25519_agent`）→ `adb`
+- 工具链：`C:\ProgramData\coinbook-toolchain`（Kotlin 2.4.21 + android-37.0 + build-tools 36），无 Gradle
 
 ## 当前状态
 
-- 版本 `3.4 / versionCode 18`，已打 tag `v3.4`；HEAD 见 `git log`
-- 数据层是**严格复式**：SQLite（`coinbook.db`）schema 8，`accounts / entries / postings /
-  projects / merchants / tags / entry_tags / budgets / recurring_rules` + `meta`
-- v1 → v2 迁移已跑过：683 条旧记录 → 683 条两腿凭证，**逐月金额 diff 全为 0**
-  （校验工具：`tools/verify_migration.py`）
-- **转账已完成并真机验证**：入口在「账户与科目」页（点账户 → `转账到…` → 点另一个
-  资产/负债账户 → 输金额），验证脚本 `tools/verify_transfer.ps1`
-  - 资产→资产（银行卡→支付宝 500）、资产→负债（银行卡→信用卡 500，还款）各一轮
-  - 两轮断言全绿：**净资产 −35,286.77 不变、凭证 +1**
-- **期初余额向导已完成**：账户菜单 → `期初余额` → 输目标余额，差额进权益科目
-  「期初余额」；目标值语义幂等（同一个数再存一次只提示「余额未变」）
-- **报表页已完成**（底部导航第 3 项）：净资产 / 试算平衡 / 会计等式 / 账户余额 /
-  回收站
-  - 设备实测：借贷各 ¥58,002.65、差额 0、等式成立、净资产 −35,286.77
-  - 只读页，同时是「账本体检」：两条不变式任一不成立就说明库里的数据坏了
-- **维度已接 UI 并有管理入口与切片**（schema 已是 v3）：编辑器在「账户」下面有
-  「项目 / 商户」两行（无 / 已有 / 新增），维度挂在**科目那条腿**上；「账户与科目」页
-  底部新增「维度」分节，项目与商户都能新增 / 重命名 / 归档 / 恢复（归档后不出现在
-  选择器里，但历史分录仍指向它）；记录列表第二行显示「维度 · 备注」，首页月份下面
-  有维度筛选 chip，选中后本月支出/收入/结余与列表一起过滤（统计页暂不过滤）。
-  同步整包已带 projects/merchants，导入接受 v2 旧包（维度为空属预期）
-- **回收站已完成**：删除是红字冲销，原件还在库里 → 报表页底部「回收站」列出可恢复的
-  记录，点一条即物理删掉红字、原件回到列表（这次真机自动化误删过一条真实记录，
-  就是靠它撤回的）
-- **预算按科目已完成**（schema 已是 v4）：`budgets` 表按 (科目, 月) 唯一；设置页
-  「月度预算」先选科目再填当月额度（0 清除），首页 hero 的进度条按「已设科目的额度
-  合计 / 这些科目的已花」算，另有一张「月度预算」卡按科目列进度；一个科目预算都没设
-  时回落到旧的单一总额（老用户的数字不丢）。同步快照已带 budgets
-- **周期/分期已完成**（schema 已是 v5，v1 只做「每月同一日」）：`recurring_rules`
-  存科目/账户/金额/每月几号/期数/已记次数/下次到期日/启停；设置页「周期记账」可看
-  列表、新增（名称选填）、暂停/恢复、删除（只删规则，已补记的凭证是账、保留）。
-  补记在**启动时结算一次**，凭证日期取**到期日**，所以晚开几天也不会记错月份
-- **多账本已完成**（3.2 已发）：一本账 = 一个 SQLite 文件，注册表在
-  `files/books.json`；设置页「账本」可切换 / 新建 / 重命名 / 删除，切换后 `recreate`。
-  现存 `coinbook.db` 自动成为「默认账本」，新账本是同结构的新文件；同步快照带 `book`
-  id，导入时拒绝把别的账合并进来
-- **CSV 按凭证导出/回导已完成**（3.4 已发）：`Vouchers`（纯逻辑）把一条凭证拆成 N−1 行，
-  在 Sprouts 19 列后追加 `Entry ID`；回导按 Entry ID 分组重建成凭证、已存在则整条替换
-  （幂等）。转账与期初各出 1 行 `type=Transfer`。SAF 选择器无法自动化，所以只做了单测
-  （53 条）与装机验证
-- **同步包已带周期规则**（3.4 已发）：`bundleJson` 的 `recurring` 数组含 `updatedAt`，
-  导入按新者胜；自检新增「周期规则的科目/账户必须存在」。标签表**还没进**：
-  `posting_tags` 的键是 DB 自增 posting id，跨设备不稳定，等标签 UI 时把键改成
-  `(entry_id, account_id)`
-- 设备账面上有 4 条转账验证凭证 + 2 条期初余额验证凭证（都两两对冲、净额 0，
-  且不投影成记录）+ 4 条测试凭证与其红字（在回收站里）→ 条目 711、visible 689（多出的都是验证时建了又删的凭证与红字，全在回收站），
-  **迁移基线仍是 683**；两个测试维度 `renox` / `testmerchant` 已归档（不进选择器）
-- **周期支持每周/每年 + 可编辑**（3.4 已发）：表单有「频率」行，按频率切换
-  「几月 / 几号 / 星期几」；行菜单有「编辑」，排期没变时保留原 `nextDate`
-- **凭证流水页已完成**（3.4 已发）：报表页「凭证流水 → 全部凭证」进 `VouchersPage`（第 7 页），
-  按日期倒序列全部可见凭证；转账/期初的路线用账户类型符号位判断方向（期初两腿同为正）
-- **统计页已跟随筛选**（3.4 已发）：`monthRecords(month, dimFilter)`，维度/标签筛选后统计同步变化
-- **凭证级标签已完成**（未发版，schema 已是 7）：`entry_tags(entry_id, tag_id)` 替代
-  按自增 posting id 的 `posting_tags`（旧表保留但不再写入）；记账页维度卡有「标签」行
-  （多选 + 新建），首页记录行显示 `#标签`，维度筛选里多出「标签 · 名字」且只列用过的；
-  同步包带 `tags` 与 `entryTags`（数组对）
-- **预算可沿用上月**（3.4 已发）：预算对话框末尾「沿用上月预算…」，只补本月还没设的科目，已有设置不覆盖
-- **真机冒烟脚本已就位**（3.4 已发）：`pwsh tools/verify_smoke.ps1` 跑 11 项端到端检查
-  （自检 / 多账本建删 / 按科目预算设与清 / 周期规则建删 / 凭证流水页），每项自带清理，
-  跑完账本数字与检查前一致；`-SkipBooks` 可跳过切账本那项
-- **build.sh 与 build.ps1 的 d8 入参已统一**为「先打 classes.jar 再喂 d8」
-- **记账页内置数字键盘 + 四则运算 + 括号**（3.4 已发）：金额是「显示 + 键盘」，不再弹系统输入法。
-  键盘 4×5：`C × ÷ ⌫` / `7 8 9 −` / `4 5 6 +` / `1 2 3 [=]` / `( ) 0 . [=]`（等号跨两行），
-  顶栏是「货币符号 + 算式」（符号可点，留作多币种入口）。输入的是表达式（`2*(3+4)`），
-  保存时 `Calc.eval` 求值一次、落库的是结果；实时显示「= ¥14.00」，按 = 折成结果。
-  备注仍用系统输入法，聚焦时键盘让位，点键盘顶栏要回键盘- **标签管理已完成**（3.4 已发）：账户与科目页「标签」区可新增 / 重命名 / 删除，
-  列表带用量（`N 张凭证`）；删除会连同 `entry_tags` 一起清掉并在确认框里写明影响面
-- **CSV 带维度与标签**（3.4 已发）：导出填 `Project` / `Merchant` / `Tags` 三列
-  （Tags 用 `;` 分隔）；导入按名字映射回项目/商户 id（落科目腿）并把标签找/建后挂上，
-  没有标签的行不会清空已有标签- **折扣与退款**（schema 已是 8，未发版）：金额栏左边显示实付、后面跟小字「Orig price: 原价」
-  （原价 = 实付 + 折扣），实付左对齐；折扣只记录、不参与分录。退款是**独立凭证**
-  （`entries.refund_of` 指回原凭证，分录是原凭证的镜像），编辑已有记录时才有「退款」行- **AFWall+（或同类防火墙）会拦住侧载 App 的局域网访问**：`iptables -L -n -v` 里
-  `afwall` 链按 uid 放行，被拦的 App 在放行规则上命中计数是 `0 0`，包直接落到
-  `afwall-vpn-reject` 之类的 REJECT 链 —— 现象是「Termux curl 能通、App 连不上」。
-  排查顺序：先看 `iptables -S | grep uid-owner <appuid>` 与各链计数，再去怀疑 VPN 或代码
-- **`davUrl` 是「bundle 文件」的完整 URL，不是目录**：同步就是把整个 JSON PUT 到这个地址，
-  填 `…/dav/` 会得到 `PUT /dav/ → 409`。设置页的地址对话框里已经有这句提示- 纯逻辑断言 88 条全绿：`pwsh tools/test_ledger.ps1`（含凭证 CSV 往返与维度/标签、金额四则运算与括号）
-- 真机自检 12 项全绿（schema=8）；端到端另有 `tools/verify_smoke.ps1` 11 项：长按设置页版本号 → `adb logcat -s CoinbookSelfTest`
-  （含维度与周期规则的引用检查，日志里打 book / schema / 维度 / 规则计数）
+**版本**：`3.8 / versionCode 22`，tag `v3.8`；**HEAD 之后还有 10 个提交未发版**（清单见下节，
+下次发版建议直接 3.9 / versionCode 23）。
+
+**数据层**：严格复式，SQLite（每本账一个 db 文件），schema **12**：
+
+```
+meta / accounts / entries / postings / projects / merchants / tags / entry_tags
+/ budgets / recurring_rules        (+ books.json 账本注册表在 files/)
+```
+
+**设备账本实测（2026-12-01，默认账本）**：
+
+| 项 | 值 |
+| --- | --- |
+| 凭证（entries / visible） | 842 / 842（无红字） |
+| 其中退款镜像凭证 | 19 |
+| 叶子账户 | 25（资产：现金 / 微信 / 支付宝 / 银行卡 / ICBC / CCB / ICBC Visa Yen·Renminbi·Dollars·Singapore Dollar…） |
+| 商户 / 标签 / 项目 | 84 / 5 / 1 |
+| entry_tags 关联 | 316 |
+| 日期范围 | 2026-06-08 → 2026-11-28 |
+| 报表页 | 借贷各 ¥77,643.02 · 差额 0 · 等式成立 · 净资产 −¥33,191.88 |
+
+**测试**：纯逻辑 **171 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
+标签拆分、节假日、多选筛选 AND、退款匹配）。真机自检 12 项 `schema=12`。
+
+## 3.8 之后做了什么（未发版的 10 个提交）
+
+| 提交 | 内容 |
+| --- | --- |
+| `9e07957` | 金额输入面板改成 **M3 bottom sheet**（28dp 顶圆角 + 拖拽条 + titleLarge + outlined 输入框 + 右对齐按钮），折扣/退款备注一起生效 |
+| `7d42aae` | 把「严格按 M3 规范写 UI」写进 `README.md`（UI 规范·强制）与本文件（UI 铁律） |
+| `eb68a80` | **返回键先收底部面板**（AmountPad/FilterSheet 是 overlay，不属于页面栈） |
+| `f6b2380` | **多维度同时筛选**：四段折叠（全部/项目/商户/标签）+ 搜索 + 多选，语义 **AND** |
+| `4d7d458` | **Sprouts 退款导入**：Sprouts 用「正数 Expense」表示退款 → 对接本库内置退款凭证 |
+| `3c280bf` | 导入结果从 Toast 改成 **M3 对话框**（Toast 只能显示 ~2 行） |
+| `3262578` | **转账导入**：`Payment account → Account receivable` |
+| `7792b8d` | **银行卡拆成独立账户**（ICBC / CCB / 各币种 Visa 各自一个资产账户，导入时自动建） |
+| `b652511` | 报表页账户余额分层级（组头小计 titleMedium / 明细缩进 / 细分隔线），校验状态改 tonal 胶囊 |
+| `8bb8ce9` | 校验胶囊与分隔线拉开间距（上 12dp / 下 8dp） |
+
+## Sprouts 导入的完整契约（改之前先读）
+
+一份 Sprouts 导出（UTF-16LE、Tab 分隔、19 列）的字段含义与处理：
+
+| Sprouts 列 / 特征 | 处理 |
+| --- | --- |
+| `Type=Expense` 且金额**为负** | 普通支出 |
+| `Type=Expense` 且金额**为正** | **退款** → `Ledger.refund` 镜像凭证，挂 `refund_of`；匹配规则见下 |
+| `Type=Income` 金额为正 | 收入 |
+| `Type=Transfer` 且 `Category=Discount` | **折扣行** → 加到对应支出的 `discount_minor`（只记录、不进分录） |
+| `Type=Transfer` 其他 | **转账**：`Payment account`（转出）→ `Account receivable`（转入） |
+| `Account` | 付款账户：Cash→现金、WeChat→微信、Alipay/Yu 'E Bao→支付宝；ICBC/CCB/各币种 Visa **保留原名**并自动建资产账户；Bank card→内置「银行卡」；Home/Lend 认不出（支出回落现金、转账跳过并计数） |
+| `Project` / `Merchant` / `Tags` | 按名字找或建维度/标签，挂到科目腿与凭证 |
+| `Date time` | 日期 + **分钟**（`entries.time_min`） |
+| `Note` | 多行完整保留（解析用 `Vouchers.splitRecords`，与 Python `csv` 逐字节对照过） |
+
+**退款匹配规则**（`Ledger.matchRefunds`，纯函数、有单测）：候选 = 可见支出凭证；
+同商户（退款无商户时只按金额+日期）、金额 ≤ 原支出、原支出日期 ≤ 退款日期、
+每笔原支出只用一次、多个候选取日期最近。
+
+**转账规则**：两侧都要能映射到本库账户且不是同一账户；否则跳过并计数
+（同一钱包内部划转如 Yu 'E Bao ↔ Alipay 会被跳过）。
+
+**去重键**：`日期|收支|金额|分类|备注`（备注为空时用商户名）——保证同一文件重复导入幂等。
+
+**导入结果**：M3 对话框逐行列出「导入/重复数、折扣、退款、转账、未映射账户」。
+**SAF 选择器 adb 点不了**，所以「选文件 → 预览 → 导入」这一整段端到端只能人工验证。
 
 ## 已定决策（改动前先看，别推翻）
 
@@ -91,110 +92,132 @@
 | --- | --- |
 | 记账法 | 严格复式：凭证 ≥2 腿，`Σ sign(type)·amount = 0` |
 | 符号 | 各账户按**自身正常方向为正**（资产/费用借正，负债/权益/收入贷正） |
-| 存储 | SQLite；同步仍走 WebDAV **整包 JSON 快照**，合并单位 = 凭证 |
-| 金额 | 整数**分**（`amount_minor`），展示层再格式化 |
-| 币种 | 单币种（预留 currency/rate 字段） |
-| 删除 | **红字冲销**，不物理删除；列表里原件+红字折叠成一条 |
-| 已冲销可编辑 | 允许（连带重算红字）—— 尚未实现 |
-| 科目 vs 账户 | 数据层同一张 `accounts` 表（5 类 type），**UI 分两组**呈现 |
-| 转账 | 借 to / 贷 from，两条腿按**各自账户的正常方向**带符号：资产→资产 +/−，资产→负债（还款）两边都减，负债→资产（借入）两边都增；净资产恒不变 |
-| 转账交互 | 两步点击（先「转账到…」，再点目标账户）；转出账户存在 `MainActivity` 上，因为页面每次重建都换实例 |
-| 期初余额 | 输入**目标值**（不是增量），delta 进权益「期初余额」；幂等，重复同一值不产生凭证 |
-| 报表 | 只读；试算平衡（借方合计 = 贷方合计）与会计等式（资产 − 负债 = 权益 + 收支结余）都是硬断言，不平就显示红色而不是四舍五入 |
-| 维度 | `projects` / `merchants` 独立两张表（v3），分录上用 `projectId / merchantId` 指过去，挂在**科目那条腿**上；不参与平衡，删维度只归档（归档不进选择器，历史分录仍指向它） |
-| 回收站 | 恢复 = 物理删掉那条红字凭证（原件从未被删过，所以在库里就能撤回来） |
-| 预算 | 按 (科目, 月) 存 `amount_minor`，0 = 不设；进度只拿**已设预算的科目**比，别用全月支出；一个都没设时回落到旧的单一总额 |
-| 周期/分期 | 同一张 `recurring_rules`，`totalCount` 区分（0 = 永久）；只做「每月同一日」+ 启动补记，凭证日期用到期日；删规则不删已补记的凭证 |
-| CSV | 按凭证导出：两腿 1 行、多腿 N−1 行 + `entryId`；回导按 entryId 合并；带项目/商户/标签（Tags 用 `;` 分隔） |
+| 存储 | SQLite；同步走 WebDAV **整包 JSON 快照**，合并单位 = 凭证 |
+| 金额 | 整数**分**（`amount_minor`），展示层按 locale 格式化 |
+| 删除 | **红字冲销**，不物理删除；回收站可撤回 |
+| 科目 vs 账户 | 数据层同一张 `accounts`（5 类 type），UI 分两组 |
+| 转账 | 借 to / 贷 from，各按自身方向带符号；净资产恒不变 |
+| 期初余额 | 输入目标值，差额进权益「期初余额」，幂等 |
+| 报表 | 只读 + 账本体检：试算平衡与会计等式是硬断言，不平显示红色 |
+| 维度 | projects / merchants 两张表，挂在**科目腿**上；标签是凭证级（`entry_tags`） |
+| 预算 | 按 (科目, 月) 存；进度只拿已设预算的科目比 |
+| 周期/分期 | 同一张 `recurring_rules`；启动时补记，凭证日期取到期日 |
+| CSV 导出 | 按凭证拆行（两腿 1 行、多腿 N−1 行 + `Entry ID`），回导按 Entry ID 幂等替换 |
+| **维度筛选** | **多选语义 = AND**（`Ledger.matchesFilters`）：选的每一条都要命中 |
+| **退款** | 独立镜像凭证，不进记录列表，只在原凭证上标注 |
+| **折扣** | 只记录（`discount_minor` + `discount_note`），不进分录 |
+| **银行卡** | **每张卡一个资产账户**（保留 Sprouts 原名），渠道按名字推断（卡 → `CH_BANK`），提现手续费判定仍成立 |
+| **UI** | 必须按 M3 规范（见 README「UI 规范（强制）」+ 本文末尾 UI 铁律） |
 
 ## 下一步（按优先级）
 
-1. 可选：**转账入口搬进编辑器**（分段控件加第三段）。耦合约五处，改动面大
-2. 下一个功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看
-   （3.3 已发，之后每个功能独立发小版本即可）
+1. **发 3.9**：versionCode 23；把上面 10 个提交写进 CHANGELOG / App 内更新日志（三语）/ README / tag。
+2. **导出侧对齐 Sprouts 约定**（已知缺口，比较重要）：
+   目前 CSV 导出是「本库口径」——退款写成普通支出行、转账不写 `Payment account`/
+   `Account receivable`、折扣不写 `Transfer+Discount` 行。若要「导出后能被 Sprouts 正确读回」，
+   需要把这些写回 Sprouts 的符号与列约定。
+3. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
+   M3 规范要求的语义值已全部 token 化。
+4. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
+5. 功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看。
 
 ## 这个仓库的坑（都踩过）
 
-- **构建**：Windows 侧 `.\build.ps1`，装机 `.\deploy.ps1`；设备侧 `./build.sh`。
-  工具链在 `C:\ProgramData\coinbook-toolchain`（Kotlin 2.4.21 + android-37.0 + build-tools 36）
-- **`build.ps1` 只能写英文注释**：它没有 BOM，PowerShell 5.1 按 ANSI 解码，中文注释会
-  变成乱码并把**下一行吞掉**（症状极其误导：`Join-Path` 返回空、`Test-Path` 报 Path 为空）。
-  要么全英文注释，要么把文件重存成 UTF-8 with BOM
-- **d8 的输入是 jar（两边都是）**：类数一多，Windows 8191 字符的命令行上限会被顶掉（
-  `The command line is too long`），所以 `build.ps1` 与 `build.sh` 都是先把 `classes`
-  打成 `classes.jar` 再交给 d8。加输入文件时别再退回逐个 `.class`
-- **设备侧 `build.sh` 曾经跑不通，根因是 aapt2 compile 只挑 `*.xml`**：`res/font/*.ttf`
-  从没进资源表 → `R.java` 没有 `R.font` → kotlinc 报 `unresolved reference 'font'`。
-  已改成 `aapt2 compile --dir <res> -o res.zip`（与 `build.ps1` 一致），链接直接把 zip
-  交给 `aapt2 link`。手机出包用的是 Termux 自带的 `aapt2`/`d8`，SDK 里的 `aapt2` 是
-  x86_64 二进制、手机上跑不了（`exec format error`），别去调它
-- **执行策略**：这台 Windows 的 `CurrentUser` 是 `RemoteSigned`，仓库里的 `.ps1`
-  仍会被拒（「未对文件进行数字签名」）。每个新会话先
-  `Set-ExecutionPolicy -Scope Process Bypass -Force`，或
-  `powershell -ExecutionPolicy Bypass -File .\build.ps1`
-- **网络**：GitHub release CDN 与 PyPI 直连不通；用 SSH 动态转发
-  （`ssh -D 17890 u0_a484@192.168.1.1`）后 `curl --proxy socks5h://127.0.0.1:17890`
-- **拉 Material Symbols 图标**：Windows 侧访问 `raw.githubusercontent.com` 不通，
-  用手机代取：`ssh u0_a484@192.168.1.1 'curl -s <url>'`，URL 模板见
-  `tools/fetch_material_icons.py` 的 `BASE`
-- **PowerShell 5.1**：外部命令写 stderr 会被当异常 → 用 `Start-Process` + 文件重定向
-- **带中文的 .ps1 存成 UTF-8 with BOM**：5.1 对无 BOM 的文件按 ANSI 解码，中文账户名
-  变乱码，所有文本匹配同时失效（`tools/verify_transfer.ps1` 就是 BOM 的）
-- **远程脚本走 `ssh host 'bash -s'`**：PS 5.1 管道会补 `\r`，脚本末尾要留空行；
-  `adb shell` 会吞掉后续 stdin，每条都要加 `< /dev/null`
-- **远程命令里别放双引号**：PS 传参时会把它们剥掉，远端 zsh 于是把 `|` 当管道。
-  `uiautomator` 的筛选一律拉回 Windows 再做（见 `verify_transfer.ps1` 的 `Dump` / `Get-Nodes`）
-- **中文不要塞进 PowerShell 的字符串替换**：引号会把解析器打断，改用 `edit` 工具
-- **`Get-Content` 读仓库里的 .md/.kt 会变乱码**：文件是 UTF-8 无 BOM，5.1 按 ANSI 读；
-  用 `read` 工具或 `-Encoding UTF8`
-- **UI 脚本必须冷启动**：`am force-stop` + `am start` 后再跑，别假设上一个脚本的界面状态
-- **手机屏幕会锁**：锁屏时 `uiautomator` 抓到的是锁屏，断言会莫名全红。跑之前
-  `input keyevent 224`（唤醒）+ `wm dismiss-keyguard`，整轮前 `svc power stayon true`
-- **手机走 Wi-Fi，SSH 会偶发 connect timeout（exit 255）**：验证脚本对 255 重试两次
-- **页面每次重建都换实例**：`showPage` 每次都 `new` 一个页面对象，跨两步交互的状态
-  （如转账的转出账户）必须挂在 `MainActivity` 上，否则「点完第一步就没了」
-- **`adb shell input text` 只用 ASCII，且中文输入法会吞掉它**：拼音会停在候选区
-  （截图里能看到候选条），必须紧跟 `input keyevent 66`（回车）提交；要输成段英文
-  可以用 `ime set com.google.android.inputmethod.latin/...` 切到 Gboard 再切回
-  `com.baidu.input_oppo/.ImeService`。中文文字无法用 adb 输入，真机脚本里一律用 ASCII
-- **`input text` 里字母后面跟数字会被拼音候选吃掉**：`m1` 出来是 `没1`（`1` 选了候选）。
-  纯字母 + 回车才稳定；数字开头直接提交，不受影响
-- **删记录别按坐标猜**：先 dump 出目标行的 `bounds`，再核对同一行的金额文字，然后长按
-  （`input swipe x y x y 900`）。曾经因为列表多了一行就错删了一条真实记录
-- **多账本之后，WebDAV 端点要按账本分开**：快照里带了 `book` id，导入时会拒绝别的账的包
-  （不会串账），但同一个端点仍然会被两本账轮流覆盖/合并，建议每本账填不同的 endpoint
-- **迁移标记必须全局**：放在库的 `meta` 里时，新建账本会把 `records.json` 再导一遍
-  （真机上重出 683 条）。现在标记在 SharedPreferences，且兼容读取旧库 meta
-- **SAF 的「保存到」选择器驱动不了**：这个 ROM 上 `ACTION_CREATE_DOCUMENT` 只渲染一行
-  存储位置、没有任何可点的文字节点，`uiautomator` 抓不到保存按钮 → 导出/导入 CSV 的
-  端到端验证只能人工点一次；格式正确性靠 `tools/test_ledger.ps1` 的往返断言
-- **手机连本机 WebDAV 会被防火墙挡住**（`New-NetFirewallRule` 需要管理员），
-  变通办法是把 `tools/davserver.py` 推到 Termux 里跑（`DAV_HOST=0.0.0.0` 已经支持），
-  再用 `http://127.0.0.1:8765/dav/book.json` 作为端点
-- **adb 输入 URL 会被拼音输入法改写**：`input text http://…` 里的冒号、斜杠会被当成
-  候选键，落到输入框里变成全角符号与汉字（`HTTP：／／…`）。要么先切到纯拉丁输入法，
-  要么别在真机上输 URL
-- **一个对话框里塞多个输入框时，adb 点第一个框拿不到焦点**：焦点会停在别的框上，
-  `input text` 于是输到错的字段。真机验证时把「名称」做成选填（默认用科目名）绕开了；
-  做 UI 时尽量给每个输入框一个合理默认值，别让用户（或脚本）非填不可
-- **坐标别靠截图目测**：用 `uiautomator dump` 取 `bounds` 再点，最好直接按文本找节点
-- **文案**：所有用户可见文本按 `docs/COPY_STYLE.md`（去人称、术语化、中英句数对应）
+**构建 / 工具链**
+
+- `build.ps1` **只能写英文注释**：无 BOM + PowerShell 5.1 按 ANSI 解码，中文注释会吞掉下一行
+- d8 的输入必须是 jar（`build.ps1`/`build.sh` 都是先打 `classes.jar`），否则命令行超长
+- 每个新会话先 `Set-ExecutionPolicy -Scope Process Bypass -Force`
+- 中文不要内联进 PowerShell 命令／字符串替换（会乱码、打断解析）；改用 **Python 脚本**
+  或 `edit` 工具。Python 脚本写 Kotlin 源码时注意 Kotlin 字符串里的 `$` 要写成 `\$`
+  （`L.kt` 里是 `%1\$d` 这种形态，直接匹配会 miss）
+
+**批量替换脚本（真出过事故）**
+
+- 用 PowerShell 嵌套数组做「旧串 → 新串」映射时，**只有一个元素的嵌套数组会被展平**，
+  于是 `$pair[0]` 取到字符串首字符、`$pair[1]` 取到第二个字符 → 对整份文件做了字符级
+  替换（`VouchersPage.kt` 被全局 `s → e`，`Posting` 变 `Poeting`，编译直接炸）。
+  已 `git checkout` 还原。**结论：批量替换用 hashtable 并断言匹配串长度 > 10**，
+  或者直接写 Python 脚本逐条 `assert old in text`。
+
+**数据库 / schema**
+
+- 加列时**必须同时改三处**：`Db.onCreate` 的建表 SQL、`Db.onUpgrade` 的分支、
+  **`Ledger.SCHEMA` 常量**。漏改 SCHEMA 会启动崩 `no such column`（踩过两次：
+  discount_minor、accounts.channel）。
+- 迁移分支按 `oldV < N` 顺序写，别忘了 `UPDATE meta SET value='N'`。
+
+**UI / 覆盖层**
+
+- `AmountPad`、`FilterSheet` 是直接 `addView` 到 Activity contentRoot 的 **overlay**，
+  **不属于页面栈**：返回键必须在 `onBackPressed` 里显式先收（`isShowing()/dismiss()`），
+  否则会出现「页面退了、面板还浮着」。
+- 底部面板用「遮罩 + 面板两层 LinearLayout」而不是 FrameLayout+gravity，
+  后者命中测试不稳（看着在、点不到）。
+- 动画时长/曲线只用 `MotionSpec.*`；元素几何别手算（编辑页 ↔ FAB 的容器变换曾因
+  手算 FAB 矩形错位，换成 View 的 pivot/scale 之后才对）。
+
+**真机自动化**
+
+- SAF 的「打开/保存」选择器驱动不了 → 导入/导出端到端只能人工点
+- `uiautomator` 里 **状态栏也有可点节点**：按文本/坐标点之前先按 `bounds` 过滤
+  （例如只取 `y > 1000` 的节点），否则会点到「1 device connected」弹热点设置
+- 中文无法用 `adb shell input text` 输入；纯字母 + 回车最稳；`input text` 里字母后跟数字
+  会被拼音候选吃掉
+- 截图验证流程：`adb exec-out screencap -p > ~/x.png`（Termux 侧写文件）→ `scp` 回 Windows
+  → 用 `read_image` 看；**不要**用 PowerShell 重定向接二进制
+- 设备侧 `screenrecord` 写 `/data/local/tmp` 会 permission denied（除非有 root），
+  抓动画改用「降低 `animator_duration_scale` 再连拍 screencap」
+- 手机屏幕会锁：先 `input keyevent 224`；整轮前 `svc power stayon true`
+
+**网络 / 环境**
+
+- AFWall+ 之类防火墙会拦侧载 App 的局域网访问：`iptables -L -n -v` 看 `afwall` 链的
+  uid 命中计数，现象是「Termux curl 通、App 连不上」
+- `davUrl` 是 **bundle 文件的完整 URL**，不是目录（填目录会 `PUT /dav/ → 409`）
+- GitHub raw / release CDN 直连不通，用手机代取或 `ssh -D` 动态转发
+
+**文案**
+
+- 用户可见文本按 `docs/COPY_STYLE.md`；新增文案必须中/英/日（`L.kt` zh/en +
+  `LJp.kt` ja）三语齐备，`Changelog.kt` 的条目同理
 
 ## 验收基线（别让这些数字变差）
 
 ```
-tools/test_ledger.ps1        45 passed, 0 failed
-tools/verify_migration.py    683 条，逐月 diff = 0，unbalanced none
-tools/verify_transfer.ps1    12 checks（单轮）/ 24 checks（+ 反向还原）
-SelfTest（真机）              11 项 PASS，visible = 总条数 − 红字对数
-报表页（真机）                借贷各 58,002.65 · 差额 0 · 等式成立 · 净资产 −35,286.77
+tools/test_ledger.ps1     171 passed, 0 failed
+SelfTest（真机）           12 项 PASS，schema = 12
+设备账本（2026-12-01）      entries 842 / visible 842 / 退款凭证 19 / 叶子账户 25
+报表页                     借贷各 ¥77,643.02 · 差额 0 · 等式成立 · 净资产 −¥33,191.88
 ```
+
 ## UI 铁律（3.8 起）
 
-新增/修改 UI **必须严格按 M3 规范**，完整条款见 `README.md` 的「UI 规范（强制）」。三条最容易犯的：
+新增/修改 UI **必须严格按 M3 规范**，完整条款见 `README.md` 的「UI 规范（强制）」。
+最容易犯的三条：
 
-1. 尺寸/间距只用 `Tokens.kt` 的 `Space.*` / `Size.*`；字号只用 `TypeRole.*`；圆角只用 `Shape.*`
-2. 组件只用 `Components.kt` 的工厂（chip / button / card / listItem / sectionHeader / segmentedButton / pressScale），不要在页面里手拼形状与内边距
-3. 动效只用 `MotionSpec.*` 三类语义入口；状态层只用 `StateLayer.*`，可点元素必须有 ripple，FAB/图标按钮额外 `pressScale()`
+1. 尺寸/间距只用 `Tokens.kt` 的 `Space.* / Size.*`；字号只用 `TypeRole.*`；圆角只用 `Shape.*`
+2. 组件只用 `Components.kt` 的工厂（chip / assist chip / 按钮四变体 / card / listItem /
+   sectionHeader / segmentedButton / pressScale / m3CheckRow），**缺什么先往工厂加一个方法**
+3. 动效只用 `MotionSpec.*`；状态层只用 `StateLayer.*`；可点元素必须有 ripple，
+   FAB/图标按钮额外 `pressScale()`
 
-提交前跑 README 「提交前自检」里的四条 grep，没有例外说明就不许提交。
+提交前跑 README「提交前自检」里的四条 grep（裸尺寸 / 裸字号 / 硬编码颜色 / 裸时长）。
+
+## 关键文件地图
+
+| 文件 | 职责 |
+| --- | --- |
+| `MainActivity.kt` | 页面骨架、底栏/FAB、编辑器、导入导出入口、约 3000 行（下一步可拆） |
+| `Ledger.kt` | 纯逻辑：凭证构造/校验、复式不变量、退款/手续费、周期、筛选匹配、退款匹配 |
+| `Store.kt` | 数据门面：查询、统计、导入（Sprouts / 凭证 CSV）、同步快照、预算、维度 |
+| `Db.kt` | SQLite schema（12）、迁移、CRUD |
+| `Vouchers.kt` | 凭证 CSV 导出/回导、CSV 切分、Sprouts 账户映射 |
+| `SproutsCsv.kt` | Sprouts 导出解析（Record / Discount / Refund / TransferRow） |
+| `Components.kt` | M3 组件工厂（唯一允许拼 UI 的地方） |
+| `Tokens.kt` | `Space` / `Size` / `Elev` 设计 token |
+| `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效（`MotionSpec`） |
+| `AmountPad.kt` / `FilterSheet.kt` | 两个 M3 bottom sheet（金额输入、维度筛选） |
+| `Dialogs.kt` | `MdDialog`（长列表自动包 ScrollView、28dp 圆角、标题 24sp） |
+| `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面 |
+| `tools/test_ledger.ps1` + `tools/LedgerTest.kt` | 纯逻辑断言（171 项） |

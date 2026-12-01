@@ -31,7 +31,7 @@
 
 ## 版本记录
 
-当前版本 **3.8**（versionCode 22）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.8**（versionCode 22）。`HEAD` 上还有 10 个提交未发版（M3 bottom sheet、返回键收面板、多维筛选 AND、Sprouts 退款/转账导入、银行卡拆独立账户、报表层级），下一版建议 **3.9**（versionCode 23）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
