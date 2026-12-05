@@ -70,6 +70,33 @@ object SelfTest {
         check("no dangling project refs", danglingProjects.isEmpty(), "bad=$danglingProjects")
         check("no dangling merchant refs", danglingMerchants.isEmpty(), "bad=$danglingMerchants")
 
+        // 导出/回导自洽：按凭证导出后能原样拼回（转账靠 Account receivable、折扣是单独一行）
+        val index = Vouchers.accountIndex(store.accounts()) { a -> accountLabel(a) }
+        val rows = store.exportVouchers()
+        val back = Vouchers.groupByEntry(rows).mapNotNull { Vouchers.entryOf(it, index) }
+        check(
+            "csv export groups back to every visible entry",
+            back.size == visible.size,
+            "rows=${rows.size} back=${back.size} visible=${visible.size}"
+        )
+        val badBack = back.filter { !Ledger.balanced(it, acc) }
+        check(
+            "csv export entries balance",
+            badBack.isEmpty(),
+            "bad=${badBack.size} ids=${badBack.take(5).map { it.id }} " +
+                "postings=${badBack.firstOrNull()?.postings}"
+        )
+        // 真正写成字节再读回来：UTF-16LE + BOM、制表符转义、多行备注都在这一层
+        val reread = Vouchers.read(
+            Vouchers.write(rows, store.currency, SproutsCsv.isoCurrency(store.currency))
+        )
+        check(
+            "csv export survives write/read",
+            reread != null && Vouchers.groupByEntry(reread).size == visible.size,
+            "reread=${reread?.size ?: -1} groups=" +
+                (reread?.let { Vouchers.groupByEntry(it).size } ?: -1)
+        )
+
         // 周期规则：科目/账户必须存在，且不能挂在分组节点上
         val rules = store.rules()
         val badRules = rules.filter { r ->
