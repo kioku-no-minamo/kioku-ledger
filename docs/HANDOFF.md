@@ -1,4 +1,4 @@
-# 交接（Material 3 重做完成 · 3.9 已发）
+# 交接（Material 3 重做完成 · 3.10 已发）
 
 > 给「下一个接手的人（或 AI 会话）」：当前状态、已定决策、下一步、这个仓库特有的坑。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）与 `docs/COPY_STYLE.md`。
@@ -18,8 +18,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 当前状态
 
-**版本**：`3.9 / versionCode 23`，tag `v3.9`；HEAD 之后有 **2 个未发版提交**
-（导出侧对齐 Sprouts，见下节；下一版建议 3.10 / versionCode 24）。
+**版本**：`3.10 / versionCode 24`，tag `v3.10`；tag 与 HEAD 一致，**没有未发版提交**。
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **12**：
 
@@ -68,12 +67,13 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
 
-## 3.9 之后（未发版，2 个提交）
+## 3.10 包含什么（`v3.9..v3.10`，3 个提交）
 
 | 提交 | 内容 |
 | --- | --- |
 | `7d6bc55` | **导出侧按 Sprouts 的约定写**：转账写 `Account receivable`（`Account` 留空）、折扣多出一行 `Type=Transfer`+`Category=Discount`、退款保持「正数 Expense」；回导同口径。顺带修掉多行备注被按行切碎、同名科目（两个「其他」）回读串类 |
 | `c448b2c` | 真机自检加 3 条「导出 / 回导自洽」检查（12 → 15 项），真实账本 1063 条全过 |
+| `904bb5e` | 文档跟上：Sprouts 一节补导出对照表，坑清单加「CSV / 导入导出」 |
 
 ## Sprouts 导入的完整契约（改之前先读）
 
@@ -141,13 +141,11 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 ## 下一步（按优先级）
 
-1. **发 3.10**：versionCode 24；把上面 2 个未发版提交写进 CHANGELOG / 更新日志（三语）/ tag。
-   导出侧对齐 Sprouts 是用户能感知的行为变化，更新日志里要说明「导出文件现在能被 Sprouts 读回」。
-2. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
+1. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
    M3 规范要求的语义值已全部 token 化。
-3. 导出补 `Date time` 的分钟：现在一律写 `00:00`，`entries.time_min` 不回导。
-4. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
-5. 功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看。
+2. 导出补 `Date time` 的分钟：现在一律写 `00:00`，`entries.time_min` 不回导。
+3. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
+4. 功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看。
 
 ## 这个仓库的坑（都踩过）
 

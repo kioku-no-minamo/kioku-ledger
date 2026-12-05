@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.9-6750A4)
+![version](https://img.shields.io/badge/version-3.10-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,10 +31,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.9**（versionCode 23）。`HEAD` 上还有 2 个未发版提交（导出侧对齐 Sprouts 约定），下一版建议 **3.10**（versionCode 24）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.10**（versionCode 24）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.10 | 24 | **导出侧对齐 Sprouts 约定**：转账写 `Payment account → Account receivable`、折扣单独一行 `Transfer` + `Discount`、退款保持正数 `Expense`，导出文件可被 Sprouts 读回。修复：**多行备注的凭证导出后再导入会被拆碎**、**同名科目（两个「其他」）回读串类** |
 | 3.9 | 23 | **金额面板改 M3 bottom sheet**（返回键先收面板）；**多维度同时筛选**（四段折叠 + 搜索 + 多选 AND）；**Sprouts 退款与转账导入**、**银行卡拆成独立账户**、导入结果对话框；报表页账户余额分层级。修复：**红字冲销按原件日期**、**新建账本/全新安装首启闪退**、**提现手续费科目无法创建**、**周期规则金额面板被表单盖住** |
 | 3.8 | 22 | **Material 3 系统性重做**：设计 token（4dp 网格 / 组件规范尺寸 / 层级语义）；组件按规范重做（底栏 80dp + 64×32 指示器、chip 带勾选、分段按钮带勾选、列表项 56/72dp、对话框 24sp 标题 / 48dp 项、图标按钮 40dp）；动效三类过渡语义化；页面模板与间距节奏统一 |
 | 3.7 | 21 | **Sprouts 导入补齐**（账户映射、商户/项目/标签、日期到分钟、多行备注、discount 行按折扣挂账）；**CSV 导入预览**；**统计按月/周/年**（趋势跟随）；**2026 法定节假日与调休**；**折扣备注**；**FAB 下滑收起**；维度筛选 ✕ 直接清除、长列表可滚；底栏点当前页不重载；**编辑页过渡动画重写**（以按钮为 pivot 缩放，落位精确） |

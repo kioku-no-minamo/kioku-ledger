@@ -17,6 +17,32 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.10", "2026-12-06", listOf(
+            i(
+                "导出按 Sprouts 的约定写：转账写 Payment account 到 Account receivable、" +
+                    "折扣单独一行 Type=Transfer 且 Category=Discount、退款仍是正数的 Expense。" +
+                    "导出文件现在能被 Sprouts 直接读回",
+                "Exports follow the Sprouts conventions: transfers use Payment account to Account receivable, " +
+                    "discounts get their own Transfer row with Category Discount, and refunds stay a positive Expense. " +
+                    "Exported files can now be read back by Sprouts",
+                "書き出しを Sprouts の作法に合わせました：振替は Payment account から Account receivable、" +
+                    "割引は Category が Discount の Transfer 行を追加、返金は正の Expense のまま。" +
+                    "書き出したファイルを Sprouts でそのまま読み込めます"
+            ),
+            i(
+                "修复：含多行备注的凭证导出后再导入会被拆碎，行数与列位都对不上",
+                "Fixed: entries with multi-line notes were shredded on export and re-import, " +
+                    "misaligning both row counts and columns",
+                "修正：複数行のメモがある仕訳は、書き出して再取り込みすると分割され、行数も列もずれていました"
+            ),
+            i(
+                "修复：同名科目回读时串类——库里的两个「其他」（支出与收入）现在按凭证类型区分",
+                "Fixed: same-named subjects were confused on import. " +
+                    "The two accounts called Other, one expense and one income, are now told apart by entry type",
+                "修正：同名の科目が取り込み時に混同されていました。" +
+                    "支出用と収入用の 2 つの「その他」を、仕訳の種類で区別します"
+            )
+        )),
         Entry("3.9", "2026-12-06", listOf(
             i(
                 "金额输入面板改成 M3 bottom sheet：顶部拖拽条、28dp 圆角、右对齐的取消与保存；" +

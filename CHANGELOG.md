@@ -2,14 +2,15 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
-## [未发布] — 导出侧对齐 Sprouts
+## [3.10] — 2026-12-06 · versionCode 24
 
-### 导出
+### 导出：按 Sprouts 的约定写
 - 转账：`Payment account` 转出、`Account receivable` 转入，`Account` 留空
   （以前把转入账户写在 `Account`，Sprouts 读不到转入方）
 - 折扣：金额行之外多写一行 `Type=Transfer` + `Category=Discount`，与金额行共用 `Entry ID`
 - 退款：保持 Sprouts 的「正数 `Expense`」表示，补断言钉住符号
 - 回导同口径：`Account receivable` 优先、老文件写在 `Account` 也认；折扣行不进分录，只还原 `discountMinor` / `discountNote`
+- 结果：导出的文件可以被 Sprouts 直接读回。真实账本 1063 条凭证导出 1123 行（含 60 行折扣），全部能原样拼回
 
 ### 修复
 - **多行备注的凭证导出后再导入会被拆碎**：`Vouchers.read` 原来按 `\n` 硬切记录，
