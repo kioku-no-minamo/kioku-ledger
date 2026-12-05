@@ -444,6 +444,9 @@ object Vouchers {
      * 钱包类合并到内置账户（现金 / 微信 / 支付宝）；
      * **银行卡保留原始卡名**（ICBC、CCB、ICBC Visa Renminbi…），每张卡一个独立资产账户，
      * 这样转账才能表达「从哪张卡转到哪张卡」。导入时账户不存在会自动创建。
+     *
+     * `Home`（放在家里的现金）与 `Lend`（借出去的钱）同样保留原名、各建一个资产账户：
+     * 以前这两个认不出来，Home 的支出会静默回落到「现金」、Lend 的转账被跳过。
      */
     fun mapSproutsAccount(raw: String): String? {
         val s = raw.trim().lowercase(java.util.Locale.ROOT).replace("'", "").replace(" ", "")
@@ -455,6 +458,9 @@ object Vouchers {
             s.contains("icbc") || s.contains("ccb") || s.contains("boc") ||
                 s.contains("abc") || s.contains("cmb") -> raw.trim()
             s.contains("bank") || s.contains("银行卡") -> "银行卡"
+            // Sprouts 自带的两个非银行卡账户：家里的现金 / 借出去的钱。都当资产账户，保留原名
+            s == "home" || s.contains("家里") -> raw.trim()
+            s == "lend" || s.startsWith("lent") || s.contains("借出") -> raw.trim()
             else -> null
         }
     }

@@ -556,11 +556,11 @@ fun main() {
         ok("map: ICBC 保留原始卡名", Vouchers.mapSproutsAccount("ICBC") == "ICBC")
         ok("map: CCB 保留原始卡名", Vouchers.mapSproutsAccount("CCB") == "CCB")
         ok("map: 中文名直通", Vouchers.mapSproutsAccount("微信") == "微信")
-        ok("map: Home 认不出", Vouchers.mapSproutsAccount("Home") == null)
+        ok("map: Home 保留原始名（家里现金，独立资产账户）", Vouchers.mapSproutsAccount("Home") == "Home")
         ok("map: 空串认不出", Vouchers.mapSproutsAccount("  ") == null)
         ok("map: ICBC Visa 人民币保留原始卡名", Vouchers.mapSproutsAccount("ICBC Visa Renminbi") == "ICBC Visa Renminbi")
         ok("map: ICBC Visa Yen 保留原始卡名", Vouchers.mapSproutsAccount("ICBC Visa Yen") == "ICBC Visa Yen")
-        ok("map: Lend 认不出（转账会计入未匹配）", Vouchers.mapSproutsAccount("Lend") == null)
+        ok("map: Lend 保留原始名（借出款，独立资产账户）", Vouchers.mapSproutsAccount("Lend") == "Lend")
         ok("map: Bank 通用名仍落到银行卡", Vouchers.mapSproutsAccount("Bank card") == "银行卡")
     }
     // ---- CSV 解析：引号内的换行/分隔符不拆记录

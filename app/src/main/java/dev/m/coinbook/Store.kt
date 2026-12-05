@@ -893,6 +893,8 @@ class Store(ctx: Context) {
         val unmapped = LinkedHashSet<String>()
         // 折扣行要挂到同一天、同一商户的那笔支出上，先记下插入结果
         val touched = HashMap<String, Long>()
+        // 商户为空时按日期兜底（Sprouts 的折扣行经常不带商户，只按「日期+商户」永远配不上）
+        val touchedByDate = HashMap<String, Long>()
         for (r in rows) {
             val k = keyOf(r)
             val idx = seen[k] ?: 0
@@ -923,7 +925,10 @@ class Store(ctx: Context) {
             val entryId = db.insertEntry(
                 e.copy(updatedAt = System.currentTimeMillis(), timeMin = r.time)
             )
-            if (entryId > 0L && !r.income) touched["${r.date}|${mName}"] = entryId
+            if (entryId > 0L && !r.income) {
+                touched["${r.date}|${mName}"] = entryId
+                touchedByDate[r.date] = entryId
+            }
             // 标签：拆开、找/建，挂到凭证上
             val names = Vouchers.splitTags(r.tags)
             if (entryId > 0 && names.isNotEmpty()) {
@@ -939,7 +944,10 @@ class Store(ctx: Context) {
         for (tr in transfers) {
             val fromName = Vouchers.mapSproutsAccount(tr.from)
             val toName = Vouchers.mapSproutsAccount(tr.to)
+            // 来源为空（Sprouts 记「借出」时常留空）按现金处理，与支出认不出账户时的兜底一致；
+            // 转入方为空或认不出就没法构成平衡的转账，仍然只计数
             val fromAcc = fromName?.let { ensureAssetAccount(it) }
+                ?: if (tr.from.isBlank()) cash else null
             val toAcc = toName?.let { ensureAssetAccount(it) }
             // 两侧映射到同一个账户（如 ICBC 与 CCB 都落到「银行卡」）时，
             // 在本库模型里它只是同一账户内部划转，净额不变，因此跳过并计数。
@@ -1005,8 +1013,10 @@ class Store(ctx: Context) {
         }
         // 折扣：只写 discount_minor，不动分录（与 App 内折扣口径一致）
         for (d in discounts) {
-            val key = "${d.date}|${d.merchant.trim()}"
-            val id = touched[key]
+            val merchant = d.merchant.trim()
+            // 商户为空时退回「当天那笔支出」，否则这类折扣永远挂不上
+            val id = touched["${d.date}|$merchant"]
+                ?: if (merchant.isEmpty()) touchedByDate[d.date] else null
             if (id == null) {
                 unmatchedDiscounts++
                 continue
