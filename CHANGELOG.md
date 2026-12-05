@@ -2,6 +2,28 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [未发布] — 导出侧对齐 Sprouts
+
+### 导出
+- 转账：`Payment account` 转出、`Account receivable` 转入，`Account` 留空
+  （以前把转入账户写在 `Account`，Sprouts 读不到转入方）
+- 折扣：金额行之外多写一行 `Type=Transfer` + `Category=Discount`，与金额行共用 `Entry ID`
+- 退款：保持 Sprouts 的「正数 `Expense`」表示，补断言钉住符号
+- 回导同口径：`Account receivable` 优先、老文件写在 `Account` 也认；折扣行不进分录，只还原 `discountMinor` / `discountNote`
+
+### 修复
+- **多行备注的凭证导出后再导入会被拆碎**：`Vouchers.read` 原来按 `\n` 硬切记录，
+  带引号的换行把一条记录拆成几条、后面列全部错位（真实账本 1123 行导回去只剩 1025 行）。
+  改用 RFC4180 简化版切分
+- **同名科目回读串类**：库里有两个「其他」（支出 `other` / 收入 `other_in`），
+  回读索引从 `Map<名字, 账户>` 改成 `Map<名字, 候选账户>`，按凭证 `Type` 选类型对的那个
+  （此前 123 条支出的科目腿被换成收入科目，整张凭证不平）
+
+### 工程
+- 真机自检新增 3 条「导出 / 回导自洽」检查（12 → 15 项）：导出分组数、回导后逐条平衡、
+  写出字节再读回行数一致
+- 纯逻辑测试 172 → 182 项
+
 ## [3.9] — 2026-12-06 · versionCode 23
 
 ### 金额输入

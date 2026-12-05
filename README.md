@@ -31,7 +31,7 @@
 
 ## 版本记录
 
-当前发布版本 **3.9**（versionCode 23）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.9**（versionCode 23）。`HEAD` 上还有 2 个未发版提交（导出侧对齐 Sprouts 约定），下一版建议 **3.10**（versionCode 24）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
@@ -418,13 +418,18 @@ t=1.00 rect=[0,0→1216,2384]      r=0.0         content=1.00   ← 全屏、圆
 
 ### CSV 格式
 
-与 **Sprouts** 记账 App 的导出格式完全兼容，两边可以互导：
+与 **Sprouts** 记账 App 的导出格式对齐，两边可以互导：
 
 - **UTF-16LE + BOM**，**制表符**分隔，**LF** 换行
-- 19 列固定表头：`Type / Currency / Amount / Currency rate / Project / Category / Parent Category / Account / Payment account / Account receivable / Merchant / Address / Date time / Tags / Author / Note / Image 1~3`
+- 19 列固定表头：`Type / Currency / Amount / Currency rate / Project / Category / Parent Category / Account / Payment account / Account receivable / Merchant / Address / Date time / Tags / Author / Note / Image 1~3`；本库导出时在末尾追加 `Entry ID`
 - 金额列带符号和货币符号：支出 `-¥14.90`，收入 `¥12000.00`
-- 导入时：`Transfer` 行跳过；分类按关键词映射（餐饮/交通/购物/…中英词表），认不出来归「其他」；
-  备注为空时用 `Merchant` 兜底；`Author` 列（Sprouts 里常是乱码）不参与解析
+- **导出按 Sprouts 的约定写**：转账用 `Payment account → Account receivable`（`Account` 留空）；
+  折扣单独写一行 `Type=Transfer` + `Category=Discount`；退款写成**正数**的 `Expense`
+- **导入**：`Expense` 且金额为正 → 退款；`Transfer` + `Category=Discount` → 折扣；
+  其余 `Transfer` → 转账（两侧账户都要能映射到本库）；分类按关键词映射，认不出来归「其他」；
+  `Author` 列（Sprouts 里常是乱码）不参与解析
+- 回导按 `Entry ID` 幂等替换；没有 `Entry ID` 列的文件按 Sprouts 原生格式解析
+- 多行备注原样保留（引号包裹，按 RFC4180 简化版切分）
 
 导入**不去重掉真实重复**：同一天、同金额、同分类、同备注的多笔记录会按「第几次出现」逐条比对，
 所以「一天买两杯同样的奶茶」不会被吃掉；而重复导入同一个文件是幂等的。
@@ -551,7 +556,7 @@ git push termux main --tags                  # 7. Windows 上再同步给设备�
 - `Changelog.kt` 与 `CHANGELOG.md` 是两份独立文案，发版时需要手动同步
 
 - WebDAV 密码明文存 `SharedPreferences`（仅本机私有目录）；同步仅支持整包，无增量协议
-- CSV 导出时「时间」取自记录 id；导入的历史数据无真实时刻，统一写 `00:00`
+- CSV 导出的 `Date time` 一律写 `00:00`：导入时保留到分钟的时刻（`entries.time_min`）还不回导
 - 同步冲突是「时间新者胜」，没有逐字段合并或冲突提示界面
 - container transform 是自绘实现（路径裁切），已无非等比失真；但仍不等同 Compose 的完整实现：
   没有跨 Activity 共享元素、没有 elevation 动画；过渡期间的点击会被忽略（未实现可反向打断）

@@ -18,7 +18,8 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 当前状态
 
-**版本**：`3.9 / versionCode 23`，tag `v3.9`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.9 / versionCode 23`，tag `v3.9`；HEAD 之后有 **2 个未发版提交**
+（导出侧对齐 Sprouts，见下节；下一版建议 3.10 / versionCode 24）。
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **12**：
 
@@ -43,9 +44,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 > 这组数字一直在长（12-01 那版是 842 凭证 / 19 退款 / 84 商户），**别把旧数字当断言**：
 > 自检与冒烟只查不变量（平衡、无悬挂引用、schema 版本），不查具体条数。
 
-**测试**：纯逻辑 **172 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
-标签拆分、节假日、多选筛选 AND、退款匹配、红字冲销日期）。真机自检 12 项 `schema=12`；
-真机冒烟 `tools/verify_smoke.ps1` **11 项全 PASS**。
+**测试**：纯逻辑 **182 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
+标签拆分、节假日、多选筛选 AND、退款匹配、红字冲销日期、导出侧 Sprouts 口径）。
+真机自检 15 项 `schema=12`；真机冒烟 `tools/verify_smoke.ps1` **11 项全 PASS**。
 
 ## 3.9 包含什么（`v3.8..v3.9`，16 个提交）
 
@@ -66,6 +67,13 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.9 之后（未发版，2 个提交）
+
+| 提交 | 内容 |
+| --- | --- |
+| `7d6bc55` | **导出侧按 Sprouts 的约定写**：转账写 `Account receivable`（`Account` 留空）、折扣多出一行 `Type=Transfer`+`Category=Discount`、退款保持「正数 Expense」；回导同口径。顺带修掉多行备注被按行切碎、同名科目（两个「其他」）回读串类 |
+| `c448b2c` | 真机自检加 3 条「导出 / 回导自洽」检查（12 → 15 项），真实账本 1063 条全过 |
 
 ## Sprouts 导入的完整契约（改之前先读）
 
@@ -95,6 +103,19 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 **导入结果**：M3 对话框逐行列出「导入/重复数、折扣、退款、转账、未映射账户」。
 **SAF 选择器 adb 点不了**，所以「选文件 → 预览 → 导入」这一整段端到端只能人工验证。
 
+**导出侧（`7d6bc55` 起，按 Sprouts 约定写）**：
+
+| 情形 | 写出来是什么样 |
+| --- | --- |
+| 普通支出 / 收入 | `Expense` 负数 / `Income` 正数，`Account` = 付款账户 |
+| 退款凭证 | `Expense` 且金额**正数**（Sprouts 的退款表示） |
+| 转账 / 期初 | `Transfer`，`Payment account` 转出、`Account receivable` 转入，`Account` 留空 |
+| 有折扣的支出 | 金额行之外**多一行** `Transfer` + `Category=Discount`（金额 = 折扣额），共用 `Entry ID` |
+
+回读两种写法都认（`Account receivable` 优先，老文件写在 `Account` 也认）；折扣行不进分录，
+只还原 `discountMinor` / `discountNote`。**还没对齐的**：`Date time` 一律写 `00:00`，
+分钟级时刻（`entries.time_min`）不回导。
+
 ## 已定决策（改动前先看，别推翻）
 
 | 项 | 决定 |
@@ -120,14 +141,13 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 ## 下一步（按优先级）
 
-1. **导出侧对齐 Sprouts 约定**（已知缺口，最该补）：
-   目前 CSV 导出是「本库口径」——退款写成普通支出行、转账不写 `Payment account`/
-   `Account receivable`、折扣不写 `Transfer+Discount` 行。若要「导出后能被 Sprouts 正确读回」，
-   需要把这些写回 Sprouts 的符号与列约定。
+1. **发 3.10**：versionCode 24；把上面 2 个未发版提交写进 CHANGELOG / 更新日志（三语）/ tag。
+   导出侧对齐 Sprouts 是用户能感知的行为变化，更新日志里要说明「导出文件现在能被 Sprouts 读回」。
 2. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
    M3 规范要求的语义值已全部 token 化。
-3. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
-4. 功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看。
+3. 导出补 `Date time` 的分钟：现在一律写 `00:00`，`entries.time_min` 不回导。
+4. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
+5. 功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看。
 
 ## 这个仓库的坑（都踩过）
 
@@ -147,6 +167,17 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
   替换（`VouchersPage.kt` 被全局 `s → e`，`Posting` 变 `Poeting`，编译直接炸）。
   已 `git checkout` 还原。**结论：批量替换用 hashtable 并断言匹配串长度 > 10**，
   或者直接写 Python 脚本逐条 `assert old in text`。
+
+**CSV / 导入导出**
+
+- **多行备注必须用 `Vouchers.splitRecords` 切记录**，不能按 `\n` 硬切：带引号的备注里
+  有换行，硬切会把一条记录拆成几条、后面列全部错位（真实账本 1123 行导回去只剩 1025 行）
+- **账户名不是主键**：库里有两个「其他」（支出 `other` / 收入 `other_in`）。
+  回读索引是 `Map<String, List<Account>>`（`Vouchers.accountIndex`），按凭证 `Type`
+  选类型对的那个——用 `Map<String, Account>` 会互相覆盖，支出被解析成收入科目、
+  整张凭证不平（踩过，123 条）
+- 端到端没法自动化（SAF），所以不变式放进真机自检：导出分组数、回导后平衡、
+  写成字节再读回的行数
 
 **数据库 / schema**
 
@@ -218,8 +249,8 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 ## 验收基线（别让这些数字变差）
 
 ```
-tools/test_ledger.ps1     172 passed, 0 failed
-SelfTest（真机）           12 项 PASS，schema = 12
+tools/test_ledger.ps1     182 passed, 0 failed
+SelfTest（真机）           15 项 PASS，schema = 12
 verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周期 / 凭证流水）
 设备账本（2026-12-06）      entries 1063 / 红字 0 / 退款凭证 37 / 账户 29（叶子 25）
 报表页                     借贷各 ¥107,428.21 · 差额 0 · 已平衡 · 净资产 −¥27,658.20
