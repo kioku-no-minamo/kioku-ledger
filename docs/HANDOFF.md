@@ -200,6 +200,18 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 ## 这个仓库的坑（都踩过）
 
+**在手机上跑临时脚本（真出过事故，把设备进程表炸了）**
+
+- **永远不要用命令名当 shell 函数名**。曾经写过
+  `head() { … | grep … | head -3; }` —— 函数体里的 `head -3` 调用的是它**自己**，
+  无限递归，每层还 fork `adb`/`cat`/`sed`/`grep`，几秒就把进程表塞满，
+  表现是 `uiautomator` 报 `UiAutomationService already registered`、`screencap`/`dump`
+  拿到旧文件、ssh 会话被 reset、冒烟随机失败——**当时全以为是 App 的 bug**。
+- 铁律：辅助函数一律加前缀（`dump_titles`、`x_head`），用到外部命令时写全名；
+  任何可能跑飞的设备脚本都套 `timeout 20`；跑完 `rm -f` 掉，别留在 `~/`。
+- 设备脚本崩了先看 `cat /proc/loadavg` 和 `ps -A | wc -l`，
+  别急着怀疑 App——这次就是负载 24、7300 线程。
+
 **构建 / 工具链**
 
 - `build.ps1` **只能写英文注释**：无 BOM + PowerShell 5.1 按 ANSI 解码，中文注释会吞掉下一行
