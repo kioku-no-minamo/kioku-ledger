@@ -94,6 +94,7 @@ fun main() {
     val rev = Ledger.reversal(exp, 99, 0)
     ok("reversal balances", Ledger.balanced(rev, acc))
     ok("reversal links back", rev.reversalOf == exp.id)
+    ok("reversal keeps the original date", rev.date == exp.date, "got ${rev.date} vs ${exp.date}")
     ok(
         "reversal nets to zero",
         Ledger.monthTotal(acc.values, all + rev, java.time.YearMonth.of(2026, 11), AccType.EXPENSE) == 0L

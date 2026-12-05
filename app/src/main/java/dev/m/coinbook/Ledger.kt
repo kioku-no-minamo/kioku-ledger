@@ -541,7 +541,6 @@ object Ledger {
         )
     }
 
-    /** 红字冲销：金额全部取反，reversalOf 指向原件。 */
     /**
      * 同步冲突：同一条记录两边内容不同，且**双方都在上次同步之后改过**。
      *
@@ -558,6 +557,13 @@ object Ledger {
         a.date != b.date || a.memo != b.memo ||
             a.discountMinor != b.discountMinor ||
             a.postings != b.postings
+    /**
+     * 红字冲销：金额全部取反，reversalOf 指向原件。
+     *
+     * 日期沿用**原件**的日期，不用今天：删除对用户意味着「这条不存在」，
+     * 所以冲销必须落在原件所在的月份里，把该月合计抵消回 0。若按今天记账，
+     * 删掉上个月的支出会让上个月仍算这笔钱、本月金额却莫名减少。
+     */
     fun reversal(
         original: Entry,
         newId: Long,
@@ -566,7 +572,7 @@ object Ledger {
         prefix: String = ""
     ): Entry = Entry(
         id = newId,
-        date = LocalDate.now().toString(),
+        date = original.date,
         memo = if (original.memo.isEmpty()) "" else prefix + original.memo,
         reversalOf = original.id,
         updatedAt = now,
