@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.8-6750A4)
+![version](https://img.shields.io/badge/version-3.9-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,10 +31,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.8**（versionCode 22）。`HEAD` 上还有 15 个提交未发版（M3 bottom sheet、返回键收面板、多维筛选 AND、Sprouts 退款/转账导入、银行卡拆独立账户、报表层级，以及 4 项修复：红字冲销日期、新账本启动崩、手续费科目列名、周期金额面板），下一版建议 **3.9**（versionCode 23）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.9**（versionCode 23）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.9 | 23 | **金额面板改 M3 bottom sheet**（返回键先收面板）；**多维度同时筛选**（四段折叠 + 搜索 + 多选 AND）；**Sprouts 退款与转账导入**、**银行卡拆成独立账户**、导入结果对话框；报表页账户余额分层级。修复：**红字冲销按原件日期**、**新建账本/全新安装首启闪退**、**提现手续费科目无法创建**、**周期规则金额面板被表单盖住** |
 | 3.8 | 22 | **Material 3 系统性重做**：设计 token（4dp 网格 / 组件规范尺寸 / 层级语义）；组件按规范重做（底栏 80dp + 64×32 指示器、chip 带勾选、分段按钮带勾选、列表项 56/72dp、对话框 24sp 标题 / 48dp 项、图标按钮 40dp）；动效三类过渡语义化；页面模板与间距节奏统一 |
 | 3.7 | 21 | **Sprouts 导入补齐**（账户映射、商户/项目/标签、日期到分钟、多行备注、discount 行按折扣挂账）；**CSV 导入预览**；**统计按月/周/年**（趋势跟随）；**2026 法定节假日与调休**；**折扣备注**；**FAB 下滑收起**；维度筛选 ✕ 直接清除、长列表可滚；底栏点当前页不重载；**编辑页过渡动画重写**（以按钮为 pivot 缩放，落位精确） |
 | 3.6 | 20 | **周期新增「每两周」「按工作日」**（周末顺延）；**维度筛选贯通统计/报表/凭证流水**（净资产与试算平衡保持全账并标注）；**同步冲突提示**（两边都改过时说明覆盖情况）；**同捆 Noto Sans JP**（汉字用日文字形）+ 更新日志 3.5/3.4 日语化；期初与周期金额改用内置键盘；WebDAV 地址提示「填到文件而非目录」 |

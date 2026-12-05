@@ -17,6 +17,64 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.9", "2026-12-06", listOf(
+            i(
+                "金额输入面板改成 M3 bottom sheet：顶部拖拽条、28dp 圆角、右对齐的取消与保存；" +
+                    "折扣与退款备注在同一面板填写。返回键先收面板，不再出现「页面已退出、面板仍浮着」",
+                "The amount panel is now an M3 bottom sheet: drag handle, 28dp top corners, cancel and save aligned right. " +
+                    "Discount and refund notes are entered in the same panel. Back dismisses the panel first, so it no longer outlives the page",
+                "金額入力パネルを M3 のボトムシートに変更：上部のドラッグハンドル、28dp の角丸、右寄せのキャンセルと保存。" +
+                    "割引と返金のメモも同じパネルで入力します。戻るキーはパネルを先に閉じるため、画面を閉じてもパネルが残りません"
+            ),
+            i(
+                "筛选支持多个维度同时生效：项目、商户、标签四段折叠，可搜索、可多选，语义为同时命中",
+                "Filtering now combines dimensions: projects, merchants and tags fold into four searchable sections with multi-select, " +
+                    "and every selection must match",
+                "複数の軸を同時に絞り込めます：プロジェクト・店舗・タグは折りたたみ式で、検索と複数選択に対応し、" +
+                    "すべてに一致するものだけを表示します"
+            ),
+            i(
+                "Sprouts 导入补齐退款与转账：正数 Expense 识别为退款并挂回原支出，" +
+                    "Payment account 到 Account receivable 识别为转账；导入结果逐行列出条数",
+                "Sprouts import handles refunds and transfers: a positive Expense becomes a refund linked to the original, " +
+                    "Payment account to Account receivable becomes a transfer, and the result lists every count",
+                "Sprouts の取り込みで返金と振替に対応：正の Expense は返金として元の支出に紐づけ、" +
+                    "Payment account から Account receivable は振替として扱います。取り込み結果は件数を項目ごとに表示します"
+            ),
+            i(
+                "银行卡拆成独立账户：ICBC、CCB、各币种 Visa 各自一个资产账户并保留原名，导入时自动创建",
+                "Bank cards become separate accounts: ICBC, CCB and each currency Visa get their own asset account " +
+                    "under their original names, created on import",
+                "銀行カードを個別の口座に分割：ICBC、CCB、通貨ごとの Visa はそれぞれ別の資産口座となり、" +
+                    "元の名前を保ちます。取り込み時に自動作成します"
+            ),
+            i(
+                "报表页的账户余额按层级显示：组头给小计、明细缩进；试算平衡状态改成 M3 胶囊",
+                "Account balances on the report page are grouped: headers show subtotals and details are indented; " +
+                    "the trial-balance state is an M3 tonal chip",
+                "レポートの口座残高を階層表示：グループ見出しに小計、明細は字下げ。試算表の状態は M3 のトーナルチップで表示します"
+            ),
+            i(
+                "修复：删除记录时红字冲销按原件日期记账，该月合计归零；此前按当天记账，被删月份照算、当月金额无故减少",
+                "Fixed: red-ink reversals post on the original date, so the month nets to zero. " +
+                    "They used to post on the current date, leaving the original month counted and shrinking the current one",
+                "修正：削除時の赤伝は元の日付で記帳し、その月の合計がゼロに戻ります。" +
+                    "以前は当日付で記帳していたため、元の月は残ったまま当月の金額が減っていました"
+            ),
+            i(
+                "修复：新建账本与全新安装的首次启动会闪退；提现手续费科目无法创建。两处都是数据库初始化缺陷",
+                "Fixed: a new book or a fresh install crashed on first launch, and the withdrawal fee subject could not be created. " +
+                    "Both were database initialization defects",
+                "修正：新しい帳簿や新規インストールの初回起動でクラッシュし、引き出し手数料の科目も作成できませんでした。" +
+                    "いずれもデータベース初期化の不具合です"
+            ),
+            i(
+                "修复：周期规则的金额面板被表单盖住，「保存」无法点击，规则无法创建",
+                "Fixed: the amount panel in recurring rules was covered by the form, so Save could not be tapped " +
+                    "and rules could not be created",
+                "修正：定期記帳の金額パネルがフォームに隠れて「保存」を押せず、ルールを作成できませんでした"
+            )
+        )),
         Entry("3.8", "2026-11-29", listOf(
             i(
                 "界面按 Material 3 系统性重做：建立间距/尺寸/层级的设计 token（4dp 网格 + 组件规范尺寸），" +

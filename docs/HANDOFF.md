@@ -1,4 +1,4 @@
-# 交接（Material 3 重做完成 · 3.8 已发，HEAD 领先 15 个提交）
+# 交接（Material 3 重做完成 · 3.9 已发）
 
 > 给「下一个接手的人（或 AI 会话）」：当前状态、已定决策、下一步、这个仓库特有的坑。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）与 `docs/COPY_STYLE.md`。
@@ -18,8 +18,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 当前状态
 
-**版本**：`3.8 / versionCode 22`，tag `v3.8`；**HEAD 之后还有 15 个提交未发版**（清单见下节，
-下次发版建议直接 3.9 / versionCode 23）。
+**版本**：`3.9 / versionCode 23`，tag `v3.9`；tag 与 HEAD 一致，**没有未发版提交**。
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **12**：
 
@@ -48,7 +47,7 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 标签拆分、节假日、多选筛选 AND、退款匹配、红字冲销日期）。真机自检 12 项 `schema=12`；
 真机冒烟 `tools/verify_smoke.ps1` **11 项全 PASS**。
 
-## 3.8 之后做了什么（未发版的 15 个提交）
+## 3.9 包含什么（`v3.8..v3.9`，16 个提交）
 
 | 提交 | 内容 |
 | --- | --- |
@@ -121,17 +120,14 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 ## 下一步（按优先级）
 
-1. **发 3.9**：versionCode 23；把上面 15 个提交写进 CHANGELOG / App 内更新日志（三语）/
-   README / tag。其中 4 项是 **fix**（红字冲销日期、新账本启动崩、手续费列名、周期金额面板），
-   值得在更新日志里单独点出来。
-2. **导出侧对齐 Sprouts 约定**（已知缺口，比较重要）：
+1. **导出侧对齐 Sprouts 约定**（已知缺口，最该补）：
    目前 CSV 导出是「本库口径」——退款写成普通支出行、转账不写 `Payment account`/
    `Account receivable`、折扣不写 `Transfer+Discount` 行。若要「导出后能被 Sprouts 正确读回」，
    需要把这些写回 Sprouts 的符号与列约定。
-3. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
+2. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
    M3 规范要求的语义值已全部 token 化。
-4. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
-5. 功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看。
+3. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
+4. 功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看。
 
 ## 这个仓库的坑（都踩过）
 
