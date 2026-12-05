@@ -265,7 +265,7 @@ fun main() {
     )
     ok("csv row carries tags", dimRows[0].tags == listOf("出差", "报销"), dimRows[0].tags.toString())
     val backDim = Vouchers.entryOf(
-        dimRows, acc.values.associateBy { it.name },
+        dimRows, Vouchers.accountIndex(acc.values),
         projectIds = mapOf("项目甲" to 7L), merchantIds = mapOf("商户乙" to 8L)
     )
     val backSubject = backDim?.postings?.firstOrNull { acc[it.accountId]?.isExpenseSide == true }
@@ -285,7 +285,7 @@ fun main() {
     val twoLeg = Ledger.expense("2026-11-21", 1490, 4, 1, "午饭").copy(id = 1001)
     val twoRows = Vouchers.rowsOf(twoLeg, acc, label)
     ok("two-leg entry exports one row", twoRows.size == 1, twoRows.toString())
-    val backTwo = Vouchers.entryOf(twoRows, acc.values.associateBy { it.name })
+    val backTwo = Vouchers.entryOf(twoRows, Vouchers.accountIndex(acc.values))
     ok(
         "two-leg row round-trips",
         backTwo != null && backTwo.postings.sumOf { it.amountMinor } == twoLeg.postings.sumOf { it.amountMinor },
@@ -298,13 +298,105 @@ fun main() {
     )
     val multiRows = Vouchers.rowsOf(multi, acc, label)
     ok("three-leg entry exports two rows", multiRows.size == 2, multiRows.toString())
-    val backMulti = Vouchers.entryOf(multiRows, acc.values.associateBy { it.name })
+    val backMulti = Vouchers.entryOf(multiRows, Vouchers.accountIndex(acc.values))
     ok("multi-leg rows round-trip", backMulti != null && Ledger.balanced(backMulti, acc), backMulti?.postings?.toString() ?: "null")
 
     val transferRows = Vouchers.rowsOf(transfer.copy(id = 1003), acc, label)
     ok("transfer exports one row", transferRows.size == 1 && transferRows[0].type == "transfer", transferRows.toString())
-    val backTransfer = Vouchers.entryOf(transferRows, acc.values.associateBy { it.name })
+    val backTransfer = Vouchers.entryOf(transferRows, Vouchers.accountIndex(acc.values))
     ok("transfer row round-trips", backTransfer != null && Ledger.balanced(backTransfer, acc))
+
+    // 导出侧对齐 Sprouts 的约定：转账写 Account receivable、折扣单列一行、退款是正数 Expense
+    val transferTo = label(acc[transfer.postings.first { it.amountMinor > 0 }.accountId]!!)
+    val transferFrom = label(acc[transfer.postings.first { it.amountMinor < 0 }.accountId]!!)
+    ok(
+        "transfer puts the destination in Account receivable",
+        transferRows[0].receivable == transferTo && transferRows[0].account.isEmpty(),
+        transferRows[0].toString()
+    )
+    val transferCells = Vouchers.write(transferRows, "¥", "CNY")
+        .toString(Charsets.UTF_16LE).removePrefix("\uFEFF").split('\n')[1].split('\t')
+    ok(
+        "transfer row leaves Account empty on disk",
+        transferCells.size >= 10 && transferCells[7].isEmpty() &&
+            transferCells[8] == transferFrom && transferCells[9] == transferTo,
+        transferCells.joinToString("|")
+    )
+
+    val disc = Ledger.expense("2026-11-24", 10000, 4, 1, "满减")
+        .copy(id = 1005, discountMinor = 1000, discountNote = "满 100 减 10")
+    val discRows = Vouchers.rowsOf(disc, acc, label)
+    ok(
+        "discount adds a Transfer/Discount row",
+        discRows.size == 2 && discRows[1].type == "transfer" &&
+            discRows[1].category == Vouchers.DISCOUNT_CATEGORY &&
+            discRows[1].discount && discRows[1].amountMinor == 1000L,
+        discRows.toString()
+    )
+    val discBack = Vouchers.read(Vouchers.write(discRows, "¥", "CNY"))
+    ok(
+        "discount row keeps the entry id when read back",
+        discBack != null && discBack.size == 2 && discBack.count { it.discount } == 1 &&
+            discBack.first { it.discount }.entryId == 1005L,
+        discBack?.toString() ?: "null"
+    )
+    val discEntry = discBack?.let { Vouchers.groupByEntry(it) }
+        ?.mapNotNull { Vouchers.entryOf(it, Vouchers.accountIndex(acc.values)) }?.firstOrNull()
+    ok(
+        "discount survives the csv round-trip",
+        discEntry != null && discEntry.discountMinor == 1000L && discEntry.discountNote == "满 100 减 10",
+        discEntry?.toString() ?: "null"
+    )
+
+    // 多行备注：写成文件再读回不能被拆成两条记录（真实账本里就有三行备注的凭证）
+    val multiline = Entry(
+        id = 1009, date = "2026-11-27", memo = "第一行\n第二行",
+        postings = listOf(Posting(4, 2000), Posting(1, -2000))
+    )
+    val mlRows = Vouchers.rowsOf(multiline, acc, label)
+    val mlBack = Vouchers.read(Vouchers.write(mlRows, "¥", "CNY"))
+    ok(
+        "multi-line note survives write/read",
+        mlBack != null && mlBack.size == 1 && mlBack[0].note == "第一行\n第二行" &&
+            mlBack[0].entryId == 1009L,
+        mlBack?.toString() ?: "null"
+    )
+
+    // 同名科目：支出「其他」与收入「其他」按 Type 各自回读，不会串成另一类
+    val dup = acc.values + Account(8, "其他", AccType.EXPENSE) + Account(9, "其他", AccType.INCOME)
+    val dupIndex = Vouchers.accountIndex(dup)
+    val dupExp = Vouchers.entryOf(
+        listOf(VoucherRow("expense", -1000, "其他", "现金", "", "2026-11-26", "x", 1007)),
+        dupIndex
+    )
+    ok(
+        "ambiguous name resolves to the expense subject",
+        dupExp?.postings?.first()?.accountId == 8L,
+        dupExp?.postings?.toString() ?: "null"
+    )
+    val dupInc = Vouchers.entryOf(
+        listOf(VoucherRow("income", 1000, "其他", "现金", "", "2026-11-26", "x", 1008)),
+        dupIndex
+    )
+    ok(
+        "ambiguous name resolves to the income subject",
+        dupInc?.postings?.first()?.accountId == 9L,
+        dupInc?.postings?.toString() ?: "null"
+    )
+
+    // 退款：Sprouts 用「正数 Expense」表示，导出也必须是正数并且带负号就错
+    val refundEntry = Ledger.refund(
+        exp.copy(id = 1001), 500, 1, 4, "2026-11-25", income = false, memo = "退款"
+    ).copy(id = 1006)
+    val refundRows = Vouchers.rowsOf(refundEntry, acc, label)
+    ok(
+        "refund exports as a positive expense",
+        refundRows.size == 1 && refundRows[0].type == "expense" && refundRows[0].amountMinor == 500L,
+        refundRows.toString()
+    )
+    val refundCells = Vouchers.write(refundRows, "¥", "CNY")
+        .toString(Charsets.UTF_16LE).removePrefix("\uFEFF").split('\n')[1].split('\t')
+    ok("refund amount has no minus sign on disk", refundCells[2] == "¥5.00", refundCells[2])
 
     // 写出去再读回来：行数、Entry ID、金额都不变
     val bytes = Vouchers.write(twoRows + multiRows + transferRows, "¥", "CNY")

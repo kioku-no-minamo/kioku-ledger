@@ -9,6 +9,11 @@ import java.util.Locale
  * 两腿凭证 1 行、多腿凭证 N−1 行，同一张凭证的行共用一个 Entry ID；
  * 回导按 Entry ID 合并，重复导入幂等。
  *
+ * **导出侧按 Sprouts 的约定写**，这样文件能直接被 Sprouts 读回：
+ * - 转账：`Type=Transfer`，`Payment account` 转出、`Account receivable` 转入，`Account` 留空
+ * - 折扣：额外一行 `Type=Transfer` + `Category=Discount`（金额 = 折扣额），不参与分录
+ * - 退款：`Type=Expense` 且金额为**正数**（正常支出为负）
+ *
  * 纯字符串/纯逻辑，不依赖 Android——`tools/LedgerTest.kt` 直接跑断言。
  * 账户与科目的**显示名**由调用方给（`label`），所以这里也不依赖 `L`。
  */
@@ -17,9 +22,9 @@ data class VoucherRow(
     val type: String,
     /** 带符号的腿金额（分）：支出行为负、收入行为正、transfer 为转入金额正。 */
     val amountMinor: Long,
-    /** 科目显示名（transfer 为空）。 */
+    /** 科目显示名（transfer 为空；折扣行为 `Discount`）。 */
     val category: String,
-    /** 这条腿的账户显示名。 */
+    /** 这条腿的账户显示名（转账行为空，见 [receivable]）。 */
     val account: String,
     /** transfer 的转出账户显示名。 */
     val payAccount: String,
@@ -31,12 +36,19 @@ data class VoucherRow(
     /** 商户显示名（同上）。 */
     val merchant: String = "",
     /** 标签名列表（挂在整张凭证上）。 */
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    /** transfer 的**转入**账户（Sprouts 的 `Account receivable` 列）。 */
+    val receivable: String = "",
+    /** 这一行是折扣标记（`Type=Transfer` + `Category=Discount`），不是转账凭证。 */
+    val discount: Boolean = false
 )
 
 object Vouchers {
 
     const val ENTRY_ID_HEADER = "Entry ID"
+
+    /** Sprouts 表达折扣的方式：`Type=Transfer` 且 `Category=Discount`。 */
+    const val DISCOUNT_CATEGORY = "Discount"
 
     /** 标签列的分隔符：既不会出现在标签名里，也不和制表符/逗号打架。 */
     const val TAG_SEP = ";"
@@ -66,7 +78,7 @@ object Vouchers {
             val cat = accounts[subject.accountId] ?: return emptyList()
             val income = cat.type == AccType.INCOME
             val note = e.memo
-            return e.postings.filter { it !== subject }.mapNotNull { leg ->
+            val rows = e.postings.filter { it !== subject }.mapNotNull { leg ->
                 val acc = accounts[leg.accountId] ?: return@mapNotNull null
                 VoucherRow(
                     type = if (income) "income" else "expense",
@@ -82,8 +94,25 @@ object Vouchers {
                     tags = tags
                 )
             }
+            // 折扣：Sprouts 用一行「Type=Transfer + Category=Discount」表达，不是转账。
+            // 金额与商户/日期都带上，Sprouts 才能把它挂回那笔支出。
+            if (e.discountMinor > 0L && rows.isNotEmpty()) {
+                return rows + VoucherRow(
+                    type = "transfer",
+                    amountMinor = e.discountMinor,
+                    category = DISCOUNT_CATEGORY,
+                    account = "",
+                    payAccount = rows.first().account,
+                    date = e.date,
+                    note = e.discountNote,
+                    entryId = e.id,
+                    merchant = rows.first().merchant,
+                    discount = true
+                )
+            }
+            return rows
         }
-        // 转账 / 期初：借转入、贷转出，导出成一行「from → to」
+        // 转账 / 期初：Sprouts 对转账不填 Account，把转入账户放 Account receivable
         if (e.postings.size < 2) return emptyList()
         val from = e.postings.firstOrNull { it.amountMinor < 0 } ?: return emptyList()
         val to = e.postings.firstOrNull { it.amountMinor > 0 } ?: return emptyList()
@@ -94,8 +123,9 @@ object Vouchers {
                 type = "transfer",
                 amountMinor = to.amountMinor,
                 category = "",
-                account = label(toAcc),
+                account = "",
                 payAccount = label(fromAcc),
+                receivable = label(toAcc),
                 date = e.date,
                 note = e.memo,
                 entryId = e.id
@@ -130,7 +160,7 @@ object Vouchers {
                 "",
                 clean(r.account),
                 clean(r.payAccount),
-                "",
+                clean(r.receivable),   // Sprouts 的转账把转入账户放这一列
                 clean(r.merchant),
                 "",
                 r.date + " 00:00",
@@ -149,14 +179,19 @@ object Vouchers {
 
     // ---------------------------------------------------------------- 导入
 
-    /** 读一行一条的 VoucherRow；文件里没有 `Entry ID` 列时返回 null（交给旧格式解析）。 */
+    /**
+     * 读一行一条的 VoucherRow；文件里没有 `Entry ID` 列时返回 null（交给旧格式解析）。
+     *
+     * 必须用 [splitRecords] 切记录：多行备注是带引号的，按 `\n` 硬切会把一条记录拆成
+     * 好几行、后面的列全部错位（真实账本里就有「AstrillVPN…」这种三行备注）。
+     */
     fun read(bytes: ByteArray): List<VoucherRow>? {
-        val lines = decode(bytes).replace("\r\n", "\n").replace('\r', '\n')
-            .split('\n').filter { it.isNotBlank() }
-        if (lines.size < 2) return null
-        val head = lines[0]
-        val sep = if (head.count { it == '\t' } >= head.count { it == ',' }) '\t' else ','
-        val header = head.split(sep).map { it.trim().lowercase(Locale.ROOT) }
+        val text = decode(bytes).replace("\r\n", "\n").replace('\r', '\n')
+        val firstLine = text.lineSequence().firstOrNull() ?: return null
+        val sep = if (firstLine.count { it == '\t' } >= firstLine.count { it == ',' }) '\t' else ','
+        val records = splitRecords(text, sep)
+        if (records.size < 2) return null
+        val header = records[0].map { it.trim().lowercase(Locale.ROOT) }
         fun idx(vararg names: String): Int {
             for (n in names) {
                 val i = header.indexOf(n)
@@ -171,14 +206,15 @@ object Vouchers {
         val iCat = idx("category")
         val iAcc = idx("account")
         val iPay = idx("payment account")
+        val iRecv = idx("account receivable")
         val iDate = idx("date time", "datetime", "date")
         val iNote = idx("note")
         val iProject = idx("project")
         val iMerchant = idx("merchant")
         val iTags = idx("tags")
         val out = ArrayList<VoucherRow>()
-        for (li in 1 until lines.size) {
-            val cells = lines[li].split(sep)
+        for (li in 1 until records.size) {
+            val cells = records[li]
             fun cell(i: Int): String = if (i >= 0 && i < cells.size) cells[i].trim().trim('"') else ""
             val id = cell(iId).toLongOrNull() ?: continue
             if (id == 0L) continue
@@ -188,13 +224,15 @@ object Vouchers {
             if (value <= 0.0) continue
             val minor = Math.round(value * 100.0)
             val signed = if (raw.contains('-')) -minor else minor
+            val category = cell(iCat)
             out.add(
                 VoucherRow(
                     type = type,
                     amountMinor = if (type == "transfer") minor else signed,
-                    category = cell(iCat),
+                    category = category,
                     account = cell(iAcc),
                     payAccount = cell(iPay),
+                    receivable = cell(iRecv),
                     date = parseDate(cell(iDate)),
                     note = cell(iNote),
                     entryId = id,
@@ -202,7 +240,10 @@ object Vouchers {
                     merchant = cell(iMerchant),
                     tags = cell(iTags).split(TAG_SEP, ",")
                         .map { it.trim().trimStart('#') }
-                        .filter { it.isNotEmpty() }
+                        .filter { it.isNotEmpty() },
+                    // Sprouts 的折扣标记：Type=Transfer + Category=Discount
+                    discount = type == "transfer" &&
+                        category.equals(DISCOUNT_CATEGORY, ignoreCase = true)
                 )
             )
         }
@@ -210,30 +251,72 @@ object Vouchers {
     }
 
     /**
+     * 显示名 → 候选账户。**一个显示名可能对应多个账户**：本库里就有两个「其他」——
+     * 一个是支出科目（`legacy_key=other`），一个是收入科目（`other_in`）。
+     * 回读时按凭证的 `Type` 挑类型对的那个，不能只存一个。
+     */
+    fun accountIndex(
+        accounts: Collection<Account>,
+        label: (Account) -> String = { it.name }
+    ): Map<String, List<Account>> {
+        val out = HashMap<String, MutableList<Account>>()
+        fun add(key: String, a: Account) {
+            if (key.isEmpty()) return
+            val list = out.getOrPut(key) { ArrayList() }
+            if (list.none { it.id == a.id }) list.add(a)
+        }
+        for (a in accounts) {
+            add(a.name, a)
+            add(label(a), a)
+        }
+        return out
+    }
+
+    /** 按名字取账户；给了 [type] 就优先取该类型的（同名歧义时靠它定夺）。 */
+    private fun pick(
+        index: Map<String, List<Account>>,
+        name: String,
+        type: AccType?
+    ): Account? {
+        val list = index[name] ?: return null
+        if (type == null) return list.firstOrNull()
+        return list.firstOrNull { it.type == type } ?: list.firstOrNull()
+    }
+
+    /**
      * 同一 Entry ID 的若干行 → 一条凭证。账户名解析不了就返回 null（跳过该凭证）。
-     * [byName] 是显示名 → 账户，调用方负责把当前语言的名字都放进去。
+     * [index] 是 [accountIndex] 建出来的「显示名 → 候选账户」，调用方负责把当前语言的名字都放进去。
+     *
+     * 折扣行与金额行共用一个 Entry ID：折扣行不参与分录，只在凭证上还原
+     * `discountMinor` / `discountNote`。
      */
     fun entryOf(
         rows: List<VoucherRow>,
-        byName: Map<String, Account>,
+        index: Map<String, List<Account>>,
         projectIds: Map<String, Long> = emptyMap(),
         merchantIds: Map<String, Long> = emptyMap()
     ): Entry? {
         if (rows.isEmpty()) return null
-        val first = rows.first()
+        val discountRow = rows.firstOrNull { it.discount }
+        val legs = if (discountRow == null) rows else rows.filterNot { it.discount }
+        if (legs.isEmpty()) return null
+        val first = legs.first()
         val date = first.date
         val note = first.note
         if (first.type == "transfer") {
-            val to = byName[first.account] ?: return null
-            val from = byName[first.payAccount] ?: return null
+            // 老文件把转入账户写在 Account；新文件（Sprouts 口径）写在 Account receivable
+            val to = pick(index, first.receivable.ifEmpty { first.account }, null) ?: return null
+            val from = pick(index, first.payAccount, null) ?: return null
             val e = Ledger.transfer(date, first.amountMinor, from, to, note)
             return e.copy(id = first.entryId, memo = note)
         }
         val income = first.type == "income"
-        val cat = byName[first.category] ?: return null
+        // 科目名可能与另一类的科目重名（支出「其他」vs 收入「其他」），按 Type 定类型
+        val cat = pick(index, first.category, if (income) AccType.INCOME else AccType.EXPENSE)
+            ?: return null
         // 支出：科目腿 = −Σ(Payer)；收入：科目腿 = Σ(收款腿)
-        val others = rows.mapNotNull { r -> byName[r.account]?.let { it.id to r.amountMinor } }
-        if (others.size != rows.size) return null
+        val others = legs.mapNotNull { r -> pick(index, r.account, null)?.let { it.id to r.amountMinor } }
+        if (others.size != legs.size) return null
         val sum = others.sumOf { it.second }
         val subjectAmount = if (income) sum else -sum
         if (subjectAmount == 0L) return null
@@ -247,7 +330,12 @@ object Vouchers {
             )
         )
         for ((accId, amount) in others) postings.add(Posting(accId, amount))
-        return Entry(id = first.entryId, date = date, memo = note, postings = postings)
+        return Entry(
+            id = first.entryId, date = date, memo = note,
+            discountMinor = discountRow?.amountMinor ?: 0L,
+            discountNote = discountRow?.note ?: "",
+            postings = postings
+        )
     }
 
     /** 按 Entry ID 分组，保持行序。 */

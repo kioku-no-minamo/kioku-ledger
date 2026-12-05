@@ -1065,15 +1065,9 @@ class Store(ctx: Context) {
 
     // ---------------------------------------------------------------- 凭证 CSV
 
-    /** 显示名 → 账户：原始名与翻译名都进索引，导回时两种写法都认。 */
-    private fun nameIndex(): Map<String, Account> {
-        val out = HashMap<String, Account>()
-        for (a in accounts()) {
-            out[a.name] = a
-            out[accountLabel(a)] = a
-        }
-        return out
-    }
+    /** 显示名 → 候选账户：原始名与翻译名都进索引，导回时两种写法都认；同名不同类也能区分。 */
+    private fun voucherIndex(): Map<String, List<Account>> =
+        Vouchers.accountIndex(accounts()) { a -> accountLabel(a) }
 
     /** 按凭证导出：两腿 1 行、多腿 N−1 行，转账/期初各 1 行；带项目/商户/标签。 */
     fun exportVouchers(): List<VoucherRow> {
@@ -1096,7 +1090,7 @@ class Store(ctx: Context) {
      * 内容完全一致的不算「更新」，避免把重复导入报成改动。
      */
     fun previewVouchers(rows: List<VoucherRow>): ImportPlan {
-        val byName = nameIndex()
+        val index = voucherIndex()
         val acc = accountMap()
         val projectIds = projects().associate { it.name to it.id }
         val merchantIds = merchants().associate { it.name to it.id }
@@ -1106,7 +1100,7 @@ class Store(ctx: Context) {
         var same = 0
         var invalid = 0
         for (group in Vouchers.groupByEntry(rows)) {
-            val e = Vouchers.entryOf(group, byName, projectIds, merchantIds)
+            val e = Vouchers.entryOf(group, index, projectIds, merchantIds)
             if (e == null || Ledger.validate(e, acc) != null) {
                 invalid++
                 continue
@@ -1123,7 +1117,7 @@ class Store(ctx: Context) {
 
     data class ImportPlan(val added: Int, val updated: Int, val same: Int, val invalid: Int)
     fun importVouchers(rows: List<VoucherRow>): Pair<Int, Int> {
-        val byName = nameIndex()
+        val index = voucherIndex()
         val acc = accountMap()
         val projectIds = projects().associate { it.name to it.id }
         val merchantIds = merchants().associate { it.name to it.id }
@@ -1132,7 +1126,7 @@ class Store(ctx: Context) {
         var updated = 0
         val now = System.currentTimeMillis()
         for (group in Vouchers.groupByEntry(rows)) {
-            val e = Vouchers.entryOf(group, byName, projectIds, merchantIds) ?: continue
+            val e = Vouchers.entryOf(group, index, projectIds, merchantIds) ?: continue
             if (Ledger.validate(e, acc) != null) continue
             if (e.id in existing) {
                 db.updateEntry(e.copy(updatedAt = now))
