@@ -4,6 +4,13 @@
 
 ## [未发布]
 
+### 修复（Sprouts 导入）
+- **`Home` / `Lend` 两个账户不再被忽略**：保留原名、各建一个资产账户。此前 Home 的支出
+  会静默落进「现金」（实测 25 笔、含学费与 1.3 万的笔记本），`Lend` 的转账被跳过
+- **折扣行没带商户时按当天那笔支出兜底**：匹配键原来是「日期 + 商户」，而 Sprouts 的折扣行
+  经常不带商户，这类折扣永远挂不上（实测漏 1 条 ¥500）
+- **转账的 `Payment account` 为空时按现金记**：Sprouts 记「借出」会留空，此前整笔跳过
+
 ### 修复
 - **英文界面露出 11 个 i18n key**：统计页的 `stats_period_month` / `stats_period_week` /
   `stats_period_year` / `stats_range` / `stats_trend_week` / `stats_trend_year`，

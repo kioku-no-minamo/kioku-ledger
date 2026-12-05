@@ -428,9 +428,12 @@ t=1.00 rect=[0,0→1216,2384]      r=0.0         content=1.00   ← 全屏、圆
 - 金额列带符号和货币符号：支出 `-¥14.90`，收入 `¥12000.00`
 - **导出按 Sprouts 的约定写**：转账用 `Payment account → Account receivable`（`Account` 留空）；
   折扣单独写一行 `Type=Transfer` + `Category=Discount`；退款写成**正数**的 `Expense`
-- **导入**：`Expense` 且金额为正 → 退款；`Transfer` + `Category=Discount` → 折扣；
-  其余 `Transfer` → 转账（两侧账户都要能映射到本库）；分类按关键词映射，认不出来归「其他」；
+- **导入**：`Expense` 且金额为正 → 退款；`Transfer` + `Category=Discount` → 折扣（商户为空时按当天那笔支出挂）；
+  其余 `Transfer` → 转账（`Payment account` 为空按现金记）；分类按关键词映射，认不出来归「其他」；
   `Author` 列（Sprouts 里常是乱码）不参与解析
+- **账户**：Cash / WeChat / Alipay（含 Yu 'E Bao、余额宝）合并到内置的钱包；ICBC、CCB、各币种 Visa、
+  `Home`、`Lend` 保留原名并各建一个资产账户（`Home` 是放在家里的现金、`Lend` 是借出的钱）；
+  其余认不出的账户按现金记并在导入结果里列出
 - 回导按 `Entry ID` 幂等替换；没有 `Entry ID` 列的文件按 Sprouts 原生格式解析
 - 多行备注原样保留（引号包裹，按 RFC4180 简化版切分）
 

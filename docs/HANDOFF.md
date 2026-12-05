@@ -87,7 +87,7 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `Type=Income` 金额为正 | 收入 |
 | `Type=Transfer` 且 `Category=Discount` | **折扣行** → 加到对应支出的 `discount_minor`（只记录、不进分录） |
 | `Type=Transfer` 其他 | **转账**：`Payment account`（转出）→ `Account receivable`（转入） |
-| `Account` | 付款账户：Cash→现金、WeChat→微信、Alipay/Yu 'E Bao→支付宝；ICBC/CCB/各币种 Visa **保留原名**并自动建资产账户；Bank card→内置「银行卡」；Home/Lend 认不出（支出回落现金、转账跳过并计数） |
+| `Account` | 付款账户：Cash→现金、WeChat→微信、Alipay/Yu 'E Bao→支付宝；ICBC/CCB/各币种 Visa、**Home / Lend 保留原名**并各建一个资产账户；Bank card→内置「银行卡」。仍认不出且名字非空 → 支出回落现金并计进「未映射」 |
 | `Project` / `Merchant` / `Tags` | 按名字找或建维度/标签，挂到科目腿与凭证 |
 | `Date time` | 日期 + **分钟**（`entries.time_min`） |
 | `Note` | 多行完整保留（解析用 `Vouchers.splitRecords`，与 Python `csv` 逐字节对照过） |
@@ -96,7 +96,11 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 同商户（退款无商户时只按金额+日期）、金额 ≤ 原支出、原支出日期 ≤ 退款日期、
 每笔原支出只用一次、多个候选取日期最近。
 
-**转账规则**：两侧都要能映射到本库账户且不是同一账户；否则跳过并计数
+**折扣匹配规则**：先按「日期 + 商户」找刚插入的支出；折扣行的**商户为空**时按当天那笔支出兜底
+（Sprouts 的折扣行经常不带商户，只按日期+商户的话这类折扣永远挂不上，实测漏过 ¥500 的）。
+
+**转账规则**：两侧都要能映射到本库账户且不是同一账户；`Payment account` 为**空**时按现金记
+（Sprouts 记「借出」会留空），`Account receivable` 为空或认不出才跳过并计数
 （同一钱包内部划转如 Yu 'E Bao ↔ Alipay 会被跳过）。
 
 **去重键**：`日期|收支|金额|分类|备注`（备注为空时用商户名）——保证同一文件重复导入幂等。
