@@ -30,6 +30,19 @@ class MdDialog(private val act: Activity, private val c: Colors) {
     private var negativeLabel: String? = null
     private var dlg: Dialog? = null
     private var rootView: View? = null
+    private var fullscreen = false
+
+    /**
+     * 全屏对话框（M3 的 full-screen dialog）：给「字段多 + 要弹金额面板」的表单用。
+     *
+     * 必须全屏才装得下金额面板：[AmountPad] 把面板挂到 Activity 的 content 上，
+     * 而对话框是**另一个窗口**，普通尺寸的对话框会把面板整块盖在下面（点不到「保存」）。
+     * 全屏时 [hostFor] 会把面板挂进对话框自己的窗口，层级才对。
+     */
+    fun fullscreen(): MdDialog {
+        fullscreen = true
+        return this
+    }
 
     fun title(s: String): MdDialog {
         titleText = s
@@ -102,11 +115,20 @@ class MdDialog(private val act: Activity, private val c: Colors) {
     fun show(): Dialog {
         val root = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            background = act.roundBg(c.surfaceContainerHigh, Shape.XL)
-            setPadding(
-                act.dp(Space.xl), act.dp(Space.xl), act.dp(Space.xl),
-                act.dp(Space.m)
-            )
+            if (fullscreen) {
+                // 全屏就是一块整页表面：不留圆角，四边按页面内边距
+                background = ColorDrawable(c.surface)
+                setPadding(
+                    act.dp(Space.page), act.dp(Space.xl),
+                    act.dp(Space.page), act.dp(Space.m)
+                )
+            } else {
+                background = act.roundBg(c.surfaceContainerHigh, Shape.XL)
+                setPadding(
+                    act.dp(Space.xl), act.dp(Space.xl), act.dp(Space.xl),
+                    act.dp(Space.m)
+                )
+            }
         }
 
         if (titleText.isNotEmpty()) {
@@ -131,12 +153,14 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                 overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
                 addView(it, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
             }
-            root.addView(
-                scroller,
+            val lp = if (fullscreen) {
+                // 全屏表单：内容吃掉剩余高度，长表单自己滚
+                LinearLayout.LayoutParams(MATCH, 0, 1f)
+            } else {
                 LinearLayout.LayoutParams(MATCH, contentHeightDp?.let { h -> act.dp(h) } ?: WRAP)
-                    .apply { topMargin = act.dp(Space.l) }
-            )
-            if (contentHeightDp == null) {
+            }
+            root.addView(scroller, lp.apply { topMargin = act.dp(Space.l) })
+            if (contentHeightDp == null && !fullscreen) {
                 // 先量再定高：之前用 post 在弹窗显示后才改高度，会导致弹窗「落定后又缩一下」，
                 // 看起来像整块往下移动。这里在 addView 之前就把高度算好。
                 val dm = act.resources.displayMetrics
@@ -170,20 +194,50 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         val d = Dialog(act)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         d.setContentView(root)
-        d.setCanceledOnTouchOutside(true)
+        d.setCanceledOnTouchOutside(!fullscreen)
 
         val w = d.window
         if (w != null) {
-            w.setBackgroundDrawable(ColorDrawable(0x00000000))
-            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            w.setDimAmount(0.42f)
-            w.setGravity(Gravity.CENTER)
+            w.setBackgroundDrawable(ColorDrawable(if (fullscreen) c.surface else 0x00000000))
+            if (fullscreen) {
+                w.setGravity(Gravity.FILL)
+            } else {
+                w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                w.setDimAmount(0.42f)
+                w.setGravity(Gravity.CENTER)
+            }
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
 
         dlg = d
         rootView = root
         d.show()
+        shown.add(this)
+        d.setOnDismissListener {
+            shown.remove(this)
+            // 面板挂在这个窗口里，窗口没了它也得一起收，否则 current 会一直挂着
+            if (fullscreen) AmountPad.dismiss()
+        }
+        // 面板在对话框窗口里，返回键先被对话框吃掉；照「先收面板」的规矩拦一道，
+        // 否则按返回会把整个表单连同已填内容一起关掉。
+        d.setOnKeyListener { _, keyCode, ev ->
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK &&
+                ev.action == android.view.KeyEvent.ACTION_UP && AmountPad.isShowing()
+            ) {
+                AmountPad.dismiss()
+                true
+            } else {
+                false
+            }
+        }
+
+        if (fullscreen) {
+            // 全屏：铺满窗口，标题栏之下就是内容
+            root.layoutParams = android.widget.FrameLayout.LayoutParams(MATCH, MATCH)
+            root.requestLayout()
+            w?.setLayout(MATCH, MATCH)
+            return d
+        }
 
         // M3 dialog：淡入 + 90%→100% 放大，退出更快
         if (Motion.enabled(act)) {
@@ -225,4 +279,20 @@ class MdDialog(private val act: Activity, private val c: Colors) {
             isClickable = true
             setOnClickListener { action() }
         }
+
+    companion object {
+        /** 正在显示的对话框，后面的是更上层的。 */
+        private val shown = ArrayList<MdDialog>()
+
+        /**
+         * [AmountPad] 该挂到哪个 ViewGroup：全屏对话框是一个独立的全屏窗口，
+         * 面板挂在 Activity 的 content 上会被它整块盖住，所以挂进它的 decorView。
+         * 普通对话框不接管（面板本来就要盖在它上面，而它只遮中间一块）。
+         */
+        fun hostFor(act: Activity): ViewGroup? {
+            val top = shown.lastOrNull() ?: return null
+            if (!top.fullscreen) return null
+            return top.dlg?.window?.decorView as? ViewGroup
+        }
+    }
 }

@@ -268,6 +268,8 @@ class RecurringPage(
         MdDialog(act, c)
             .title(L.t("recurring"))
             .body(L.t("recurring_form_hint"))
+            // 全屏：金额要弹内置键盘，而面板必须挂在对话框自己的窗口里才盖得住
+            .fullscreen()
             .content(inputs)
             .negative(L.t("cancel"))
             .positive(L.t("save")) {

@@ -176,8 +176,10 @@ object AmountPad {
         note.setOnFocusChangeListener { _, has ->
             keypad.view.visibility = if (has) View.GONE else View.VISIBLE
         }
-        val root = act.findViewById<ViewGroup>(android.R.id.content)
-        root.addView(overlay)
+        // 挂在最上层的窗口里：全屏对话框有自己的全屏窗口，挂到 Activity 的 content
+        // 会被它盖住（面板点不到，等于不能用）。
+        val host = MdDialog.hostFor(act) ?: act.findViewById<ViewGroup>(android.R.id.content)
+        host.addView(overlay)
         current = overlay
 
         // 从底部滑上来（面板高度未知时用 240dp 兜底）
