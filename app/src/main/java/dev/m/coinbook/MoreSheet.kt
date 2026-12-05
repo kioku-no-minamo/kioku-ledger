@@ -3,7 +3,9 @@ package dev.m.coinbook
 import android.app.Activity
 import android.content.Context
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -34,16 +36,19 @@ object MoreSheet {
         current = null
         val parent = v.parent as? ViewGroup ?: return
         val panel = (v as? ViewGroup)?.getChildAt(1)
-        if (panel != null) {
-            panel.animate().translationY(panel.height.toFloat())
-                .setDuration(MotionSpec.stateMs(panel.context))
-                .setInterpolator(MotionSpec.exit)
-                .withEndAction { parent.removeView(v) }
-                .start()
-            v.animate().alpha(0f).setDuration(MotionSpec.stateMs(panel.context)).start()
-        } else {
+        if (panel == null) {
             parent.removeView(v)
+            return
         }
+        val h = if (panel.height > 0) panel.height else panel.measuredHeight
+        val scrim = (v as ViewGroup).getChildAt(0)
+        // 面板从当前位移（可能是拖到一半）直接滑到屏幕外；只淡出遮罩，别整层一起淡
+        panel.animate().translationY(h.toFloat())
+            .setDuration(MotionSpec.stateMs(panel.context))
+            .setInterpolator(MotionSpec.exit)
+            .withEndAction { parent.removeView(v) }
+            .start()
+        scrim.animate().alpha(0f).setDuration(MotionSpec.stateMs(panel.context)).start()
     }
 
     fun show(act: Activity, c: Colors, store: Store, onDone: () -> Unit) {
@@ -66,7 +71,7 @@ object MoreSheet {
         }
         overlay.addView(scrim, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
-        val panel = LinearLayout(ctx).apply {
+        val panel = SheetPanel(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBgCorners(c.surfaceContainerLow, floatArrayOf(28f, 28f, 0f, 0f))
         }
@@ -122,17 +127,80 @@ object MoreSheet {
         }
 
         val root = MdDialog.hostFor(act) ?: act.findViewById<ViewGroup>(android.R.id.content)
+
+        // 先量一遍再放进去：第一帧就画在屏幕下方，避免「先闪在最终位置、再掉下去重滑」
+        val wpx = act.resources.displayMetrics.widthPixels
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(wpx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        panel.translationY = panel.measuredHeight.toFloat()
+        scrim.alpha = 0f
+
+        // 跟手：往下拖时面板跟手、遮罩变淡；松手按位移决定关闭还是弹回
+        panel.onDrag = { dy ->
+            val h = panel.measuredHeight.coerceAtLeast(1)
+            scrim.alpha = (1f - (dy / h)).coerceIn(0f, 1f)
+        }
+        panel.onRelease = { dy ->
+            if (dy > panel.measuredHeight * 0.3f) {
+                dismiss()
+            } else {
+                panel.animate().translationY(0f)
+                    .setDuration(MotionSpec.stateMs(act))
+                    .setInterpolator(MotionSpec.enter).start()
+                scrim.animate().alpha(1f).setDuration(MotionSpec.stateMs(act)).start()
+            }
+        }
+
         root.addView(overlay)
         current = overlay
 
-        panel.post {
-            val h = if (panel.height > 0) panel.height else act.dp(320f)
-            panel.translationY = h.toFloat()
-            scrim.alpha = 0f
-            panel.animate().translationY(0f)
-                .setDuration(MotionSpec.pageInMs(act))
-                .setInterpolator(MotionSpec.enter).start()
-            scrim.animate().alpha(1f).setDuration(MotionSpec.stateMs(act)).start()
+        panel.animate().translationY(0f)
+            .setDuration(MotionSpec.pageInMs(act))
+            .setInterpolator(MotionSpec.enter).start()
+        scrim.animate().alpha(1f).setDuration(MotionSpec.stateMs(act)).start()
+    }
+
+    /**
+     * 可下拉关闭的面板：只在**竖向滑动超过 touchSlop** 时接管手势，
+     * 单击仍然交给子项（m3ListItem 的 ripple 与 onClick 不受影响）。
+     */
+    private class SheetPanel(ctx: Context) : LinearLayout(ctx) {
+
+        var onDrag: ((Float) -> Unit)? = null
+        var onRelease: ((Float) -> Unit)? = null
+
+        private var downY = 0f
+        private var dragging = false
+        private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downY = ev.rawY
+                    dragging = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && ev.rawY - downY > slop) dragging = true
+                }
+            }
+            return dragging
+        }
+
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = (ev.rawY - downY).coerceAtLeast(0f)
+                    translationY = dy
+                    onDrag?.invoke(dy)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    dragging = false
+                    onRelease?.invoke(translationY)
+                }
+            }
+            return true
         }
     }
 
