@@ -183,6 +183,35 @@ function Tap-Nav([string]$label) {
     Start-Sleep -Milliseconds 600
 }
 
+# 金额面板（AmountPad）里的键用一个锚点定位：键盘左上角那个「C」。
+# 面板上的数字都在 C 下方；面板的「保存」在 C 上方最近处——页面/对话框自己的
+# 「保存」离得远得多，靠这个距离就能分清（同一个窗口里两边可能有重名节点）。
+function Pad-Anchor {
+    $c = (Get-Nodes (Dump)) | Where-Object { $_.Text -eq "C" } | Select-Object -First 1
+    if (-not $c) { throw "金额面板没打开" }
+    return $c
+}
+
+function Pad-Key([string]$label) {
+    $c = Pad-Anchor
+    if ($label -eq "C") { Tap-Node $c; return }   # C 自己就是锚点，没有「更下方」的同名键
+    $hit = (Get-Nodes (Dump)) | Where-Object { $_.Text -eq $label -and $_.Y -gt $c.Y } |
+        Sort-Object Y | Select-Object -First 1
+    if (-not $hit) { throw "面板上找不到按键：$label" }
+    Tap-Node $hit
+}
+
+function Pad-Input([long]$minor) {
+    Pad-Key "C"
+    foreach ($ch in ([string]$minor).ToCharArray()) { Pad-Key ([string]$ch) }
+    $c = Pad-Anchor
+    $ok = (Get-Nodes (Dump)) | Where-Object { $_.Text -eq "保存" -and $_.Y -lt $c.Y } |
+        Sort-Object Y -Descending | Select-Object -First 1
+    if (-not $ok) { throw "面板上找不到保存" }
+    Tap-Node $ok
+    Start-Sleep -Milliseconds 600
+}
+
 function Wake-Screen {
     Adb "shell input keyevent 224" | Out-Null
     Start-Sleep -Milliseconds 400
@@ -280,28 +309,16 @@ function Check-Budget {
     Tap-Nav "首页"
     Tap-Text "设置月度预算"
     Tap-Text "餐饮*"
-    $field = Wait-EditText
-    if (-not $field) { throw "预算对话框没有输入框" }
-    Tap-Node $field
-    for ($i = 0; $i -lt 10; $i++) { Adb "shell input keyevent 67" | Out-Null }
-    Adb "shell input text 300" | Out-Null
-    Start-Sleep -Milliseconds 500
-    Adb "shell input keyevent 4" | Out-Null
-    Tap-Text "保存"
+    if (-not (Wait-Text "C")) { throw "预算金额面板没打开" }
+    Pad-Input 300
     Start-Sleep -Seconds 2
     $hit = Wait-Text "月度预算 ¥300.00"
     Check "按科目预算显示在首页" ([bool]$hit) "want 月度预算 ¥300.00"
 
     Tap-Text "设置月度预算"
     Tap-Text "餐饮*"
-    $field = Wait-EditText
-    if (-not $field) { throw "预算对话框没有输入框（清零）" }
-    Tap-Node $field
-    for ($i = 0; $i -lt 10; $i++) { Adb "shell input keyevent 67" | Out-Null }
-    Adb "shell input text 0" | Out-Null
-    Start-Sleep -Milliseconds 500
-    Adb "shell input keyevent 4" | Out-Null
-    Tap-Text "保存"
+    if (-not (Wait-Text "C")) { throw "预算金额面板没打开（清零）" }
+    Pad-Input 0
     Start-Sleep -Seconds 2
     $gone = -not (Find-Text "月度预算 *")
     Check "填 0 清掉预算" $gone
@@ -312,11 +329,12 @@ function Check-Recurring {
     Scroll-Down 1
     Tap-Text "周期记账"
     Tap-Text "+ 新增"
+    # 金额字段是只读的，点一下才弹内置键盘
     $field = Wait-EditText -skip 1
     if (-not $field) { throw "周期规则对话框没有金额输入框" }
     Tap-Node $field
-    Adb "shell input text 7" | Out-Null
-    Start-Sleep -Milliseconds 500
+    if (-not (Wait-Text "C")) { throw "周期金额面板没打开" }
+    Pad-Input 7
     Tap-Text "保存"
     Start-Sleep -Seconds 2
     $row = Wait-Text "¥7.00"
