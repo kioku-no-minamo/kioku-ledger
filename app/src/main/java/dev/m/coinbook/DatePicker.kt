@@ -65,11 +65,8 @@ class MiniDatePicker(
         }, LayoutParams(act.dp(Size.dateArrowW), act.dp(Size.dateArrowH)))
     }
 
-    private fun monthTitle(): String = if (L.lang == "en") {
-        shown.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + shown.year
-    } else {
-        "${shown.year}年${shown.monthValue}月"
-    }
+    /** 月份标题：交给 `L.monthLabel`，中 / 英 / 日 / 拉丁语同一处口径。 */
+    private fun monthTitle(): String = L.monthLabel(java.time.YearMonth.from(shown))
 
     private fun nav(res: Int, action: () -> Unit): android.widget.ImageView =
         android.widget.ImageView(act).apply {

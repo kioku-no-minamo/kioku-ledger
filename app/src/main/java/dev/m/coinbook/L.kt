@@ -14,6 +14,9 @@ object L {
     private fun en() = lang == "en"
     private fun ja() = lang == "ja"
 
+    /** 拉丁语：彩蛋语言，表在 `LLa.kt`。缺条目时回落英文，不会露出 key。 */
+    private fun la() = lang == "la"
+
     private val zh = mapOf(
         "app_name" to "记账本",
         "tab_home" to "首页",
@@ -501,6 +504,7 @@ object L {
     fun t(k: String): String = when {
         en() -> eng[k]
         ja() -> JP[k]
+        la() -> LA[k] ?: eng[k]
         else -> zh[k]
     } ?: k
 
@@ -521,6 +525,7 @@ object L {
     fun account(name: String): String = when {
         en() -> engAccounts[name] ?: name
         ja() -> JP_ACCOUNTS[name] ?: name
+        la() -> LA_ACCOUNTS[name] ?: name
         else -> name
     }
 
@@ -539,15 +544,23 @@ object L {
             "zh" -> java.util.Locale.SIMPLIFIED_CHINESE
             "en" -> java.util.Locale.ENGLISH
             "ja" -> java.util.Locale.JAPAN
+            // 拉丁语：Android 的 ICU 没有 la，货币格式化会回落到「点作小数点」的通用形态
+            "la" -> java.util.Locale.forLanguageTag("la")
             else -> java.util.Locale.getDefault()
         }
     }
 
-    fun monthLabel(ym: YearMonth): String =
-        if (en()) "${enMonths[ym.monthValue - 1]} ${ym.year}" else "${ym.year}年${ym.monthValue}月"
+    fun monthLabel(ym: YearMonth): String = when {
+        la() -> "${LA_MONTHS[ym.monthValue - 1]} ${ym.year}"
+        en() -> "${enMonths[ym.monthValue - 1]} ${ym.year}"
+        else -> "${ym.year}年${ym.monthValue}月"
+    }
 
-    fun shortMonth(ym: YearMonth): String =
-        if (en()) enMonths[ym.monthValue - 1] else "${ym.monthValue}月"
+    fun shortMonth(ym: YearMonth): String = when {
+        la() -> LA_MONTHS[ym.monthValue - 1].take(3)
+        en() -> enMonths[ym.monthValue - 1]
+        else -> "${ym.monthValue}月"
+    }
 
     fun dayLabel(d: LocalDate): String {
         val today = LocalDate.now()

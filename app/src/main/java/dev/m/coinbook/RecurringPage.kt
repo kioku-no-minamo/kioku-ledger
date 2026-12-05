@@ -117,12 +117,9 @@ class RecurringPage(
         else -> L.t("recurring_monthly") + " " + r.dayOfMonth + " " + L.t("day")
     }
 
-    private fun weekdayName(weekday: Int): String {
-        val zh = arrayOf("一", "二", "三", "四", "五", "六", "日")
-        val en = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-        val i = (weekday - 1).coerceIn(0, 6)
-        return if (L.lang == "en") en[i] else "周" + zh[i]
-    }
+    /** 星期几：直接取文案表（zh 周一 / en Mon / ja 月 / la Lun），不再在这里拼字符串。 */
+    private fun weekdayName(weekday: Int): String =
+        L.t("week_" + weekday.coerceIn(1, 7))
 
     private fun menu(r: RecurringRule) {
         val items = listOf(
