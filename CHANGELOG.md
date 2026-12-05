@@ -4,6 +4,17 @@
 
 ## [未发布]
 
+### 彩蛋：拉丁语界面
+- 语言菜单多了一项 **Latina**（拉丁语）：251 条界面文案全量翻译（`LLa.kt`），
+  按钮用命令式（Serva / Dele / Cancella），术语取古典/中世纪拉丁：
+  syngrapha（凭证）、arca（账户）、impensa（支出）、reditus（收入）、
+  aes alienum（负债）、reliquum（余额）、provisum（预算）、remissio（折扣）
+- 内置账户与科目也跟着翻译（Nummi / Charta argentaria / Cibus / Vectura…），
+  月份用罗马历法名（Ianuarius…December），星期用 Lun / Mar / Mer / Iov / Ven / Sat / Sol
+- Android 的系统 locale 没有 `la`，所以它不会跟随系统，只出现在 App 内菜单；
+  缺条目回落英文；更新日志仍显示中/英/日条目
+- 顺带：周期记账的星期名改走文案表（`week_1..7`），日语界面此前会显示「周一」
+
 ### 修复（Sprouts 导入）
 - **`Home` / `Lend` 两个账户不再被忽略**：保留原名、各建一个资产账户。此前 Home 的支出
   会静默落进「现金」（实测 25 笔、含学费与 1.3 万的笔记本），`Lend` 的转账被跳过

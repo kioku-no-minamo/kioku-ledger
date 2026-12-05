@@ -27,7 +27,7 @@
 | 同步 | WebDAV 双向同步：按修改时间取新、两边都改过时弹「同步冲突」提示、删除用墓碑（90 天）防旧设备复活，目录缺失自动 MKCOL；服务器地址要填到 bundle 文件（如 `…/dav/coinbook.json`），填目录会 409 |
 | 界面 | Material You 风格：动态取色（Android 12+ 读系统主题色，低版本回退紫色）、圆角卡片、底部导航 + FAB、自动深色模式 |
 | 图标 | 自适应图标（adaptive icon）：渐变背景 + 硬币前景；另含 Android 13+ 单色主题图标（monochrome） |
-| 语言 | 中文 / English 应用内实时切换（`recreate()` 生效） |
+| 语言 | 中文 / English / 日本語 应用内实时切换（`recreate()` 生效）；另有 **Latina**（拉丁语）作为彩蛋 |
 
 ## 版本记录
 

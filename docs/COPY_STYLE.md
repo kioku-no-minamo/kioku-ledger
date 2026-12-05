@@ -110,3 +110,4 @@ Data remains on this device. Network access is strictly limited to WebDAV sync a
 
 - **历史更新日志**（2.9 及更早）保留原有行文，作为开发记录；**新条目**按本风格撰写。
 - 代码注释、README 的技术说明不受此约束（面向开发者，可以口语化）。
+- 拉丁语（彩蛋语言，`LLa.kt`）同样按本规范写：去人称、短句、命令式按钮；术语表见该文件头注释。

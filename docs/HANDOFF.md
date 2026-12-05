@@ -246,11 +246,15 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 **文案**
 
-- 用户可见文本按 `docs/COPY_STYLE.md`；新增文案必须中/英/日（`L.kt` zh/en +
-  `LJp.kt` ja）三语齐备，`Changelog.kt` 的条目同理
+- 用户可见文本按 `docs/COPY_STYLE.md`；新增文案必须中/英/日 + **拉丁语**（`L.kt` zh/en、
+  `LJp.kt` ja、`LLa.kt` la）四语齐备，`Changelog.kt` 的条目只需中/英/日（拉丁语回退英文）
 - **加完文案跑 `python tools/check_i18n.py`**：纯字符串表没有编译期保护，
   `L.t()` 找不到 key 时**直接把 key 显示到界面上**。3.9 就是只往 zh / ja 加了
   统计口径与导入预览的文案，英文界面露出 11 个 `stats_period_month` 这样的 key
+- **拉丁语是彩蛋**（`LLa.kt`，`lang = "la"`）：Android 的系统 locale 里没有 `la`，
+  所以它只出现在 App 内的语言菜单最后一项（`Latina`），不会跟随系统；
+  `L.t()` 缺条目时回落英文，货币格式化用 `Locale.forLanguageTag("la")`（ICU 无此 locale，
+  实际按「点作小数点」的通用形态输出）
 
 ## 验收基线（别让这些数字变差）
 
@@ -286,6 +290,7 @@ verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周�
 | `Vouchers.kt` | 凭证 CSV 导出/回导、CSV 切分、Sprouts 账户映射 |
 | `SproutsCsv.kt` | Sprouts 导出解析（Record / Discount / Refund / TransferRow） |
 | `Components.kt` | M3 组件工厂（唯一允许拼 UI 的地方） |
+| `L.kt` / `LJp.kt` / `LLa.kt` | 文案表：zh+en（`L.kt`）、ja（`LJp.kt`）、la（彩蛋，`LLa.kt`）；`L.t()` 走这四张表 |
 | `Tokens.kt` | `Space` / `Size` / `Elev` 设计 token |
 | `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效（`MotionSpec`） |
 | `AmountPad.kt` / `FilterSheet.kt` | 两个 M3 bottom sheet（金额输入、维度筛选） |
