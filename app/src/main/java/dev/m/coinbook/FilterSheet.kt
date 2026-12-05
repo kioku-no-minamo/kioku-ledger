@@ -22,28 +22,11 @@ import android.widget.ScrollView
  */
 object FilterSheet {
 
-    private var current: View? = null
-
     /** 面板是否正在显示（返回键要先收面板）。 */
-    fun isShowing(): Boolean = current != null
+    fun isShowing(): Boolean = BottomSheet.isShowing()
 
     /** 收起并移除（幂等）。 */
-    fun dismiss() {
-        val v = current ?: return
-        current = null
-        val parent = v.parent as? ViewGroup ?: return
-        val panel = (v as? ViewGroup)?.getChildAt(1)
-        if (panel != null) {
-            panel.animate().translationY(panel.height.toFloat())
-                .setDuration(MotionSpec.stateMs(panel.context))
-                .setInterpolator(MotionSpec.exit)
-                .withEndAction { parent.removeView(v) }
-                .start()
-            v.animate().alpha(0f).setDuration(MotionSpec.stateMs(panel.context)).start()
-        } else {
-            parent.removeView(v)
-        }
-    }
+    fun dismiss() = BottomSheet.dismiss()
 
     fun show(
         act: Activity,
@@ -68,16 +51,6 @@ object FilterSheet {
             DimFilter(false, it.id, it.name, isTag = true)
         }
 
-        val overlay = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
-        }
-        val scrim = View(ctx).apply {
-            setBackgroundColor(0x66000000)
-            isClickable = true
-            setOnClickListener { dismiss() }
-        }
-        overlay.addView(scrim, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -85,7 +58,6 @@ object FilterSheet {
                 c.surfaceContainerLow, floatArrayOf(28f, 28f, 0f, 0f)
             )
         }
-        overlay.addView(panel, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // 拖拽条
         panel.addView(
@@ -281,19 +253,7 @@ object FilterSheet {
         )
         panel.addView(actions, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        val root = act.findViewById<ViewGroup>(android.R.id.content)
-        root.addView(overlay)
-        current = overlay
-
-        panel.post {
-            val h = if (panel.height > 0) panel.height else act.dp(420f)
-            panel.translationY = h.toFloat()
-            scrim.alpha = 0f
-            panel.animate().translationY(0f)
-                .setDuration(MotionSpec.pageInMs(act))
-                .setInterpolator(MotionSpec.enter).start()
-            scrim.animate().alpha(1f).setDuration(MotionSpec.stateMs(act)).start()
-        }
+        BottomSheet.show(act, c, panel)
     }
 
     private fun key(f: DimFilter): String =

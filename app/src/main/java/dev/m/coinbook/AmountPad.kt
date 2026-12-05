@@ -22,10 +22,8 @@ import android.widget.LinearLayout
  */
 object AmountPad {
 
-    private var current: View? = null
-
     /** 面板是否正在显示（返回键要先收面板，而不是直接退出页面）。 */
-    fun isShowing(): Boolean = current != null
+    fun isShowing(): Boolean = BottomSheet.isShowing()
 
     fun show(
         act: Activity,
@@ -47,17 +45,6 @@ object AmountPad {
 
         var expr = if (initialMinor > 0) Calc.format(initialMinor / 100.0) else ""
 
-        // 容器：上半是遮罩（点击取消），下半是面板（像系统 IME 一样从底部撑起）。
-        val overlay = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
-        }
-        val scrim = View(ctx).apply {
-            setBackgroundColor(0x66000000)
-            isClickable = true
-            setOnClickListener { dismiss() }
-        }
-        overlay.addView(scrim, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         // M3 modal bottom sheet：surfaceContainerLow + 28dp 顶部圆角 + 拖拽条 + titleLarge 标题。
         // 之前是一个直角面板、标题只有 14sp、取消/保存挤在标题右侧，所以看着不像 M3。
@@ -67,7 +54,6 @@ object AmountPad {
                 c.surfaceContainerLow, floatArrayOf(28f, 28f, 0f, 0f)
             )
         }
-        overlay.addView(panel, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // 拖拽条：32 × 4，居中
         panel.addView(
@@ -176,41 +162,12 @@ object AmountPad {
         note.setOnFocusChangeListener { _, has ->
             keypad.view.visibility = if (has) View.GONE else View.VISIBLE
         }
-        // 挂在最上层的窗口里：全屏对话框有自己的全屏窗口，挂到 Activity 的 content
-        // 会被它盖住（面板点不到，等于不能用）。
-        val host = MdDialog.hostFor(act) ?: act.findViewById<ViewGroup>(android.R.id.content)
-        host.addView(overlay)
-        current = overlay
-
-        // 从底部滑上来（面板高度未知时用 240dp 兜底）
-        panel.post {
-            val h = if (panel.height > 0) panel.height else act.dp(300f)
-            panel.translationY = h.toFloat()
-            scrim.alpha = 0f
-            panel.animate().translationY(0f)
-                .setDuration(Motion.scaled(act, Motion.MEDIUM2))
-                .setInterpolator(Motion.emphasizedDecelerate).start()
-            scrim.animate().alpha(1f).setDuration(Motion.scaled(act, Motion.SHORT4)).start()
-        }
+        // 叠层、滑入、下拉关闭统一交给 BottomSheet（含全屏对话框的挂载点）
+        BottomSheet.show(act, c, panel)
     }
 
     /** 收起并移除（幂等）。 */
-    fun dismiss() {
-        val v = current ?: return
-        current = null
-        val parent = v.parent as? ViewGroup ?: return
-        val panel = (v as? ViewGroup)?.getChildAt(1)
-        if (panel != null) {
-            panel.animate().translationY(panel.height.toFloat())
-                .setDuration(Motion.scaled(panel.context, Motion.SHORT4))
-                .setInterpolator(Motion.emphasizedAccelerate)
-                .withEndAction { parent.removeView(v) }
-                .start()
-            v.animate().alpha(0f).setDuration(Motion.scaled(panel.context, Motion.SHORT4)).start()
-        } else {
-            parent.removeView(v)
-        }
-    }
+    fun dismiss() = BottomSheet.dismiss()
 
     /** 与记账页一致的按键规则（连续运算符替换、括号按上下文、小数点去重）。 */
     internal fun applyKey(current: String, key: String): String {

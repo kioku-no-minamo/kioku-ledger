@@ -295,6 +295,7 @@ verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周�
 | `Tokens.kt` | `Space` / `Size` / `Elev` 设计 token |
 | `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效（`MotionSpec`） |
 | `AmountPad.kt` / `FilterSheet.kt` | 两个 M3 bottom sheet（金额输入、维度筛选） |
+| `BottomSheet.kt` | 三个 bottom sheet 的公共骨架：遮罩 + 预测量滑入 + 跟手下拉关闭 + 返回键收面板 |
 | `MoreSheet.kt` | FAB 长按的「更多」面板：转账 / 往来 / 报销 / 期初（全部复用现有凭证模型，无新 schema） |
 | `Dialogs.kt` | `MdDialog`（长列表自动包 ScrollView、28dp 圆角、标题 24sp） |
 | `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面 |

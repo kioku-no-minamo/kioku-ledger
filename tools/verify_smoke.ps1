@@ -88,11 +88,21 @@ function Adb([string]$c) {
 }
 
 # ------------------------------------------------------------------ UI
+# uiautomator 在这台机器上会偶发崩（`UiAutomationService ... already registered`），
+# 崩的时候 dump 不更新，pull 回来的是上一轮的旧文件——照着旧坐标点就会点错地方。
+# 所以这里重试，并且认「节点数太少」为失败（正常页面几十个节点）。
 function Dump {
-    Adb "shell uiautomator dump /data/local/tmp/ui.xml < /dev/null; adb pull /data/local/tmp/ui.xml $script:RemoteUi < /dev/null" | Out-Null
-    Invoke-Scp "${SshHost}:$script:RemoteUi" $script:LocalUi
-    [xml]$x = Get-Content $script:LocalUi -Encoding UTF8
-    return $x
+    for ($try = 1; $try -le 4; $try++) {
+        Adb "shell uiautomator dump /data/local/tmp/ui.xml < /dev/null; adb pull /data/local/tmp/ui.xml $script:RemoteUi < /dev/null" | Out-Null
+        Invoke-Scp "${SshHost}:$script:RemoteUi" $script:LocalUi
+        $x = $null
+        try { $x = [xml](Get-Content $script:LocalUi -Encoding UTF8) } catch { $x = $null }
+        if ($x -and $x.SelectNodes('//node').Count -gt 5) { return $x }
+        # 卡住的 uiautomator 会一直 "already registered"，清掉再来
+        Adb "shell su -c 'pkill -f com.android.commands.uiautomator' < /dev/null" | Out-Null
+        Start-Sleep -Milliseconds 800
+    }
+    throw "uiautomator dump 连续失败（设备上 uiautomator 卡死）"
 }
 
 function Get-Nodes($xml) {
@@ -176,9 +186,14 @@ function Tap-Text([string]$pattern, [int]$index = 0) {
 }
 
 function Tap-Nav([string]$label) {
-    $nav = (Get-Nodes (Dump)) | Where-Object { $_.Text -ceq $label } | Sort-Object Y -Descending |
+    $nodes = Get-Nodes (Dump)
+    $nav = $nodes | Where-Object { $_.Text -ceq $label } | Sort-Object Y -Descending |
         Select-Object -First 1
-    if (-not $nav) { throw "底部导航找不到「$label」" }
+    if (-not $nav) {
+        # 失败时把当前屏幕的文本打出来：不然只看到「找不到」，没法判断停在哪一页
+        $seen = ($nodes | ForEach-Object { $_.Text } | Select-Object -First 12) -join ' | '
+        throw "底部导航找不到「$label」；当前可见：$seen"
+    }
     Tap-Node $nav
     Start-Sleep -Milliseconds 600
 }
@@ -286,8 +301,14 @@ function Check-Books {
     Adb "shell input text smoke" | Out-Null
     Adb "shell input keyevent 66" | Out-Null
     Start-Sleep -Milliseconds 600
-    Tap-Text "保存"
-    Start-Sleep -Seconds 3
+    # 键盘弹起时对话框会被顶动，第一次点「保存」经常点空。点到对话框真的消失为止，
+    # 而不是固定点一次（点空 → 后面找不到底部导航；点完正好关掉 → 再点会抛「找不到保存」）。
+    for ($i = 0; $i -lt 3 -and (Find-Text "新建账本*"); $i++) {
+        try { Tap-Text "保存" } catch { }
+        Start-Sleep -Milliseconds 800
+    }
+    if (Find-Text "新建账本*") { throw "新建账本对话框关不掉" }
+    Start-Sleep -Seconds 2
     Tap-Nav "首页"
     $sum = Home-Summary
     Check "新账本是空账" ($sum.Expense -eq "¥0.00" -and $sum.Count -eq "0") "exp=$($sum.Expense) count=$($sum.Count)"

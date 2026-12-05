@@ -40,8 +40,10 @@
   `Expenses, last 8 weeks` / `last 5 years`、`Import preview` 等 11 条
 
 ### 工程
-- 新增 `tools/check_i18n.py`：中 / 英 / 日三张文案表必须齐平，且代码里用到的 key
-  都要在表里；退出码非 0 即表示有缺口
+- 三个 M3 bottom sheet（金额 / 维度筛选 / 更多）抽成公共的 `BottomSheet`：遮罩、滑入、**跟手下拉关闭**、
+  返回键收面板统一在一处；顺带修掉「第一帧先闪在最终位置再滑上来」和「筛选面板不响应返回键」
+- 冒烟脚本的 `Dump` 加失败重试与卡死清理（uiautomator 偶发 `already registered` 时会拿到旧文件），
+  `Tap-Nav` 失败时打印当前可见文本，新建账本对话框改成「点到消失为止」
 
 ## [3.10] — 2026-12-06 · versionCode 24
 
