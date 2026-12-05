@@ -1,4 +1,4 @@
-# 交接（Material 3 重做完成 · 3.8 已发，HEAD 领先 10 个提交）
+# 交接（Material 3 重做完成 · 3.8 已发，HEAD 领先 15 个提交）
 
 > 给「下一个接手的人（或 AI 会话）」：当前状态、已定决策、下一步、这个仓库特有的坑。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）与 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 Set-ExecutionPolicy -Scope Process Bypass -Force
 .\build.ps1                 # 构建（产物 Coinbook-<version>.apk）
 .\deploy.ps1 -NoShot        # 构建 + 推包到手机 + 安装 + 启动 + 健康检查
-.\tools\test_ledger.ps1     # 纯逻辑断言（当前 171 项）
+.\tools\test_ledger.ps1     # 纯逻辑断言（当前 172 项）
 ```
 
 - 真机自检：**长按**设置页「版本 x.y」→ `adb logcat -s CoinbookSelfTest`
@@ -18,7 +18,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 当前状态
 
-**版本**：`3.8 / versionCode 22`，tag `v3.8`；**HEAD 之后还有 10 个提交未发版**（清单见下节，
+**版本**：`3.8 / versionCode 22`，tag `v3.8`；**HEAD 之后还有 15 个提交未发版**（清单见下节，
 下次发版建议直接 3.9 / versionCode 23）。
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **12**：
@@ -28,22 +28,27 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 / budgets / recurring_rules        (+ books.json 账本注册表在 files/)
 ```
 
-**设备账本实测（2026-12-01，默认账本）**：
+**设备账本实测（2026-12-06，默认账本）**：
 
 | 项 | 值 |
 | --- | --- |
-| 凭证（entries / visible） | 842 / 842（无红字） |
-| 其中退款镜像凭证 | 19 |
-| 叶子账户 | 25（资产：现金 / 微信 / 支付宝 / 银行卡 / ICBC / CCB / ICBC Visa Yen·Renminbi·Dollars·Singapore Dollar…） |
-| 商户 / 标签 / 项目 | 84 / 5 / 1 |
-| entry_tags 关联 | 316 |
-| 日期范围 | 2026-06-08 → 2026-11-28 |
-| 报表页 | 借贷各 ¥77,643.02 · 差额 0 · 等式成立 · 净资产 −¥33,191.88 |
+| 凭证（entries） | 1063（全部可见，红字 0） |
+| 其中退款镜像凭证 | 37 |
+| 账户 | 29（叶子 25；资产：现金 / 微信 / 支付宝 / 银行卡 / ICBC / CCB / ICBC Visa Yen·Renminbi·Dollars·Singapore Dollar…） |
+| 商户 / 标签 / 项目 | 85 / 5 / 1 |
+| entry_tags 关联 | 317 |
+| 日期范围 | 2026-06-08 → 2026-12-01 |
+| 报表页 | 借贷各 ¥107,428.21 · 差额 0 · 已平衡 · 净资产 −¥27,658.20 |
+| 累计收入 / 累计支出 | ¥17,726.68 / ¥45,384.88 |
 
-**测试**：纯逻辑 **171 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
-标签拆分、节假日、多选筛选 AND、退款匹配）。真机自检 12 项 `schema=12`。
+> 这组数字一直在长（12-01 那版是 842 凭证 / 19 退款 / 84 商户），**别把旧数字当断言**：
+> 自检与冒烟只查不变量（平衡、无悬挂引用、schema 版本），不查具体条数。
 
-## 3.8 之后做了什么（未发版的 10 个提交）
+**测试**：纯逻辑 **172 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
+标签拆分、节假日、多选筛选 AND、退款匹配、红字冲销日期）。真机自检 12 项 `schema=12`；
+真机冒烟 `tools/verify_smoke.ps1` **11 项全 PASS**。
+
+## 3.8 之后做了什么（未发版的 15 个提交）
 
 | 提交 | 内容 |
 | --- | --- |
@@ -57,6 +62,11 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `7792b8d` | **银行卡拆成独立账户**（ICBC / CCB / 各币种 Visa 各自一个资产账户，导入时自动建） |
 | `b652511` | 报表页账户余额分层级（组头小计 titleMedium / 明细缩进 / 细分隔线），校验状态改 tonal 胶囊 |
 | `8bb8ce9` | 校验胶囊与分隔线拉开间距（上 12dp / 下 8dp） |
+| `8638078` | 重写本文件（3.8 现状口径） |
+| `1ee7148` | **红字冲销沿用原件日期**：原来用「今天」，删上月凭证会让上月照算、本月莫名变少 |
+| `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
+| `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
+| `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
 
 ## Sprouts 导入的完整契约（改之前先读）
 
@@ -111,7 +121,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 ## 下一步（按优先级）
 
-1. **发 3.9**：versionCode 23；把上面 10 个提交写进 CHANGELOG / App 内更新日志（三语）/ README / tag。
+1. **发 3.9**：versionCode 23；把上面 15 个提交写进 CHANGELOG / App 内更新日志（三语）/
+   README / tag。其中 4 项是 **fix**（红字冲销日期、新账本启动崩、手续费列名、周期金额面板），
+   值得在更新日志里单独点出来。
 2. **导出侧对齐 Sprouts 约定**（已知缺口，比较重要）：
    目前 CSV 导出是「本库口径」——退款写成普通支出行、转账不写 `Payment account`/
    `Account receivable`、折扣不写 `Transfer+Discount` 行。若要「导出后能被 Sprouts 正确读回」，
@@ -146,6 +158,13 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
   **`Ledger.SCHEMA` 常量**。漏改 SCHEMA 会启动崩 `no such column`（踩过两次：
   discount_minor、accounts.channel）。
 - 迁移分支按 `oldV < N` 顺序写，别忘了 `UPDATE meta SET value='N'`。
+- **`onCreate` / `seed` 里只能用传进来的 `db` 句柄**，不能调 `setChannel()` / `insertXxx()`
+  这类走 `writableDatabase` 的成员函数：那时 `onCreate` 还没返回，SQLiteOpenHelper 会抛
+  `IllegalStateException: getDatabase called recursively`。**老库看不到这个崩**——只有
+  新账本、以及全新安装的第一次启动会踩到（踩过一次：渠道属性回填）。
+- **列名笔误也只有真机建库才炸**：`insertExpenseSubject` 写过 `group_flag`（真名是
+  `is_group`），提现手续费那条路径一用就 `no such column`。改 SQL 时对着
+  `onCreate` 的建表语句核一遍列名，别凭印象。
 
 **UI / 覆盖层**
 
@@ -156,6 +175,12 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
   后者命中测试不稳（看着在、点不到）。
 - 动画时长/曲线只用 `MotionSpec.*`；元素几何别手算（编辑页 ↔ FAB 的容器变换曾因
   手算 FAB 矩形错位，换成 View 的 pivot/scale 之后才对）。
+- **`MdDialog` 是 `android.app.Dialog`，也就是独立窗口**，永远压在 Activity content 之上。
+  `AmountPad` 挂在 content 上，所以「对话框里的金额框」点开面板会被对话框整个盖住
+  （只有最下面两行键盘露出来，面板自己的「保存」点不到）。要弹面板的表单必须
+  `MdDialog.fullscreen()`——全屏时 `AmountPad` 会挂进对话框自己的窗口（`MdDialog.hostFor`）。
+- 面板进了对话框窗口后，**返回键先被对话框吃掉**：要在 `setOnKeyListener` 里先收面板，
+  否则按一下返回连表单和已填内容一起没了。
 
 **真机自动化**
 
@@ -169,6 +194,18 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 - 设备侧 `screenrecord` 写 `/data/local/tmp` 会 permission denied（除非有 root），
   抓动画改用「降低 `animator_duration_scale` 再连拍 screencap」
 - 手机屏幕会锁：先 `input keyevent 224`；整轮前 `svc power stayon true`
+- **手机侧 adb server 起不来 = TMPDIR 不可写**：报 `cannot open /tmp/adb.<pid>.log`，
+  先 `export TMPDIR=/data/data/com.termux/files/usr/tmp` 再跑 adb
+- **adbd 不监听 9999 时**（`adb connect localhost:9999` → Connection refused）：
+  `su -c 'setprop service.adb.tcp.port 9999; stop adbd; start adbd'`，等两秒再
+  `adb connect localhost:9999`。机器有 root（KernelSU），这招比去设置里开无线调试快
+- **`tools/verify_smoke.ps1` 的前提**：文件必须存成 **UTF-8 with BOM**（改完一定要
+  补 BOM，否则 PowerShell 5.1 按 ANSI 解码，中文全乱码）；App 语言必须是**中文**
+  （`shared_prefs/coinbook.xml` 里 `lang=en` 时底部导航找不到「设置」，整轮直接失败——
+  root 下把 `en` 改成 `zh` 再 force-stop 重启即可）
+- **金额输入改成内置键盘后，脚本不能再 `input text`**：要点键盘按键。同一个窗口里
+  表单自己也有 `1` / `0` / `保存` 这些同名节点，所以用键盘左上角的 `C` 当锚点：
+  数字取「C 下方」的，`保存` 取「C 上方最近」的
 
 **网络 / 环境**
 
@@ -185,10 +222,11 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 ## 验收基线（别让这些数字变差）
 
 ```
-tools/test_ledger.ps1     171 passed, 0 failed
+tools/test_ledger.ps1     172 passed, 0 failed
 SelfTest（真机）           12 项 PASS，schema = 12
-设备账本（2026-12-01）      entries 842 / visible 842 / 退款凭证 19 / 叶子账户 25
-报表页                     借贷各 ¥77,643.02 · 差额 0 · 等式成立 · 净资产 −¥33,191.88
+verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周期 / 凭证流水）
+设备账本（2026-12-06）      entries 1063 / 红字 0 / 退款凭证 37 / 账户 29（叶子 25）
+报表页                     借贷各 ¥107,428.21 · 差额 0 · 已平衡 · 净资产 −¥27,658.20
 ```
 
 ## UI 铁律（3.8 起）

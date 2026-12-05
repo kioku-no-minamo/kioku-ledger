@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.0-6750A4)
+![version](https://img.shields.io/badge/version-3.8-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -31,7 +31,7 @@
 
 ## 版本记录
 
-当前发布版本 **3.8**（versionCode 22）。`HEAD` 上还有 10 个提交未发版（M3 bottom sheet、返回键收面板、多维筛选 AND、Sprouts 退款/转账导入、银行卡拆独立账户、报表层级），下一版建议 **3.9**（versionCode 23）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.8**（versionCode 22）。`HEAD` 上还有 15 个提交未发版（M3 bottom sheet、返回键收面板、多维筛选 AND、Sprouts 退款/转账导入、银行卡拆独立账户、报表层级，以及 4 项修复：红字冲销日期、新账本启动崩、手续费科目列名、周期金额面板），下一版建议 **3.9**（versionCode 23）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ cd ~/workspace/coinbook
 ./build.sh
 ```
 
-产物：`./Coinbook-<versionName>.apk`（文件名跟随 Manifest 里的 `versionName`，约 2.7 MB，debug 签名）。
+产物：`./Coinbook-<versionName>.apk`（文件名跟随 Manifest 里的 `versionName`，约 10.4 MB，debug 签名）。
 输出文件名和 `versionName` 都直接取自 `AndroidManifest.xml`，改一处即可。
 
 ## Windows 构建（不依赖设备）
@@ -99,7 +99,7 @@ cd coinbook
 .\build.ps1 -KeepWork     # 保留 build/ 中间产物，便于排查
 ```
 
-单次构建约 19 秒，产物与设备构建同为约 2.7 MB。
+单次构建约 26 秒，产物与设备构建同为约 10.4 MB（2.7 MB 是 3.5 之前的数字，同捆 Noto Sans JP 之后涨上来的）。
 
 ### 一键装机 + 截图
 
