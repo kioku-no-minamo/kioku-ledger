@@ -62,6 +62,7 @@ internal val JP: Map<String, String> = mapOf(
     "pause" to "一時停止",
     "resume" to "再開",
     "day" to "日",
+    "home_calendar" to "カレンダー",
     "recent" to "最近の記録",
     "no_records" to "記録はありません\n＋ で新規作成",
     "no_records_month" to "今月の記録はありません",

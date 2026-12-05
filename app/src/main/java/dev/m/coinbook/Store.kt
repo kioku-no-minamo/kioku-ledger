@@ -144,6 +144,33 @@ class Store(ctx: Context) {
     fun incomeOf(ym: YearMonth, filters: List<DimFilter> = emptyList()): Double =
         Ledger.flowTotal(accounts(), monthEntries(ym, filters), AccType.INCOME) / 100.0
 
+    /**
+     * 某月**每天**的净额（分，收入 − 支出）：日 → 净额。首页日历用。
+     *
+     * 口径与首页的「本月收入 / 本月支出」一致：同样跟随维度筛选，用叶子账户的发生额。
+     * 净额为 0 的日期不进返回值（日历上不显示数字）。
+     */
+    fun dailyNet(ym: YearMonth, filters: List<DimFilter> = emptyList()): Map<Int, Long> {
+        val acc = accountMap()
+        val expenseIds = acc.values.filter { it.leaf && it.type == AccType.EXPENSE }.map { it.id }.toSet()
+        val incomeIds = acc.values.filter { it.leaf && it.type == AccType.INCOME }.map { it.id }.toSet()
+        val out = HashMap<Int, Long>()
+        for (e in monthEntries(ym, filters)) {
+            var net = 0L
+            for (p in e.postings) {
+                when {
+                    p.accountId in expenseIds -> net -= p.amountMinor
+                    p.accountId in incomeIds -> net += p.amountMinor
+                }
+            }
+            if (net != 0L) {
+                val d = e.day().dayOfMonth
+                out[d] = (out[d] ?: 0L) + net
+            }
+        }
+        return out
+    }
+
     fun netAssets(): Double =
         Ledger.netAssets(accounts(), visibleEntries()) / 100.0
 

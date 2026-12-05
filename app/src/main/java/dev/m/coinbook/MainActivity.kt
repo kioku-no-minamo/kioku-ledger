@@ -1000,6 +1000,9 @@ class MainActivity : Activity() {
 
         budgetCard(budgets, budgetSpend)?.let { col.addView(it, lpw(top = Space.cardGap)) }
 
+        // 日历：每天收支净额 + 今天标记。跟随月份切换与维度筛选，口径与上面的数字一致。
+        col.addView(HomeCalendar.build(this, c, store, month, dimFilters), lpw(top = Space.cardGap))
+
         val recs = store.monthRecords(month, dimFilters)
         val entrance = ArrayList<View>()
         val sorted = recs.sortedWith(

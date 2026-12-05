@@ -249,12 +249,24 @@ function Restart-App {
 }
 
 function Home-Summary {
+    # 不靠「相邻节点」：页面加一块内容（日历）后，dump 的文档顺序就不再等于视觉顺序。
+    # 改成按「同一行 / 紧下方 + 文本形态」取值。
     $nodes = Get-Nodes (Dump)
     $exp = $null
     $cnt = $null
-    for ($i = 0; $i -lt $nodes.Count; $i++) {
-        if ($nodes[$i].Text -eq "本月支出" -and $i + 1 -lt $nodes.Count) { $exp = $nodes[$i + 1].Text }
-        if ($nodes[$i].Text -eq "最近记录" -and $i + 1 -lt $nodes.Count) { $cnt = $nodes[$i + 1].Text }
+    $label = $nodes | Where-Object { $_.Text -eq "本月支出" } | Select-Object -First 1
+    if ($label) {
+        $hit = $nodes | Where-Object {
+            $_.Y -gt $label.Y -and $_.Y -lt $label.Y + 320 -and $_.Text -match '^[¥$€£₩]?-?[\d,]+(\.\d+)?$'
+        } | Sort-Object Y | Select-Object -First 1
+        if ($hit) { $exp = $hit.Text }
+    }
+    $head = $nodes | Where-Object { $_.Text -eq "最近记录" } | Select-Object -First 1
+    if ($head) {
+        $hit = $nodes | Where-Object {
+            $_.Text -match '^\d+$' -and [math]::Abs($_.Y - $head.Y) -lt 80
+        } | Select-Object -First 1
+        if ($hit) { $cnt = $hit.Text }
     }
     return [pscustomobject]@{ Expense = $exp; Count = $cnt }
 }

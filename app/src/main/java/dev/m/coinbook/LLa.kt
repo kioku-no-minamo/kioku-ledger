@@ -66,6 +66,7 @@ internal val LA: Map<String, String> = mapOf(
     "pause" to "Intermitte",
     "resume" to "Perge",
     "day" to "dies",
+    "home_calendar" to "Kalendarium",
     "recent" to "Syngraphae recentes",
     "no_records" to "Nullae syngraphae\nTange + ut novam scribas",
     "no_records_month" to "Hoc mense nullae syngraphae",
