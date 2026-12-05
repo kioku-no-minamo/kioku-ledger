@@ -143,6 +143,7 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | **折扣** | 只记录（`discount_minor` + `discount_note`），不进分录 |
 | **银行卡** | **每张卡一个资产账户**（保留 Sprouts 原名），渠道按名字推断（卡 → `CH_BANK`），提现手续费判定仍成立 |
 | **UI** | 必须按 M3 规范（见 README「UI 规范（强制）」+ 本文末尾 UI 铁律） |
+| **非常规记录的入口** | **FAB 长按 →「更多」sheet**：转账 / 往来 / 报销 / 期初。不占底栏（保持 4 tab）、**不加交易类型**——借入借出 = 转账、报销 = 退款、期初 = 原有逻辑 |
 
 ## 下一步（按优先级）
 
@@ -294,6 +295,7 @@ verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周�
 | `Tokens.kt` | `Space` / `Size` / `Elev` 设计 token |
 | `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效（`MotionSpec`） |
 | `AmountPad.kt` / `FilterSheet.kt` | 两个 M3 bottom sheet（金额输入、维度筛选） |
+| `MoreSheet.kt` | FAB 长按的「更多」面板：转账 / 往来 / 报销 / 期初（全部复用现有凭证模型，无新 schema） |
 | `Dialogs.kt` | `MdDialog`（长列表自动包 ScrollView、28dp 圆角、标题 24sp） |
 | `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面 |
 | `tools/test_ledger.ps1` + `tools/LedgerTest.kt` | 纯逻辑断言（171 项） |
