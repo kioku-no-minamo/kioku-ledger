@@ -527,6 +527,12 @@ class MainActivity : Activity() {
         elevation = dpf(3f)
         isClickable = true
         setOnClickListener { openEditor(null) }
+        // 长按 → 「更多」面板：转账 / 往来 / 报销 / 期初。
+        // 不占底栏（保持 4 个 tab），也不改交易类型，只是把非常规记录收进一个入口。
+        setOnLongClickListener {
+            MoreSheet.show(this@MainActivity, c, store) { showPage(page) }
+            true
+        }
         // 按下反馈统一走 pressScale，别在页面里另写一套时长/曲线
         with(Components) { pressScale() }
     }
@@ -794,6 +800,10 @@ class MainActivity : Activity() {
         // 返回键必须先收面板，否则会直接退出页面、面板却还留在屏幕上。
         if (AmountPad.isShowing()) {
             AmountPad.dismiss()
+            return
+        }
+        if (MoreSheet.isShowing()) {
+            MoreSheet.dismiss()
             return
         }
         // 过渡动画进行中不响应返回：否则编辑页正在展开时按返回会把 App 关掉

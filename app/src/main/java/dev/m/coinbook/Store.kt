@@ -1034,17 +1034,19 @@ class Store(ctx: Context) {
     }
 
     /**
-     * 按名字找资产账户，没有就建一个（导入银行卡时用：ICBC / CCB / 各币种 Visa 各一张卡）。
-     * 渠道按名字推断，保证提现手续费判定（微信/支付宝 → 银行卡 0.1%）仍然成立。
+     * 按名字找某类型的叶子账户，没有就建一个（父节点挂在同类型的组下）。
+     * 导入银行卡、以及「往来」里建借入款/借出款都走这里。
      */
-    fun ensureAssetAccount(name: String): Account? {
+    fun ensureAccount(name: String, type: AccType): Account? {
         val n = name.trim()
         if (n.isEmpty()) return null
-        accounts().firstOrNull { it.leaf && !it.archived && it.name == n }?.let { return it }
-        val parent = accounts().firstOrNull { it.isGroup && it.type == AccType.ASSET }?.id ?: return null
-        val id = db.insertAccount(n, AccType.ASSET, parent)
+        accounts().firstOrNull { it.leaf && !it.archived && it.name == n && it.type == type }
+            ?.let { return it }
+        val parent = accounts().firstOrNull { it.isGroup && it.type == type }?.id
+        val id = db.insertAccount(n, type, parent)
         if (id <= 0L) return null
         val channel = when {
+            type != AccType.ASSET -> ""
             n == "现金" -> ""
             n == "微信" -> Ledger.CH_WECHAT
             n == "支付宝" -> Ledger.CH_ALIPAY
@@ -1053,6 +1055,12 @@ class Store(ctx: Context) {
         if (channel.isNotEmpty()) db.setChannel(id, channel)
         return accounts().firstOrNull { it.id == id }
     }
+
+    /**
+     * 按名字找资产账户，没有就建一个（导入银行卡时用：ICBC / CCB / 各币种 Visa 各一张卡）。
+     * 渠道按名字推断，保证提现手续费判定（微信/支付宝 → 银行卡 0.1%）仍然成立。
+     */
+    fun ensureAssetAccount(name: String): Account? = ensureAccount(name, AccType.ASSET)
 
     /** 商户名 → id：已有就用，没有就建（导入时用，避免同一家店重复建）。 */
     /** 项目名 → id：已有就用，没有就建。 */
