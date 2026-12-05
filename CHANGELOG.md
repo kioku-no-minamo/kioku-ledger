@@ -2,6 +2,21 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [未发布]
+
+### 修复
+- **英文界面露出 11 个 i18n key**：统计页的 `stats_period_month` / `stats_period_week` /
+  `stats_period_year` / `stats_range` / `stats_trend_week` / `stats_trend_year`，
+  以及导入预览的 `import_preview` / `import_preview_body` / `import_confirm` /
+  `import_discounts` / `import_unmapped`。这批文案只加进了中文与日文，英文表缺失，
+  而 `L.t()` 找不到 key 时会把 key 原样显示
+- 补齐英文文案：`Month` / `Week` / `Year`、`2026-12-01 – 2026-12-31`、
+  `Expenses, last 8 weeks` / `last 5 years`、`Import preview` 等 11 条
+
+### 工程
+- 新增 `tools/check_i18n.py`：中 / 英 / 日三张文案表必须齐平，且代码里用到的 key
+  都要在表里；退出码非 0 即表示有缺口
+
 ## [3.10] — 2026-12-06 · versionCode 24
 
 ### 导出：按 Sprouts 的约定写

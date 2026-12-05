@@ -303,6 +303,8 @@ Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern '\btxt\([^,]+
 Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern '0x[0-9A-Fa-f]{8}'
 # 4) 裸时长/插值器
 Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern 'setDuration\([0-9]+'
+# 5) 文案三语齐平（漏 key 会直接把 key 显示到界面上）
+python tools/check_i18n.py
 ```
 
 现状（3.8）：裸尺寸 **49**（仅图表高度 150/210、dialog 宽度 400、1dp 分割线等一次性值）、裸字号 **0**、裸时长 **0**、组件工厂 **8 个**、`MotionSpec` 调用 **16 处**、硬编码颜色 **7**（均为调色板兜底种子色与遮罩，不可能 token 化）。

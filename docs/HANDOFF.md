@@ -9,7 +9,8 @@
 Set-ExecutionPolicy -Scope Process Bypass -Force
 .\build.ps1                 # 构建（产物 Coinbook-<version>.apk）
 .\deploy.ps1 -NoShot        # 构建 + 推包到手机 + 安装 + 启动 + 健康检查
-.\tools\test_ledger.ps1     # 纯逻辑断言（当前 172 项）
+.\tools\test_ledger.ps1     # 纯逻辑断言（当前 182 项）
+python tools\check_i18n.py  # 三语文案表齐平（漏 key 会直接显示到界面上）
 ```
 
 - 真机自检：**长按**设置页「版本 x.y」→ `adb logcat -s CoinbookSelfTest`
@@ -243,6 +244,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 - 用户可见文本按 `docs/COPY_STYLE.md`；新增文案必须中/英/日（`L.kt` zh/en +
   `LJp.kt` ja）三语齐备，`Changelog.kt` 的条目同理
+- **加完文案跑 `python tools/check_i18n.py`**：纯字符串表没有编译期保护，
+  `L.t()` 找不到 key 时**直接把 key 显示到界面上**。3.9 就是只往 zh / ja 加了
+  统计口径与导入预览的文案，英文界面露出 11 个 `stats_period_month` 这样的 key
 
 ## 验收基线（别让这些数字变差）
 
