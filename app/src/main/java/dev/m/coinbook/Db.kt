@@ -204,7 +204,17 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     private fun seed(db: SQLiteDatabase) {
         val now = System.currentTimeMillis()
 
-        fun ins(name: String, type: AccType, parent: Long?, group: Boolean, order: Int, legacy: String? = null): Long {
+        // 只能用手上的 db 句柄，不能调 setChannel() 这类走 writableDatabase 的成员函数：
+        // 那时 onCreate 还没返回，再次 getDatabase 会抛 "getDatabase called recursively"。
+        fun ins(
+            name: String,
+            type: AccType,
+            parent: Long?,
+            group: Boolean,
+            order: Int,
+            legacy: String? = null,
+            channel: String? = null
+        ): Long {
             val cv = ContentValues().apply {
                 put("name", name)
                 put("type", type.name)
@@ -212,6 +222,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 put("is_group", if (group) 1 else 0)
                 put("sort_order", order)
                 if (legacy != null) put("legacy_key", legacy)
+                if (channel != null) put("channel", channel)
                 put("updated_at", now)
             }
             return db.insert("accounts", null, cv)
@@ -221,9 +232,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
 
         val assetGroup = ins("资产", AccType.ASSET, null, true, 1)
         DEFAULT_ACCOUNTS.forEachIndexed { i, n ->
-            val id = ins(n, AccType.ASSET, assetGroup, false, i)
-            val ch = when (i) { 1 -> Ledger.CH_WECHAT; 2 -> Ledger.CH_ALIPAY; 3 -> Ledger.CH_BANK; else -> "" }
-            if (ch.isNotEmpty()) setChannel(id, ch)
+            val ch = when (i) { 1 -> Ledger.CH_WECHAT; 2 -> Ledger.CH_ALIPAY; 3 -> Ledger.CH_BANK; else -> null }
+            ins(n, AccType.ASSET, assetGroup, false, i, channel = ch)
         }
 
         val liabGroup = ins("负债", AccType.LIABILITY, null, true, 2)
@@ -336,7 +346,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         out
     }
 
-    /** 建一个支出科目（叶子），父节点是支出组；已存在同名就不重复建。 */
+    /** 账户的渠道属性（wechat / alipay / bank），决定提现手续费怎么判。 */
     fun setChannel(id: Long, channel: String) {
         writableDatabase.update(
             "accounts",
@@ -345,10 +355,11 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         )
     }
 
+    /** 建一个支出科目（叶子），父节点是支出组；已存在同名就不重复建。 */
     fun insertExpenseSubject(name: String): Long {
         val db = writableDatabase
         val parent = db.rawQuery(
-            "SELECT id FROM accounts WHERE type='EXPENSE' AND parent_id IS NULL AND group_flag=1 LIMIT 1",
+            "SELECT id FROM accounts WHERE type='EXPENSE' AND parent_id IS NULL AND is_group=1 LIMIT 1",
             null
         ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
         db.rawQuery("SELECT id FROM accounts WHERE lower(name)=lower(?) AND type='EXPENSE' LIMIT 1", arrayOf(name))
@@ -357,7 +368,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             put("name", name)
             put("type", "EXPENSE")
             put("parent_id", if (parent != 0L) parent else null)
-            put("group_flag", 0)
+            put("is_group", 0)
             put("archived", 0)
             put("sort_order", 99)
             put("updated_at", System.currentTimeMillis())
