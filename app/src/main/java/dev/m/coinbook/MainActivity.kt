@@ -1643,9 +1643,9 @@ class MainActivity : Activity() {
                 iconRes = R.drawable.ui_language
             ) { askLanguage() }
         )
-        g1.addView(divider(36f))
+        g1.addView(divider(56f))
         g1.addView(settingRow(L.t("currency"), store.currency, iconRes = R.drawable.ui_currency) { askCurrency() })
-        g1.addView(divider(36f))
+        g1.addView(divider(56f))
         g1.addView(
             settingRow(
                 L.t("set_budget"),
@@ -1657,7 +1657,7 @@ class MainActivity : Activity() {
 
         val g0 = cardBox()
         g0.addView(settingRow(L.t("accounts"), "", iconRes = R.drawable.ui_budget) { showPage(4) })
-        g0.addView(divider(36f))
+        g0.addView(divider(56f))
         g0.addView(
             settingRow(
                 L.t("recurring"),
@@ -1665,51 +1665,52 @@ class MainActivity : Activity() {
                 iconRes = R.drawable.ui_sync
             ) { showPage(6) }
         )
-        g0.addView(divider(36f))
+        g0.addView(divider(56f))
         g0.addView(settingRow(L.t("books"), store.book.name, iconRes = R.drawable.ui_info) { askBooks() })
         col.addView(g0, lpw(top = 12f))
 
         val g2 = cardBox()
         g2.addView(settingRow(L.t("export"), "${store.live().size}", iconRes = R.drawable.ui_export) { exportCsv() })
-        g2.addView(divider(36f))
+        g2.addView(divider(56f))
         g2.addView(settingRow(L.t("import_csv"), "", iconRes = R.drawable.ui_import) { importCsv() })
-        g2.addView(divider(36f))
+        g2.addView(divider(56f))
         g2.addView(settingRow(L.t("clear"), "", c.error, iconRes = R.drawable.ui_delete) { confirmClear() })
         col.addView(g2, lpw(top = 12f))
 
         val g4 = cardBox()
-        g4.addView(sectionLabel(L.t("dav_section")))
+        g4.addView(cardHeader(L.t("dav_section")))
         g4.addView(settingRow(L.t("dav_url"), davLabel(), iconRes = R.drawable.ui_cloud) { askDav() })
-        g4.addView(divider(36f))
+        g4.addView(divider(56f))
         g4.addView(settingRow(L.t("dav_sync_now"), lastSyncText(), iconRes = R.drawable.ui_sync) { runSync() })
         col.addView(g4, lpw(top = 12f))
 
         val g3 = cardBox()
-        val aboutTitle = txt(L.t("about"), TypeRole.BodyMedium.size, c.onSurface, true)
-        g3.addView(aboutTitle, lpw())
+        // 版本号挪到标题行右侧：原来卡在卡片底部，孤零零一行、跟谁都不成组。
+        // 长按它跑真机自检（adb logcat -s CoinbookSelfTest），位置换了，手势不变。
+        g3.addView(
+            cardHeader(
+                L.t("about"),
+                trailing = "${L.t("version")} ${AppInfo.versionName(this)}",
+                onTrailingLongClick = {
+                    SelfTest.run(store)
+                    toast(L.t("saved"))
+                }
+            )
+        )
         g3.addView(
             txt(L.t("about_text"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                // 段落下沿要留出和列表行同等的呼吸（行内边距 14dp + 分隔线 2dp），
-                // 否则最后一行几乎贴着分隔线，整段显得被切断
-                setPadding(0, dp(Space.s), 0, dp(Space.l))
+                // 左沿与标题、行图标对齐（卡内边距之外再让 16dp），整张卡只有一条左沿；
+                // 下沿不留白，交给下面那行的 topMargin——两段之间的呼吸要跟 WebDAV 卡的「标题→行」一致
+                setPadding(dp(Space.l), 0, dp(Space.l), 0)
                 setLineSpacing(dpf(4f), 1f)
             }
         )
-        g3.addView(divider())
+        // 段落与下面这行之间不再画线：这里的线是「区块分隔」，而上下的行长着行间分隔线，
+        // 同一张卡里两种线并存才显得杂。靠留白分组。
         g3.addView(
-            settingRow(L.t("changelog"), "v" + Changelog.latest().version, iconRes = R.drawable.ui_history) { showChangelog() }
+            settingRow(L.t("changelog"), "", iconRes = R.drawable.ui_history) { showChangelog() },
+            lpw(top = Space.s)
         )
-        val versionLabel = txt("${L.t("version")} ${AppInfo.versionName(this)}", TypeRole.BodySmall.size, c.onSurfaceVariant)
-            // 左沿与上面那段说明文字对齐（原来多缩 8dp，看起来像挂错了一格）
-            .apply { setPadding(0, dp(Space.s), 0, 0) }
-        // 长按版本号跑真机自检（adb logcat -s CoinbookSelfTest）
-        versionLabel.isClickable = true
-        versionLabel.setOnLongClickListener {
-            SelfTest.run(store)
-            toast(L.t("saved"))
-            true
-        }
-        g3.addView(versionLabel)
         col.addView(g3, lpw(top = 12f))
         return sv
     }
@@ -1720,7 +1721,47 @@ class MainActivity : Activity() {
         setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
     }
 
-    /** 分隔线；带前置图标的列表要传 inset，让线从文字起点开始（M3 的缩进分隔线）。 */
+    /**
+     * 卡片内的标题行：左沿与**行图标**对齐（卡内边距 16 + 行内边距 16），
+     * 字号用 `TitleSmall`、颜色 `onSurfaceVariant`——跟首页「最近记录」那类区块标题一个口径。
+     *
+     * 之前设置页两种写法并存：WebDAV 用 LabelMedium(12sp) 灰、About 用 BodyMedium(14sp) 白，
+     * 明明是同一种东西，看起来像两级不同的标题。
+     *
+     * [trailing] 放右侧的次要信息（例如版本号）；[onTrailingLongClick] 挂长按手势。
+     */
+    private fun cardHeader(
+        title: String,
+        trailing: String = "",
+        onTrailingLongClick: (() -> Unit)? = null
+    ): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(Space.l), 0, dp(Space.l), dp(Space.s))
+        }
+        row.addView(
+            txt(title, TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        if (trailing.isNotEmpty()) {
+            val v = txt(trailing, TypeRole.BodySmall.size, c.onSurfaceVariant)
+            if (onTrailingLongClick != null) {
+                v.isClickable = true
+                v.setOnLongClickListener {
+                    onTrailingLongClick()
+                    true
+                }
+            }
+            row.addView(v)
+        }
+        return row
+    }
+
+    /**
+     * 分隔线。`insetDp` 传 56 时线正好从**文字列**开始（行内边距 16 + 图标 24 + 间距 16）——
+     * 之前传的是 36，线头扎在图标中间，看着像没对齐。
+     */
     private fun divider(insetDp: Float = 0f): View = View(this).apply {
         setBackgroundColor(withAlpha(c.outlineVariant, 0.6f))
     }.also {

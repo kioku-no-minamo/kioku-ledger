@@ -17,6 +17,18 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.17", "2026-12-06", listOf(
+            i(
+                "设置页整理：卡片标题统一成同一个字号与颜色，标题、正文、行图标对齐到同一条左沿，" +
+                    "行间分隔线正好从文字列开始；About 的版本号从卡片底部移到标题右侧",
+                "Settings tidy-up: card titles share one size and colour, titles, body text and row icons " +
+                    "line up on a single left edge, and row dividers start exactly at the text column. " +
+                    "The version in About moved from the bottom of the card up beside the title",
+                "設定画面の整理：カード見出しの文字サイズと色を統一し、見出し・本文・行アイコンを同じ左端に揃え、" +
+                    "行間の区切り線は文字列の位置から引くようにしました。About のバージョン表記は" +
+                    "カード下端から見出しの右へ移動しています"
+            )
+        )),
         Entry("3.16", "2026-12-06", listOf(
             i(
                 "列表里直接用气泡标出退款与折扣（带金额），不用打开编辑器才知道这笔有没有优惠",
