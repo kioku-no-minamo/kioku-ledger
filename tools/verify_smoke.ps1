@@ -346,7 +346,13 @@ function Check-Budget {
     Pad-Input 300
     Start-Sleep -Seconds 2
     $hit = Wait-Text "月度预算 ¥300.00"
-    Check "按科目预算显示在首页" ([bool]$hit) "want 月度预算 ¥300.00"
+    if (-not $hit) {
+        # 失败时把屏幕上的文本打出来：是没设上，还是设上了但文案/滚动位置不对
+        $seen = ((Get-Nodes (Dump)) | ForEach-Object { $_.Text } | Select-Object -First 14) -join ' | '
+        Check "按科目预算显示在首页" $false "want 月度预算 ¥300.00; 当前可见: $seen"
+    } else {
+        Check "按科目预算显示在首页" $true
+    }
 
     Tap-Text "设置月度预算"
     Tap-Text "餐饮*"
