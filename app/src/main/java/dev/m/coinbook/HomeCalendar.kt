@@ -15,7 +15,8 @@ import java.util.Locale
  * 两种形态：
  * - **收起**（默认）：只有表头 + **一行**（今天所在的那一周，选了某天就跟着那一天走）。
  *   首页本来就要能直接看到最近几笔账，展开的六行月历会把它们全顶到屏幕外。
- * - 表头只有「Calendar + 折展箭头」，**不重复本月净额**——那是上面 Balance tile 的活。
+ * - 表头右侧给**本周净额**（收起态看到的就是这一周，与屏幕上的行对得上）；只在锚点周
+ *   正好是今天那一周时显示。**不重复本月净额**——那是上面 Balance tile 的活。
  * - **展开**：完整月历 + 星期表头。
  *
  * 点表头切换形态；切换只重建卡片内部，**不走 `showPage`**——否则整页重建会把列表滚回顶部，
@@ -53,6 +54,7 @@ class HomeCalendarCard(
 ) : LinearLayout(act) {
 
     private val net: Map<Int, Long> = store.dailyNet(ym, filters)
+    private val currency: String = store.currency
     private val today: LocalDate = LocalDate.now()
     /** 周起始 = 周日：周日 = 0，周一 = 1 … 周六 = 6。 */
     private val lead: Int = ym.atDay(1).dayOfWeek.value % 7
@@ -93,8 +95,28 @@ class HomeCalendarCard(
             act.txt(L.t("home_calendar"), TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
             LayoutParams(0, WRAP, 1f)
         )
-        // 表头不再给当月净额：它与正上方的 Balance tile 是同一个数（收入 − 支出），
-        // 摆两遍既占地方又让人怀疑哪个才是准的。日历只负责「哪天花了多少」。
+        // 表头给的是**本周**净额：收起态显示的就是这一周，跟屏幕上的行对得上；
+        // 而「本月净额」上面 Balance tile 已经有了，摆两遍只会让人怀疑哪个准。
+        // 只有锚点周正好是今天那一周才显示——别的月份/别的周挂「本周」这个词就是错的。
+        if (showsThisWeekNet()) {
+            val wn = weekNet()
+            row.addView(
+                act.txt(L.t("this_week"), TypeRole.BodySmall.size, c.onSurfaceVariant),
+                LayoutParams(WRAP, WRAP).apply { marginEnd = act.dp(Space.s) }
+            )
+            row.addView(
+                act.txt(
+                    signedMoney(wn),
+                    TypeRole.BodySmall.size,
+                    when {
+                        wn < 0 -> c.error
+                        wn > 0 -> c.primary
+                        else -> c.onSurfaceVariant
+                    },
+                    medium = true
+                )
+            )
+        }
         row.addView(
             chevron,
             LayoutParams(act.dp(Size.iconSmall), act.dp(Size.iconSmall)).apply {
@@ -132,9 +154,30 @@ class HomeCalendarCard(
      * 收起时显示哪一行：跟着选中日走，其次今天（当月），再其次第一行。
      * 选了某天却看不到它，收起形态就成了误导。
      */
-    private fun collapsedRow(): Int {
-        val anchor = selectedDay ?: if (isThisMonth) today.dayOfMonth else 1
-        return (((anchor - 1) + lead) / 7).coerceIn(0, weeks - 1)
+    private fun collapsedRow(): Int = (((anchorDay() - 1) + lead) / 7).coerceIn(0, weeks - 1)
+
+    /** 收起态的「锚点日」：选中日优先，其次今天，最后当月 1 号。 */
+    private fun anchorDay(): Int = selectedDay ?: if (isThisMonth) today.dayOfMonth else 1
+
+    /** 某日所在那一周的起始日号（周日开头）。可能 ≤0 或 >月末，表示这一周跨月。 */
+    private fun weekStart(day: Int): Int = day - ((lead + day - 1) % 7)
+
+    /** 锚点日那一周的净额；只累加落在**本月**的天（跨月那几天日历上没有格子）。 */
+    private fun weekNet(): Long {
+        val start = weekStart(anchorDay())
+        var sum = 0L
+        for (d in start until start + 7) if (d in 1..days) sum += net[d] ?: 0L
+        return sum
+    }
+
+    /** 只有锚点周 == 今天所在周时，表头才配叫「本周」。 */
+    private fun showsThisWeekNet(): Boolean =
+        isThisMonth && weekStart(anchorDay()) == weekStart(today.dayOfMonth)
+
+    /** 金额：正数补 `+`，负数交给货币格式化器带 `-`。 */
+    private fun signedMoney(minor: Long): String = when {
+        minor > 0 -> "+" + moneyText(minor, currency)
+        else -> moneyText(minor, currency)
     }
 
     private fun rowAt(week: Int): View {

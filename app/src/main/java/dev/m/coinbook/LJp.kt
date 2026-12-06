@@ -63,6 +63,7 @@ internal val JP: Map<String, String> = mapOf(
     "resume" to "再開",
     "day" to "日",
     "home_calendar" to "カレンダー",
+    "this_week" to "今週",
     "only_expense" to "支出のみ",
     "pill_discount" to "割引 %1\$s",
     "pill_refund" to "返金 %1\$s",

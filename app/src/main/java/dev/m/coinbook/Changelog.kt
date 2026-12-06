@@ -17,6 +17,16 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.22", "2026-12-07", listOf(
+            i(
+                "日历表头显示本周净额——它和收起时看到的那一行是同一周。切到别的月份、" +
+                    "或选中别的周的日子时不显示（那时挂「本周」是错的）",
+                "The calendar header now shows this week's net, matching the row you see when collapsed. " +
+                    "It stays hidden in other months, or when the selected day belongs to another week",
+                "カレンダー見出しに今週の収支を表示します。たたんだ時に見えている行と同じ週です。" +
+                    "別の月や、別の週の日を選んでいるときは表示しません"
+            )
+        )),
         Entry("3.21", "2026-12-07", listOf(
             i(
                 "日历表头不再重复显示当月净额——那正是上面 Balance 的数字。表头只剩标题与折展箭头，" +
