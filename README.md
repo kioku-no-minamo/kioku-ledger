@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.20-6750A4)
+![version](https://img.shields.io/badge/version-3.21-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.20**（versionCode 34）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.21**（versionCode 35）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.21 | 35 | **去掉日历表头重复的当月净额**：它和正上方的 Balance tile 是同一个数（收入 − 支出），只留 Calendar + 折展箭头 |
 | 3.20 | 34 | **周末表头着色**：日历的 Sun / Sat 用 `tertiary`，与工作日（`onSurfaceVariant`）分开；日期格不动（格子里的颜色已经在表达今天/选中/有记录/空） |
 | 3.19 | 33 | **默认账本名跟随界面语言**：账本名是数据、不参与 `L.t()`，内置那本现在存空串 + 显示时取 `book_default`（`Default book` / `既定の帳簿` / `Codex praedefinitus`），老注册表里的历史默认名自动归一 |
 | 3.18 | 32 | **拉丁语补齐**：应用名 `Codex nummorum`、月份改属格（`Decembris`，主格的 Sep–Dec 与英文同形）、日期分组用 `3 Decembris, Iov`、日期选择器星期首字母、趋势图月份缩写取 4 字 |

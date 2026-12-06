@@ -15,6 +15,7 @@ import java.util.Locale
  * 两种形态：
  * - **收起**（默认）：只有表头 + **一行**（今天所在的那一周，选了某天就跟着那一天走）。
  *   首页本来就要能直接看到最近几笔账，展开的六行月历会把它们全顶到屏幕外。
+ * - 表头只有「Calendar + 折展箭头」，**不重复本月净额**——那是上面 Balance tile 的活。
  * - **展开**：完整月历 + 星期表头。
  *
  * 点表头切换形态；切换只重建卡片内部，**不走 `showPage`**——否则整页重建会把列表滚回顶部，
@@ -52,7 +53,6 @@ class HomeCalendarCard(
 ) : LinearLayout(act) {
 
     private val net: Map<Int, Long> = store.dailyNet(ym, filters)
-    private val currency: String = store.currency
     private val today: LocalDate = LocalDate.now()
     /** 周起始 = 周日：周日 = 0，周一 = 1 … 周六 = 6。 */
     private val lead: Int = ym.atDay(1).dayOfWeek.value % 7
@@ -93,19 +93,8 @@ class HomeCalendarCard(
             act.txt(L.t("home_calendar"), TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
             LayoutParams(0, WRAP, 1f)
         )
-        // 收起时表头就是全部信息，把当月净额摆出来，省得为了看一眼总额还要展开
-        val total = net.values.sum()
-        row.addView(
-            act.txt(
-                signedMoney(total),
-                TypeRole.BodySmall.size,
-                when {
-                    total < 0 -> c.error
-                    total > 0 -> c.primary
-                    else -> c.onSurfaceVariant
-                }
-            )
-        )
+        // 表头不再给当月净额：它与正上方的 Balance tile 是同一个数（收入 − 支出），
+        // 摆两遍既占地方又让人怀疑哪个才是准的。日历只负责「哪天花了多少」。
         row.addView(
             chevron,
             LayoutParams(act.dp(Size.iconSmall), act.dp(Size.iconSmall)).apply {
@@ -245,12 +234,6 @@ class HomeCalendarCard(
         ).apply { gravity = Gravity.CENTER }
         cell.addView(amount, LayoutParams(WRAP, act.dp(Size.calendarAmount)))
         return cell
-    }
-
-    /** 当月净额：正数补 `+`，负数交给货币格式化器带 `-`。 */
-    private fun signedMoney(minor: Long): String = when {
-        minor > 0 -> "+" + moneyText(minor, currency)
-        else -> moneyText(minor, currency)
     }
 
     /**

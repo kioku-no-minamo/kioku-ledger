@@ -17,6 +17,17 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.21", "2026-12-07", listOf(
+            i(
+                "日历表头不再重复显示当月净额——那正是上面 Balance 的数字。表头只剩标题与折展箭头，" +
+                    "日历只负责「哪天花了多少」",
+                "The calendar header no longer repeats the month net: that is exactly the Balance figure " +
+                    "above. The header keeps just the title and the expand arrow, and the calendar only " +
+                    "answers how much was spent on which day",
+                "カレンダー見出しの当月収支は削除しました。上の Balance と同じ数字だからです。" +
+                    "見出しはタイトルと開閉矢印だけになり、カレンダーは「どの日にいくら使ったか」に専念します"
+            )
+        )),
         Entry("3.20", "2026-12-07", listOf(
             i(
                 "日历的周末表头（Sun / Sat）单独着色，和工作日分开；日期格的颜色仍然只表达" +

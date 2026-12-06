@@ -2,6 +2,14 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.21] — 2026-12-07 · versionCode 35
+
+### 修复：日历表头与 Balance tile 语义重复
+- 日历表头右侧原来挂着当月净额（`-¥587.37`），而正上方的 Balance tile 就是**同一个数**
+  （收入 − 支出，同一套维度/日筛选）。摆两遍既占地方，也容易让人怀疑哪个才是准的
+- 现在表头只剩 `Calendar` + 折展箭头；日历只负责「哪天花了多少」
+- 顺带删掉 `HomeCalendarCard` 里只服务于这个数字的 `signedMoney()` / `currency` 字段
+
 ## [3.20] — 2026-12-07 · versionCode 34
 
 ### 首页日历：周末表头单独着色
