@@ -556,6 +556,7 @@ object Ledger {
     fun differs(a: Entry, b: Entry): Boolean =
         a.date != b.date || a.memo != b.memo ||
             a.discountMinor != b.discountMinor ||
+            a.timeMin != b.timeMin ||
             a.postings != b.postings
     /**
      * 红字冲销：金额全部取反，reversalOf 指向原件。

@@ -40,7 +40,12 @@ data class VoucherRow(
     /** transfer 的**转入**账户（Sprouts 的 `Account receivable` 列）。 */
     val receivable: String = "",
     /** 这一行是折扣标记（`Type=Transfer` + `Category=Discount`），不是转账凭证。 */
-    val discount: Boolean = false
+    val discount: Boolean = false,
+    /**
+     * 时刻 HH:mm（凭证级，各腿共用）。
+     * 空 = 文件里没带时刻：老导出（3.10 及以前）一律写 `00:00`，回读时按「没有时刻」处理。
+     */
+    val time: String = ""
 )
 
 object Vouchers {
@@ -91,7 +96,8 @@ object Vouchers {
                     entryId = e.id,
                     project = subject.projectId?.let { projects[it] } ?: "",
                     merchant = subject.merchantId?.let { merchants[it] } ?: "",
-                    tags = tags
+                    tags = tags,
+                    time = e.timeMin
                 )
             }
             // 折扣：Sprouts 用一行「Type=Transfer + Category=Discount」表达，不是转账。
@@ -107,7 +113,8 @@ object Vouchers {
                     note = e.discountNote,
                     entryId = e.id,
                     merchant = rows.first().merchant,
-                    discount = true
+                    discount = true,
+                    time = e.timeMin
                 )
             }
             return rows
@@ -128,7 +135,8 @@ object Vouchers {
                 receivable = label(toAcc),
                 date = e.date,
                 note = e.memo,
-                entryId = e.id
+                entryId = e.id,
+                time = e.timeMin
             )
         )
     }
@@ -143,6 +151,19 @@ object Vouchers {
         } else {
             v
         }
+    /**
+     * `Date time` 列：凭证带了时刻（`entries.time_min`）就写分钟，没带的老数据仍写 `00:00`。
+     * 这一列是 Sprouts 唯一能表达时刻的地方，写死 `00:00` 会让「导入时保留的分钟」在导出时丢掉。
+     */
+    private fun dateTimeText(r: VoucherRow): String =
+        r.date + " " + r.time.ifEmpty { "00:00" }
+
+    /**
+     * 文件里的时刻 → `entries.time_min`。`00:00` 当作「没带时刻」：
+     * 3.10 及以前的导出把这一列写死成 `00:00`，那是占位符而不是真实的午夜。
+     */
+    private fun timeOf(r: VoucherRow): String = if (r.time == "00:00") "" else r.time
+
     fun write(rows: List<VoucherRow>, currencySymbol: String, currencyCode: String): ByteArray {
         val sb = StringBuilder()
         sb.append(HEADER.joinToString("\t")).append('\n')
@@ -163,7 +184,7 @@ object Vouchers {
                 clean(r.receivable),   // Sprouts 的转账把转入账户放这一列
                 clean(r.merchant),
                 "",
-                r.date + " 00:00",
+                dateTimeText(r),
                 clean(r.tags.joinToString(TAG_SEP)),
                 "",
                 esc(r.note),   // 备注保留换行（含换行时 esc 会加引号）
@@ -234,6 +255,7 @@ object Vouchers {
                     payAccount = cell(iPay),
                     receivable = cell(iRecv),
                     date = parseDate(cell(iDate)),
+                    time = parseTime(cell(iDate)),
                     note = cell(iNote),
                     entryId = id,
                     project = cell(iProject),
@@ -308,7 +330,7 @@ object Vouchers {
             val to = pick(index, first.receivable.ifEmpty { first.account }, null) ?: return null
             val from = pick(index, first.payAccount, null) ?: return null
             val e = Ledger.transfer(date, first.amountMinor, from, to, note)
-            return e.copy(id = first.entryId, memo = note)
+            return e.copy(id = first.entryId, memo = note, timeMin = timeOf(first))
         }
         val income = first.type == "income"
         // 科目名可能与另一类的科目重名（支出「其他」vs 收入「其他」），按 Type 定类型
@@ -334,6 +356,7 @@ object Vouchers {
             id = first.entryId, date = date, memo = note,
             discountMinor = discountRow?.amountMinor ?: 0L,
             discountNote = discountRow?.note ?: "",
+            timeMin = timeOf(first),
             postings = postings
         )
     }

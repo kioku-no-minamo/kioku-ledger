@@ -2505,7 +2505,11 @@ class MainActivity : Activity() {
             return
         }
         val entryId = if (editId >= 0) {
-            store.db.updateEntry(draftWithMeta.copy(id = editId, updatedAt = System.currentTimeMillis()))
+            // 编辑不改时刻：time_min 是导入带进来的，改金额/备注时不能顺手把它抹掉
+            val keptTime = store.db.entry(editId)?.timeMin ?: ""
+            store.db.updateEntry(
+                draftWithMeta.copy(id = editId, timeMin = keptTime, updatedAt = System.currentTimeMillis())
+            )
             editId
         } else {
             store.addEntry(draftWithMeta)

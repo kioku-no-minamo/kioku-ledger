@@ -1087,6 +1087,14 @@ class Store(ctx: Context) {
     private fun voucherIndex(): Map<String, List<Account>> =
         Vouchers.accountIndex(accounts()) { a -> accountLabel(a) }
 
+    /**
+     * 文件里没带时刻（老导出写死 `00:00`，回读成空串）时沿用库里已有的 `time_min`。
+     * 不这样的话，「导出 → 再导入」一次就把 Sprouts 导入时记下的分钟抹掉了。
+     */
+    private fun keepTime(e: Entry, cur: Entry?): Entry =
+        if (cur == null || e.timeMin.isNotEmpty() || cur.timeMin.isEmpty()) e
+        else e.copy(timeMin = cur.timeMin)
+
     /** 按凭证导出：两腿 1 行、多腿 N−1 行，转账/期初各 1 行；带项目/商户/标签。 */
     fun exportVouchers(): List<VoucherRow> {
         val acc = accountMap()
@@ -1126,7 +1134,7 @@ class Store(ctx: Context) {
             val cur = existing[e.id]
             when {
                 cur == null -> added++
-                Ledger.differs(cur, e) -> updated++
+                Ledger.differs(cur, keepTime(e, cur)) -> updated++
                 else -> same++
             }
         }
@@ -1139,15 +1147,16 @@ class Store(ctx: Context) {
         val acc = accountMap()
         val projectIds = projects().associate { it.name to it.id }
         val merchantIds = merchants().associate { it.name to it.id }
-        val existing = entries().map { it.id }.toHashSet()
+        val existing = entries().associateBy { it.id }
         var added = 0
         var updated = 0
         val now = System.currentTimeMillis()
         for (group in Vouchers.groupByEntry(rows)) {
             val e = Vouchers.entryOf(group, index, projectIds, merchantIds) ?: continue
             if (Ledger.validate(e, acc) != null) continue
-            if (e.id in existing) {
-                db.updateEntry(e.copy(updatedAt = now))
+            val cur = existing[e.id]
+            if (cur != null) {
+                db.updateEntry(keepTime(e, cur).copy(updatedAt = now))
                 updated++
             } else {
                 db.insertEntry(e.copy(updatedAt = now))

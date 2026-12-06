@@ -97,6 +97,17 @@ object SelfTest {
                 (reread?.let { Vouchers.groupByEntry(it).size } ?: -1)
         )
 
+        // 时刻：库里带 time_min 的凭证（Sprouts 导入的），导出→回导后不能丢
+        val timeById = visible.associate { it.id to it.timeMin }
+        val backById = back.associateBy { it.id }
+        val lostTimes = timeById.filter { (id, t) -> t.isNotEmpty() && backById[id]?.timeMin != t }
+        check(
+            "csv export keeps entry minutes",
+            lostTimes.isEmpty(),
+            "timed=${timeById.count { it.value.isNotEmpty() }} lost=${lostTimes.size} " +
+                "ids=${lostTimes.keys.take(5)}"
+        )
+
         // 周期规则：科目/账户必须存在，且不能挂在分组节点上
         val rules = store.rules()
         val badRules = rules.filter { r ->

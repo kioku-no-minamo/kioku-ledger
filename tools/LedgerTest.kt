@@ -348,6 +348,59 @@ fun main() {
         discEntry?.toString() ?: "null"
     )
 
+    // 时刻：Date time 列要从 time_min 写出来，回读再挂回去（Sprouts 导入的分钟不能丢）
+    val timed = Ledger.expense("2026-11-21", 1490, 4, 1, "下午茶")
+        .copy(id = 1010, timeMin = "18:18")
+    val timedRows = Vouchers.rowsOf(timed, acc, label)
+    val timedCells = Vouchers.write(timedRows, "¥", "CNY")
+        .toString(Charsets.UTF_16LE).removePrefix("\uFEFF").split('\n')[1].split('\t')
+    ok(
+        "date time column carries the minute",
+        timedCells.size >= 13 && timedCells[12] == "2026-11-21 18:18",
+        timedCells.getOrNull(12) ?: "missing"
+    )
+    val timedBack = Vouchers.read(Vouchers.write(timedRows, "¥", "CNY"))
+        ?.let { Vouchers.groupByEntry(it) }
+        ?.mapNotNull { Vouchers.entryOf(it, Vouchers.accountIndex(acc.values)) }
+        ?.firstOrNull()
+    ok(
+        "minute survives the csv round-trip",
+        timedBack != null && timedBack.timeMin == "18:18" && timedBack.date == "2026-11-21",
+        timedBack?.toString() ?: "null"
+    )
+
+    // 老导出把这一列写死 00:00：那是占位符，回读不能变成「午夜记账」
+    val noTime = Ledger.expense("2026-11-21", 1490, 4, 1, "午饭").copy(id = 1011)
+    val noTimeCells = Vouchers.write(Vouchers.rowsOf(noTime, acc, label), "¥", "CNY")
+        .toString(Charsets.UTF_16LE).removePrefix("\uFEFF").split('\n')[1].split('\t')
+    ok(
+        "entry without a minute still writes 00:00",
+        noTimeCells.size >= 13 && noTimeCells[12] == "2026-11-21 00:00",
+        noTimeCells.getOrNull(12) ?: "missing"
+    )
+    val noTimeBack = Vouchers.read(Vouchers.write(Vouchers.rowsOf(noTime, acc, label), "¥", "CNY"))
+        ?.let { Vouchers.groupByEntry(it) }
+        ?.mapNotNull { Vouchers.entryOf(it, Vouchers.accountIndex(acc.values)) }
+        ?.firstOrNull()
+    ok(
+        "00:00 reads back as no time at all",
+        noTimeBack != null && noTimeBack.timeMin.isEmpty(),
+        noTimeBack?.toString() ?: "null"
+    )
+
+    // 转账也要带时刻（转账凭证没有费用腿，走的是另一条分支）
+    val timedTransfer = Ledger.transfer("2026-11-20", 50000, acc[2]!!, acc[1]!!, "取现")
+        .copy(id = 1012, timeMin = "09:05")
+    val timedTransferBack = Vouchers.read(Vouchers.write(Vouchers.rowsOf(timedTransfer, acc, label), "¥", "CNY"))
+        ?.let { Vouchers.groupByEntry(it) }
+        ?.mapNotNull { Vouchers.entryOf(it, Vouchers.accountIndex(acc.values)) }
+        ?.firstOrNull()
+    ok(
+        "transfer keeps its minute",
+        timedTransferBack != null && timedTransferBack.timeMin == "09:05",
+        timedTransferBack?.toString() ?: "null"
+    )
+
     // 多行备注：写成文件再读回不能被拆成两条记录（真实账本里就有三行备注的凭证）
     val multiline = Entry(
         id = 1009, date = "2026-11-27", memo = "第一行\n第二行",
