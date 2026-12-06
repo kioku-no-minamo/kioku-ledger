@@ -73,6 +73,14 @@ class MainActivity : Activity() {
     private var draftCatId: Long = 0L
     private var draftAccountId: Long = 0L
     private var draftDate: LocalDate = LocalDate.now()
+    /**
+     * 时刻 `HH:mm`；空串 = 不记时刻。
+     *
+     * 单独一个字段而不是塞进 `LocalDate`：记账的日期粒度是「哪一天」，
+     * 时刻是可选的第二个维度（默认不记，Sprouts 导入的那批才有）。
+     */
+    private var draftTime: String = ""
+    private var timeValue: TextView? = null
     private var amountText = ""
     private var keypadView: View? = null
     private var amountValueView: TextView? = null
@@ -750,6 +758,10 @@ class MainActivity : Activity() {
                     fab.visibility = View.VISIBLE
                     updateNav()
                     transforming = false
+                    // 收尾必须复位 FAB 的滚动位移：关闭编辑页这条分支**不走 showPage**，
+                    // 进来前首页如果被滚动过（FAB 已下滑收起，translationY = 高度+24），
+                    // 返回后 FAB 会停在底栏上、正好盖住第 4 个 tab（设置）。
+                    resetFabScroll()
                 }
             })
             anim.start()
@@ -1539,6 +1551,7 @@ class MainActivity : Activity() {
         val discEntry = if (r != null) store.db.entry(r.id) else null
         draftDiscount = discEntry?.discountMinor ?: 0L
         draftDiscountNote = discEntry?.discountNote ?: ""
+        draftTime = discEntry?.timeMin ?: ""
         draftTransfer = false
         if (r != null) draftTagIds.addAll(store.entryTagIds(r.id))
 
@@ -1780,6 +1793,29 @@ class MainActivity : Activity() {
         dateValue = txt(L.dayLabel(draftDate), TypeRole.BodyMedium.size, c.onSurface)
         dateRow.addView(dateValue)
         metaCard.addView(dateRow)
+        metaCard.addView(View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
+            LinearLayout.LayoutParams(MATCH, dp(1f)))
+
+        // 时刻：可选。没设时显示「不记时刻」，点进去默认落在当前时间（不是零点）
+        val timeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
+            background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            setOnClickListener { pickTime() }
+        }
+        timeRow.addView(txt(L.t("time"), TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
+        timeValue = txt(timeLabel(), TypeRole.BodyMedium.size, if (draftTime.isEmpty()) c.onSurfaceVariant else c.onSurface)
+        timeRow.addView(timeValue)
+        timeRow.addView(
+            ImageView(this).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                setColorFilter(c.onSurfaceVariant)
+            },
+            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Space.l)).apply { leftMargin = dp(Space.s) }
+        )
+        metaCard.addView(timeRow)
         metaCard.addView(View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
             LinearLayout.LayoutParams(MATCH, dp(1f)))
 
@@ -2451,6 +2487,49 @@ class MainActivity : Activity() {
             .show()
     }
 
+    /** 表单上显示的当前时刻值；空 = 不记时刻（用弱化色，跟「无」「未选」一个口径）。 */
+    private fun timeLabel(): String = if (draftTime.isEmpty()) L.t("time_none") else draftTime
+
+    /**
+     * 选时刻。对话框里给两列滚轮 + 「不记时刻」：时刻是可选的，
+     * 清除必须一步做到，不能逼用户退出去再重新进来。
+     */
+    private fun pickTime() {
+        var chosen = draftTime
+        val picker = MiniTimePicker(this, c, draftTime) { v -> chosen = v }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(picker, LinearLayout.LayoutParams(MATCH, WRAP))
+        val dlg = MdDialog(this, c)
+            .title(L.t("time"))
+            .content(box)
+            .negative(L.t("cancel"))
+            .positive(L.t("ok")) { applyTime(chosen) }
+        if (draftTime.isNotEmpty()) {
+            // 已经有值时才给「不记时刻」：新记一笔本来就没值，多一个按钮只会让人犹豫
+            box.addView(
+                txt(L.t("time_none"), TypeRole.BodyMedium.size, c.primary, true).apply {
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    setPadding(0, dp(Space.m), 0, dp(Space.xs))
+                    background = rippleBg(0x00000000, Shape.FULL, withAlpha(c.primary, StateLayer.PRESSED))
+                    setOnClickListener {
+                        applyTime("")
+                        dlg.dismissAnimated()
+                    }
+                },
+                LinearLayout.LayoutParams(MATCH, WRAP)
+            )
+        }
+        dlg.show()
+    }
+
+    /** 把选中的时刻落到表单上（空串 = 不记时刻，用弱化色跟「无」一个口径）。 */
+    private fun applyTime(v: String) {
+        draftTime = v
+        timeValue?.text = timeLabel()
+        timeValue?.setTextColor(if (v.isEmpty()) c.onSurfaceVariant else c.onSurface)
+    }
+
     private fun saveButton(): TextView {
         val b = txt(L.t("save"), TypeRole.BodyLarge.size, c.onPrimary, true).apply {
             gravity = Gravity.CENTER
@@ -2504,15 +2583,14 @@ class MainActivity : Activity() {
             toast(L.t("invalid_amount"))
             return
         }
+        // 时刻由表单决定（空 = 不记时刻）。编辑时表单已经回填了原值，
+        // 所以改金额/备注不会顺手把导入带进来的分钟抹掉。
+        val withTime = draftWithMeta.copy(timeMin = draftTime)
         val entryId = if (editId >= 0) {
-            // 编辑不改时刻：time_min 是导入带进来的，改金额/备注时不能顺手把它抹掉
-            val keptTime = store.db.entry(editId)?.timeMin ?: ""
-            store.db.updateEntry(
-                draftWithMeta.copy(id = editId, timeMin = keptTime, updatedAt = System.currentTimeMillis())
-            )
+            store.db.updateEntry(withTime.copy(id = editId, updatedAt = System.currentTimeMillis()))
             editId
         } else {
-            store.addEntry(draftWithMeta)
+            store.addEntry(withTime)
         }
         // 标签挂在凭证上，得等 entry id 出来再写
         if (entryId > 0) store.setEntryTags(entryId, draftTagIds.toList())
@@ -2525,6 +2603,7 @@ class MainActivity : Activity() {
         toast(L.t("saved"))
         amountText = ""
         draftNote = ""
+        draftTime = ""
         draftProjectId = null
         draftMerchantId = null
         draftTagIds.clear()
