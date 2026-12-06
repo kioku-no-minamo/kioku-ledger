@@ -178,7 +178,7 @@ class HomeCalendarCard(
         }
         for (dow in intArrayOf(7, 1, 2, 3, 4, 5, 6)) {
             row.addView(
-                act.txt(L.t("week_$dow"), TypeRole.LabelSmall.size, c.onSurfaceVariant).apply {
+                act.txt(L.t("week_$dow"), TypeRole.LabelSmall.size, headerColor(dow)).apply {
                     gravity = Gravity.CENTER
                 },
                 LayoutParams(0, act.dp(Space.xl), 1f)
@@ -186,6 +186,15 @@ class HomeCalendarCard(
         }
         return row
     }
+
+    /**
+     * 星期表头的颜色：**周末（周日 / 周六）用 tertiary**，和工作日（onSurfaceVariant）分开。
+     *
+     * 只给表头着色、不动日期格：格子里的颜色已经在表达「今天 / 选中 / 有记录 / 空」，
+     * 再叠一层周末色会跟这四种状态打架。要用传统日历那种周末红，把这里换成 `c.error` 即可。
+     */
+    private fun headerColor(dow: Int): Int =
+        if (dow == 7 || dow == 6) c.tertiary else c.onSurfaceVariant
 
     /** 一个日期格：日号槽 + 金额槽（无金额也占位，保证同一行日号对齐）。 */
     private fun dayCell(

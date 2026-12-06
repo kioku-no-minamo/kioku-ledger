@@ -95,7 +95,9 @@ class MiniDatePicker(
                     if (L.lang == "la") L.t("week_${d.value}").take(1)
                     else d.getDisplayName(TextStyle.NARROW, locale),
                     TypeRole.BodySmall.size,
-                    c.onSurfaceVariant
+                    // 周末与工作日分开，和首页日历同一个口径
+                    if (d == DayOfWeek.SUNDAY || d == DayOfWeek.SATURDAY) c.tertiary
+                    else c.onSurfaceVariant
                 )
                     .apply { gravity = Gravity.CENTER },
                 LayoutParams(0, act.dp(Size.dateWeekHeader), 1f)

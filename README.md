@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.19-6750A4)
+![version](https://img.shields.io/badge/version-3.20-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.19**（versionCode 33）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.20**（versionCode 34）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.20 | 34 | **周末表头着色**：日历的 Sun / Sat 用 `tertiary`，与工作日（`onSurfaceVariant`）分开；日期格不动（格子里的颜色已经在表达今天/选中/有记录/空） |
 | 3.19 | 33 | **默认账本名跟随界面语言**：账本名是数据、不参与 `L.t()`，内置那本现在存空串 + 显示时取 `book_default`（`Default book` / `既定の帳簿` / `Codex praedefinitus`），老注册表里的历史默认名自动归一 |
 | 3.18 | 32 | **拉丁语补齐**：应用名 `Codex nummorum`、月份改属格（`Decembris`，主格的 Sep–Dec 与英文同形）、日期分组用 `3 Decembris, Iov`、日期选择器星期首字母、趋势图月份缩写取 4 字 |
 | 3.17 | 31 | **设置页卡片内一致化**：卡片标题统一（TitleSmall / onSurfaceVariant）并与图标列对齐、行间分隔线 inset 36→56 落在文字列、About 去掉「段落→行」的全宽线、版本号从卡片底部移到标题右侧 |

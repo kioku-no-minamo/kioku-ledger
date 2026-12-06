@@ -17,6 +17,16 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.20", "2026-12-07", listOf(
+            i(
+                "日历的周末表头（Sun / Sat）单独着色，和工作日分开；日期格的颜色仍然只表达" +
+                    "今天、选中、有记录、空这四种状态",
+                "Weekend labels (Sun / Sat) in the calendar header now use their own colour, separate " +
+                    "from weekdays; the day cells keep expressing only today, selected, has entries and empty",
+                "カレンダーの週末見出し（Sun / Sat）を平日と別の色にしました。日付マスの色は" +
+                    "今日・選択中・記録あり・空の 4 状態の表現のままです"
+            )
+        )),
         Entry("3.19", "2026-12-06", listOf(
             i(
                 "默认账本名跟随界面语言：以前账本名按首次启动时的语言写死，切语言后还是中文；" +

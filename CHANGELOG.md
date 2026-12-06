@@ -2,6 +2,16 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.20] — 2026-12-07 · versionCode 34
+
+### 首页日历：周末表头单独着色
+- 展开态星期表头里 **Sun / Sat 用 `tertiary`**，工作日仍是 `onSurfaceVariant`——
+  一眼能看出哪两列是周末
+- **只给表头着色，日期格不动**：格子里的颜色已经在表达「今天 / 选中 / 有记录 / 空」四种状态，
+  再叠一层周末色会跟它们打架
+- 编辑页的日期选择器同一个口径（按 `DayOfWeek` 判断，不受「一周从周几开始」影响）
+- 想要传统日历那种周末红：`HomeCalendar.headerColor()` 里把 `c.tertiary` 换成 `c.error` 即可
+
 ## [3.19] — 2026-12-06 · versionCode 33
 
 ### 修复：默认账本名不跟随界面语言

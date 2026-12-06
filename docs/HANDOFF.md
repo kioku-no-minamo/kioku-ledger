@@ -35,7 +35,7 @@ python tools/check_i18n.py                  # 四语文案表齐平
 
 ## 当前状态
 
-**版本**：`3.19 / versionCode 33`，tag `v3.19`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.20 / versionCode 34`，tag `v3.20`；tag 与 HEAD 一致，**没有未发版提交**。
 （上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
 先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
@@ -87,6 +87,12 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.20 包含什么（`v3.19..v3.20`）
+
+| 提交 | 内容 |
+| --- | --- |
+| `(本次)` | 日历周末表头着色（`homeCalendar.headerColor()` = `tertiary`；日期选择器同口径） |
 
 ## 3.19 包含什么（`v3.18..v3.19`）
 
