@@ -17,6 +17,27 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.14", "2026-12-06", listOf(
+            i(
+                "首页可以直接点着筛：点日历的某一天 = 只看那天，点「本月支出」= 只看支出，" +
+                    "点「收入」= 只看收入，再点一次取消；筛选条件都挂在上面那排 chip 上",
+                "You can now filter straight from the home page: tap a day in the calendar for just that day, " +
+                    "tap the expenses card for expenses only, tap income for income only, and tap again to clear. " +
+                    "Every filter shows up as a chip at the top",
+                "ホーム画面からそのまま絞り込めます：カレンダーの日付をタップでその日だけ、" +
+                    "「今月の支出」で支出のみ、「収入」で収入のみ、もう一度タップで解除。" +
+                    "条件は上のチップに並びます"
+            ),
+            i(
+                "点「结余」跳到报表页（净资产 / 试算平衡 / 账户余额）。" +
+                    "顶部三个数字只跟维度与「某一天」走，方向筛选只作用于下面的列表",
+                "Tapping balance opens the report page with net assets, trial balance and account balances. " +
+                    "The three headline figures only follow dimensions and a chosen day, " +
+                    "while the expense/income filter applies to the list below",
+                "「収支」をタップするとレポート画面（純資産・試算表・口座残高）へ移動します。" +
+                    "上部の 3 つの数字は軸と「特定の日」にのみ追従し、支出・収入の絞り込みは下の一覧にだけ効きます"
+            )
+        )),
         Entry("3.13", "2026-12-06", listOf(
             i(
                 "首页加了只读月历：每格是日号和当天收支净额，一周从周日开始，今天用主色加粗标出。" +

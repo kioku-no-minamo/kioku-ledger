@@ -1,4 +1,4 @@
-# 交接（3.13 已发 · 首页月历 / 更多面板 / 拉丁语彩蛋 / 导出补分钟 / 表单可记时刻）
+# 交接（3.14 已发 · 首页月历与快速筛选 / 更多面板 / 拉丁语彩蛋 / 导出补分钟 / 表单可记时刻）
 
 > 给「下一个接手的人（或 AI 会话）」：当前状态、已定决策、下一步、这个仓库特有的坑。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）与 `docs/COPY_STYLE.md`。
@@ -35,7 +35,7 @@ python tools/check_i18n.py                  # 四语文案表齐平
 
 ## 当前状态
 
-**版本**：`3.13 / versionCode 27`，tag `v3.13`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.14 / versionCode 28`，tag `v3.14`；tag 与 HEAD 一致，**没有未发版提交**。
 （上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
 先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
@@ -87,6 +87,12 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.14 包含什么（`v3.13..v3.14`）
+
+| 提交 | 内容 |
+| --- | --- |
+| `(本次)` | **首页快速筛选**：`DimFilter` 加 `day` / `kind`，日历点格子 / 点支出卡片 / 点收入 tile 都能筛，结余跳报表页；`Store.filterContext` 按查询取表；测试 202 项 |
 
 ## 3.13 包含什么（`v3.12..v3.13`）
 
@@ -192,6 +198,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | CSV 导出 | 按凭证拆行（两腿 1 行、多腿 N−1 行 + `Entry ID`），回导按 Entry ID 幂等替换 |
 | **维度筛选** | **多选语义 = AND**（`Ledger.matchesFilters`）：选的每一条都要命中 |
 | **退款** | 独立镜像凭证，不进记录列表，只在原凭证上标注 |
+| **快速筛选** | 「某一天 / 只看支出 / 只看收入」与维度筛选**同一个列表、同一个 AND**（`DimFilter.day` / `.kind`）。日号只对当月有效，换月清掉 |
+| **三个数字的口径** | 顶部支出 / 收入 / 结余只跟**维度 + 某一天**走；方向筛选只作用于列表，否则「只看收入」会把支出筛成 0 |
+| **结余 tile** | 不是筛选，是**导航**：点它去报表页（净资产 / 试算平衡 / 账户余额），带 `>` 箭头 |
 | **时刻** | 可选维度（`entries.time_min`，`HH:mm`）。**新记一笔默认不记**，不自动填「现在」；`00:00` 视为占位符而非真实午夜；列表行有时刻才显示第二行 |
 | **折扣** | 只记录（`discount_minor` + `discount_note`），不进分录 |
 | **银行卡** | **每张卡一个资产账户**（保留 Sprouts 原名），渠道按名字推断（卡 → `CH_BANK`），提现手续费判定仍成立 |
@@ -202,8 +211,8 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 1. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
    M3 规范要求的语义值已全部 token 化。
-2. 首页月历目前**只读**：点某天跳到那天的记录没做（`HomeCalendar` 里也刻意不给点击反馈）。
-   要做的话是「点格子 → 列表滚到该天 / 只筛该天」，得先定要不要串进现有的维度筛选。
+2. 快速筛选目前**不跨页保留**：切到别的 tab 再回来还在（状态在 Activity 上），但换月会清掉「某一天」。
+   日历选中某天后列表会回到顶部（`showPage(0)` 重建整页），要保留滚动位置得改成局部刷新。
 3. 时刻选择器目前是**点选**（滚一格点一下），不支持「滚动吸附选中」。要改的话得自己做
    惯性 + 吸附 + 中心判定；不做也不影响，一分钟内最多点两下。
    另外：**新记一笔默认不记时刻**（不是「现在」），这是刻意的——见下面「已定决策」。
@@ -301,6 +310,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 - SAF 的「打开/保存」选择器驱动不了 → 导入/导出端到端只能人工点
 - `uiautomator` 里 **状态栏也有可点节点**：按文本/坐标点之前先按 `bounds` 过滤
   （例如只取 `y > 1000` 的节点），否则会点到「1 device connected」弹热点设置
+- **长按要用 `input motionevent DOWN/UP`**：`input swipe x y x y 1500` 有时会被
+  ScrollView 吃掉（版本号长按触发自检时踩过，连试两次都没反应）；`motionevent` 中间
+  `sleep 1.5` 再 UP 才稳
 - 中文无法用 `adb shell input text` 输入；纯字母 + 回车最稳；`input text` 里字母后跟数字
   会被拼音候选吃掉
 - 截图验证流程：`adb exec-out screencap -p > ~/x.png`（Termux 侧写文件）→ `scp` 回 Windows
@@ -343,7 +355,7 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 ## 验收基线（别让这些数字变差）
 
 ```
-tools/test_ledger.ps1     187 passed, 0 failed
+tools/test_ledger.ps1     202 passed, 0 failed
 SelfTest（真机）           16 项 PASS，schema = 12
 verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周期 / 凭证流水）
 设备账本（2026-12-06）      entries 915 / 红字 0 / 账户 32 / 带时刻 781
