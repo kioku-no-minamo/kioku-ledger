@@ -35,7 +35,7 @@ python tools/check_i18n.py                  # 四语文案表齐平
 
 ## 当前状态
 
-**版本**：`3.24 / versionCode 38`，tag `v3.24`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.25 / versionCode 39`，tag `v3.25`；tag 与 HEAD 一致，**没有未发版提交**。
 （上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
 先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
@@ -88,6 +88,12 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
 
+## 3.25 包含什么（`v3.24..3.25`）
+
+| 提交 | 内容 |
+| --- | --- |
+| `(本次)` | **多币种 P1b**：`Ledger.expenseFx/incomeFx/transferFx` + `baseOf/origOf`、记账页汇率行与 `≈` 参考值、列表按原币、账户余额用 `Σ origMinor`、缺汇率拒绝保存 |
+
 ## 3.24 包含什么（`v3.23..3.24`）
 
 | 提交 | 内容 |
@@ -113,9 +119,8 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 - **P0 已完成（3.23）**：数据结构、迁移、`convert`、同步包。老库迁移后报表数字逐位相等
 - **P1a 已完成（3.24）**：币种清单、账户币种（仅空账户）、本位币只读
-- **P1b 待做**：记账页按账户币种输入 + 「1 USD = 7.10 CNY」一行（手工填、记住上次）；
-  `Ledger.expenseFx/incomeFx/transferFx`（最后一条腿吸收舍入差）；列表显示原币；详情页显示 `≈ ¥105.79`。
-  **分类腿恒按本位币入账**；账户余额也要从 `Σ amount_minor` 切到 `Σ orig_minor`（外币账户）
+- **P1b 已完成（3.25）**：外币记账（汇率行 / 双金额 / 列表原币 / 详情 ≈ / 缺汇率拒绝）
+- **P1c 待做（需要拍板）**：给**已有历史**的账户「重标历史」（见下）
 - **P1c 待做（需要拍板）**：给**已有历史**的账户「重标历史」——选一个汇率，把该账户历史分录的
   `orig_currency` 改标为新币种、`amount_minor` 按汇率重算。这**会改报表数字**，要危险提示 + 自动备份。
   用户的 `ICBC Visa Yen/Dollars`、`SGD` 那几个账户就卡在这一步

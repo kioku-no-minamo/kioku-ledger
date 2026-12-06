@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.24-6750A4)
+![version](https://img.shields.io/badge/version-3.25-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.24**（versionCode 38）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.25**（versionCode 39）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.25 | 39 | **多币种 P1b（记账侧）**：外币账户记账时金额按原币输入、表单多一行「1 $ = 7.1000 ¥」手工汇率（记住上次），保存写双金额；列表显示原币，详情页显示 `≈ 本位币`；缺汇率拒绝保存 |
 | 3.24 | 38 | **多币种 P1a**：币种清单（9 个，含 JPY/KRW 0 位小数）、账户管理页可设账户币种（**有分录的账户一律拒绝**并说明）、设置页「Currency」改成本位币只读 + 说明 |
 | 3.23 | 37 | **多币种地基（P0，界面无变化）**：schema 13 —— `accounts.currency`、`entries.base_currency`、`postings` 双金额（原币 `orig_minor` + 本位币 `amount_minor` + 汇率快照 `rate_micro`）、`rates` 表；老数据一律本位币、汇率 1.0，迁移前后报表数字逐位相等 |
 | 3.22 | 36 | **日历表头放「本周净额」**：收起态看到的就是这一周，和屏幕上的行对得上；只有锚点周正好是今天那一周才显示（别的月份、选中别的周都不挂「本周」这个词） |

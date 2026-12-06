@@ -52,6 +52,21 @@ class Store(ctx: Context) {
      */
     val currency: String get() = Currencies.symbol(baseCurrency)
 
+    /** 某币种对当前本位币的汇率（1 单位 = rate/1e6）；没填过返回 null。 */
+    fun rateOf(iso: String): Long? =
+        if (iso == baseCurrency) 1_000_000L else db.rates()[iso]
+
+    /** 记住手工填的汇率（下次记账带出来）。 */
+    fun setRate(iso: String, rateMicro: Long) {
+        if (iso != baseCurrency && rateMicro > 0L) db.setRate(iso, rateMicro)
+    }
+
+    /**
+     * 各账户的**原币**余额：外币账户累加 `origMinor`，本币账户与 [balances] 完全相同
+     * （本币腿的 orig 恒等于 amount）。账户页显示用它。
+     */
+    fun balancesOrig(): Map<Long, Long> = Ledger.balancesOrig(visibleEntries())
+
     /** 当前本位币（ISO）。 */
     val baseCurrency: String get() = db.baseCurrency()
 
@@ -527,6 +542,8 @@ class Store(ctx: Context) {
             leg.projectId?.let { dims.projects[it] },
             leg.merchantId?.let { dims.merchants[it] }
         )
+        // 钱从哪个账户出/进——外币的原币金额挂在它身上（科目腿恒为本位币）
+        val moneyLeg = e.postings.firstOrNull { it !== leg && it.origCurrency.isNotEmpty() }
         return Record(
             id = e.id,
             income = a.type == AccType.INCOME,
@@ -535,7 +552,9 @@ class Store(ctx: Context) {
             note = e.memo,
             date = e.date,
             updatedAt = e.updatedAt,
-            dimLabel = names.joinToString(" · ")
+            dimLabel = names.joinToString(" · "),
+            origAmount = if (moneyLeg != null) abs(moneyLeg.origMinor) / 100.0 else 0.0,
+            currency = moneyLeg?.origCurrency ?: ""
         )
     }
 

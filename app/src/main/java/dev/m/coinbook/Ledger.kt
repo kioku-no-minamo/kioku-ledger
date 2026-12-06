@@ -604,6 +604,113 @@ object Ledger {
         Posting(from.id, -amountMinor * from.type.balanceSign)
     ))
 
+    /** 原币 → 记账本位币，四舍五入到分（HALF_UP）。 */
+    /** 本位币金额 → 原币（「转入外币账户」时用，是 [baseOf] 的反算）。 */
+    fun origOf(baseMinor: Long, rateMicro: Long): Long =
+        if (rateMicro <= 0L) {
+            0L
+        } else {
+            java.math.BigDecimal.valueOf(baseMinor)
+                .multiply(java.math.BigDecimal.valueOf(MICRO))
+                .divide(java.math.BigDecimal.valueOf(rateMicro), 0, java.math.RoundingMode.HALF_UP)
+                .toLong()
+        }
+
+    fun baseOf(origMinor: Long, rateMicro: Long): Long =
+        java.math.BigDecimal.valueOf(origMinor)
+            .multiply(java.math.BigDecimal.valueOf(rateMicro))
+            .divide(java.math.BigDecimal.valueOf(MICRO), 0, java.math.RoundingMode.HALF_UP)
+            .toLong()
+
+    /**
+     * 外币支出：金额按**原币**给（用户手里就是 `-$14.90`），本位币由汇率折算。
+     *
+     * - 科目腿：本位币金额（报表口径）
+     * - 账户腿：`amountMinor` 是本位币（保持 Σ=0），`origMinor/origCurrency/rateMicro` 才是原币
+     *
+     * 两条腿用同一个折算结果的正负，所以不会出现「差一分钱」的平衡问题——
+     * 需要吸收差额的是多腿凭证（本库的支出/收入最多两腿）。
+     */
+    fun expenseFx(
+        date: String,
+        origMinor: Long,
+        currency: String,
+        rateMicro: Long,
+        categoryId: Long,
+        accountId: Long,
+        memo: String = "",
+        projectId: Long? = null,
+        merchantId: Long? = null
+    ): Entry {
+        val base = baseOf(origMinor, rateMicro)
+        return Entry(0, date, memo, postings = listOf(
+            Posting(categoryId, base, projectId, merchantId),
+            Posting(accountId, -base, origMinor = -origMinor, origCurrency = currency, rateMicro = rateMicro)
+        ))
+    }
+
+    /** 外币收入：借 账户（原币）/ 贷 科目（本位币）。 */
+    fun incomeFx(
+        date: String,
+        origMinor: Long,
+        currency: String,
+        rateMicro: Long,
+        categoryId: Long,
+        accountId: Long,
+        memo: String = "",
+        projectId: Long? = null,
+        merchantId: Long? = null
+    ): Entry {
+        val base = baseOf(origMinor, rateMicro)
+        // 收入科目按「贷方为正」存，所以两条腿都是正数（见 income()）
+        return Entry(0, date, memo, postings = listOf(
+            Posting(accountId, base, origMinor = origMinor, origCurrency = currency, rateMicro = rateMicro),
+            Posting(categoryId, base, projectId, merchantId)
+        ))
+    }
+
+    /**
+     * 跨币种转账：转出账户按**原币**，转入账户按折算后的本位币。
+     * 一个汇率就够——两腿本来就应该差这个汇率。
+     */
+    fun transferFx(
+        date: String,
+        origMinor: Long,
+        currency: String,
+        rateMicro: Long,
+        from: Account,
+        to: Account,
+        memo: String = "",
+        /** true = 输入的金额是**转出账户**的币种（外币 → 本位币）；false = 输入的是本位币、转入账户是外币。 */
+        origIsFrom: Boolean = true
+    ): Entry {
+        if (!origIsFrom) {
+            // 本位币转出、外币转入：本位币金额已知，反算转入账户的原币
+            val toOrig = origOf(origMinor, rateMicro)
+            return Entry(0, date, memo, postings = listOf(
+                Posting(
+                    to.id,
+                    origMinor * to.type.balanceSign,
+                    origMinor = toOrig * to.type.balanceSign,
+                    origCurrency = currency,
+                    rateMicro = rateMicro
+                ),
+                Posting(from.id, -origMinor * from.type.balanceSign)
+            ))
+        }
+        val base = baseOf(origMinor, rateMicro)
+        return Entry(0, date, memo, postings = listOf(
+            Posting(to.id, base * to.type.balanceSign),
+            Posting(
+                from.id,
+                -base * from.type.balanceSign,
+                origMinor = -origMinor * from.type.balanceSign,
+                origCurrency = currency,
+                rateMicro = rateMicro
+            )
+        ))
+    }
+
     /**
      * 期初余额：把某账户余额建立（或调整）到目标值，差额进「期初权益」。
      *
@@ -701,6 +808,17 @@ object Ledger {
             .multiply(java.math.BigDecimal.valueOf(rf))
             .divide(java.math.BigDecimal.valueOf(rt), 0, java.math.RoundingMode.HALF_UP)
             .toLong()
+    }
+
+    /** 各账户的原币余额（Σ origMinor）；本币账户与 [balances] 相同。 */
+    fun balancesOrig(entries: List<Entry>): Map<Long, Long> {
+        val out = HashMap<Long, Long>()
+        for (e in entries) {
+            for (p in e.postings) {
+                out[p.accountId] = (out[p.accountId] ?: 0L) + p.origMinor
+            }
+        }
+        return out
     }
 
     fun netAssets(accounts: Collection<Account>, entries: List<Entry>): Long {

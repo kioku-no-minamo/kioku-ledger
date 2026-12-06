@@ -91,6 +91,12 @@ class MainActivity : Activity() {
     private var draftDiscount: Long = 0L
     /** 折扣备注（可选）：例如「满 100 减 10」。 */
     private var draftDiscountNote = ""
+    /**
+     * 外币记账时手工填的汇率快照（1 原币 = rate/1e6 本位币）。0 = 还没填。
+     * 每次打开表单按「账户币种上次用过的值」带出来，可改。
+     */
+    private var draftRateMicro: Long = 0L
+    private var baseHintView: TextView? = null
     /** 记账类型：支出 / 收入 / 转账 */
     private var draftTransfer = false
     private var draftToAccountId: Long = 0L
@@ -233,6 +239,32 @@ class MainActivity : Activity() {
     }
 
     private fun money(v: Double): String = moneyText(v, store.currency)
+
+    /** 记账页当前用的币种：转账看转出账户，其余看账户（科目恒本位币）。 */
+    private fun draftCurrency(): String =
+        store.accountMap()[draftAccountId]?.currency ?: store.baseCurrency
+
+    /** 转账时哪一侧是外币：转出优先（外币 → 本位币），否则看转入。 */
+    private fun draftIsForeign(): Boolean = draftCurrency() != store.baseCurrency
+
+    /** 记账页的金额文字：按 [draftCurrency] 的符号与小数位，**不是**本位币。 */
+    private fun edMoney(v: Double): String =
+        moneyText(Math.round(v * 100), Currencies.symbol(draftCurrency()))
+
+    private fun rateText(): String {
+        val cur = draftCurrency()
+        val r = draftRateMicro
+        return if (r <= 0L) {
+            String.format(L.t("rate_unset"), Currencies.symbol(cur), Currencies.symbol(store.baseCurrency))
+        } else {
+            // 模板里已经有开头的「1」，这里只给符号和数字
+            String.format(
+                L.t("rate_text"), Currencies.symbol(cur),
+                String.format(java.util.Locale.US, "%.4f", r / 1_000_000.0),
+                Currencies.symbol(store.baseCurrency)
+            )
+        }
+    }
 
     private fun lpw(top: Float = 0f, bottom: Float = 0f, height: Int = WRAP): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(MATCH, height).apply {
@@ -1430,9 +1462,16 @@ class MainActivity : Activity() {
         }
         row.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
 
+        // 外币凭证按**原币**显示（`-$14.90`），折成本位币的 ≈ 只在详情页看
+        val shown = if (r.currency.isNotEmpty()) {
+            (if (r.income) "+" else "-") +
+                Currencies.format(Math.round(r.origAmount * 100), r.currency, L.moneyLocale())
+        } else {
+            (if (r.income) "+" else "-") + money(r.amount)
+        }
         row.addView(
             txt(
-                (if (r.income) "+" else "-") + money(r.amount),
+                shown,
                 16f,
                 if (r.income) c.tertiary else c.onSurface,
                 medium = true,
@@ -1819,6 +1858,9 @@ class MainActivity : Activity() {
         draftDiscountNote = discEntry?.discountNote ?: ""
         draftTime = discEntry?.timeMin ?: ""
         draftTransfer = false
+        // 外币：优先用凭证上的汇率快照，否则带出该币种上次手工填的值
+        draftRateMicro = discEntry?.postings?.firstOrNull { it.origCurrency.isNotEmpty() }?.rateMicro
+            ?: 0L
         if (r != null) draftTagIds.addAll(store.entryTagIds(r.id))
 
         val accs = store.accounts()
@@ -1852,6 +1894,10 @@ class MainActivity : Activity() {
     }
 
     private fun editorPage(): View {
+        // 换账户会重建页面但不走 openEditor：这里按当前币种补一次「上次用过的汇率」
+        if (draftRateMicro <= 0L && draftIsForeign()) {
+            draftRateMicro = store.rateOf(draftCurrency()) ?: 0L
+        }
         val (sv, col) = pageScroll()
 
         val head = LinearLayout(this).apply {
@@ -1906,7 +1952,22 @@ class MainActivity : Activity() {
         origPriceView = origPrice
         amountLine.addView(origPrice, LinearLayout.LayoutParams(WRAP, WRAP))
         amountCard.addView(amountLine, LinearLayout.LayoutParams(MATCH, WRAP))
+        // 外币凭证：金额区下面补一行折成本位币的参考值（列表里不显示 ≈，只在这看）
+        val baseHint = txt("", TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+            setPadding(0, dp(Space.xs), 0, 0)
+            visibility = View.GONE
+        }
+        baseHintView = baseHint
+        amountCard.addView(baseHint, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(amountCard, lpw(top = 14f))
+
+        // 汇率行：只在账户币种 != 本位币时出现。手工填、记住上次
+        if (draftIsForeign()) {
+            col.addView(
+                dimensionRow(L.t("rate_label"), rateText()) { askRate() },
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
+            )
+        }
 
         // 折扣：只记录、不参与分录；金额栏用它显示原价
         val discountCard = LinearLayout(this).apply {
@@ -2134,7 +2195,7 @@ class MainActivity : Activity() {
         }
 
         // 备注用系统输入法时内置键盘让位；点键盘顶栏可把键盘要回来
-        val pad = Keypad(this, c, store.currency, { v -> money(v) }, { key -> onKeypad(key) }) {
+        val pad = Keypad(this, c, Currencies.symbol(draftCurrency()), { v -> edMoney(v) }, { key -> onKeypad(key) }) {
             toast(L.t("currency_later"))
         }.apply {
             // 手势导航下 systemWindowInsetBottom 常报 0，所以再补一段固定留白，别让最后一排压在手势条上
@@ -2296,11 +2357,30 @@ class MainActivity : Activity() {
         val view = amountValueView ?: return
         val v = Calc.eval(amountText)
         if (v != null && Math.abs(v) > 0) {
-            view.text = money(Math.abs(v))
+            view.text = edMoney(Math.abs(v))
             view.setTextColor(c.onSurface)
         } else {
-            view.text = moneyText(0L, store.currency)
+            view.text = moneyText(0L, Currencies.symbol(draftCurrency()))
             view.setTextColor(withAlpha(c.onSurfaceVariant, 0.45f))
+        }
+        // 外币：折成本位币的参考值（汇率没填就提示去填）
+        baseHintView?.let { hint ->
+            val cur = draftCurrency()
+            val typed = v != null && Math.abs(v) >= 0.005
+            if (cur == store.baseCurrency) {
+                hint.visibility = View.GONE
+            } else if (draftRateMicro <= 0L) {
+                // 没填汇率：常驻提示，否则用户不知道为什么会保存失败
+                hint.visibility = View.VISIBLE
+                hint.text = L.t("rate_unset_hint")
+            } else if (!typed) {
+                // 金额还是 0：别显示「≈ ¥0.00」，那是噪声
+                hint.visibility = View.GONE
+            } else {
+                val base = Ledger.baseOf(Math.round(Math.abs(v!!) * 100), draftRateMicro)
+                hint.visibility = View.VISIBLE
+                hint.text = String.format(L.t("approx_base"), moneyText(base, store.currency))
+            }
         }
         if (draftTransfer) refreshFeeLabel()
         // 原价 = 实付 + 折扣（折扣只是记录，不参与分录）
@@ -2491,7 +2571,7 @@ class MainActivity : Activity() {
     /** 折扣：只记录、不参与分录；填 0 清除。金额输入走内置键盘。 */
     private fun askDiscount() {
         AmountPad.show(
-            this, c, store.currency, L.t("discount"), draftDiscount,
+            this, c, Currencies.symbol(draftCurrency()), L.t("discount"), draftDiscount,
             hint = L.t("discount_hint"), allowNote = true, noteHint = L.t("discount_note_hint")
         ) { minor, note ->
             draftDiscount = minor
@@ -2524,7 +2604,7 @@ class MainActivity : Activity() {
 
     private fun askFee() {
         AmountPad.show(
-            this, c, store.currency, L.t("fee"), feeFor(feeBase()),
+            this, c, Currencies.symbol(draftCurrency()), L.t("fee"), feeFor(feeBase()),
             hint = L.t("fee_hint"), allowZero = true
         ) { minor, _ ->
             draftFee = minor
@@ -2790,6 +2870,38 @@ class MainActivity : Activity() {
     }
 
     /** 把选中的时刻落到表单上（空串 = 不记时刻，用弱化色跟「无」一个口径）。 */
+    /** 汇率：手工填，记住上次；填完重新构建表单让参考值/键盘符号跟上。 */
+    private fun askRate() {
+        val cur = draftCurrency()
+        if (cur == store.baseCurrency) return
+        val initial = if (draftRateMicro > 0L) {
+            String.format(java.util.Locale.US, "%.4f", draftRateMicro / 1_000_000.0)
+        } else {
+            ""
+        }
+        val input = fieldInput(initial, numeric = false, hint = "7.1000")
+        input.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+            android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        MdDialog(this, c)
+            .title(
+                String.format(
+                    L.t("rate_title"),
+                    Currencies.symbol(cur), Currencies.symbol(store.baseCurrency)
+                )
+            )
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = input.text.toString().trim().toDoubleOrNull()
+                if (v != null && v > 0) {
+                    draftRateMicro = Math.round(v * 1_000_000)
+                    store.setRate(cur, draftRateMicro)
+                    showPage(3, PageAnim.NONE)
+                }
+            }
+            .show()
+    }
+
     private fun applyTime(v: String) {
         draftTime = v
         timeValue?.text = timeLabel()
@@ -2824,6 +2936,13 @@ class MainActivity : Activity() {
         }
         // 编辑 = 整条凭证原地替换（保证仍然平衡）；新增 = 两腿凭证
         val accMap = store.accountMap()
+        // 外币：必须先有汇率。缺汇率宁可不记，也不按 1:1 把美元当人民币记进去
+        if (draftIsForeign() && draftRateMicro <= 0L) {
+            toast(L.t("rate_required"))
+            return
+        }
+        val foreign = draftIsForeign()
+        val cur = draftCurrency()
         val draft = when {
             draftTransfer -> {
                 val from = accMap[draftAccountId]
@@ -2832,16 +2951,39 @@ class MainActivity : Activity() {
                     toast(L.t("invalid_amount"))
                     return
                 }
-                Ledger.transfer(draftDate.toString(), minor, from, to, draftNote.trim())
+                // 转出是外币就按原币记；只有转入是外币时，输入的是本位币
+                val fromForeign = from.currency != store.baseCurrency
+                if (fromForeign || to.currency != store.baseCurrency) {
+                    Ledger.transferFx(
+                        draftDate.toString(), minor, if (fromForeign) from.currency else to.currency,
+                        draftRateMicro, from, to, draftNote.trim(), origIsFrom = fromForeign
+                    )
+                } else {
+                    Ledger.transfer(draftDate.toString(), minor, from, to, draftNote.trim())
+                }
             }
-            draftIncome -> Ledger.income(
-                draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
-                draftProjectId, draftMerchantId
-            )
-            else -> Ledger.expense(
-                draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
-                draftProjectId, draftMerchantId
-            )
+            draftIncome -> if (foreign) {
+                Ledger.incomeFx(
+                    draftDate.toString(), minor, cur, draftRateMicro, draftCatId, draftAccountId,
+                    draftNote.trim(), draftProjectId, draftMerchantId
+                )
+            } else {
+                Ledger.income(
+                    draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
+                    draftProjectId, draftMerchantId
+                )
+            }
+            else -> if (foreign) {
+                Ledger.expenseFx(
+                    draftDate.toString(), minor, cur, draftRateMicro, draftCatId, draftAccountId,
+                    draftNote.trim(), draftProjectId, draftMerchantId
+                )
+            } else {
+                Ledger.expense(
+                    draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
+                    draftProjectId, draftMerchantId
+                )
+            }
         }
         val draftWithMeta = draft.copy(discountMinor = draftDiscount, discountNote = draftDiscountNote)
         val err = Ledger.validate(draftWithMeta, store.accountMap())
@@ -2870,6 +3012,7 @@ class MainActivity : Activity() {
         amountText = ""
         draftNote = ""
         draftTime = ""
+        if (foreign) store.setRate(cur, draftRateMicro)
         draftProjectId = null
         draftMerchantId = null
         draftTagIds.clear()

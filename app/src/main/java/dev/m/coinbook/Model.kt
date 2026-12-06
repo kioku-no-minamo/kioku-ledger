@@ -26,7 +26,11 @@ data class Record(
     /** Sprouts 导出里的 Account 列原文（付款账户名），导入时按映射表落地。 */
     var account: String = "",
     /** 维度展示文本（项目 / 商户，已解析成名字）；只用于列表，不进 JSON。 */
-    var dimLabel: String = ""
+    var dimLabel: String = "",
+    /** 外币凭证的**原币**金额；[amount] 仍是本位币（统计/合计只认它）。 */
+    var origAmount: Double = 0.0,
+    /** 原币 ISO；空 = 本位币凭证（列表直接用 [amount]）。 */
+    var currency: String = ""
 ) {
     fun day(): LocalDate = try {
         LocalDate.parse(date)

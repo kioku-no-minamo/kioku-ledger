@@ -608,6 +608,36 @@ fun main() {
         )
     }
 
+    // ---- 外币记账（P1b）：原币 + 汇率 → 双金额
+    run {
+        val acc2 = accounts()
+        // 14.90 USD，汇率 7.1 → 105.79 CNY
+        val fx = Ledger.expenseFx("2026-12-07", 1490, "USD", 7_100_000L, 4, 2, "咖啡")
+        ok("fx expense: 平衡", Ledger.balanced(fx, acc2), fx.postings.toString())
+        ok("fx expense: 合法", Ledger.validate(fx, acc2) == null)
+        ok("fx expense: 科目腿是本位币", fx.postings.first { it.accountId == 4L }.amountMinor == 10579L)
+        val payer = fx.postings.first { it.accountId == 2L }
+        ok("fx expense: 账户腿本位币为负", payer.amountMinor == -10579L, payer.toString())
+        ok("fx expense: 账户腿带原币", payer.origMinor == -1490L && payer.origCurrency == "USD", payer.toString())
+        ok("fx expense: 汇率快照", payer.rateMicro == 7_100_000L)
+
+        val fxIn = Ledger.incomeFx("2026-12-07", 2000, "USD", 7_100_000L, 5, 2, "退款")
+        ok("fx income: 平衡", Ledger.balanced(fxIn, acc2), fxIn.postings.toString())
+        ok("fx income: 账户腿原币为正", fxIn.postings.first { it.accountId == 2L }.origMinor == 2000L)
+
+        val fxTr = Ledger.transferFx("2026-12-07", 1000, "USD", 7_100_000L, acc2[2]!!, acc2[1]!!, "换汇")
+        ok("fx transfer: 平衡", Ledger.balanced(fxTr, acc2), fxTr.postings.toString())
+        ok("fx transfer: 本位币净资产不变", Ledger.netAssets(acc2.values, listOf(fxTr)) == 0L)
+        ok(
+            "fx transfer: 转出腿是原币",
+            fxTr.postings.first { it.accountId == 2L }.origMinor == -1000L
+        )
+
+        // 舍入：0.01 USD × 0.5 = 0.005 CNY → HALF_UP 进位到 1 分
+        ok("fx: 舍入 HALF_UP", Ledger.baseOf(1, 500_000L) == 1L)
+        ok("fx: 零汇率得 0", Ledger.baseOf(1490, 0L) == 0L)
+    }
+
     // ---- 币种清单与格式化（v13）
     run {
         val us = java.util.Locale.US

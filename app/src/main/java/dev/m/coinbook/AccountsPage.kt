@@ -46,7 +46,7 @@ class AccountsPage(
         }
 
         val accs = store.accounts()
-        val balances = store.balances()
+        val balances = store.balancesOrig()
 
         pendingFrom?.let { id -> accs.firstOrNull { it.id == id }?.let { banner(col, it) } }
 

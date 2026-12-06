@@ -17,6 +17,17 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.25", "2026-12-07", listOf(
+            i(
+                "外币账户可以按原币记账了：金额按该币种输入，表单里填一次汇率（会记住），" +
+                    "下面实时显示折成人民币的参考值；列表显示原币，详情页显示 ≈ 本位币",
+                "Foreign accounts can now be booked in their own currency: enter the amount in that currency, " +
+                    "fill the rate once (it is remembered), and the form shows the equivalent as you type. " +
+                    "Lists show the original amount and the detail shows the ≈ base value",
+                "外貨口座を現地通貨で記帳できるようになりました。金額はその通貨で入力し、レートは一度入力すれば記憶されます。" +
+                    "入力中は基軸通貨換算の参考値を表示し、一覧は現地通貨、詳細は ≈ 基軸通貨を表示します"
+            )
+        )),
         Entry("3.24", "2026-12-07", listOf(
             i(
                 "账户可以设币种了（9 个币种，JPY / KRW 不带小数）。已经有记账的账户暂不允许改币种——" +
