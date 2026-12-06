@@ -1,4 +1,4 @@
-# 交接（3.11 已发 · 更多面板 / 拉丁语彩蛋 / 导出补分钟）
+# 交接（3.12 已发 · 更多面板 / 拉丁语彩蛋 / 导出补分钟 / 表单可记时刻）
 
 > 给「下一个接手的人（或 AI 会话）」：当前状态、已定决策、下一步、这个仓库特有的坑。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）与 `docs/COPY_STYLE.md`。
@@ -35,7 +35,7 @@ python tools/check_i18n.py                  # 四语文案表齐平
 
 ## 当前状态
 
-**版本**：`3.11 / versionCode 25`，tag `v3.11`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.12 / versionCode 26`，tag `v3.12`；tag 与 HEAD 一致，**没有未发版提交**。
 （上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
 先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
@@ -87,6 +87,14 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.12 包含什么（`v3.11..v3.12`）
+
+| 提交 | 内容 |
+| --- | --- |
+| `3b6f0ee` | **记账表单补上「时刻」**：日期下面一行 → 两列滚轮（时 / 分），默认落在当前时刻；`time_none` 一键清除；转账同样带时刻。新增 `TimePicker.kt`，四语文案 +4 条 |
+| `3b6f0ee` | **修关闭编辑页后 FAB 停在底栏盖住「设置」**：收尾分支不走 `showPage`，`translationY` 没人复位 |
+| `(本次)` | 文档跟上：CHANGELOG / `Changelog.kt` / README / 本文件 |
 
 ## 3.11 包含什么（`v3.10..v3.11`，11 个提交）
 
@@ -174,6 +182,7 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | CSV 导出 | 按凭证拆行（两腿 1 行、多腿 N−1 行 + `Entry ID`），回导按 Entry ID 幂等替换 |
 | **维度筛选** | **多选语义 = AND**（`Ledger.matchesFilters`）：选的每一条都要命中 |
 | **退款** | 独立镜像凭证，不进记录列表，只在原凭证上标注 |
+| **时刻** | 可选维度（`entries.time_min`，`HH:mm`）。**新记一笔默认不记**，不自动填「现在」；`00:00` 视为占位符而非真实午夜；列表行有时刻才显示第二行 |
 | **折扣** | 只记录（`discount_minor` + `discount_note`），不进分录 |
 | **银行卡** | **每张卡一个资产账户**（保留 Sprouts 原名），渠道按名字推断（卡 → `CH_BANK`），提现手续费判定仍成立 |
 | **UI** | 必须按 M3 规范（见 README「UI 规范（强制）」+ 本文末尾 UI 铁律） |
@@ -183,8 +192,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 1. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
    M3 规范要求的语义值已全部 token 化。
-2. 记账表单仍**没有时刻输入**：`time_min` 目前只由 Sprouts 导入带进来、随导出写回，
-   手动记账恒为空。要补的话是「可选时间」字段（默认空 = 不记时刻），别默认填一个假时间。
+2. 时刻选择器目前是**点选**（滚一格点一下），不支持「滚动吸附选中」。要改的话得自己做
+   惯性 + 吸附 + 中心判定；不做也不影响，一分钟内最多点两下。
+   另外：**新记一笔默认不记时刻**（不是「现在」），这是刻意的——见下面「已定决策」。
 3. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
 4. 功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看。
 
@@ -222,6 +232,15 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
   如果要支持真实的午夜记账，得换一种占位写法（例如留空），不能直接改回去
 - 导入时**不能**用文件里的空时刻覆盖库里已有的 `time_min`（`Store.keepTime`）：
   否则一次「导出 → 再导入」就把 Sprouts 导入的分钟抹了
+- **时刻的单一来源是表单的 `draftTime`**：3.11 之前靠「保存时把原值读回来兜底」，
+  3.12 起表单自己回填（`openEditor` 里 `draftTime = discEntry?.timeMin`），
+  所以 `saveEntry` 不再查库；改这块时别再把它变回两处来源
+- `MiniTimePicker` 的滚轮**不做「滚动即选中」**：`ScrollView` 没有吸附，滑过头就改值是坏事；
+  选中态只由点击触发，居中靠 `post { scrollTo }`（依赖布局完成后才有高度）
+- 时刻行复用 `dimensionRow` 那套结构（左标题 / 右值 / 箭头），值弱化色 = 「没有」
+- **container transform 收尾的 FAB 状态**：关闭编辑页那条分支不走 `showPage`，
+  所以 `resetFabScroll()` 不会被顺带调用；FAB 的 `translationY` / `isClickable` 必须在那条
+  `onAnimationEnd` 里显式复位（踩过：FAB 停在底栏、正好压住第 4 个 tab）
 
 **数据库 / schema**
 
@@ -339,4 +358,5 @@ verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周�
 | `MoreSheet.kt` | FAB 长按的「更多」面板：转账 / 往来 / 报销 / 期初（全部复用现有凭证模型，无新 schema） |
 | `Dialogs.kt` | `MdDialog`（长列表自动包 ScrollView、28dp 圆角、标题 24sp） |
 | `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面 |
+| `TimePicker.kt` / `DatePicker.kt` | 手搓的 M3 时刻 / 日历选择器（对话框内容，不是 Dialog 本身） |
 | `tools/test_ledger.ps1` + `tools/LedgerTest.kt` | 纯逻辑断言（171 项） |

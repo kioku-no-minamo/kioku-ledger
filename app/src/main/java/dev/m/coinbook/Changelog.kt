@@ -17,6 +17,23 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.12", "2026-12-06", listOf(
+            i(
+                "记账表单补上时刻：日期下面一行，点开是时/分两列滚轮，打开时落在当前时刻。" +
+                    "时刻是可选的，默认不记，已有值可以一键清除",
+                "The entry form now takes a time: a row under the date opens hour and minute wheels, " +
+                    "starting at the current time. The time is optional, off by default, and can be " +
+                    "cleared in one tap when it is set",
+                "記帳フォームに時刻を追加：日付の下の行を開くと時・分のホイールが出て、現在時刻から選べます。" +
+                    "時刻は任意で既定は「記録しない」、設定済みなら 1 タップで解除できます"
+            ),
+            i(
+                "转账也能记时刻，填好的分钟会随导出的凭证 CSV 一起写出、也能导回来",
+                "Transfers can carry a time too, and the minute you set is written to the exported " +
+                    "voucher CSV and read back on import",
+                "振替にも時刻を記録でき、設定した分は書き出す仕訳 CSV に含まれ、取り込み時にも戻ります"
+            )
+        )),
         Entry("3.11", "2026-12-06", listOf(
             i(
                 "长按右下角的 + 打开「更多」：转账、往来（借入 / 借出）、报销、期初余额收进一个面板，" +
