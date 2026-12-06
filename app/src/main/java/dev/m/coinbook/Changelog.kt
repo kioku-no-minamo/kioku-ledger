@@ -17,6 +17,35 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.11", "2026-12-06", listOf(
+            i(
+                "长按右下角的 + 打开「更多」：转账、往来（借入 / 借出）、报销、期初余额收进一个面板，" +
+                    "每一行直接显示待还 / 待收。没有新增交易类型，底栏仍是四项",
+                "Long-press the plus button for a More sheet: transfers, loans (borrowed or lent), " +
+                    "reimbursements and opening balances in one place, each row showing what is still owed. " +
+                    "No new transaction types, and the bottom bar stays at four tabs",
+                "右下の + を長押しすると「その他」パネルが開きます：振替、貸借（借入・貸出）、立替精算、開始残高を" +
+                    "一つにまとめ、各行に未返済・未回収の状態を表示します。取引の種類は増えず、下部バーは 4 つのままです"
+            ),
+            i(
+                "导出补上 Date time 的分钟：凭证带时刻就写真实时间，回读再挂回去；" +
+                    "旧的 00:00 明确当作占位符，不会变成午夜记账，也不会覆盖库里已有的时刻",
+                "Exports now carry the minute in the Date time column: entries with a time write it out " +
+                    "and read it back. The old 00:00 is treated as a placeholder, so it neither becomes " +
+                    "a midnight entry nor overwrites the minute already stored",
+                "書き出しの Date time に分まで入るようになりました：時刻を持つ仕訳は実際の時刻を書き出し、" +
+                    "読み込み時に戻します。従来の 00:00 はプレースホルダーとして扱い、深夜の記録にも既存の時刻の上書きにもなりません"
+            ),
+            i(
+                "语言菜单多了一项 Latina（拉丁语）彩蛋：界面文案、账户与科目、月份与星期全部翻译。" +
+                    "顺带修掉英文界面露出 11 个 i18n key、日语界面星期显示成中文",
+                "The language menu gained a Latin easter egg: interface text, accounts, months and weekdays " +
+                    "are all translated. Also fixes eleven i18n keys leaking into the English UI and Chinese " +
+                    "weekday names showing up in Japanese",
+                "言語メニューに Latina（ラテン語）の隠し要素を追加：画面の文言、口座と科目、月と曜日まで翻訳しました。" +
+                    "あわせて、英語画面に 11 個の i18n キーが露出する問題と、日本語画面で曜日が中国語になる問題を修正しました"
+            )
+        )),
         Entry("3.10", "2026-12-06", listOf(
             i(
                 "导出按 Sprouts 的约定写：转账写 Payment account 到 Account receivable、" +

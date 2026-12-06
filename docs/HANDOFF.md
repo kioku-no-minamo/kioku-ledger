@@ -1,17 +1,33 @@
-# 交接（Material 3 重做完成 · 3.10 已发）
+# 交接（3.11 已发 · 更多面板 / 拉丁语彩蛋 / 导出补分钟）
 
 > 给「下一个接手的人（或 AI 会话）」：当前状态、已定决策、下一步、这个仓库特有的坑。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）与 `docs/COPY_STYLE.md`。
 
 ## 一分钟上手
 
+Windows 侧（工具链在 `C:\ProgramData\coinbook-toolchain`）：
+
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass -Force
 .\build.ps1                 # 构建（产物 Coinbook-<version>.apk）
 .\deploy.ps1 -NoShot        # 构建 + 推包到手机 + 安装 + 启动 + 健康检查
-.\tools\test_ledger.ps1     # 纯逻辑断言（当前 182 项）
-python tools\check_i18n.py  # 三语文案表齐平（漏 key 会直接显示到界面上）
+.\tools\test_ledger.ps1     # 纯逻辑断言（当前 187 项）
+python tools\check_i18n.py  # 四语文案表齐平（漏 key 会直接显示到界面上）
 ```
+
+**直接在手机 / Termux 里做**（本仓库就在 `~/workspace/coinbook`，不需要 Windows）：
+
+```bash
+cd ~/workspace/coinbook
+./build.sh                                  # 产物 Coinbook-<version>.apk（约 11 MB）
+kotlinc -nowarn -include-runtime -d ~/tmp/lt.jar \
+  app/src/main/java/dev/m/coinbook/{Ledger,Vouchers,Calc,Money,Holidays}.kt tools/LedgerTest.kt \
+  && java -jar ~/tmp/lt.jar                 # 纯逻辑断言（= test_ledger.ps1 的等价命令）
+python tools/check_i18n.py                  # 四语文案表齐平
+```
+
+`/tmp` 在 Termux 里不可写，中间产物一律放 `~/tmp`；`adb` 需要先
+`export TMPDIR=/data/data/com.termux/files/usr/tmp`。
 
 - 真机自检：**长按**设置页「版本 x.y」→ `adb logcat -s CoinbookSelfTest`
 - 手机通道：`ssh u0_a484@192.168.1.1 -p 8022`（key `~/.ssh/id_ed25519_agent`）→ `adb`
@@ -19,7 +35,9 @@ python tools\check_i18n.py  # 三语文案表齐平（漏 key 会直接显示到
 
 ## 当前状态
 
-**版本**：`3.10 / versionCode 24`，tag `v3.10`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.11 / versionCode 25`，tag `v3.11`；tag 与 HEAD 一致，**没有未发版提交**。
+（上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
+先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **12**：
 
@@ -28,25 +46,27 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 / budgets / recurring_rules        (+ books.json 账本注册表在 files/)
 ```
 
-**设备账本实测（2026-12-06，默认账本）**：
+**设备账本实测（2026-12-06 20:00，默认账本，跑 3.11 自检得到）**：
 
 | 项 | 值 |
 | --- | --- |
-| 凭证（entries） | 1063（全部可见，红字 0） |
-| 其中退款镜像凭证 | 37 |
-| 账户 | 29（叶子 25；资产：现金 / 微信 / 支付宝 / 银行卡 / ICBC / CCB / ICBC Visa Yen·Renminbi·Dollars·Singapore Dollar…） |
-| 商户 / 标签 / 项目 | 85 / 5 / 1 |
-| entry_tags 关联 | 317 |
-| 日期范围 | 2026-06-08 → 2026-12-01 |
-| 报表页 | 借贷各 ¥107,428.21 · 差额 0 · 已平衡 · 净资产 −¥27,658.20 |
-| 累计收入 / 累计支出 | ¥17,726.68 / ¥45,384.88 |
+| 凭证（entries） | 915（全部可见，红字 0） |
+| 账户 | 32（叶子 27；资产：现金 / 微信 / 支付宝 / 银行卡 / ICBC / CCB / 各币种 Visa / Home / Lend…） |
+| 商户 / 项目 | 87 / 1 |
+| 带时刻（`time_min`）的凭证 | 781 |
+| 挂了维度的分录 | 679 |
+| 净资产 | −¥34,126.28（资产 −¥34,126.28 · 负债 0） |
+
+> 与 3.10 交接时的 1063 / 29 / 85 不同：数一直在变（3.11 又修了 `Home` / `Lend` 的导入，
+> 且账本可能被清理过）。**别把旧数字当断言**。
 
 > 这组数字一直在长（12-01 那版是 842 凭证 / 19 退款 / 84 商户），**别把旧数字当断言**：
 > 自检与冒烟只查不变量（平衡、无悬挂引用、schema 版本），不查具体条数。
 
-**测试**：纯逻辑 **182 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
-标签拆分、节假日、多选筛选 AND、退款匹配、红字冲销日期、导出侧 Sprouts 口径）。
-真机自检 15 项 `schema=12`；真机冒烟 `tools/verify_smoke.ps1` **11 项全 PASS**。
+**测试**：纯逻辑 **187 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
+标签拆分、节假日、多选筛选 AND、退款匹配、红字冲销日期、导出侧 Sprouts 口径、`Date time` 分钟往返）。
+真机自检 16 项 `schema=12`；真机冒烟 `tools/verify_smoke.ps1` **11 项**（3.11 的几处 UI 改动
+没过 Windows 侧那一轮，**下次在 Windows 上补跑一次**）。
 
 ## 3.9 包含什么（`v3.8..v3.9`，16 个提交）
 
@@ -67,6 +87,20 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.11 包含什么（`v3.10..v3.11`，11 个提交）
+
+| 提交 | 内容 |
+| --- | --- |
+| `8a67359` | 三个 bottom sheet（金额 / 筛选 / 更多）抽成公共 `BottomSheet`：遮罩、滑入、跟手下拉、返回键收面板 |
+| `74aeaa7` | 「更多」面板支持下拉关闭；弹入不再先闪一帧在最终位置 |
+| `428967b` | **FAB 长按出「更多」面板**：转账 / 往来 / 报销 / 期初，每行显示待还 / 待收 |
+| `71ef3dd` | **拉丁语彩蛋**（`LLa.kt`，251 条），内置账户与科目也跟着翻译 |
+| `71794ad` | 修掉**英文界面露出 11 个 i18n key** |
+| `97f8a76` | Sprouts 导入三条兜底：`Home` / `Lend` 建独立账户、折扣无商户按日期兜底、转账来源为空按现金 |
+| `4deed45` | `tools/check_i18n.py` 四语体检，进提交前自检 |
+| `666b884` | **导出补 `Date time` 的分钟**；`00:00` 明确当占位符；导入不回退已有 `time_min`；编辑不再抹掉时刻；自检 +1 项 |
+| `a59be5b` | `BarView` 去掉 M3 基线的写死颜色（硬编码颜色 10 → 8，只剩 error 角色兜底） |
 
 ## 3.10 包含什么（`v3.9..v3.10`，3 个提交）
 
@@ -149,7 +183,8 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 1. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
    M3 规范要求的语义值已全部 token 化。
-2. 导出补 `Date time` 的分钟：现在一律写 `00:00`，`entries.time_min` 不回导。
+2. 记账表单仍**没有时刻输入**：`time_min` 目前只由 Sprouts 导入带进来、随导出写回，
+   手动记账恒为空。要补的话是「可选时间」字段（默认空 = 不记时刻），别默认填一个假时间。
 3. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
 4. 功能方向：桌面小组件（本月支出 + 预算进度）／分类自定义排序／报表按维度看。
 
@@ -181,7 +216,12 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
   选类型对的那个——用 `Map<String, Account>` 会互相覆盖，支出被解析成收入科目、
   整张凭证不平（踩过，123 条）
 - 端到端没法自动化（SAF），所以不变式放进真机自检：导出分组数、回导后平衡、
-  写成字节再读回的行数
+  写成字节再读回的行数、带 `time_min` 的凭证往返后时刻不变
+- **`Date time` 列有「占位符」语义**：3.11 之前的导出把这一列写死 `00:00`，所以回读时
+  `00:00` 一律当「没有时刻」（`Vouchers.timeOf`）。改这一列之前想清楚：
+  如果要支持真实的午夜记账，得换一种占位写法（例如留空），不能直接改回去
+- 导入时**不能**用文件里的空时刻覆盖库里已有的 `time_min`（`Store.keepTime`）：
+  否则一次「导出 → 再导入」就把 Sprouts 导入的分钟抹了
 
 **数据库 / schema**
 
@@ -260,11 +300,11 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 ## 验收基线（别让这些数字变差）
 
 ```
-tools/test_ledger.ps1     182 passed, 0 failed
-SelfTest（真机）           15 项 PASS，schema = 12
+tools/test_ledger.ps1     187 passed, 0 failed
+SelfTest（真机）           16 项 PASS，schema = 12
 verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周期 / 凭证流水）
-设备账本（2026-12-06）      entries 1063 / 红字 0 / 退款凭证 37 / 账户 29（叶子 25）
-报表页                     借贷各 ¥107,428.21 · 差额 0 · 已平衡 · 净资产 −¥27,658.20
+设备账本（2026-12-06）      entries 915 / 红字 0 / 账户 32 / 带时刻 781
+自检输出                   all entries balanced · 净资产 −¥34,126.28（资产 −¥34,126.28 / 负债 0）
 ```
 
 ## UI 铁律（3.8 起）

@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.10-6750A4)
+![version](https://img.shields.io/badge/version-3.11-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.10**（versionCode 24）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.11**（versionCode 25）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.11 | 25 | **「更多」面板**（长按 +：转账 / 往来 / 报销 / 期初，带待还待收）、**拉丁语彩蛋**、**导出补 `Date time` 的分钟**（`00:00` 当占位符，不再覆盖已有 `time_min`）、底部面板抽成公共 `BottomSheet`。修复：英文界面露出 11 个 i18n key、日语界面星期显示成中文、`Home` / `Lend` 导入被忽略、折扣行无商户时挂不上 |
 | 3.10 | 24 | **导出侧对齐 Sprouts 约定**：转账写 `Payment account → Account receivable`、折扣单独一行 `Transfer` + `Discount`、退款保持正数 `Expense`，导出文件可被 Sprouts 读回。修复：**多行备注的凭证导出后再导入会被拆碎**、**同名科目（两个「其他」）回读串类** |
 | 3.9 | 23 | **金额面板改 M3 bottom sheet**（返回键先收面板）；**多维度同时筛选**（四段折叠 + 搜索 + 多选 AND）；**Sprouts 退款与转账导入**、**银行卡拆成独立账户**、导入结果对话框；报表页账户余额分层级。修复：**红字冲销按原件日期**、**新建账本/全新安装首启闪退**、**提现手续费科目无法创建**、**周期规则金额面板被表单盖住** |
 | 3.8 | 22 | **Material 3 系统性重做**：设计 token（4dp 网格 / 组件规范尺寸 / 层级语义）；组件按规范重做（底栏 80dp + 64×32 指示器、chip 带勾选、分段按钮带勾选、列表项 56/72dp、对话框 24sp 标题 / 48dp 项、图标按钮 40dp）；动效三类过渡语义化；页面模板与间距节奏统一 |
@@ -225,28 +226,48 @@ coinbook/
 └── app/src/main/
     ├── AndroidManifest.xml
     ├── java/dev/m/coinbook/
-    │   ├── AppInfo.kt              # 版本信息
-    │   ├── Model.kt                # Record 数据模型 + mergeRecords（纯逻辑，可单测）
-    │   ├── Type.kt                 # M3 的 15 个排版角色 + 400/500 字重 + 字号吸附
-    │   ├── Motion.kt               # M3 motion tokens（缓动曲线 + 时长 + 无障碍开关）
-    │   ├── SproutsCsv.kt           # Sprouts 格式的 CSV 读写与分类映射
-    │   ├── Sync.kt                 # WebDAV 客户端（GET/PUT/裸 socket MKCOL）+ 同步编排
-    │   ├── MainActivity.kt         # 首页/统计/设置 + 记账表单（App 外壳与导航）
-    │   ├── Ledger.kt               # 复式记账的纯逻辑：凭证/分录、平衡校验、转账、期初、
-    │   │                           #   试算平衡、周期规则（不依赖 Android，可单测）
-    │   ├── Db.kt                   # SQLite 存储（accounts/entries/postings/维度/预算/周期）
-    │   ├── Migration.kt            # v1 records.json → v2 凭证的一次性迁移
-    │   ├── AccountsPage.kt         # 账户与科目管理页（含维度管理）
-    │   ├── ReportsPage.kt          # 报表页：净资产 / 试算平衡 / 会计等式 / 账户余额 / 回收站
+    │   │   ── 纯逻辑（不依赖 Android，`tools/LedgerTest.kt` 直接跑）
+    │   ├── Ledger.kt               # 凭证/分录、平衡校验、转账、期初、退款、试算平衡、周期、筛选匹配
+    │   ├── Vouchers.kt             # 凭证 CSV：导出/回导、RFC4180 切分、账户名→账户索引
+    │   ├── SproutsCsv.kt           # Sprouts 格式的读入（Record / Discount / Refund / TransferRow）
+    │   ├── Calc.kt                 # 金额输入的四则运算求值
+    │   ├── Money.kt                # 金额格式化（唯一显示出口，按 locale）
+    │   ├── Holidays.kt             # 2026 法定节假日与调休
+    │   ├── Model.kt                # 1.x 的 Record 模型 + mergeRecords（迁移与兼容用）
+    │   │   ── 设计 token 与组件
+    │   ├── Tokens.kt               # `Space.*` / `Size.*` / `Elev.*`
+    │   ├── Type.kt                 # 15 个排版角色 + 400/500 字重 + 字号吸附
+    │   ├── Palette.kt              # Material You 色板：系统 Monet 色阶 → 15 个角色（含兜底合成）
+    │   ├── Motion.kt               # `MotionSpec` 四类过渡的时长与曲线 + 无障碍降级
+    │   ├── Morph.kt                # container transform 的裁切揭示实现
+    │   ├── Components.kt           # M3 组件工厂（chip / 按钮 / card / listItem / segmented…）
+    │   ├── Ui.kt                   # 通用视图工具 + 字体入口 + 自绘 BarView/DonutView/TrendView
+    │   │   ── 页面与外壳
+    │   ├── MainActivity.kt         # 页面骨架、底栏/FAB、记账表单、导入导出入口（约 3000 行）
+    │   ├── AccountsPage.kt         # 账户与科目管理（含维度管理）
+    │   ├── ReportsPage.kt          # 报表：净资产 / 试算平衡 / 会计等式 / 账户余额 / 回收站
     │   ├── RecurringPage.kt        # 周期记账规则页
+    │   ├── VouchersPage.kt         # 凭证流水页（含转账 / 期初 / 周期凭证）
+    │   │   ── 半屏面板
+    │   ├── BottomSheet.kt          # 三个 bottom sheet 的公共骨架（遮罩 / 滑入 / 下拉关闭 / 返回键）
+    │   ├── AmountPad.kt            # 金额输入面板（内置键盘 + 算式）
+    │   ├── Keypad.kt               # 面板里的键盘本体
+    │   ├── FilterSheet.kt          # 维度筛选面板（四段折叠 + 搜索 + 多选 AND）
+    │   ├── MoreSheet.kt            # FAB 长按的「更多」：转账 / 往来 / 报销 / 期初
+    │   ├── Dialogs.kt              # 手搓的 M3 对话框（长列表自动滚、28dp 圆角）
+    │   ├── DatePicker.kt           # 手搓的 M3 日历选择器
+    │   │   ── 数据与系统
+    │   ├── Db.kt                   # SQLite schema 12、迁移、CRUD
+    │   ├── Store.kt                # 数据门面：查询、统计、导入、同步快照、预算、维度
+    │   ├── Books.kt                # 多账本注册表（books.json，每本一个 db 文件）
+    │   ├── Sync.kt                 # WebDAV（GET/PUT/裸 socket MKCOL）+ 同步编排与墓碑
+    │   ├── Migration.kt            # 1.x records.json → 复式凭证的一次性迁移
     │   ├── SelfTest.kt             # 真机自检（长按设置页版本号，结果进 logcat）
-    │   ├── Palette.kt              # Material You 色板：种子色相 → 全套色调
-    │   ├── Changelog.kt           # 更新日志数据（中英双语条目）
-    │   ├── Dialogs.kt             # 手搓的 M3 对话框（圆角 + 主色文字按钮）
-    │   ├── DatePicker.kt          # 手搓的 M3 日历选择器（替代 DatePickerDialog）
-    │   ├── Store.kt                # 门面：SQLite + 偏好设置 + 快照同步 + CSV
-    │   ├── Ui.kt                   # 通用组件 + Roboto 字体入口 + 自绘 BarView/DonutView/TrendView
-    │   └── L.kt                    # 中英文案表
+    │   ├── AppInfo.kt              # 版本信息（运行时读 PackageManager）
+    │   ├── Changelog.kt            # 应用内更新日志（中/英/日）
+    │   ├── L.kt                    # 文案表：zh + en
+    │   ├── LJp.kt                  # 日本語
+    │   └── LLa.kt                  # Latina（彩蛋，缺条目回落英文）
     └── res/
         ├── drawable/               # 图标（分类图标为 Material Symbols 生成的 vector）
         ├── font/                   # Roboto 400/500/700 + Noto Sans SC 400/500
@@ -255,9 +276,9 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 5700 行。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（约 1900 行），
-其余页面已经按文件拆开（`AccountsPage` / `ReportsPage` / `RecurringPage`）；
-账务规则全在 `Ledger.kt`，不依赖 Android，所以 `tools/test_ledger.ps1` 能直接跑断言。
+代码量约 13800 行（39 个 Kotlin 文件）。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（约 3000 行），
+其余页面已经按文件拆开（`AccountsPage` / `ReportsPage` / `RecurringPage` / `VouchersPage`）；
+账务规则全在 `Ledger.kt` + `Vouchers.kt`，不依赖 Android，所以 `tools/test_ledger.ps1` 能直接跑断言。
 
 ## UI 规范（强制）
 
@@ -308,7 +329,7 @@ Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern 'setDuration\
 python tools/check_i18n.py
 ```
 
-现状（3.8）：裸尺寸 **49**（仅图表高度 150/210、dialog 宽度 400、1dp 分割线等一次性值）、裸字号 **0**、裸时长 **0**、组件工厂 **8 个**、`MotionSpec` 调用 **16 处**、硬编码颜色 **7**（均为调色板兜底种子色与遮罩，不可能 token 化）。
+现状（3.11）：裸尺寸 **49**（仅图表高度 150/210、dialog 宽度 400、1dp 分割线等一次性值）、裸字号 **0**、裸时长 **0**、组件工厂 **9 个**（`m3InputChip` / `m3AssistChip` / `m3ListItem` / `m3SectionHeader` / `m3SegmentedButton` / `m3Button` / `m3Card` / `m3CheckRow` / `pressScale`）、`MotionSpec` 调用 **25 处**、硬编码颜色 **8**（全是调色板 error 角色的兜底种子色；遮罩 `0x66000000` 与透明 `0x00000000` 不计）。
 ## 界面实现（Material 3 一致性）
 
 没有 AndroidX/Compose，全部是 framework View 手工拼装。1.x 的问题很具体：**照着 M3 的样子拼，而不是按规格生成**
