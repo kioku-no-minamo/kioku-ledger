@@ -44,19 +44,25 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                  parent_id INTEGER, is_group INTEGER NOT NULL DEFAULT 0,
                  archived INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0,
                  sort_order INTEGER NOT NULL DEFAULT 0, legacy_key TEXT, channel TEXT,
+                 currency TEXT NOT NULL DEFAULT 'CNY',
                  updated_at INTEGER NOT NULL)"""
         )
         db.execSQL(
             """CREATE TABLE entries(
                  id INTEGER PRIMARY KEY, date TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '',
                  reversal_of INTEGER, discount_minor INTEGER NOT NULL DEFAULT 0, discount_note TEXT,
-                 refund_of INTEGER, fee_of INTEGER, time_min TEXT, updated_at INTEGER NOT NULL)"""
+                 refund_of INTEGER, fee_of INTEGER, time_min TEXT,
+                 base_currency TEXT NOT NULL DEFAULT 'CNY',
+                 updated_at INTEGER NOT NULL)"""
         )
         db.execSQL(
             """CREATE TABLE postings(
                  id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INTEGER NOT NULL,
                  account_id INTEGER NOT NULL, amount_minor INTEGER NOT NULL,
-                 project_id INTEGER, merchant_id INTEGER)"""
+                 project_id INTEGER, merchant_id INTEGER,
+                 orig_minor INTEGER NOT NULL DEFAULT 0,
+                 orig_currency TEXT NOT NULL DEFAULT '',
+                 rate_micro INTEGER NOT NULL DEFAULT 1000000)"""
         )
         db.execSQL("CREATE INDEX idx_postings_entry ON postings(entry_id)")
         db.execSQL("CREATE INDEX idx_postings_acct ON postings(account_id)")
@@ -65,8 +71,16 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createBudgetTable(db)
         createRecurringTable(db)
         createEntryTagTable(db)
+        createRateTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "12") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "13") })
+        // 本位币：切它属于后续版本的事，但 v13 起就有这一行，报表按它折算
+        db.insert("meta", null, ContentValues().apply { put("key", "base_currency"); put("value", BASE_DEFAULT) })
+        db.insert("rates", null, ContentValues().apply {
+            put("currency", BASE_DEFAULT)
+            put("rate_micro", MICRO)
+            put("updated_at", System.currentTimeMillis())
+        })
     }
 
     /**
@@ -108,6 +122,18 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                  PRIMARY KEY(entry_id, tag_id))"""
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_entry_tags_tag ON entry_tags(tag_id)")
+    }
+
+    /**
+     * v13：汇率表。一行一个币种：1 单位该币 = `rate_micro/1e6` 单位**当前本位币**。
+     * 当前本位币自己恒为 [MICRO]；切换本位币后其余各行需要重填（切的时候会提示）。
+     */
+    private fun createRateTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS rates(
+                 currency TEXT PRIMARY KEY, rate_micro INTEGER NOT NULL,
+                 updated_at INTEGER NOT NULL)"""
+        )
     }
 
     /** v4：按科目、按月的预算。(account_id, month) 唯一，改预算就是 upsert。 */
@@ -180,16 +206,6 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             db.execSQL("ALTER TABLE entries ADD COLUMN fee_of INTEGER")
             db.execSQL("UPDATE meta SET value='9' WHERE key='schema'")
         }
-        if (oldV < 12) {
-            // v12：折扣备注
-            db.execSQL("ALTER TABLE entries ADD COLUMN discount_note TEXT")
-            db.execSQL("UPDATE meta SET value='12' WHERE key='schema'")
-        }
-        if (oldV < 11) {
-            // v11：记录的时刻（HH:mm），导入时保留精确到分钟的时间
-            db.execSQL("ALTER TABLE entries ADD COLUMN time_min TEXT")
-            db.execSQL("UPDATE meta SET value='11' WHERE key='schema'")
-        }
         if (oldV < 10) {
             // v10：账户渠道属性（wechat / alipay / bank），一次性按老名字回填
             db.execSQL("ALTER TABLE accounts ADD COLUMN channel TEXT")
@@ -198,6 +214,61 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             db.execSQL("UPDATE accounts SET channel='bank' WHERE name IN ('银行卡','Bank card')")
             db.execSQL("UPDATE meta SET value='10' WHERE key='schema'")
         }
+        if (oldV < 11) {
+            // v11：记录的时刻（HH:mm），导入时保留精确到分钟的时间
+            db.execSQL("ALTER TABLE entries ADD COLUMN time_min TEXT")
+            db.execSQL("UPDATE meta SET value='11' WHERE key='schema'")
+        }
+        if (oldV < 12) {
+            // v12：折扣备注
+            db.execSQL("ALTER TABLE entries ADD COLUMN discount_note TEXT")
+            db.execSQL("UPDATE meta SET value='12' WHERE key='schema'")
+        }
+        if (oldV < 13) {
+            // v13：多币种地基（P0）。**老数据一律按本位币处理**：
+            // 币种 CNY、汇率 1.0、原币金额 = 本位币金额 → 迁移后所有报表数字一分不差。
+            db.execSQL("ALTER TABLE accounts ADD COLUMN currency TEXT NOT NULL DEFAULT 'CNY'")
+            db.execSQL("ALTER TABLE entries ADD COLUMN base_currency TEXT NOT NULL DEFAULT 'CNY'")
+            db.execSQL("ALTER TABLE postings ADD COLUMN orig_minor INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE postings ADD COLUMN orig_currency TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE postings ADD COLUMN rate_micro INTEGER NOT NULL DEFAULT $MICRO")
+            db.execSQL("UPDATE postings SET orig_minor = amount_minor")
+            createRateTable(db)
+            db.execSQL(
+                "INSERT OR REPLACE INTO rates(currency, rate_micro, updated_at) " +
+                    "VALUES('$BASE_DEFAULT', $MICRO, ${System.currentTimeMillis()})"
+            )
+            db.execSQL("INSERT OR REPLACE INTO meta(key, value) VALUES('base_currency', '$BASE_DEFAULT')")
+            db.execSQL("UPDATE meta SET value='13' WHERE key='schema'")
+        }
+    }
+
+    // ---------------------------------------------------------------- 币种
+
+    /** 当前本位币（ISO）。老库没有这一行时按 CNY。 */
+    fun baseCurrency(): String = meta("base_currency") ?: BASE_DEFAULT
+
+    /** 汇率表：1 单位某币 = rate/1e6 单位当前本位币。本位币自己一定是 [MICRO]。 */
+    fun rates(): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        readableDatabase.rawQuery("SELECT currency, rate_micro FROM rates", null).use { c ->
+            while (c.moveToNext()) out[c.getString(0)] = c.getLong(1)
+        }
+        // 本位币自己缺失时补上：没有它，任何折算都会失败
+        out.putIfAbsent(baseCurrency(), MICRO)
+        return out
+    }
+
+    fun setRate(currency: String, rateMicro: Long) {
+        writableDatabase.insertWithOnConflict(
+            "rates", null,
+            ContentValues().apply {
+                put("currency", currency)
+                put("rate_micro", rateMicro)
+                put("updated_at", System.currentTimeMillis())
+            },
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
     }
 
     /** 建默认树：权益>期初余额、资产组、负债组、支出科目组、收入科目组。 */
@@ -253,7 +324,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     // ---------------------------------------------------------------- accounts
 
     fun accounts(): List<Account> = readableDatabase.rawQuery(
-        "SELECT id,name,type,parent_id,is_group,archived,sort_order,legacy_key,channel FROM accounts " +
+        "SELECT id,name,type,parent_id,is_group,archived,sort_order,legacy_key,channel,currency FROM accounts " +
             "WHERE deleted=0 ORDER BY type, sort_order, id", null
     ).use { c ->
         val out = ArrayList<Account>(c.count)
@@ -268,7 +339,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     archived = c.getInt(5) == 1,
                     sortOrder = c.getInt(6),
                     legacyKey = if (c.isNull(7)) null else c.getString(7),
-                    channel = if (c.isNull(8)) "" else c.getString(8)
+                    channel = if (c.isNull(8)) "" else c.getString(8),
+                    currency = if (c.isNull(9)) BASE_DEFAULT else c.getString(9)
                 )
             )
         }
@@ -695,6 +767,18 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
 
     // ---------------------------------------------------------------- entries
 
+    /** 一条分录写成 ContentValues（三处写 postings 的地方共用，免得再漏列）。 */
+    private fun postingValues(entryId: Long, p: Posting): ContentValues = ContentValues().apply {
+        put("entry_id", entryId)
+        put("account_id", p.accountId)
+        put("amount_minor", p.amountMinor)
+        if (p.projectId != null) put("project_id", p.projectId)
+        if (p.merchantId != null) put("merchant_id", p.merchantId)
+        put("orig_minor", p.origMinor)
+        put("orig_currency", p.origCurrency)
+        put("rate_micro", p.rateMicro)
+    }
+
     fun insertEntry(e: Entry): Long {
         val db = writableDatabase
         db.beginTransaction()
@@ -710,17 +794,12 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 if (e.refundOf != null) put("refund_of", e.refundOf)
                 if (e.feeOf != null) put("fee_of", e.feeOf)
                 if (e.timeMin.isNotEmpty()) put("time_min", e.timeMin)
+                put("base_currency", e.baseCurrency)
                 put("updated_at", if (e.updatedAt != 0L) e.updatedAt else System.currentTimeMillis())
             }
             db.insertOrThrow("entries", null, cv)
             for (p in e.postings) {
-                db.insertOrThrow("postings", null, ContentValues().apply {
-                    put("entry_id", id)
-                    put("account_id", p.accountId)
-                    put("amount_minor", p.amountMinor)
-                    if (p.projectId != null) put("project_id", p.projectId)
-                    if (p.merchantId != null) put("merchant_id", p.merchantId)
-                })
+                db.insertOrThrow("postings", null, postingValues(id, p))
             }
             db.setTransactionSuccessful()
             return id
@@ -739,7 +818,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     private fun queryEntries(where: String, args: Array<String>?): List<Entry> {
         val heads = ArrayList<Entry>()
         readableDatabase.rawQuery(
-            "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of,fee_of,time_min,discount_note " +
+            "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of,fee_of,time_min,discount_note," +
+                "base_currency " +
                 "FROM entries " +
                 "WHERE $where ORDER BY date DESC, id DESC",
             args
@@ -756,7 +836,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                         refundOf = if (c.isNull(6)) null else c.getLong(6),
                         feeOf = if (c.isNull(7)) null else c.getLong(7),
                         timeMin = if (c.isNull(8)) "" else c.getString(8),
-                        discountNote = if (c.isNull(9)) "" else c.getString(9)
+                        discountNote = if (c.isNull(9)) "" else c.getString(9),
+                        baseCurrency = if (c.isNull(10)) BASE_DEFAULT else c.getString(10)
                     )
                 )
             }
@@ -766,7 +847,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         val byId = HashMap<Long, MutableList<Posting>>(heads.size)
         val ids = heads.joinToString(",") { it.id.toString() }
         readableDatabase.rawQuery(
-            "SELECT entry_id,account_id,amount_minor,project_id,merchant_id FROM postings WHERE entry_id IN ($ids)",
+            "SELECT entry_id,account_id,amount_minor,project_id,merchant_id," +
+                "orig_minor,orig_currency,rate_micro FROM postings WHERE entry_id IN ($ids)",
             null
         ).use { c ->
             while (c.moveToNext()) {
@@ -775,7 +857,11 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                         accountId = c.getLong(1),
                         amountMinor = c.getLong(2),
                         projectId = if (c.isNull(3)) null else c.getLong(3),
-                        merchantId = if (c.isNull(4)) null else c.getLong(4)
+                        merchantId = if (c.isNull(4)) null else c.getLong(4),
+                        // 老库这两列不存在时会走 ALTER 的默认值；再兜一层 0 视为「没有原币信息」
+                        origMinor = if (c.isNull(5) || c.getLong(5) == 0L) c.getLong(2) else c.getLong(5),
+                        origCurrency = if (c.isNull(6)) "" else c.getString(6),
+                        rateMicro = if (c.isNull(7) || c.getLong(7) <= 0L) MICRO else c.getLong(7)
                     )
                 )
             }
@@ -833,18 +919,13 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     if (e.refundOf != null) put("refund_of", e.refundOf) else putNull("refund_of")
                     if (e.feeOf != null) put("fee_of", e.feeOf) else putNull("fee_of")
                     if (e.timeMin.isNotEmpty()) put("time_min", e.timeMin) else putNull("time_min")
+                    put("base_currency", e.baseCurrency)
                     put("updated_at", e.updatedAt)
                 }, "id=?", arrayOf(e.id.toString())
             )
             db.delete("postings", "entry_id=?", arrayOf(e.id.toString()))
             for (p in e.postings) {
-                db.insertOrThrow("postings", null, ContentValues().apply {
-                    put("entry_id", e.id)
-                    put("account_id", p.accountId)
-                    put("amount_minor", p.amountMinor)
-                    if (p.projectId != null) put("project_id", p.projectId)
-                    if (p.merchantId != null) put("merchant_id", p.merchantId)
-                })
+                db.insertOrThrow("postings", null, postingValues(e.id, p))
             }
             db.setTransactionSuccessful()
         } finally {
@@ -864,6 +945,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 put("date", e.date)
                 put("memo", e.memo)
                 if (e.reversalOf != null) put("reversal_of", e.reversalOf) else putNull("reversal_of")
+                put("base_currency", e.baseCurrency)
                 put("updated_at", e.updatedAt)
             }
             if (exists) {
@@ -873,13 +955,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 db.insertOrThrow("entries", null, cv.apply { put("id", e.id) })
             }
             for (p in e.postings) {
-                db.insertOrThrow("postings", null, ContentValues().apply {
-                    put("entry_id", e.id)
-                    put("account_id", p.accountId)
-                    put("amount_minor", p.amountMinor)
-                    if (p.projectId != null) put("project_id", p.projectId)
-                    if (p.merchantId != null) put("merchant_id", p.merchantId)
-                })
+                db.insertOrThrow("postings", null, postingValues(e.id, p))
             }
             db.setTransactionSuccessful()
         } finally {
@@ -896,6 +972,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             put("archived", if (a.archived) 1 else 0)
             put("sort_order", a.sortOrder)
             if (a.legacyKey != null) put("legacy_key", a.legacyKey) else putNull("legacy_key")
+            put("currency", a.currency)
             put("updated_at", System.currentTimeMillis())
         }
         if (accounts().any { it.id == a.id }) {

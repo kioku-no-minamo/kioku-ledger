@@ -17,6 +17,17 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.23", "2026-12-07", listOf(
+            i(
+                "多币种的第一步（数据地基），界面和数字都不变：账户可以带币种，" +
+                    "每张凭证记住记账时的本位币，每条分录同时存原币与本位币金额",
+                "First step towards multiple currencies, with no visible change: accounts can carry a " +
+                    "currency, each entry remembers the base currency it was booked in, and every posting " +
+                    "stores both the original and the base amount",
+                "多通貨対応の第一歩（データ基盤）。画面も数字も変わりません：口座に通貨を持てるようになり、" +
+                    "各仕訳は記帳時の基軸通貨を覚え、各明細は現地通貨と基軸通貨の両方の金額を保持します"
+            )
+        )),
         Entry("3.22", "2026-12-07", listOf(
             i(
                 "日历表头显示本周净额——它和收起时看到的那一行是同一周。切到别的月份、" +

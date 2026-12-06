@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.22-6750A4)
+![version](https://img.shields.io/badge/version-3.23-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.22**（versionCode 36）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.23**（versionCode 37）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.23 | 37 | **多币种地基（P0，界面无变化）**：schema 13 —— `accounts.currency`、`entries.base_currency`、`postings` 双金额（原币 `orig_minor` + 本位币 `amount_minor` + 汇率快照 `rate_micro`）、`rates` 表；老数据一律本位币、汇率 1.0，迁移前后报表数字逐位相等 |
 | 3.22 | 36 | **日历表头放「本周净额」**：收起态看到的就是这一周，和屏幕上的行对得上；只有锚点周正好是今天那一周才显示（别的月份、选中别的周都不挂「本周」这个词） |
 | 3.21 | 35 | **去掉日历表头重复的当月净额**：它和正上方的 Balance tile 是同一个数（收入 − 支出），只留 Calendar + 折展箭头 |
 | 3.20 | 34 | **周末表头着色**：日历的 Sun / Sat 用 `tertiary`，与工作日（`onSurfaceVariant`）分开；日期格不动（格子里的颜色已经在表达今天/选中/有记录/空） |
@@ -270,7 +271,7 @@ coinbook/
     │   ├── DatePicker.kt           # 手搓的 M3 日历选择器
     │   ├── TimePicker.kt           # 手搓的 M3 时刻选择器（时 / 分两列滚轮）
     │   │   ── 数据与系统
-    │   ├── Db.kt                   # SQLite schema 12、迁移、CRUD
+    │   ├── Db.kt                   # SQLite schema 13、迁移、CRUD、汇率表
     │   ├── Store.kt                # 数据门面：查询、统计、导入、同步快照、预算、维度
     │   ├── Books.kt                # 多账本注册表（books.json，每本一个 db 文件）
     │   ├── Sync.kt                 # WebDAV（GET/PUT/裸 socket MKCOL）+ 同步编排与墓碑

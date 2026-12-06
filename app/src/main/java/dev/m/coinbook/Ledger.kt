@@ -43,7 +43,12 @@ data class Account(
     /** 旧分类键（food / transport …），用于复用图标与配色；用户自建科目为 null。 */
     val legacyKey: String? = null,
     /** 支付渠道：wechat / alipay / bank / ""（普通账户）。用于提现手续费的默认判定。 */
-    val channel: String = ""
+    val channel: String = "",
+    /**
+     * 账户币种（ISO 4217）。资产/负债账户按它显示余额；费用/收入科目恒为本位币。
+     * v13 之前没有这个概念，老数据一律 CNY。
+     */
+    val currency: String = BASE_DEFAULT
 ) {
     val leaf: Boolean get() = !isGroup
     val isExpenseSide: Boolean get() = type == AccType.EXPENSE || type == AccType.INCOME
@@ -52,9 +57,21 @@ data class Account(
 
 data class Posting(
     val accountId: Long,
+    /** **记账本位币**金额（分）。平衡校验与所有报表只认这个。 */
     val amountMinor: Long,
     val projectId: Long? = null,
-    val merchantId: Long? = null
+    val merchantId: Long? = null,
+    /**
+     * **原币金额**（分）。本币腿时等于 [amountMinor]；外币腿时是真正花出去的那笔钱。
+     *
+     * 双金额的原因：`amountMinor` 是「折成本位币之后」的数，用来保持 Σ=0；
+     * 而用户要看的是「我到底花了几美元」，所以原币金额必须单独留一份。
+     */
+    val origMinor: Long = amountMinor,
+    /** 原币 ISO 代码；空串 = 与凭证的 baseCurrency 相同（纯本币凭证不用重复存）。 */
+    val origCurrency: String = "",
+    /** 原币 → 记账本位币 的汇率快照：1 原币 = rateMicro/1e6 记账本位币。 */
+    val rateMicro: Long = MICRO
 )
 
 data class Entry(
@@ -73,6 +90,13 @@ data class Entry(
     val feeOf: Long? = null,
     /** 时刻 HH:mm（可空）；只有「记到分钟」的来源（如 Sprouts 导入）会带。 */
     val timeMin: String = "",
+    /**
+     * 这张凭证**记账时的本位币**（ISO）。`postings.amountMinor` 的单位就是它。
+     *
+     * 本位币可以切，但历史凭证不重算——所以必须逐笔记住「当时用的是哪个本位币」，
+     * 报表再按当前汇率折算（R2 方案）。
+     */
+    val baseCurrency: String = BASE_DEFAULT,
     val updatedAt: Long = 0L,
     val postings: List<Posting> = emptyList()
 ) {
@@ -111,6 +135,20 @@ data class Merchant(
  * 维度筛选：只看某个项目（或某个商户）的凭证。
  * [label] 是给筛选 chip 显示的名字（已按语言解析好）。
  */
+/**
+ * 汇率精度：**1e6 = 1.0**。
+ *
+ * 用整数存汇率（而不是 Double/Math.round）：`amount_minor × rate / 1e6` 要能精确到分，
+ * 浮点会在 6 位小数上漂，试算平衡立刻差 1 分钱。
+ */
+const val MICRO: Long = 1_000_000L
+
+/**
+ * 默认本位币。切本位币是后面的事，但从 v13 起数据结构就按「凭证自带本位币」存，
+ * 切的时候不用再迁移一次。
+ */
+const val BASE_DEFAULT: String = "CNY"
+
 /**
  * 快速筛选的「方向」：只看支出 / 只看收入。
  *
@@ -425,7 +463,7 @@ object Ledger {
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 12
+    const val SCHEMA = 13
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {
@@ -645,6 +683,26 @@ object Ledger {
     }
 
     /** 净资产 = Σ资产 − Σ负债（只算叶子）。 */
+    /**
+     * 把 [amountMinor]（单位是 [from]）折算成 [to]。
+     *
+     * [rates]：1 单位某币 = rate/1e6 单位**当前本位币**（当前本位币自己那一项是 [MICRO]）。
+     * 只要涉及的两个币种都在表里，任意两币之间都能交叉算。
+     *
+     * **缺汇率返回 null**，调用方必须显式处理（报表页报「N 笔缺汇率，未计入」）。
+     * 绝不能静默按 1.0 兜底——那等于把美元当人民币进报表，而且看不出错。
+     */
+    fun convert(amountMinor: Long, from: String, to: String, rates: Map<String, Long>): Long? {
+        if (from == to) return amountMinor
+        val rf = rates[from] ?: return null
+        val rt = rates[to] ?: return null
+        if (rt <= 0L) return null
+        return java.math.BigDecimal.valueOf(amountMinor)
+            .multiply(java.math.BigDecimal.valueOf(rf))
+            .divide(java.math.BigDecimal.valueOf(rt), 0, java.math.RoundingMode.HALF_UP)
+            .toLong()
+    }
+
     fun netAssets(accounts: Collection<Account>, entries: List<Entry>): Long {
         val bal = balances(entries)
         val leafOf = accounts.filter { it.leaf }.associateBy { it.id }

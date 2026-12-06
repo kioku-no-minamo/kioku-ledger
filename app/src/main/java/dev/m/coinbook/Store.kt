@@ -612,6 +612,7 @@ class Store(ctx: Context) {
                 put("archived", a.archived)
                 put("sortOrder", a.sortOrder)
                 if (a.legacyKey != null) put("legacyKey", a.legacyKey)
+                put("currency", a.currency)
             })
         }
         val ent = JSONArray()
@@ -621,6 +622,7 @@ class Store(ctx: Context) {
                 put("date", e.date)
                 put("memo", e.memo)
                 if (e.reversalOf != null) put("reversalOf", e.reversalOf)
+                put("baseCurrency", e.baseCurrency)
                 put("updatedAt", e.updatedAt)
                 put("postings", JSONArray().apply {
                     for (p in e.postings) put(JSONObject().apply {
@@ -628,6 +630,10 @@ class Store(ctx: Context) {
                         put("amountMinor", p.amountMinor)
                         if (p.projectId != null) put("projectId", p.projectId)
                         if (p.merchantId != null) put("merchantId", p.merchantId)
+                        // 原币是**显示**用的，丢了不会让账不平，但会让「我到底花了几美元」消失
+                        put("origMinor", p.origMinor)
+                        put("origCurrency", p.origCurrency)
+                        put("rateMicro", p.rateMicro)
                     })
                 })
             })
@@ -680,6 +686,14 @@ class Store(ctx: Context) {
                 put("updatedAt", r.updatedAt)
             })
         }
+        // 汇率表：切换本位币后折算全靠它，丢了两台设备算出来的净资产会不一样
+        val rateArr = JSONArray()
+        for ((cur, micro) in db.rates()) {
+            rateArr.put(JSONObject().apply {
+                put("currency", cur)
+                put("rateMicro", micro)
+            })
+        }
         // 标签：名字表 + 凭证归属，都进包（entry_id 跨设备稳定）
         val tagArr = JSONArray()
         for (t in tags()) {
@@ -708,6 +722,8 @@ class Store(ctx: Context) {
             put("merchants", merch)
             put("budgets", bud)
             put("recurring", rec)
+            put("baseCurrency", db.baseCurrency())
+            put("rates", rateArr)
             put("tags", tagArr)
             put("entryTags", etArr)
             put("entries", ent)
@@ -817,6 +833,21 @@ class Store(ctx: Context) {
             changed++
         }
 
+        // 汇率：本机没有的币种才补，已有的不覆盖——远端可能是个更旧的包，
+        // 覆盖会把本机刚手工填的汇率顶掉（汇率没有 updatedAt 可比较，见 v13 的 rates 表）
+        val rateArr = root.optJSONArray("rates") ?: JSONArray()
+        val localRates = db.rates()
+        for (i in 0 until rateArr.length()) {
+            val o = rateArr.optJSONObject(i) ?: continue
+            val cur = o.optString("currency", "")
+            val micro = o.optLong("rateMicro", 0L)
+            if (cur.isEmpty() || micro <= 0L) continue
+            if (!localRates.containsKey(cur)) {
+                db.setRate(cur, micro)
+                changed++
+            }
+        }
+
         val localAcc = accountMap().toMutableMap()
         val accArr = root.optJSONArray("accounts") ?: JSONArray()
         for (i in 0 until accArr.length()) {
@@ -831,7 +862,9 @@ class Store(ctx: Context) {
                 isGroup = o.optBoolean("isGroup", false),
                 archived = o.optBoolean("archived", false),
                 sortOrder = o.optInt("sortOrder", 0),
-                legacyKey = if (o.has("legacyKey")) o.optString("legacyKey") else null
+                legacyKey = if (o.has("legacyKey")) o.optString("legacyKey") else null,
+                // 旧包没有 currency：按本位币处理，正确
+                currency = o.optString("currency", BASE_DEFAULT)
             )
             if (localAcc[id] == null) {
                 db.upsertAccount(a)
@@ -899,7 +932,11 @@ class Store(ctx: Context) {
                     accountId = o.optLong("accountId"),
                     amountMinor = o.optLong("amountMinor"),
                     projectId = if (o.has("projectId")) o.optLong("projectId") else null,
-                    merchantId = if (o.has("merchantId")) o.optLong("merchantId") else null
+                    merchantId = if (o.has("merchantId")) o.optLong("merchantId") else null,
+                    // 旧包没有这三项：按「本位币、汇率 1.0、原币=本位币金额」还原
+                    origMinor = if (o.has("origMinor")) o.optLong("origMinor") else o.optLong("amountMinor"),
+                    origCurrency = o.optString("origCurrency", ""),
+                    rateMicro = o.optLong("rateMicro", MICRO).let { if (it <= 0L) MICRO else it }
                 )
             )
         }

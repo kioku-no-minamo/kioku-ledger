@@ -591,6 +591,23 @@ fun main() {
         ok("filter: 空 dims 只在不筛选时通过", matchesFilters(emptyList(), EntryDims()) && !matchesFilters(listOf(p1), EntryDims()))
     }
 
+    // ---- 多币种：折算（v13 的地基，P0）
+    run {
+        // rates 的口径：1 单位某币 = rate/1e6 单位「当前本位币」；本位币自己 = 1e6
+        val rates = mapOf("CNY" to MICRO, "USD" to 7_100_000L, "JPY" to 48_000L)
+        ok("fx: 同币种原样返回", Ledger.convert(1234, "CNY", "CNY", rates) == 1234L)
+        ok("fx: USD → CNY", Ledger.convert(1490, "USD", "CNY", rates) == 10579L)   // 14.90×7.1=105.79
+        ok("fx: CNY → USD", Ledger.convert(10579, "CNY", "USD", rates) == 1490L)
+        ok("fx: 交叉（USD → JPY）", Ledger.convert(100, "USD", "JPY", rates) == 14792L) // 7.1/0.048
+        ok("fx: 缺 USD 时返回 null（不静默按 1.0）", Ledger.convert(100, "USD", "CNY", mapOf("CNY" to MICRO)) == null)
+        ok("fx: 缺目标币种也返回 null", Ledger.convert(100, "CNY", "USD", mapOf("CNY" to MICRO)) == null)
+        ok("fx: 负数按四舍五入", Ledger.convert(-1490, "USD", "CNY", rates) == -10579L)
+        ok(
+            "fx: 半分进位（HALF_UP）",
+            Ledger.convert(1, "CNY", "USD", rates) == 0L && Ledger.convert(7, "CNY", "USD", rates) == 1L
+        )
+    }
+
     // ---- 快速筛选：某一天 / 只看收支（与维度同列表，语义仍是 AND）
     run {
         val dims = EntryDims(setOf(1L), setOf(10L), setOf(100L))
