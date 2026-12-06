@@ -35,7 +35,7 @@ python tools/check_i18n.py                  # 四语文案表齐平
 
 ## 当前状态
 
-**版本**：`3.17 / versionCode 31`，tag `v3.17`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.18 / versionCode 32`，tag `v3.18`；tag 与 HEAD 一致，**没有未发版提交**。
 （上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
 先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
@@ -87,6 +87,12 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.18 包含什么（`v3.17..v3.18`）
+
+| 提交 | 内容 |
+| --- | --- |
+| `(本次)` | 拉丁语五处漏翻：`app_name`、月份改属格、`dayLabel` 分支、日期选择器星期首字母、趋势图月份缩写 |
 
 ## 3.17 包含什么（`v3.16..v3.17`）
 
@@ -323,6 +329,11 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
   `AmountPad` 挂在 content 上，所以「对话框里的金额框」点开面板会被对话框整个盖住
   （只有最下面两行键盘露出来，面板自己的「保存」点不到）。要弹面板的表单必须
   `MdDialog.fullscreen()`——全屏时 `AmountPad` 会挂进对话框自己的窗口（`MdDialog.hostFor`）。
+- **拉丁语月份必须用属格**：主格 `September/October/November/December` 与英文**同形**，
+  界面上看着像没翻译（用户就是这么报的）。`LA_MONTHS` 现在是属格，12 个月全不同形；
+  `shortMonth` 用 `take(4)`，`take(3)` 会撞上英文缩写（Oct/Nov/Dec）
+- **`LA_MONTHS` / `app_name` 这类不是 key 而是值**：`check_i18n.py` 只查 key 齐平与占位符，
+  值等于英文它看不出来。改拉丁语文案时要**人眼过一遍**（尤其是 Sep–Dec、Coinbook 这类）
 - **卡片内的左沿只有一条**：卡内边距 16 + 行内边距 16 = 32dp（这是图标列）；
   文字列再 +24 图标 +16 间距 = 72dp。标题/正文要对齐 32，分隔线 inset 要传 **56**
   （相对卡内容盒）——传 36 线头会扎在图标右半边，传 0 就是全宽线，同屏出现两种线最显杂

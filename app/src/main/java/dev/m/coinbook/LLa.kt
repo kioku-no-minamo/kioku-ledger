@@ -11,7 +11,8 @@ package dev.m.coinbook
  * remissio（折扣）、restitutio（退款）、titulus（标签）。按钮用命令式（Serva / Dele / Cancella）。
  */
 internal val LA: Map<String, String> = mapOf(
-    "app_name" to "Coinbook",
+    // 界面里的书名用拉丁语；应用名（启动器图标下的那个）是资源，跟着系统语言走，改不到这里
+    "app_name" to "Codex nummorum",
     "tab_home" to "Domus",
     "tab_stats" to "Ratio",
     "tab_settings" to "Optiones",
@@ -293,7 +294,14 @@ internal val LA_ACCOUNTS: Map<String, String> = mapOf(
 )
 
 /** 月份名（罗马历法名）。 */
+/**
+ * 拉丁语月份名，用**属格**（`6 Decembris` = 12 月 6 日，罗马记日法就是这么写的）。
+ *
+ * 为什么不用主格：主格里 September / October / November / December 与英文**同形**，
+ * 界面上看着像没翻译（踩过，用户直接问「为什么 December 没本地化」）。
+ * 属格 12 个词全都与英文不同形，一眼就是拉丁语。
+ */
 internal val LA_MONTHS = arrayOf(
-    "Ianuarius", "Februarius", "Martius", "Aprilis", "Maius", "Iunius",
-    "Iulius", "Augustus", "September", "October", "November", "December"
+    "Ianuarii", "Februarii", "Martii", "Aprilis", "Maii", "Iunii",
+    "Iulii", "Augusti", "Septembris", "Octobris", "Novembris", "Decembris"
 )

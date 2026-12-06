@@ -2,6 +2,23 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.18] — 2026-12-06 · versionCode 32
+
+### 拉丁语（Latina 彩蛋）补齐五处漏翻
+用户截图里两处露了英文，顺着查出来一共五处：
+
+- **应用名**：`app_name` 在 `LLa.kt` 里就是 `"Coinbook"`（等于没翻）。改成 **`Codex nummorum`**
+  （「钱币之书」，与副标题 `Codex privatus · singulae syngraphae` 同调）
+- **月份名**：原来用主格 `September / October / November / December` —— 这四个词在拉丁语里
+  和英语**同形**，界面上看着像根本没翻。改成**属格**（`Septembris / Octobris / Novembris /
+  Decembris`），12 个月全部与英文不同形；`6 Decembris` 也正是罗马记日法的写法
+- **日期分组**：`dayLabel` 原来只有 en / else 两条分支，拉丁语会掉进中文格式（`12月6日 Lun`）。
+  现在 `3 Decembris, Iov`
+- **日期选择器的星期表头**：走的是系统 locale 的窄名（英文 `S M T W T F S`）。
+  拉丁语改从文案表取首字母：`S L M M I V S`
+- **趋势图的月份缩写**：`take(3)` 会得到 `Oct / Nov / Dec`，跟英文缩写同形；改成 `take(4)`
+  （`Octo / Nove / Dece`）
+
 ## [3.17] — 2026-12-06 · versionCode 31
 
 ### 设置页：把「说不清的奇怪」拆成四条具体的错

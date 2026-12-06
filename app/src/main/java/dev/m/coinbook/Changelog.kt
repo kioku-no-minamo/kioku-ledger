@@ -17,6 +17,17 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.18", "2026-12-06", listOf(
+            i(
+                "拉丁语彩蛋补齐：应用名改为 Codex nummorum，月份改用属格（Decembris），" +
+                    "日期分组写 3 Decembris, Iov，日期选择器的星期首字母与趋势图的月份缩写也跟着换",
+                "The Latin easter egg is complete: the app name is now Codex nummorum, months use the " +
+                    "genitive (Decembris), day headers read 3 Decembris, Iov, and the date picker's " +
+                    "weekday initials and the trend chart's month abbreviations follow",
+                "ラテン語の隠し要素を補完：アプリ名を Codex nummorum に、月名は属格（Decembris）に、" +
+                    "日付の見出しは 3 Decembris, Iov、日付選択の曜日頭文字と推移グラフの月略称も合わせました"
+            )
+        )),
         Entry("3.17", "2026-12-06", listOf(
             i(
                 "设置页整理：卡片标题统一成同一个字号与颜色，标题、正文、行图标对齐到同一条左沿，" +

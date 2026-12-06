@@ -619,7 +619,8 @@ object L {
     }
 
     fun shortMonth(ym: YearMonth): String = when {
-        la() -> LA_MONTHS[ym.monthValue - 1].take(3)
+        // 取 4 个字母：三字母缩写会跟英文同形（Oct / Nov / Dec），看不出是拉丁语
+        la() -> LA_MONTHS[ym.monthValue - 1].take(4)
         en() -> enMonths[ym.monthValue - 1]
         else -> "${ym.monthValue}月"
     }
@@ -636,8 +637,9 @@ object L {
         return when {
             d == today -> t("today")
             d == today.minusDays(1) -> t("yesterday")
-            else -> if (en()) "${enMonths[d.monthValue - 1]} ${d.dayOfMonth}, ${t("week_${d.dayOfWeek.value}")}"
-            else "${d.monthValue}月${d.dayOfMonth}日 ${t("week_${d.dayOfWeek.value}")}"
+            la() -> "${d.dayOfMonth} ${LA_MONTHS[d.monthValue - 1]}, ${t("week_${d.dayOfWeek.value}")}"
+            en() -> "${enMonths[d.monthValue - 1]} ${d.dayOfMonth}, ${t("week_${d.dayOfWeek.value}")}"
+            else -> "${d.monthValue}月${d.dayOfMonth}日 ${t("week_${d.dayOfWeek.value}")}"
         }
     }
 

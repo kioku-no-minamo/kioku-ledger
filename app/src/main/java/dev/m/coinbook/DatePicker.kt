@@ -89,7 +89,14 @@ class MiniDatePicker(
         for (i in 0 until 7) {
             val d = firstDow.plus(i.toLong())
             wkRow.addView(
-                act.txt(d.getDisplayName(TextStyle.NARROW, locale), TypeRole.BodySmall.size, c.onSurfaceVariant)
+                // 系统 locale 里没有 la（拉丁语是应用内彩蛋），NARROW 会给出英文的 S M T W T F S；
+                // 拉丁语从文案表的星期名取首字母（Lun → L、Mer → M …）
+                act.txt(
+                    if (L.lang == "la") L.t("week_${d.value}").take(1)
+                    else d.getDisplayName(TextStyle.NARROW, locale),
+                    TypeRole.BodySmall.size,
+                    c.onSurfaceVariant
+                )
                     .apply { gravity = Gravity.CENTER },
                 LayoutParams(0, act.dp(Size.dateWeekHeader), 1f)
             )
