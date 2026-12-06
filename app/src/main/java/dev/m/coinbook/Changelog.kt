@@ -17,6 +17,18 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.24", "2026-12-07", listOf(
+            i(
+                "账户可以设币种了（9 个币种，JPY / KRW 不带小数）。已经有记账的账户暂不允许改币种——" +
+                    "历史金额是按旧币种记的；把历史按汇率重标会作为单独的操作在后续提供。记账侧还没变",
+                "Accounts can now carry a currency (nine of them; JPY and KRW have no decimals). " +
+                    "An account that already has entries cannot change currency yet, because its history was " +
+                    "booked in the old one; relabelling it at a rate will come separately. Booking is unchanged",
+                "口座に通貨を設定できるようになりました（9 通貨、JPY と KRW は小数なし）。" +
+                    "すでに仕訳がある口座は通貨を変更できません（履歴は旧通貨で記録されているため）。" +
+                    "履歴を為替で付け替える操作は別途提供します。記帳側はまだ変わりません"
+            )
+        )),
         Entry("3.23", "2026-12-07", listOf(
             i(
                 "多币种的第一步（数据地基），界面和数字都不变：账户可以带币种，" +

@@ -45,9 +45,28 @@ class Store(ctx: Context) {
         get() = langPref ?: if (Locale.getDefault().language.startsWith("zh")) "zh" else "en"
         set(v) = run { langPref = v }
 
-    var currency: String
-        get() = prefs.getString("currency", "¥") ?: "¥"
-        set(v) = prefs.edit().putString("currency", v).apply()
+    /**
+     * 本位币的**显示符号**。从 v13 起本位币是 `meta.base_currency`（ISO），
+     * 符号由 [Currencies] 决定——符号不再是独立设置（以前那个「只改符号」的选项
+     * 会让金额单位和数字对不上，已下线）。
+     */
+    val currency: String get() = Currencies.symbol(baseCurrency)
+
+    /** 当前本位币（ISO）。 */
+    val baseCurrency: String get() = db.baseCurrency()
+
+    /**
+     * 改账户币种。**有分录的账户不允许改**：历史金额是按旧币种记的，
+     * 改完账就自相矛盾（余额是 A 币、币种写 B 币）。重标历史留给后续的专门流程。
+     *
+     * 返回 false 表示被拒绝（调用方要给出提示）。
+     */
+    fun setAccountCurrency(id: Long, iso: String): Boolean {
+        if (db.postingCount(id) > 0) return false
+        val a = db.accounts().firstOrNull { it.id == id } ?: return false
+        db.upsertAccount(a.copy(currency = Currencies.of(iso).iso))
+        return true
+    }
 
     /**
      * 旧的单一月度总额（元），只作为**回落值**保留：一个科目预算都没设时，

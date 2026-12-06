@@ -259,6 +259,11 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         return out
     }
 
+    /** 某个账户挂了多少条分录（改币种前要确认它是不是空的）。 */
+    fun postingCount(accountId: Long): Int = readableDatabase.rawQuery(
+        "SELECT COUNT(*) FROM postings WHERE account_id=?", arrayOf(accountId.toString())
+    ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
     fun setRate(currency: String, rateMicro: Long) {
         writableDatabase.insertWithOnConflict(
             "rates", null,

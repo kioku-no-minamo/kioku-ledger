@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.23-6750A4)
+![version](https://img.shields.io/badge/version-3.24-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.23**（versionCode 37）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.24**（versionCode 38）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.24 | 38 | **多币种 P1a**：币种清单（9 个，含 JPY/KRW 0 位小数）、账户管理页可设账户币种（**有分录的账户一律拒绝**并说明）、设置页「Currency」改成本位币只读 + 说明 |
 | 3.23 | 37 | **多币种地基（P0，界面无变化）**：schema 13 —— `accounts.currency`、`entries.base_currency`、`postings` 双金额（原币 `orig_minor` + 本位币 `amount_minor` + 汇率快照 `rate_micro`）、`rates` 表；老数据一律本位币、汇率 1.0，迁移前后报表数字逐位相等 |
 | 3.22 | 36 | **日历表头放「本周净额」**：收起态看到的就是这一周，和屏幕上的行对得上；只有锚点周正好是今天那一周才显示（别的月份、选中别的周都不挂「本周」这个词） |
 | 3.21 | 35 | **去掉日历表头重复的当月净额**：它和正上方的 Balance tile 是同一个数（收入 − 支出），只留 Calendar + 折展箭头 |
@@ -244,6 +245,7 @@ coinbook/
     │   ├── SproutsCsv.kt           # Sprouts 格式的读入（Record / Discount / Refund / TransferRow）
     │   ├── Calc.kt                 # 金额输入的四则运算求值
     │   ├── Money.kt                # 金额格式化（唯一显示出口，按 locale）
+    │   ├── Currency.kt             # 币种清单（ISO / 符号 / 小数位）与按币种格式化
     │   ├── Holidays.kt             # 2026 法定节假日与调休
     │   ├── Model.kt                # 1.x 的 Record 模型 + mergeRecords（迁移与兼容用）
     │   │   ── 设计 token 与组件

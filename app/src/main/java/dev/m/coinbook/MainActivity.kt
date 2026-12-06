@@ -1644,7 +1644,15 @@ class MainActivity : Activity() {
             ) { askLanguage() }
         )
         g1.addView(divider(56f))
-        g1.addView(settingRow(L.t("currency"), store.currency, iconRes = R.drawable.ui_currency) { askCurrency() })
+        // 本位币：v13 起它是 meta 里的一行，不再是「换个符号」的开关。
+        // 真切换要重算/折算历史（P3），这里先只读并说明
+        g1.addView(
+            settingRow(
+                L.t("currency"),
+                "${store.baseCurrency} · ${store.currency}",
+                iconRes = R.drawable.ui_currency
+            ) { explainBaseCurrency() }
+        )
         g1.addView(divider(56f))
         g1.addView(
             settingRow(
@@ -2889,15 +2897,11 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun askCurrency() {
-        val list = listOf("¥", "\$", "€", "£", "₩")
+    private fun explainBaseCurrency() {
         MdDialog(this, c)
             .title(L.t("currency"))
-            .items(list, list.indexOf(store.currency)) { i ->
-                store.currency = list[i]
-                showPage(page)
-            }
-            .negative(L.t("cancel"))
+            .body(String.format(L.t("base_currency_hint"), "${store.baseCurrency} · ${store.currency}"))
+            .positive(L.t("ok")) {}
             .show()
     }
 

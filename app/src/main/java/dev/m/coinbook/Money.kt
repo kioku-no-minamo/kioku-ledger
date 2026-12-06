@@ -19,11 +19,17 @@ import java.util.Locale
  */
 object Money {
 
-    fun format(minor: Long, symbol: String, locale: Locale): String {
+    /**
+     * [decimals] 是这个币种的显示小数位：JPY / KRW 是 0 位。
+     *
+     * 内部一律按「分」（1/100）存，所以 JPY 的 1234 分显示成 `JP¥12`；
+     * 这一点是有意的——同一套整数存储，显示层才管小数位。
+     */
+    fun format(minor: Long, symbol: String, locale: Locale, decimals: Int = 2): String {
         val nf = NumberFormat.getCurrencyInstance(locale) as DecimalFormat
         nf.decimalFormatSymbols = nf.decimalFormatSymbols.apply { currencySymbol = symbol }
-        nf.minimumFractionDigits = 2
-        nf.maximumFractionDigits = 2
+        nf.minimumFractionDigits = decimals
+        nf.maximumFractionDigits = decimals
         return nf.format(BigDecimal.valueOf(minor).movePointLeft(2))
     }
 

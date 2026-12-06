@@ -287,8 +287,14 @@ class AccountsPage(
         when {
             a.archived -> row.addView(ctx.txt(L.t("archived"), TypeRole.BodySmall.size, c.onSurfaceVariant))
             a.isBalanceSide -> {
-                val v = (balances[a.id] ?: 0L) / 100.0
-                row.addView(ctx.txt(money(v), TypeRole.BodySmall.size, c.onSurfaceVariant))
+                // 外币账户：金额按账户币种格式化，并在前面标出币种（CNY 的账户不加，免得每行都挂个 ¥）
+                val foreign = a.currency != store.baseCurrency
+                val text = if (foreign) {
+                    Currencies.format(balances[a.id] ?: 0L, a.currency, L.moneyLocale())
+                } else {
+                    money((balances[a.id] ?: 0L) / 100.0)
+                }
+                row.addView(ctx.txt(text, TypeRole.BodySmall.size, c.onSurfaceVariant))
             }
         }
         return row
@@ -314,6 +320,8 @@ class AccountsPage(
             }
             items.add(L.t("opening_balance"))
             actions.add { askOpening(a) }
+            items.add(L.t("account_currency"))
+            actions.add { askCurrency(a) }
         }
         items.add(L.t("rename"))
         actions.add { askRename(a) }
@@ -351,6 +359,33 @@ class AccountsPage(
             return
         }
         askTransferAmount(from, a.id)
+    }
+
+    /**
+     * 账户币种：**只在空账户上可改**。
+     *
+     * 有分录的账户一律拒绝：历史金额是按旧币种记的，改完余额和币种就自相矛盾
+     * （余额是 A 币的数、标签写 B 币）。「重标历史」需要汇率、会改报表数字，
+     * 单独做成一个明确的动作，不在这个列表里顺手做。
+     */
+    private fun askCurrency(a: Account) {
+        val used = store.db.postingCount(a.id)
+        if (used > 0) {
+            MdDialog(act, c)
+                .title(L.t("account_currency"))
+                .body(String.format(L.t("account_currency_locked"), used))
+                .positive(L.t("ok")) {}
+                .show()
+            return
+        }
+        val labels = Currencies.ALL.map { it.iso + " · " + it.symbol }
+        MdDialog(act, c)
+            .title(L.t("account_currency"))
+            .items(labels, Currencies.indexOf(a.currency)) { i ->
+                if (store.setAccountCurrency(a.id, Currencies.ALL[i].iso)) reload()
+            }
+            .negative(L.t("cancel"))
+            .show()
     }
 
     /** 账户渠道：现金/微信/支付宝/银行卡，用于提现手续费的默认判定。 */

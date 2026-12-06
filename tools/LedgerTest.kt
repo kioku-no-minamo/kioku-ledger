@@ -608,6 +608,22 @@ fun main() {
         )
     }
 
+    // ---- 币种清单与格式化（v13）
+    run {
+        val us = java.util.Locale.US
+        ok("cur: CNY 符号", Currencies.symbol("CNY") == "¥")
+        ok("cur: USD 符号", Currencies.symbol("USD") == "$")
+        ok("cur: JPY 用 JP¥ 区分人民币", Currencies.symbol("JPY") == "JP¥")
+        ok("cur: JPY 0 位小数", Currencies.decimals("JPY") == 0 && Currencies.decimals("KRW") == 0)
+        ok("cur: USD 2 位小数", Currencies.decimals("USD") == 2)
+        ok("cur: 认不出的 ISO 回落 CNY", Currencies.of("XYZ").iso == "CNY")
+        ok("cur: 清单 9 个", Currencies.ALL.size == 9)
+        val usd = Currencies.format(123456, "USD", us)
+        ok("cur: USD 两位小数带千分位", usd.contains("1,234.56"), usd)
+        val jpy = Currencies.format(123456, "JPY", us)
+        ok("cur: JPY 不显示小数", !jpy.contains("."), jpy)
+    }
+
     // ---- 快速筛选：某一天 / 只看收支（与维度同列表，语义仍是 AND）
     run {
         val dims = EntryDims(setOf(1L), setOf(10L), setOf(100L))
