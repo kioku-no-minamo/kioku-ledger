@@ -17,6 +17,18 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.19", "2026-12-06", listOf(
+            i(
+                "默认账本名跟随界面语言：以前账本名按首次启动时的语言写死，切语言后还是中文；" +
+                    "现在没改过名就显示当前语言的默认名，改过名则保留你起的名字",
+                "The default book name now follows the interface language: it used to be frozen in " +
+                    "whatever language ran on first launch. If you have not renamed it, it shows the " +
+                    "localised default; a name you set is kept as is",
+                "既定の帳簿名が画面の言語に追従するようになりました。以前は初回起動時の言語で固定され、" +
+                    "言語を変えても中国語のままでした。名前を変更していなければ現在の言語の既定名を、" +
+                    "変更していればその名前を表示します"
+            )
+        )),
         Entry("3.18", "2026-12-06", listOf(
             i(
                 "拉丁语彩蛋补齐：应用名改为 Codex nummorum，月份改用属格（Decembris），" +

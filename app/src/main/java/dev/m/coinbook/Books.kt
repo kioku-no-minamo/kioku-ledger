@@ -7,7 +7,18 @@ import java.io.File
 
 /** 一本账：一个 SQLite 文件，完全隔离的账户/科目/凭证。 */
 class Book(val id: String, val name: String, val file: String) {
-    override fun toString(): String = name
+
+    /**
+     * 显示名。**`name` 为空 = 出厂默认**，跟随界面语言（`book_default`）。
+     *
+     * 账本名是用户数据（存在 `books.json` 里），不能像 UI 文案那样实时翻译；
+     * 但内置那本的名字是我们起的，写死成某种语言，切语言后就露馅
+     * （踩过：中文界面首启建的库，切成英文仍显示「默认账本」）。
+     * 所以新建/重建一律存空串，显示时才取文案；用户改过名就尊重数据。
+     */
+    fun displayName(): String = name.ifEmpty { L.t("book_default") }
+
+    override fun toString(): String = displayName()
 }
 
 /**
@@ -21,6 +32,14 @@ class Book(val id: String, val name: String, val file: String) {
 object Books {
 
     private const val FILE = "books.json"
+
+    /**
+     * 历代「默认账本」的写死名字。只用于把老注册表归一成空串，
+     * **不参与显示**——显示一律走 [Book.displayName]。
+     */
+    private val LEGACY_DEFAULT_NAMES = setOf(
+        "默认账本", "Default book", "既定の帳簿", "Codex praedefinitus"
+    )
     private const val LEGACY_FILE = "coinbook.db"
     const val DEFAULT_ID = "default"
 
@@ -39,7 +58,10 @@ object Books {
                     val id = o.optString("id", "")
                     val file = o.optString("file", "")
                     if (id.isEmpty() || file.isEmpty()) continue
-                    out.add(Book(id, o.optString("name", id), file))
+                    val name = o.optString("name", "")
+                    // 老版本把默认名按当时的界面语言写死进了注册表：内置那本遇到
+                    // 这四个历史默认名就归一成空串，之后跟随界面语言
+                    out.add(Book(id, if (id == DEFAULT_ID && name in LEGACY_DEFAULT_NAMES) "" else name, file))
                 }
                 if (out.isNotEmpty()) return out
             } catch (e: Exception) {
@@ -47,7 +69,7 @@ object Books {
             }
         }
         val legacy = File(ctx.filesDir, LEGACY_FILE).exists()
-        val first = Book(DEFAULT_ID, L.t("book_default"), LEGACY_FILE)
+        val first = Book(DEFAULT_ID, "", LEGACY_FILE)
         write(ctx, listOf(first), if (legacy) DEFAULT_ID else DEFAULT_ID)
         return listOf(first)
     }
@@ -112,7 +134,7 @@ object Books {
         ctx.deleteDatabase(victim.file)
         val rest = books.filter { it.id != id }.toMutableList()
         if (rest.isEmpty()) {
-            val fresh = Book(DEFAULT_ID, L.t("book_default"), LEGACY_FILE)
+            val fresh = Book(DEFAULT_ID, "", LEGACY_FILE)
             write(ctx, listOf(fresh), fresh.id)
             return fresh.id
         }

@@ -2,6 +2,17 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.19] — 2026-12-06 · versionCode 33
+
+### 修复：默认账本名不跟随界面语言
+- 账本名是**用户数据**（`files/books.json`），不走 `L.t()`；内置那本在首次启动时按当时的
+  界面语言写死了一个名字，之后切语言就固定显示「默认账本」（英文界面里也是中文）
+- 现在 **`name` 为空串 = 出厂默认**：显示时取 `book_default`（`Default book` /
+  `既定の帳簿` / `Codex praedefinitus`），新建与重建默认账本都只存空串；
+  用户改过名就照旧尊重数据（`Book.displayName()`）
+- 老注册表里的历史默认名（四种语言那四个）在 `Books.load` 时归一成空串，不用手动迁移；
+  设置页、账本列表、重命名预填、自检日志统一走 `displayName()`
+
 ## [3.18] — 2026-12-06 · versionCode 32
 
 ### 拉丁语（Latina 彩蛋）补齐五处漏翻

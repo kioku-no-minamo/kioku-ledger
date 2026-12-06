@@ -1666,7 +1666,7 @@ class MainActivity : Activity() {
             ) { showPage(6) }
         )
         g0.addView(divider(56f))
-        g0.addView(settingRow(L.t("books"), store.book.name, iconRes = R.drawable.ui_info) { askBooks() })
+        g0.addView(settingRow(L.t("books"), store.book.displayName(), iconRes = R.drawable.ui_info) { askBooks() })
         col.addView(g0, lpw(top = 12f))
 
         val g2 = cardBox()
@@ -2968,7 +2968,7 @@ class MainActivity : Activity() {
         val books = Books.load(this)
         val currentId = Books.currentId(this)
         val labels = books.map { if (it.id == currentId) "✓ " else "   " }.zip(books) { mark, b ->
-            mark + b.name
+            mark + b.displayName()
         }.toMutableList() + listOf(
             L.t("book_new"), L.t("book_rename"), L.t("book_delete")
         )
@@ -2984,7 +2984,7 @@ class MainActivity : Activity() {
                         recreate()
                     }
                     i == n -> askBookName("", create = true)
-                    i == n + 1 -> askBookName(store.book.name, create = false)
+                    i == n + 1 -> askBookName(store.book.displayName(), create = false)
                     else -> MdDialog(this, c)
                         .title(L.t("book_delete_q"))
                         .negative(L.t("cancel"))

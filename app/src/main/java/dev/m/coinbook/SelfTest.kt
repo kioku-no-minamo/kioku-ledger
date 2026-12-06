@@ -118,7 +118,7 @@ object SelfTest {
         check("recurring rules point at live accounts", badRules.isEmpty(), "bad=${badRules.map { it.id }}")
         Log.i(
             TAG,
-            "book=${store.book.name} schema=${store.db.meta("schema")} projects=${projectIds.size} " +
+            "book=${store.book.displayName()} schema=${store.db.meta("schema")} projects=${projectIds.size} " +
                 "merchants=${merchantIds.size} rules=${rules.size} " +
                 "dimensioned=${entries.flatMap { it.postings }.count { it.projectId != null || it.merchantId != null }}"
         )
