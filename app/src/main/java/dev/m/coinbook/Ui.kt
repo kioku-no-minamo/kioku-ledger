@@ -198,12 +198,14 @@ class BarView(ctx: Context) : View(ctx) {
             field = v
             invalidate()
         }
-    var trackColor: Int = 0xFFE7E0EC.toInt()
+    // 颜色必须由调用方按 `Colors` 角色传入（这里原来是 M3 基线的紫色 / 灰紫写死值）；
+    // 0 = 透明，忘传就看得出问题，不会悄悄用上一版主题色。
+    var trackColor: Int = 0
         set(v) {
             field = v
             invalidate()
         }
-    var fillColor: Int = 0xFF6750A4.toInt()
+    var fillColor: Int = 0
         set(v) {
             field = v
             invalidate()
