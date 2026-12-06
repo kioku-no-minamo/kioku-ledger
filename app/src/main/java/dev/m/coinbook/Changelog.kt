@@ -17,6 +17,17 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.27", "2026-12-07", listOf(
+            i(
+                "报表页分开口径：账户余额按账户自己的币种显示，有外币的组会在小计后标明「本位币折算」；" +
+                    "新增「按币种」汇总卡，跨币种的余额按币种分别列出",
+                "The report page separates the two viewpoints: account balances show each account's own currency, " +
+                    "groups containing foreign accounts mark their subtotal as a base-currency equivalent, and a new " +
+                    "By currency card lists balances per currency",
+                "レポート画面で基準を分けました：口座残高は口座ごとの通貨で表示し、外貨口座を含むグループの小計には" +
+                    "「基軸通貨換算」と明記します。通貨別の合計カードも追加し、通貨ごとに残高を並べます"
+            )
+        )),
         Entry("3.26", "2026-12-07", listOf(
             i(
                 "有历史的账户现在也能改币种了：填一次当时的汇率，把历史按它折算过去。" +

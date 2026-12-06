@@ -67,6 +67,8 @@ internal val JP: Map<String, String> = mapOf(
     "only_expense" to "支出のみ",
     "account_currency" to "口座の通貨",
     "rate_label" to "為替レート",
+    "report_by_currency" to "通貨別",
+    "base_converted" to "基軸通貨換算",
     "relabel_title" to "%1\$s に付け替え",
     "relabel_body" to "この口座には既に %1\$d 件の仕訳があり、金額は現地通貨の数字として記録されています。当時のレートを入力すると、その履歴をそのレートで基軸通貨に換算します。レポートの数字が変わります。実行前にスナップショットを自動で保存します。",
     "relabel_rate_bad" to "レートが無効です",

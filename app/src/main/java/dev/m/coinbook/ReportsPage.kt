@@ -57,8 +57,10 @@ class ReportsPage(
             )
         }
         val entries = store.visibleEntries()
-        // 净资产 / 试算平衡 / 会计等式都是**全账口径**，不跟随维度筛选
+        // 净资产 / 试算平衡 / 会计等式都是**全账口径（本位币）**，不跟随维度筛选。
+        // 账户明细行改看**原币**：外币账户的余额本来就是"多少美元"，不是折算后的数。
         val bal = store.balances()
+        val balOrig = store.balancesOrig()
 
         val assets = Ledger.typeTotal(accs, bal, AccType.ASSET)
         val liabilities = Ledger.typeTotal(accs, bal, AccType.LIABILITY)
@@ -120,11 +122,39 @@ class ReportsPage(
             if (col.indexOfChild(box) > 1) {
                 (box.layoutParams as LinearLayout.LayoutParams).topMargin = dp(Space.cardGap)
             }
-            groupHeader(box, typeName(type), money(Ledger.typeTotal(accs, bal, type)))
+            val subtotal = Ledger.typeTotal(accs, bal, type)
+            // 这一组里只要有一个外币账户，小计就必须标明「本位币折算」——
+            // 否则「资产小计」和下面明细行的原币数字对不上，看起来像算错了
+            val mixed = leaves.any { it.currency != store.baseCurrency }
+            groupHeader(
+                box, typeName(type),
+                money(subtotal) + if (mixed) " · " + L.t("base_converted") else ""
+            )
             divider(box, strong = true)
             leaves.forEachIndexed { i, a ->
                 if (i > 0) divider(box)
-                accountRow(box, accountLabel(a), money(bal[a.id] ?: 0L))
+                accountRow(box, accountLabel(a), accountAmount(a, balOrig))
+            }
+        }
+
+        // 按币种汇总：跨币种的余额**不能相加**，所以按币种列出来（只有一种币种时不显示）
+        val perCur = LinkedHashMap<String, Long>()
+        for (a in accs.filter { it.leaf && (it.type == AccType.ASSET || it.type == AccType.LIABILITY) }) {
+            perCur[a.currency] = (perCur[a.currency] ?: 0L) + (balOrig[a.id] ?: 0L)
+        }
+        if (perCur.size > 1) {
+            section(col, L.t("report_by_currency"))
+            val curCard = card(col)
+            (curCard.layoutParams as LinearLayout.LayoutParams).topMargin = dp(Space.cardGap)
+            var firstCur = true
+            for ((cur, v) in perCur.entries.sortedBy { it.key }) {
+                if (!firstCur) divider(curCard)
+                firstCur = false
+                accountRow(
+                    curCard,
+                    cur + " · " + Currencies.symbol(cur),
+                    Currencies.format(v, cur, L.moneyLocale())
+                )
             }
         }
 
@@ -190,6 +220,16 @@ class ReportsPage(
         }
         parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         return box
+    }
+
+    /** 账户明细行的金额：外币账户按原币显示，本币账户照旧。 */
+    private fun accountAmount(a: Account, balOrig: Map<Long, Long>): String {
+        val v = balOrig[a.id] ?: 0L
+        return if (a.currency != store.baseCurrency) {
+            Currencies.format(v, a.currency, L.moneyLocale())
+        } else {
+            money(v)
+        }
     }
 
     /** M3 区块标题：titleSmall / onSurfaceVariant，右侧汇总同档。 */

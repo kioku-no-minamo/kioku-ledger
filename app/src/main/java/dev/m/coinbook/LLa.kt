@@ -72,6 +72,8 @@ internal val LA: Map<String, String> = mapOf(
     "only_expense" to "Tantum impensae",
     "account_currency" to "Moneta arcae",
     "rate_label" to "Cambium",
+    "report_by_currency" to "Per monetam",
+    "base_converted" to "in moneta principali",
     "relabel_title" to "Transcribere in %1\$s",
     "relabel_body" to "Huic arcae iam %1\$d syngraphae insunt, quarum summae in moneta originali scriptae erant. Cambium tunc adhibitum scribe: historia secundum id convertetur — hoc rationes mutat, et exemplar totius codicillis antea servabitur.",
     "relabel_rate_bad" to "Cambium invalidum",

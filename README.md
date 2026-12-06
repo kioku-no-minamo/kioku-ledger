@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.26-6750A4)
+![version](https://img.shields.io/badge/version-3.27-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.26**（versionCode 40）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.27**（versionCode 41）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.27 | 41 | **多币种 P2（报表口径）**：账户余额按账户币种显示原币；组小计在有外币时标注「本位币折算」；新增「按币种」汇总卡（跨币种不能相加，按币种列出） |
 | 3.26 | 40 | **多币种 P1c：重标历史**——有历史的账户改币种时，填一次性汇率，把该账户全部历史按它折成本位币（整张凭证等比缩放、残差补最后一条腿），预演里显示「影响几条 + 净资产怎么变」，动手前自动落整包快照 |
 | 3.25 | 39 | **多币种 P1b（记账侧）**：外币账户记账时金额按原币输入、表单多一行「1 $ = 7.1000 ¥」手工汇率（记住上次），保存写双金额；列表显示原币，详情页显示 `≈ 本位币`；缺汇率拒绝保存 |
 | 3.24 | 38 | **多币种 P1a**：币种清单（9 个，含 JPY/KRW 0 位小数）、账户管理页可设账户币种（**有分录的账户一律拒绝**并说明）、设置页「Currency」改成本位币只读 + 说明 |
