@@ -591,6 +591,51 @@ fun main() {
         ok("filter: 空 dims 只在不筛选时通过", matchesFilters(emptyList(), EntryDims()) && !matchesFilters(listOf(p1), EntryDims()))
     }
 
+    // ---- 快速筛选：某一天 / 只看收支（与维度同列表，语义仍是 AND）
+    run {
+        val dims = EntryDims(setOf(1L), setOf(10L), setOf(100L))
+        val day6 = DimFilter(false, 6L, "12月6日", day = 6)
+        val day7 = DimFilter(false, 7L, "12月7日", day = 7)
+        val onlyExp = DimFilter(false, 1L, "只看支出", kind = FlowKind.EXPENSE)
+        val onlyInc = DimFilter(false, 2L, "只看收入", kind = FlowKind.INCOME)
+
+        ok("quick: 同一天命中", matchesFilters(listOf(day6), dims, dayOfMonth = 6))
+        ok("quick: 另一天不命中", !matchesFilters(listOf(day6), dims, dayOfMonth = 7))
+        ok("quick: 没给日号一律不命中", !matchesFilters(listOf(day6), dims))
+        ok("quick: 只看支出命中支出", matchesFilters(listOf(onlyExp), dims, kind = FlowKind.EXPENSE))
+        ok("quick: 只看支出不命中收入", !matchesFilters(listOf(onlyExp), dims, kind = FlowKind.INCOME))
+        ok("quick: 转账两边都不算", !matchesFilters(listOf(onlyExp), dims, kind = null))
+        ok("quick: 只看收入命中收入", matchesFilters(listOf(onlyInc), dims, kind = FlowKind.INCOME))
+        ok(
+            "quick: 维度 + 日 + 方向 三者 AND 全命中",
+            matchesFilters(listOf(DimFilter(true, 1L, "项目A"), day6, onlyExp), dims, 6, FlowKind.EXPENSE)
+        )
+        ok(
+            "quick: 三者缺一项即失败",
+            !matchesFilters(listOf(DimFilter(true, 1L, "项目A"), day7, onlyExp), dims, 6, FlowKind.EXPENSE)
+        )
+        ok("quick: isDim 只认纯维度", DimFilter(true, 1L, "项目A").isDim && !day6.isDim && !onlyExp.isDim)
+    }
+
+    // ---- kindOf：凭证的收支方向
+    run {
+        val expOfDay = Ledger.expense("2026-12-06", 1490, 4, 1, "午饭")
+        val incOfDay = Ledger.income("2026-12-06", 120000, 5, 2, "工资")
+        val tr = Ledger.transfer("2026-12-06", 50000, acc[2]!!, acc[1]!!, "取现")
+        ok("kindOf: 支出", kindOf(expOfDay, acc) == FlowKind.EXPENSE)
+        ok("kindOf: 收入", kindOf(incOfDay, acc) == FlowKind.INCOME)
+        ok("kindOf: 转账没有方向", kindOf(tr, acc) == null)
+        val refund = Ledger.refund(
+            expOfDay.copy(id = 2001), 500, 1, 4, "2026-12-06", income = false, memo = "退款"
+        )
+        ok("kindOf: 退款仍算支出（正数支出）", kindOf(refund, acc) == FlowKind.EXPENSE)
+        val opening = Entry(
+            id = 2002, date = "2026-12-06",
+            postings = listOf(Posting(1, 10000), Posting(6, -10000))
+        )
+        ok("kindOf: 期初余额没有方向", kindOf(opening, acc) == null)
+    }
+
     // ---- Sprouts 标签拆分
     run {
         ok("tags: 单值", Vouchers.splitTags("外卖") == listOf("外卖"))

@@ -74,6 +74,12 @@ object L {
         "resume" to "恢复",
         "day" to "日",
         "home_calendar" to "日历",
+        "only_expense" to "只看支出",
+        "no_match" to "没有符合筛选的记录",
+        "only_income" to "只看收入",
+        "expense_on" to "%1\$s 支出",
+        "income_on" to "%1\$s 收入",
+        "balance_on" to "%1\$s 结余",
         "recent" to "最近记录",
         "no_records" to "暂无记录\n点击 + 新建记录",
         "no_records_month" to "本月暂无记录",
@@ -340,6 +346,12 @@ object L {
         "day" to "day",
         "recent" to "Recent entries",
         "home_calendar" to "Calendar",
+        "only_expense" to "Expenses only",
+        "no_match" to "No entries match these filters",
+        "only_income" to "Income only",
+        "expense_on" to "Expenses on %1\$s",
+        "income_on" to "Income on %1\$s",
+        "balance_on" to "Balance on %1\$s",
         "no_records" to "No entries yet\nTap + to create one",
         "no_records_month" to "No entries this month",
         "new_entry" to "New record",
@@ -606,6 +618,13 @@ object L {
         la() -> LA_MONTHS[ym.monthValue - 1].take(3)
         en() -> enMonths[ym.monthValue - 1]
         else -> "${ym.monthValue}月"
+    }
+
+    /** 短日期（不带星期）：日历的「某一天」chip 与选了某天时的数字抬头用。 */
+    fun dateShort(d: LocalDate): String = when {
+        la() -> "${d.dayOfMonth} ${LA_MONTHS[d.monthValue - 1]}"
+        en() -> "${enMonths[d.monthValue - 1]} ${d.dayOfMonth}"
+        else -> "${d.monthValue}月${d.dayOfMonth}日"
     }
 
     fun dayLabel(d: LocalDate): String {

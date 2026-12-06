@@ -113,8 +113,23 @@ class MainActivity : Activity() {
     private val draftTagIds = LinkedHashSet<Long>()
 
     /** 首页的维度筛选；null = 不看维度。 */
-    /** 维度筛选：多选，语义为 AND。 */
+    /**
+     * 筛选条件：维度（项目 / 商户 / 标签）+ 快速筛选（某一天 / 只看收支）。
+     * 一个列表、语义 AND，chip 行与各页都读这一份。
+     */
     private var dimFilters: List<DimFilter> = emptyList()
+
+    /** 只含维度：日历的每日净额只认这一层（它本来就按天分格）。 */
+    private val dimOnly: List<DimFilter> get() = dimFilters.filter { it.isDim }
+
+    /** 维度 + 「某一天」：首页三个数字认这一层；方向筛选不参与，否则收入会被筛成 0。 */
+    private val dimWithDay: List<DimFilter> get() = dimFilters.filter { it.kind == null }
+
+    /** 选中的日（当月日号）；null = 没选。 */
+    private val chosenDay: Int? get() = dimFilters.firstOrNull { it.day != null }?.day
+
+    /** 选中的方向；null = 没筛。 */
+    private val chosenKind: FlowKind? get() = dimFilters.firstOrNull { it.kind != null }?.kind
     /** 统计页口径：0 = 月，1 = 周，2 = 年 */
     private var statsPeriod = 0
 
@@ -220,7 +235,15 @@ class MainActivity : Activity() {
                 m3InputChip(
                     label = f.label,
                     selected = true,
-                    onBody = { openFilterSheet() },
+                    // 维度 chip 点主体继续进面板；日/方向这两种快速筛选点主体就是取消
+                    onBody = {
+                        if (f.isDim) {
+                            openFilterSheet()
+                        } else {
+                            dimFilters = dimFilters.filterNot { it == f }
+                            showPage(0)
+                        }
+                    },
                     onClose = {
                         dimFilters = dimFilters.filterNot { it == f }
                         showPage(0)
@@ -235,7 +258,8 @@ class MainActivity : Activity() {
         chips.addView(
             with(Components) {
                 m3AssistChip(
-                    label = if (dimFilters.isEmpty()) L.t("dimensions") else L.t("filter_title"),
+                    // 只有「某一天 / 只看收支」时不能说「按维度筛选」——那里面一个维度都没选
+                    label = if (dimFilters.none { it.isDim }) L.t("dimensions") else L.t("filter_title"),
                     iconRes = R.drawable.ic_filter,
                     c = c,
                     contentColor = if (dimFilters.isEmpty()) c.onSurfaceVariant else c.primary,
@@ -860,14 +884,14 @@ class MainActivity : Activity() {
             background = roundBg(0x00000000, Shape.M, c.outlineVariant)
             setPadding(dp(Space.xs), dp(Space.xs), dp(Space.xs), dp(Space.xs))
         }
-        val prev = iconButton(R.drawable.ic_chevron_left) {
-            month = month.minusMonths(1)
+        // 换月要丢掉「某一天」——日号只对当前这个月有意义，留着会变成「下个月 6 日」的隐身筛选
+        fun go(delta: Long) {
+            month = month.plusMonths(delta)
+            if (dimFilters.any { it.day != null }) dimFilters = dimFilters.filterNot { it.day != null }
             showPage(page)
         }
-        val next = iconButton(R.drawable.ic_chevron_right) {
-            month = month.plusMonths(1)
-            showPage(page)
-        }
+        val prev = iconButton(R.drawable.ic_chevron_left) { go(-1) }
+        val next = iconButton(R.drawable.ic_chevron_right) { go(1) }
         val label = txt(L.monthLabel(month), TypeRole.BodyMedium.size, c.onSurface, true).apply { gravity = Gravity.CENTER }
         row.addView(prev, LinearLayout.LayoutParams(dp(40f), dp(40f)))
         row.addView(label, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -939,17 +963,24 @@ class MainActivity : Activity() {
         col.addView(monthRow, lpw(top = Space.xs))
         if (dimFilters != null) col.addView(filterRow(), lpw(top = Space.s))
 
-        val exp = store.expenseOf(month, dimFilters)
-        val inc = store.incomeOf(month, dimFilters)
+        val exp = store.expenseOf(month, dimWithDay)
+        val inc = store.incomeOf(month, dimWithDay)
 
         // Hero 卡片：XL(28dp) 圆角 + primaryContainer，数字用 700 字重压住版面。
         // 预算从正文里挪出来，做成 AssistChip——它是个操作，不是一段说明。
+        // 整块可点 = 「只看支出」。选中给 2dp 描边，光靠数字没法表达「我正在筛」。
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.primaryContainer, Shape.XL)
+            background = if (chosenKind == FlowKind.EXPENSE) {
+                roundBg(c.primaryContainer, Shape.XL, c.onPrimaryContainer)
+            } else {
+                roundBg(c.primaryContainer, Shape.XL)
+            }
             setPadding(dp(Space.xl), dp(Space.xl), dp(Space.xl), dp(Space.xl))
+            isClickable = true
+            setOnClickListener { toggleKind(FlowKind.EXPENSE) }
         }
-        card.addView(txt(L.t("expense_month"), TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f), true))
+        card.addView(txt(expenseLabel(), TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f), true))
         card.addView(
             txt(money(exp), TypeRole.DisplaySmall.size, c.onPrimaryContainer, heavy = true)
                 .apply { setPadding(0, dp(Space.xs), 0, 0) }
@@ -958,7 +989,7 @@ class MainActivity : Activity() {
         // 预算：按科目设了就用「已设科目的额度合计 / 这些科目的已花」，没设过才回落到旧的单一总额。
         // （用「全月支出 vs 部分科目额度」比会把没设预算的科目也算成超支，看着莫名其妙。）
         val budgets = store.budgetsOf(month)
-        val budgetSpend = store.subjectSpendOf(month, dimFilters)
+        val budgetSpend = store.subjectSpendOf(month, dimWithDay)
         val budgetTotalMinor = if (budgets.isEmpty()) {
             Math.round(store.budget * 100.0)
         } else {
@@ -989,19 +1020,32 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
         }
         tiles.addView(
-            statTile(L.t("income_month"), money(inc), c.secondaryContainer, c.onSecondaryContainer),
+            statTile(
+                incomeLabel(), money(inc), c.secondaryContainer, c.onSecondaryContainer,
+                selected = chosenKind == FlowKind.INCOME,
+                onClick = { toggleKind(FlowKind.INCOME) }
+            ),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(Space.s) }
         )
+        // 结余是「往下看」的入口，不是筛选：点它去报表页（净资产 / 账户余额），所以带箭头
         tiles.addView(
-            statTile(L.t("balance"), money(inc - exp), c.tertiaryContainer, c.onTertiaryContainer),
+            statTile(
+                balanceLabel(), money(inc - exp), c.tertiaryContainer, c.onTertiaryContainer,
+                onClick = { showPage(5) },
+                chevron = true
+            ),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.s) }
         )
         col.addView(tiles, lpw(top = Space.cardGap))
 
         budgetCard(budgets, budgetSpend)?.let { col.addView(it, lpw(top = Space.cardGap)) }
 
-        // 日历：每天收支净额 + 今天标记。跟随月份切换与维度筛选，口径与上面的数字一致。
-        col.addView(HomeCalendar.build(this, c, store, month, dimFilters), lpw(top = Space.cardGap))
+        // 日历：每天收支净额 + 今天标记。数字只跟维度筛选走（它自己就是按天分的），
+        // 点某天 = 把「某一天」加进筛选，再点一次取消。
+        col.addView(
+            HomeCalendar.build(this, c, store, month, dimOnly, chosenDay) { toggleDay(it) },
+            lpw(top = Space.cardGap)
+        )
 
         val recs = store.monthRecords(month, dimFilters)
         val entrance = ArrayList<View>()
@@ -1014,7 +1058,9 @@ class MainActivity : Activity() {
         col.addView(head, lpw(top = Space.sectionGap, bottom = Space.xxs))
 
         if (sorted.isEmpty()) {
-            col.addView(emptyCard(L.t("no_records")), lpw(top = Space.s))
+            // 「还没有记录」和「筛选后没剩下」是两件事，别用同一句话搪塞
+            val msg = if (dimFilters.isEmpty()) L.t("no_records") else L.t("no_match")
+            col.addView(emptyCard(msg), lpw(top = Space.s))
         } else {
             for (group in sorted.groupBy { it.date }) {
                 col.addView(dayHeader(group.key, group.value), lpw(top = Space.xl, bottom = Space.xxs))
@@ -1044,17 +1090,111 @@ class MainActivity : Activity() {
      * 这块存在的意义是让动态色用上 secondary / tertiary 两个角色——
      * 之前全 App 只有 primary 与 secondary 两族颜色，层级自然拉不开。
      */
-    private fun statTile(label: String, value: String, container: Int, on: Int): LinearLayout {
+    /**
+     * 首页的一块 tonal tile。
+     *
+     * - [selected] 用 2dp 描边表示「这条筛选正开着」（不能靠数字表达）；
+     * - [onClick] 非空才可点，交给 `rippleBg` 的状态层；
+     * - [chevron] 给「点进去还有下一页」的入口（结余 → 报表页）。
+     */
+    private fun statTile(
+        label: String,
+        value: String,
+        container: Int,
+        on: Int,
+        selected: Boolean = false,
+        onClick: (() -> Unit)? = null,
+        chevron: Boolean = false
+    ): LinearLayout {
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(container, Shape.L)
+            background = when {
+                selected -> roundBg(container, Shape.L, on)
+                onClick != null -> rippleBg(container, Shape.L, withAlpha(on, StateLayer.PRESSED))
+                else -> roundBg(container, Shape.L)
+            }
             setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+            if (onClick != null) {
+                isClickable = true
+                setOnClickListener { onClick() }
+            }
         }
-        v.addView(txt(label, TypeRole.BodySmall.size, withAlpha(on, 0.8f), true))
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(
+            txt(label, TypeRole.BodySmall.size, withAlpha(on, 0.8f), true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        if (chevron) {
+            head.addView(
+                ImageView(this).apply {
+                    setImageResource(R.drawable.ic_chevron_right)
+                    setColorFilter(withAlpha(on, 0.8f))
+                },
+                LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall))
+            )
+        }
+        v.addView(head)
         v.addView(
             txt(value, TypeRole.TitleLarge.size, on, heavy = true).apply { setPadding(0, dp(Space.xs), 0, 0) }
         )
         return v
+    }
+
+    /** 选了某一天时，三个数字的抬头换成「那一天」，免得「本月支出」下面躺着一个日数字。 */
+    private fun daySuffix(): String? =
+        chosenDay?.let { d -> L.dateShort(month.atDay(d)) }
+
+    private fun expenseLabel(): String =
+        daySuffix()?.let { String.format(L.t("expense_on"), it) } ?: L.t("expense_month")
+
+    private fun incomeLabel(): String =
+        daySuffix()?.let { String.format(L.t("income_on"), it) } ?: L.t("income_month")
+
+    private fun balanceLabel(): String =
+        daySuffix()?.let { String.format(L.t("balance_on"), it) } ?: L.t("balance")
+
+    /**
+     * 日历点某天：同一天再点一次取消，换一天就是替换。
+     * 日号只在当前月有意义，所以换月时会清掉（见 [monthSwitcher]）。
+     */
+    private fun toggleDay(dayOfMonth: Int) {
+        val already = chosenDay == dayOfMonth
+        dimFilters = dimFilters.filterNot { it.day != null } +
+            if (already) {
+                emptyList()
+            } else {
+                listOf(
+                    DimFilter(
+                        isProject = false,
+                        id = dayOfMonth.toLong(),
+                        label = L.dateShort(month.atDay(dayOfMonth)),
+                        day = dayOfMonth
+                    )
+                )
+            }
+        showPage(0)
+    }
+
+    /** 点顶部「支出 / 收入」：切换方向筛选（两者互斥），再点一次取消。 */
+    private fun toggleKind(kind: FlowKind) {
+        val already = chosenKind == kind
+        dimFilters = dimFilters.filterNot { it.kind != null } +
+            if (already) {
+                emptyList()
+            } else {
+                listOf(
+                    DimFilter(
+                        isProject = false,
+                        id = if (kind == FlowKind.EXPENSE) 1L else 2L,
+                        label = L.t(if (kind == FlowKind.EXPENSE) "only_expense" else "only_income"),
+                        kind = kind
+                    )
+                )
+            }
+        showPage(0)
     }
 
     /**

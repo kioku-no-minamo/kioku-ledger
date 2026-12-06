@@ -111,13 +111,55 @@ data class Merchant(
  * 维度筛选：只看某个项目（或某个商户）的凭证。
  * [label] 是给筛选 chip 显示的名字（已按语言解析好）。
  */
+/**
+ * 快速筛选的「方向」：只看支出 / 只看收入。
+ *
+ * 转账、期初余额这类没有收支腿的凭证**两边都不算**（[kindOf] 返回 null），
+ * 所以按哪个方向筛都不会把它们带出来——这是刻意的：它们是资金搬运，不是收支。
+ */
+enum class FlowKind { EXPENSE, INCOME }
+
+/**
+ * 一条筛选条件。三种来源共用同一个列表，语义一律是 **AND**：
+ * - **维度**（项目 / 商户 / 标签）：挂在分录或凭证上，靠 [EntryDims] 匹配
+ * - **某一天**（[day]）：日历点格子进来的，当月的日号
+ * - **方向**（[kind]）：顶部「支出 / 收入」点进来的
+ *
+ * 放在同一个列表里是为了只有一份筛选状态：chip 行、列表、统计、报表、流水页
+ * 都读这一份，不会出现「这里筛了、那里没筛」。
+ */
 data class DimFilter(
     val isProject: Boolean,
     val id: Long,
     val label: String,
     /** true 表示按标签筛（此时 [isProject] 无意义）。 */
-    val isTag: Boolean = false
-)
+    val isTag: Boolean = false,
+    /** 非空 = 只看**某一天**（值 = 当月日号 1..31）。 */
+    val day: Int? = null,
+    /** 非空 = 只看支出 / 只看收入。 */
+    val kind: FlowKind? = null
+) {
+    /**
+     * 真正的维度筛选。
+     *
+     * 日历的每日净额与顶部三个数字都**只认维度**（日历本来就按天分格，顶部数字由 [day] 决定），
+     * 否则「只看支出」会把收入那格变成 0，数字自己打自己。
+     */
+    val isDim: Boolean get() = day == null && kind == null
+}
+
+/**
+ * 凭证的收支方向：有叶子支出腿 = 支出，有叶子收入腿 = 收入，都没有（转账 / 期初）= null。
+ *
+ * 退款凭证是「正数支出」，仍算支出；提现手续费挂在费用科目上，也算支出。
+ */
+fun kindOf(e: Entry, accounts: Map<Long, Account>): FlowKind? = when {
+    e.postings.any { p -> accounts[p.accountId]?.let { it.leaf && it.type == AccType.EXPENSE } == true } ->
+        FlowKind.EXPENSE
+    e.postings.any { p -> accounts[p.accountId]?.let { it.leaf && it.type == AccType.INCOME } == true } ->
+        FlowKind.INCOME
+    else -> null
+}
 
 /** 一笔「可被退款的原始支出」：日期、商户、金额（分）。 */
 data class RefundCandidate(
@@ -180,14 +222,22 @@ data class EntryDims(
  * 同一维度内选两个值通常无意义（一个项目不可能同时等于两个 id），AND 的价值在跨维度：
  * 「项目 X 且 商户 Y 且 标签 Z」。空列表表示不筛选。
  */
-fun matchesFilters(filters: List<DimFilter>, dims: EntryDims): Boolean =
-    filters.all { f ->
-        when {
-            f.isTag -> f.id in dims.tagIds
-            f.isProject -> f.id in dims.projectIds
-            else -> f.id in dims.merchantIds
-        }
+fun matchesFilters(
+    filters: List<DimFilter>,
+    dims: EntryDims,
+    /** 凭证所在月的日号（1..31）；只有列表里带 [DimFilter.day] 时才用得上。 */
+    dayOfMonth: Int? = null,
+    /** 凭证的方向；转账 / 期初为 null。只有带 [DimFilter.kind] 时才用得上。 */
+    kind: FlowKind? = null
+): Boolean = filters.all { f ->
+    when {
+        f.day != null -> f.day == dayOfMonth
+        f.kind != null -> f.kind == kind
+        f.isTag -> f.id in dims.tagIds
+        f.isProject -> f.id in dims.projectIds
+        else -> f.id in dims.merchantIds
     }
+}
 
 /** 标签：挂在整张凭证上（键是 entry_id + tag_id），跨设备稳定。 */
 data class Tag(val id: Long = 0L, val name: String)

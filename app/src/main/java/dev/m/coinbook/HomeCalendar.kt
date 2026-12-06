@@ -20,8 +20,11 @@ import java.util.Locale
  * - 今天不画圆：实心像「选中」、描边像「未选」，都不如直接给主色和字重。
  * - 格子高走 [Size.calendarRow]（日号槽 + 金额槽），行与行之间再留 4dp，别在这里写裸尺寸。
  *
- * 数据口径与首页的大数字一致：同样跟随维度筛选（[Store.dailyNet]）。
- * 只显示不响应点击——点某天跳到那天的记录还没做，别让人以为能点。
+ * 数据口径：每格是**当天**的净额，所以只跟随**维度**筛选（`DimFilter.isDim`）；
+ * 「某一天」「只看收支」这类快速筛选不该把别的格子清零，那是下面列表的事。
+ *
+ * 点格子 = 把「这一天」加进筛选（再点一次取消）。选中态用整格 `secondaryContainer` 圆角底，
+ * 不用圆圈套日号：今天已经用主色 + 加粗表达了，两种圆会打架。
  */
 object HomeCalendar {
 
@@ -30,7 +33,11 @@ object HomeCalendar {
         c: Colors,
         store: Store,
         ym: YearMonth,
-        filters: List<DimFilter> = emptyList()
+        filters: List<DimFilter> = emptyList(),
+        /** 当前选中的日（当月日号）；null = 没选。 */
+        selectedDay: Int? = null,
+        /** 点某天（只回调 1..月末，空白格不响应）。 */
+        onPickDay: (Int) -> Unit = {}
     ): View {
         val ctx: Context = act
         val net = store.dailyNet(ym, filters)
@@ -66,8 +73,9 @@ object HomeCalendar {
                         ctx, c,
                         cellDay,
                         if (cellDay > 0) net[cellDay] else null,
-                        cellDay > 0 && isThisMonth && cellDay == today.dayOfMonth
-                    ),
+                        cellDay > 0 && isThisMonth && cellDay == today.dayOfMonth,
+                        cellDay > 0 && cellDay == selectedDay
+                    ) { onPickDay(cellDay) },
                     LinearLayout.LayoutParams(0, ctx.dp(Size.calendarRow), 1f)
                 )
                 day++
@@ -97,17 +105,39 @@ object HomeCalendar {
     /**
      * 一个日期格：日号槽 + 金额槽（无金额也占位，保证同一行日号对齐）。
      */
-    private fun dayCell(ctx: Context, c: Colors, day: Int, minor: Long?, today: Boolean): View {
+    private fun dayCell(
+        ctx: Context,
+        c: Colors,
+        day: Int,
+        minor: Long?,
+        today: Boolean,
+        selected: Boolean,
+        onClick: () -> Unit
+    ): View {
         val cell = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
+        // 空白格（月初/月末补位）不参与点击，也不给 ripple
         if (day == 0) return cell
+        cell.background = if (selected) {
+            ctx.rippleBg(
+                c.secondaryContainer,
+                Shape.M,
+                withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
+            )
+        } else {
+            ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+        }
+        cell.isClickable = true
+        cell.setOnClickListener { onClick() }
 
         // 三层：今天 = 主色 + 加粗；有记录 = onSurface；空日期退到 onSurfaceVariant。
         // 今天**不画圈**——实心圆像「选中」，描边圈像「未选/禁用」，都不如直接用颜色和字重。
         val hasData = minor != null && minor != 0L
+        // 选中 > 今天 > 有记录 > 空日期。选中时整格已经是容器色，日号用 on 色保证对比度。
         val numColor = when {
+            selected -> c.onSecondaryContainer
             today -> c.primary
             hasData -> c.onSurface
             else -> c.onSurfaceVariant

@@ -91,19 +91,40 @@ class Store(ctx: Context) {
      * 同一维度内多选（两个项目）几乎不会出现，AND 主要服务于跨维度组合：
      * 「项目 X 且 商户 Y 且 标签 Z」。
      */
-    private fun matches(e: Entry, filters: List<DimFilter>, tagMap: Map<Long, List<Long>>): Boolean {
+    private fun matches(
+        e: Entry,
+        filters: List<DimFilter>,
+        tagMap: Map<Long, List<Long>>,
+        acc: Map<Long, Account> = emptyMap()
+    ): Boolean {
         if (filters.isEmpty()) return true
         val dims = EntryDims(
             projectIds = e.postings.mapNotNull { it.projectId }.toSet(),
             merchantIds = e.postings.mapNotNull { it.merchantId }.toSet(),
             tagIds = (tagMap[e.id] ?: emptyList()).toSet()
         )
-        return matchesFilters(filters, dims)
+        // 「某一天」「只看支出/收入」不从维度表查，直接看凭证本身。
+        // 只有真的带了这类条件时才计算：平时的维度筛选一行都不用多跑。
+        return matchesFilters(
+            filters, dims,
+            dayOfMonth = if (filters.any { it.day != null }) e.day().dayOfMonth else null,
+            kind = if (filters.any { it.kind != null }) kindOf(e, acc) else null
+        )
+    }
+
+    /**
+     * 查询前的准备：标签表只在带标签筛选时取；账户表只在带「方向」筛选时取
+     * （判断一条腿落在哪个类型的科目上）。两者都按查询取一次，不是每条凭证取一次。
+     */
+    private fun filterContext(filters: List<DimFilter>): Pair<Map<Long, List<Long>>, Map<Long, Account>> {
+        val tagMap = if (filters.any { it.isTag }) db.entryTagMap() else emptyMap()
+        val acc = if (filters.any { it.kind != null }) accountMap() else emptyMap()
+        return tagMap to acc
     }
 
     fun monthEntries(ym: YearMonth, filters: List<DimFilter> = emptyList()): List<Entry> {
-        val tagMap = if (filters.any { it.isTag }) db.entryTagMap() else emptyMap()
-        return visibleEntries().filter { it.month() == ym && matches(it, filters, tagMap) }
+        val (tagMap, acc) = filterContext(filters)
+        return visibleEntries().filter { it.month() == ym && matches(it, filters, tagMap, acc) }
     }
 
     /** 按维度/标签筛选后的全部可见凭证（报表与流水用）。 */
@@ -111,9 +132,9 @@ class Store(ctx: Context) {
         filters: List<DimFilter> = emptyList(),
         limit: Int = Int.MAX_VALUE
     ): List<Entry> {
-        val tagMap = if (filters.any { it.isTag }) db.entryTagMap() else emptyMap()
+        val (tagMap, acc) = filterContext(filters)
         return visibleEntries()
-            .filter { matches(it, filters, tagMap) }
+            .filter { matches(it, filters, tagMap, acc) }
             .sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
             .take(limit)
     }
@@ -446,11 +467,11 @@ class Store(ctx: Context) {
     ): List<Record> {
         val acc = accountMap()
         val dims = dimNames()
-        val tagMap = if (filters.any { it.isTag }) db.entryTagMap() else emptyMap()
+        val (tagMap, accM) = filterContext(filters)
         return visibleEntries()
             .filter { e ->
                 val d = try { java.time.LocalDate.parse(e.date) } catch (ex: Exception) { null }
-                d != null && !d.isBefore(from) && !d.isAfter(to) && matches(e, filters, tagMap)
+                d != null && !d.isBefore(from) && !d.isAfter(to) && matches(e, filters, tagMap, accM)
             }
             .mapNotNull { project(it, acc, dims) }
     }
