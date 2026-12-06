@@ -10,13 +10,15 @@ import java.time.YearMonth
 import java.util.Locale
 
 /**
- * 首页的「日历」：只读月历，每个格子显示当天的**收支净额**（收入 − 支出）。\n * 一周从**周日**开始（不是 ISO 的周一）；今天用主色 + 加粗标出，不画圈。
+ * 首页的「日历」：只读月历，每个格子显示当天的**收支净额**（收入 − 支出）。
+ * 一周从**周日**开始（不是 ISO 的周一）；今天用主色 + 加粗标出，不画圈。
  *
  * 版式上几个必须守住的点（踩过）：
  * - **日号槽和金额槽都是固定高度**，没有金额的格子也占位。否则「今天没记录」的格子只有
  *   一行、垂直居中，日号会比同一行其它数字低一截，整行看着是歪的。
- * - 金额比日号弱一档（LabelSmall / 11sp），颜色只在有收支时出现，不让红字盖过日号。\n * - 今天不画圆：实心像「选中」、描边像「未选」，都不如直接给主色和字重。
- * - 行高 = 日号槽 + 金额槽 + 4dp，走 [Size.calendarRow]，别在这里写裸尺寸。
+ * - 金额比日号弱一档（LabelSmall / 11sp），颜色只在有收支时出现，不让红字盖过日号。
+ * - 今天不画圆：实心像「选中」、描边像「未选」，都不如直接给主色和字重。
+ * - 格子高走 [Size.calendarRow]（日号槽 + 金额槽），行与行之间再留 4dp，别在这里写裸尺寸。
  *
  * 数据口径与首页的大数字一致：同样跟随维度筛选（[Store.dailyNet]）。
  * 只显示不响应点击——点某天跳到那天的记录还没做，别让人以为能点。
@@ -54,9 +56,9 @@ object HomeCalendar {
         var day = 1 - lead
         for (w in 0 until weeks) {
             val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, ctx.dp(Space.xs))
-        }
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 0, 0, ctx.dp(Space.xs))
+            }
             for (col in 0 until 7) {
                 val cellDay = if (day in 1..days) day else 0
                 row.addView(
