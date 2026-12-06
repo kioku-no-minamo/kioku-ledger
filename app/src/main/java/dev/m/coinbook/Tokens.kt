@@ -70,6 +70,8 @@ object Size {
 
     // ---- Chip ----
     const val chip = 32f
+    /** 状态气泡（列表里的「退款 / 折扣」标注）：比 chip 矮一档，不抢日号与金额。 */
+    const val pill = 24f
     /** 选中态的前置勾选图标。 */
     const val chipIcon = 18f
 

@@ -64,6 +64,8 @@ internal val JP: Map<String, String> = mapOf(
     "day" to "日",
     "home_calendar" to "カレンダー",
     "only_expense" to "支出のみ",
+    "pill_discount" to "割引 %1\$s",
+    "pill_refund" to "返金 %1\$s",
     "no_match" to "条件に合う記録がありません",
     "only_income" to "収入のみ",
     "expense_on" to "%1\$s の支出",

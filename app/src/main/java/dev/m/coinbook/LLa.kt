@@ -68,6 +68,8 @@ internal val LA: Map<String, String> = mapOf(
     "day" to "dies",
     "home_calendar" to "Kalendarium",
     "only_expense" to "Tantum impensae",
+    "pill_discount" to "Remissio %1\$s",
+    "pill_refund" to "Restitutio %1\$s",
     "no_match" to "Nulla syngrapha his filtris respondet",
     "only_income" to "Tantum reditus",
     "expense_on" to "Impensae %1\$s",

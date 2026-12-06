@@ -280,6 +280,15 @@ class Store(ctx: Context) {
         return out
     }
 
+    /** 有折扣的凭证：entryId → 折扣额（分）。首页列表用它标一个气泡。 */
+    fun discountMap(): Map<Long, Long> {
+        val out = HashMap<Long, Long>()
+        for (e in entries()) {
+            if (e.discountMinor > 0L) out[e.id] = e.discountMinor
+        }
+        return out
+    }
+
     // ---------------------------------------------------------------- 手续费
 
     /** 转账 id → 已收手续费（分）。 */

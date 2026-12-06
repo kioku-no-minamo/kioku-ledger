@@ -1,4 +1,4 @@
-# 交接（3.15 已发 · 首页密度重排与快速筛选 / 更多面板 / 拉丁语彩蛋 / 导出补分钟 / 表单可记时刻）
+# 交接（3.16 已发 · 首页密度与快速筛选 / 退款折扣气泡 / 更多面板 / 拉丁语彩蛋 / 导出补分钟 / 表单可记时刻）
 
 > 给「下一个接手的人（或 AI 会话）」：当前状态、已定决策、下一步、这个仓库特有的坑。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）与 `docs/COPY_STYLE.md`。
@@ -35,7 +35,7 @@ python tools/check_i18n.py                  # 四语文案表齐平
 
 ## 当前状态
 
-**版本**：`3.15 / versionCode 29`，tag `v3.15`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.16 / versionCode 30`，tag `v3.16`；tag 与 HEAD 一致，**没有未发版提交**。
 （上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
 先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
@@ -87,6 +87,12 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.16 包含什么（`v3.15..v3.16`）
+
+| 提交 | 内容 |
+| --- | --- |
+| `(本次)` | 列表里的退款 / 折扣气泡（`Components.m3StatusPill`、`Store.discountMap`）；修 `MdDialog` 量高度用错宽度（最后一个输入框被切）；About 版本号左沿对齐 |
 
 ## 3.15 包含什么（`v3.14..v3.15`）
 
@@ -311,6 +317,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
   `AmountPad` 挂在 content 上，所以「对话框里的金额框」点开面板会被对话框整个盖住
   （只有最下面两行键盘露出来，面板自己的「保存」点不到）。要弹面板的表单必须
   `MdDialog.fullscreen()`——全屏时 `AmountPad` 会挂进对话框自己的窗口（`MdDialog.hostFor`）。
+- **`MdDialog` 量内容高度必须按「内容真实宽度」量**：窗口宽是 `min(屏宽−48dp, 400dp)`，
+  再减掉对话框左右各 24dp 的内边距。原来拿 88% 屏宽去量，提示文字按更宽的行宽折行、
+  量出来偏矮，定高后最后一个输入框就被切掉一半（WebDAV 设置对话框踩过）
 - 面板进了对话框窗口后，**返回键先被对话框吃掉**：要在 `setOnKeyListener` 里先收面板，
   否则按一下返回连表单和已填内容一起没了。
 

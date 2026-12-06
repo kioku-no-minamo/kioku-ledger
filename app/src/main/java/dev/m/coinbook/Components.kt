@@ -245,6 +245,21 @@ object Components {
     }
 
     /**
+     * 状态气泡：列表行里标注凭证级属性（退款 / 折扣）。
+     *
+     * 24dp 高、FULL 圆角、LabelSmall、容器色 + 对应 on 色；**不可点**，所以不给
+     * ripple / 状态层——它是标注，不是按钮。
+     */
+    fun Context.m3StatusPill(label: String, container: Int, on: Int): TextView =
+        txt(label, TypeRole.LabelSmall.size, on, medium = true).apply {
+            gravity = Gravity.CENTER
+            background = roundBg(container, Shape.FULL)
+            setPadding(dp(Space.s), 0, dp(Space.s), 0)
+            minHeight = dp(Size.pill)
+            includeFontPadding = false
+        }
+
+    /**
      * M3 Segmented button：容器高 40dp、FULL 圆角、1dp outline 描边；
      * 选中段填 secondaryContainer，并在文字前显示 18dp 勾选图标。
      * 段之间不画分隔线——靠「选中段圆角收在外侧、其余为直角」表达分界（与编辑器里的三段控件一致）。

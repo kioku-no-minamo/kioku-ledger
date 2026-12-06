@@ -17,6 +17,28 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.16", "2026-12-06", listOf(
+            i(
+                "列表里直接用气泡标出退款与折扣（带金额），不用打开编辑器才知道这笔有没有优惠",
+                "Refunds and discounts now show up as bubbles in the list, with the amount, " +
+                    "so you no longer have to open an entry to see whether it had one",
+                "一覧に返金・割引をバブル（金額つき）で表示するようになりました。" +
+                    "編集画面を開かなくても、その仕訳に適用があったか分かります"
+            ),
+            i(
+                "修复：WebDAV 设置对话框把最后一个输入框切掉了一半（量高度时用错了宽度），" +
+                    "现在内容装得下就不再出现滚动条",
+                "Fixed: the WebDAV settings dialog cut off the last input field (it measured the " +
+                    "content at the wrong width). When the content fits, there is no scrollbar now",
+                "修正：WebDAV 設定ダイアログで最後の入力欄が途中で切れていました（高さを測る幅が誤り）。" +
+                    "内容が収まる場合はスクロールバーが出なくなりました"
+            ),
+            i(
+                "About 里的版本号与上面的说明文字重新左对齐",
+                "The version line in About is aligned with the description text above it again",
+                "About 内のバージョン表記を、上の説明文と左揃えに戻しました"
+            )
+        )),
         Entry("3.15", "2026-12-06", listOf(
             i(
                 "首页日历默认收起成一行（今天所在的那一周），点表头展开成整月。" +

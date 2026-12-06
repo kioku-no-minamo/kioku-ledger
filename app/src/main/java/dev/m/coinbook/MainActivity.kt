@@ -96,6 +96,8 @@ class MainActivity : Activity() {
     private var draftToAccountId: Long = 0L
     /** 原凭证 → 已退金额；首页整页取一次，记录行用它做标注。 */
     private var refundMarks: Map<Long, Long> = emptyMap()
+    /** 有折扣的凭证：entryId → 折扣额（分）。列表里画气泡用。 */
+    private var discountMarks: Map<Long, Long> = emptyMap()
     private var keypad: Keypad? = null
     private var draftNote = ""
     private var catGrid: LinearLayout? = null
@@ -978,6 +980,7 @@ class MainActivity : Activity() {
 
     private fun homePage(): View {
         refundMarks = store.refundMap()
+        discountMarks = store.discountMap()
         val (sv, col) = pageScroll()
         // 下滑收起右下角的「+」，上滑或回到顶部再出现，避免挡住列表
         var lastScroll = 0
@@ -1246,15 +1249,6 @@ class MainActivity : Activity() {
         showPage(0)
     }
 
-    /**
-     * M3 AssistChip：32dp 高、8dp 圆角、1dp 描边 + 前置图标，按下有缩放反馈。
-     * 预算设置从"一段正文"改成"一个可点的 chip"，因为它本来就是个操作。
-     */
-    /** M3 Assist chip（见 Components）：卡片里的次要动作。 */
-    private fun assistChip(label: String, iconRes: Int, onClick: () -> Unit): LinearLayout =
-        with(Components) {
-            m3AssistChip(label, iconRes, c, c.onPrimaryContainer, onClick)
-        }
     private fun budgetBlock(exp: Double, total: Double): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1389,12 +1383,12 @@ class MainActivity : Activity() {
         mid.addView(txt(L.cat(r.category), TypeRole.BodyLarge.size, c.onSurface, true))
         // 第二行：维度 · 标签 · 备注 · 退款标注（都可能为空，拼在一起省一行高度）
         val refunded = refundMarks[r.id] ?: 0L
-        val refundTag = if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else ""
+        val discount = discountMarks[r.id] ?: 0L
         // 备注里的换行压成空格再拼：否则多行备注在列表里只显示第一行，看着像被截断
         val noteOneLine = r.note.replace(Regex("[\\r\\n]+"), " ").trim()
         // 有时刻就显示在副行最前面（Sprouts 导入的记录精确到分钟）
         val timeLabel = store.db.entry(r.id)?.timeMin?.takeIf { it.isNotEmpty() } ?: ""
-        val second = listOf(timeLabel, r.dimLabel, store.tagLabelOf(r.id), noteOneLine, refundTag)
+        val second = listOf(timeLabel, r.dimLabel, store.tagLabelOf(r.id), noteOneLine)
             .filter { it.isNotEmpty() }.joinToString(" · ")
         if (second.isNotEmpty()) {
             mid.addView(
@@ -1403,6 +1397,36 @@ class MainActivity : Activity() {
                     ellipsize = TextUtils.TruncateAt.END
                 }
             )
+        }
+        // 退款 / 折扣用气泡标出来：写在副行的逗号串里既看不见金额，也容易和备注糊在一起
+        if (refunded > 0L || discount > 0L) {
+            val pills = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(Space.xs), 0, 0)
+            }
+            if (discount > 0L) {
+                pills.addView(
+                    with(Components) {
+                        m3StatusPill(
+                            String.format(L.t("pill_discount"), money(discount / 100.0)),
+                            c.tertiaryContainer, c.onTertiaryContainer
+                        )
+                    },
+                    LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(Space.xs) }
+                )
+            }
+            if (refunded > 0L) {
+                pills.addView(
+                    with(Components) {
+                        m3StatusPill(
+                            String.format(L.t("pill_refund"), money(refunded / 100.0)),
+                            c.secondaryContainer, c.onSecondaryContainer
+                        )
+                    },
+                    LinearLayout.LayoutParams(WRAP, WRAP)
+                )
+            }
+            mid.addView(pills, LinearLayout.LayoutParams(WRAP, WRAP))
         }
         row.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
 
@@ -1676,7 +1700,8 @@ class MainActivity : Activity() {
             settingRow(L.t("changelog"), "v" + Changelog.latest().version, iconRes = R.drawable.ui_history) { showChangelog() }
         )
         val versionLabel = txt("${L.t("version")} ${AppInfo.versionName(this)}", TypeRole.BodySmall.size, c.onSurfaceVariant)
-            .apply { setPadding(dp(Space.s), dp(Space.s), 0, 0) }
+            // 左沿与上面那段说明文字对齐（原来多缩 8dp，看起来像挂错了一格）
+            .apply { setPadding(0, dp(Space.s), 0, 0) }
         // 长按版本号跑真机自检（adb logcat -s CoinbookSelfTest）
         versionLabel.isClickable = true
         versionLabel.setOnLongClickListener {

@@ -164,10 +164,13 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                 // 先量再定高：之前用 post 在弹窗显示后才改高度，会导致弹窗「落定后又缩一下」，
                 // 看起来像整块往下移动。这里在 addView 之前就把高度算好。
                 val dm = act.resources.displayMetrics
-                val cap = (dm.heightPixels * 0.62f).toInt()
-                val wSpec = View.MeasureSpec.makeMeasureSpec(
-                    (dm.widthPixels * 0.88f).toInt(), View.MeasureSpec.AT_MOST
-                )
+                val cap = (dm.heightPixels * 0.72f).toInt()
+                // 量的宽度必须是**内容**的真实宽度：窗口宽（左右各 24dp 边距、最大 400dp）
+                // 再减掉对话框自己的左右内边距。原来拿 88% 屏宽去量，比实际宽了 100 多 px，
+                // 提示文字按更宽的行宽折行 → 量出来偏矮 → 最后一个输入框被切掉一半
+                val dialogW = minOf(dm.widthPixels - act.dp(48f), act.dp(400f))
+                val contentW = (dialogW - act.dp(2 * Space.xl)).coerceAtLeast(act.dp(160f))
+                val wSpec = View.MeasureSpec.makeMeasureSpec(contentW, View.MeasureSpec.EXACTLY)
                 val hSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
                 it.measure(wSpec, hSpec)
                 val h = it.measuredHeight.coerceAtMost(cap)

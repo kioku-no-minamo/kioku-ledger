@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.15-6750A4)
+![version](https://img.shields.io/badge/version-3.16-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.15**（versionCode 29）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.16**（versionCode 30）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.16 | 30 | **列表里的退款 / 折扣气泡**（`m3StatusPill`，标注金额）；修复：**容器类对话框按错误宽度量高度**导致最后一个输入框被切掉（WebDAV 设置）、About 卡版本号与说明文字左沿差 8dp |
 | 3.15 | 29 | **首页密度重排**：日历默认收起成一行（点表头展开）、月份条与筛选入口并成一行（月份居中）、hero 卡内边距 24→16 且预算入口改成金额右侧图标按钮、大标题 120dp 并在滚动 40dp 内收起 |
 | 3.14 | 28 | **首页快速筛选**：点日历某天 = 只看那天（换月自动清）、点支出卡片 / 收入 tile = 只看该方向、点结余跳报表页；三种筛选共用同一排 chip 与 AND 语义；顶部三个数字只跟维度 + 某天走 |
 | 3.13 | 27 | **首页只读月历**：每格显示日号 + 当天收支净额，周日开头，今天主色加粗；跟随月份与维度筛选，只算叶子收支科目（转账 / 期初不进日历），只读不可点 |
