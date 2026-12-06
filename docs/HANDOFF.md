@@ -11,7 +11,7 @@ Windows 侧（工具链在 `C:\ProgramData\coinbook-toolchain`）：
 Set-ExecutionPolicy -Scope Process Bypass -Force
 .\build.ps1                 # 构建（产物 Coinbook-<version>.apk）
 .\deploy.ps1 -NoShot        # 构建 + 推包到手机 + 安装 + 启动 + 健康检查
-.\tools\test_ledger.ps1     # 纯逻辑断言（当前 187 项）
+.\tools\test_ledger.ps1     # 纯逻辑断言（当前 239 项）
 python tools\check_i18n.py  # 四语文案表齐平（漏 key 会直接显示到界面上）
 ```
 
@@ -35,15 +35,18 @@ python tools/check_i18n.py                  # 四语文案表齐平
 
 ## 当前状态
 
-**版本**：`3.27 / versionCode 41`，tag `v3.27`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.28 / versionCode 42`，tag `v3.28`；tag 与 HEAD 一致，**没有未发版提交**。
 （上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
 先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
-**数据层**：严格复式，SQLite（每本账一个 db 文件），schema **12**：
+**数据层**：严格复式，SQLite（每本账一个 db 文件），schema **13**：
 
 ```
 meta / accounts / entries / postings / projects / merchants / tags / entry_tags
-/ budgets / recurring_rules        (+ books.json 账本注册表在 files/)
+/ budgets / recurring_rules / rates   (+ books.json 账本注册表在 files/)
+
+多币种的四列（schema 13）：`accounts.currency`、`entries.base_currency`、
+`postings.orig_minor + orig_currency + rate_micro`、`rates(currency, rate_micro, updated_at)`
 ```
 
 **设备账本实测（2026-12-06 20:00，默认账本，跑 3.11 自检得到）**：
@@ -63,9 +66,10 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 > 这组数字一直在长（12-01 那版是 842 凭证 / 19 退款 / 84 商户），**别把旧数字当断言**：
 > 自检与冒烟只查不变量（平衡、无悬挂引用、schema 版本），不查具体条数。
 
-**测试**：纯逻辑 **187 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
-标签拆分、节假日、多选筛选 AND、退款匹配、红字冲销日期、导出侧 Sprouts 口径、`Date time` 分钟往返）。
-真机自检 16 项 `schema=13`；真机冒烟 `tools/verify_smoke.ps1` **11 项**（3.11 的几处 UI 改动
+**测试**：纯逻辑 **239 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
+标签拆分、节假日、多选筛选 AND、退款匹配、红字冲销日期、导出侧 Sprouts 口径、`Date time` 分钟往返、
+币种清单与小数位、`Ledger.convert` 缺汇率返回 null、双金额四类分录、`relabelEntry` 等比缩放与残差）。
+真机自检 17 项 `schema=13`；真机冒烟 `tools/verify_smoke.ps1` **11 项**（3.11 的几处 UI 改动
 没过 Windows 侧那一轮，**下次在 Windows 上补跑一次**）。
 
 ## 3.9 包含什么（`v3.8..v3.9`，16 个提交）
@@ -87,6 +91,14 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.28 包含什么（`v3.27..3.28`）
+
+| 提交 | 内容 |
+| --- | --- |
+| `(本次)` | **汇率表页**（设置 → 汇率，新建 `RatesPage.kt`）：除本位币外的 8 个币种列出当前汇率 + 上次填写时间，逐行可改；**留空保存 = 删除**（`Db.clearRate` / `Store.clearRate`，不按 1.0 兜底）；设置页那行右侧 `3 / 8`；新图标 `ui_rate`（Material `currency_exchange`，已登记进 `tools/fetch_material_icons.py`） |
+| `(本次)` | 顺手：**二级页返回回到来源页**（`SECONDARY_PAGES` = 4/6/7/8 + `pageOrigin`），底栏高亮也跟着来源走；以前从设置进账户页、返回却掉回首页 |
+| `(本次)` | 真机自检 +1 项（汇率值必须为正），并 LOG 出「外币分录里哪些币种已经没有汇率了」 |
 
 ## 3.27 包含什么（`v3.26..3.27`）
 
@@ -470,11 +482,12 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 ## 验收基线（别让这些数字变差）
 
 ```
-tools/test_ledger.ps1     202 passed, 0 failed
-SelfTest（真机）           16 项 PASS，schema = 12
+纯逻辑（kotlinc + java）   239 passed, 0 failed
+SelfTest（真机）           17 项 PASS，schema = 13
+check_i18n.py              zh=en=ja=la=309，used=269
 verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周期 / 凭证流水）
-设备账本（2026-12-06）      entries 915 / 红字 0 / 账户 32 / 带时刻 781
-自检输出                   all entries balanced · 净资产 −¥34,126.28（资产 −¥34,126.28 / 负债 0）
+设备账本（2026-12-07）      entries 919 / 红字 0 / 账户 32 / 带时刻 784 / 汇率 1 条（USD 6.6805）
+自检输出                   all entries balanced · 净资产 −¥34,823.76（资产 −¥34,823.76 / 负债 0）
 ```
 
 ## UI 铁律（3.8 起）

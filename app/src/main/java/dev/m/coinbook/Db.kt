@@ -264,6 +264,28 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         "SELECT COUNT(*) FROM postings WHERE account_id=?", arrayOf(accountId.toString())
     ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
+    /**
+     * 汇率 + 它是什么时候填的（毫秒）。汇率页要显示「更新于 …」，
+     * 只有一眼能看出这条汇率多老，才敢信它。
+     */
+    fun rateRows(): Map<String, Pair<Long, Long>> {
+        val out = HashMap<String, Pair<Long, Long>>()
+        readableDatabase.rawQuery(
+            "SELECT currency, rate_micro, updated_at FROM rates", null
+        ).use { c ->
+            while (c.moveToNext()) out[c.getString(0)] = c.getLong(1) to c.getLong(2)
+        }
+        return out
+    }
+
+    /**
+     * 删掉某币种的汇率。删完 [rates] 里就没有它了，[Ledger.convert] 会返回 null，
+     * 报表据此报「缺汇率」而不是悄悄按 1.0 折算。
+     */
+    fun clearRate(currency: String) {
+        writableDatabase.delete("rates", "currency=?", arrayOf(currency))
+    }
+
     fun setRate(currency: String, rateMicro: Long) {
         writableDatabase.insertWithOnConflict(
             "rates", null,

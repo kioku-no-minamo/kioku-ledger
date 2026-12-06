@@ -114,6 +114,14 @@ class Store(ctx: Context) {
         if (iso != baseCurrency && rateMicro > 0L) db.setRate(iso, rateMicro)
     }
 
+    /** 汇率页要的「汇率 + 更新时间」；本位币不在这里面（它永远是 1.0）。 */
+    fun rateRows(): Map<String, Pair<Long, Long>> = db.rateRows()
+
+    /** 清掉某币种的汇率（汇率页的「留空保存」）。 */
+    fun clearRate(iso: String) {
+        if (iso != baseCurrency) db.clearRate(iso)
+    }
+
     /**
      * 各账户的**原币**余额：外币账户累加 `origMinor`，本币账户与 [balances] 完全相同
      * （本币腿的 orig 恒等于 amount）。账户页显示用它。

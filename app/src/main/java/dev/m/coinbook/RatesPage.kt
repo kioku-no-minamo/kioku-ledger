@@ -1,0 +1,221 @@
+package dev.m.coinbook
+
+import android.app.Activity
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Toast
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+
+/**
+ * 汇率表页（设置 → 汇率）。
+ *
+ * 记账页那个「汇率」输入框只解决「这一笔怎么折算」，记完就变成凭证上的快照；
+ * 没有任何地方能看见**现在登记的到底是几比几**——于是你永远不知道自己下次记账
+ * 带出来的默认值是不是三个月前那笔留下的。这一页就是那张表本身。
+ *
+ * 三条口径（跟 [Ledger.convert] 一致，不要在这一页另立规则）：
+ * 1. 汇率含义是「1 单位外币 = 多少本位币」，只存 micro（1e6 = 1.0）；
+ * 2. 改汇率**不改历史**：每张凭证存着自己的汇率，报表按它算；
+ * 3. 没有汇率的币种就是没有，不按 1.0 兜底——留空保存即删除这条汇率。
+ */
+class RatesPage(
+    private val act: Activity,
+    private val c: Colors,
+    private val store: Store,
+    /** 保存/清除后重建本页：行上的数字和「未设置」要当场变。 */
+    private val onReload: () -> Unit
+) {
+    private val ctx = act as android.content.Context
+
+    private fun dp(v: Float): Int = ctx.dp(v)
+
+    fun build(): View {
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(Space.page), dp(Size.pageTopInset), dp(Space.page), dp(Size.pageBottomInset))
+        }
+        val sv = ScrollView(ctx).apply {
+            isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(col, ViewGroup.LayoutParams(MATCH, WRAP))
+        }
+
+        val base = store.baseCurrency
+        val rows = store.rateRows()
+
+        // 说明放在最上面一张「无底色」的卡片里：这一页的所有数字都靠它解释，
+        // 折叠进对话框就没人看了
+        val intro = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainer, Shape.L)
+            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+        }
+        intro.addView(
+            ctx.txt(L.t("rates_intro"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setLineSpacing(ctx.dpf(3f), 1f)
+            }
+        )
+        intro.addView(
+            ctx.txt(
+                String.format(L.t("rates_base_note"), base + " · " + Currencies.symbol(base)),
+                TypeRole.BodySmall.size,
+                withAlpha(c.onSurfaceVariant, 0.75f)
+            ).apply { setPadding(0, dp(Space.s), 0, 0) }
+        )
+        col.addView(intro, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        // 一张卡装所有外币：这是同一张表，不该按币种拆成一堆卡片
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainer, Shape.L)
+            setPadding(dp(Space.l), dp(Space.s), dp(Space.l), dp(Space.s))
+        }
+        var first = true
+        for (cur in Currencies.ALL) {
+            if (cur.iso == base) continue
+            if (!first) addDivider(box)
+            first = false
+            val row = rows[cur.iso]
+            rateRow(box, cur, row?.first, row?.second)
+        }
+        col.addView(
+            box,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.cardGap) }
+        )
+        return sv
+    }
+
+    /**
+     * 一行：左边「USD · $」+ 上次更新时间，右边是当前汇率。
+     * 没用 Components.m3ListItem：那个要么把次要文字放右边（跟汇率撞车），
+     * 要么干脆不给右边的值，两行 + 右侧数值的组合它表达不了。
+     */
+    private fun rateRow(
+        parent: LinearLayout,
+        cur: Currency,
+        rateMicro: Long?,
+        updatedAt: Long?
+    ) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(Size.listRowTwoLine)
+            setPadding(dp(Space.l), dp(Size.listRowVertical), dp(Space.l), dp(Size.listRowVertical))
+            background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            setOnClickListener { askRate(cur) }
+        }
+        val left = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        left.addView(ctx.txt("${cur.iso} · ${cur.symbol}", TypeRole.BodyLarge.size, c.onSurface))
+        val sub = if (rateMicro == null) {
+            L.t("rates_unset")
+        } else {
+            String.format(L.t("rates_updated"), L.dateShort(dateOf(updatedAt)))
+        }
+        left.addView(
+            ctx.txt(sub, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                setPadding(0, dp(Space.xxs), 0, 0)
+            }
+        )
+        row.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(
+            ctx.txt(
+                if (rateMicro == null) "—" else Currencies.symbol(store.baseCurrency) + rateLabel(rateMicro),
+                TypeRole.BodyLarge.size,
+                if (rateMicro == null) c.onSurfaceVariant else c.onSurface,
+                rateMicro != null
+            ).apply { setPadding(dp(Space.s), 0, 0, 0) }
+        )
+        parent.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    /** 手工填/清除一条汇率。留空保存 = 删除（不按 1.0 兜底，缺就得显式缺着）。 */
+    private fun askRate(cur: Currency) {
+        val base = store.baseCurrency
+        val old = store.rateOf(cur.iso)
+        val input = rateInput(if (old == null) "" else rateLabel(old), jpyLike = cur.decimals == 0)
+        MdDialog(act, c)
+            .title(String.format(L.t("rate_title"), cur.symbol, Currencies.symbol(base)))
+            .body(L.t("rates_clear_hint"))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val raw = input.text.toString().trim()
+                if (raw.isEmpty()) {
+                    store.clearRate(cur.iso)
+                    onReload()
+                    return@positive
+                }
+                val v = raw.toDoubleOrNull()
+                if (v == null || v <= 0.0) {
+                    toast(L.t("relabel_rate_bad"))
+                    return@positive
+                }
+                store.setRate(cur.iso, Math.round(v * 1_000_000))
+                onReload()
+            }
+            .show()
+    }
+
+    /**
+     * 汇率输入框。占位符跟币种的量级走：JPY / KRW 这种 0 位小数的币种，
+     * 1 单位只值几分钱，摆一个 `7.1000` 会让人以为「日元也是 1 $ ≈ 7 ¥」。
+     */
+    private fun rateInput(initial: String, jpyLike: Boolean): EditText = EditText(ctx).apply {
+        setText(initial)
+        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        setHint(if (jpyLike) "0.0475" else "7.1000")
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+        typeface = Font.of(ctx, 400)
+        setTextColor(c.onSurface)
+        setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
+        background = ctx.outlinedFieldBg(0x00000000, c.outline)
+        minHeight = dp(Size.textField)
+        setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+        includeFontPadding = false
+        setSingleLine(true)
+        setSelection(text.length)
+    }
+
+    /**
+     * 行间分隔线缩进到**文字左沿**：这一页的行没有前置图标，所以缩进是 16dp
+     * （行内边距），而不是设置页那边的 56dp（图标 24 + 间隔 16 + 内边距 16）。
+     */
+    private fun addDivider(parent: LinearLayout) {
+        parent.addView(
+            View(ctx).apply {
+                background = android.graphics.drawable.ColorDrawable(withAlpha(c.outlineVariant, 0.6f))
+            },
+            LinearLayout.LayoutParams(MATCH, dp(1f)).apply { marginStart = dp(Space.l) }
+        )
+    }
+
+    /**
+     * micro → 人看的字符串：最多 4 位小数，末尾 0 去掉，但整数位不参与去掉
+     * （`7.1000` → `7.1`，`10.0000` → `10`，`0.0049` → `0.0049`）。
+     */
+    private fun rateLabel(micro: Long): String {
+        val s = String.format(Locale.US, "%.4f", micro / 1_000_000.0)
+        val dot = s.indexOf('.')
+        if (dot < 0) return s
+        val frac = s.substring(dot + 1).trimEnd('0')
+        return if (frac.isEmpty()) s.substring(0, dot) else s.substring(0, dot) + "." + frac
+    }
+
+    /** updated_at 是毫秒时间戳；老库里可能是 0（迁移时补的），那就当今天看。 */
+    private fun dateOf(ms: Long?): LocalDate {
+        val at = ms?.takeIf { it > 0L } ?: System.currentTimeMillis()
+        return Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+    }
+
+    private fun toast(s: String) = Toast.makeText(act, s, Toast.LENGTH_SHORT).show()
+}

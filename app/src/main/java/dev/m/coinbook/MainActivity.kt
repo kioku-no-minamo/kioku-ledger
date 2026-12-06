@@ -561,9 +561,10 @@ class MainActivity : Activity() {
 
     private fun updateNav() {
         // 账户与科目是从设置进的二级页面，导航上仍然高亮「设置」
-        val hi = when (page) {
-            3 -> NAV_PAGES.indexOf(0)
-            4 -> NAV_PAGES.indexOf(2)
+        // 二级页没有自己的 tab：高亮「来的时候点的那一个」（设置→账户 就还亮点在设置上）
+        val hi = when {
+            page == 3 -> NAV_PAGES.indexOf(0)
+            page in SECONDARY_PAGES -> NAV_PAGES.indexOf(pageOrigin)
             else -> NAV_PAGES.indexOf(page)
         }.coerceAtLeast(0)
         for (i in navPills.indices) {
@@ -598,6 +599,7 @@ class MainActivity : Activity() {
             5 -> setAppBarTitle(L.t("tab_report"), null)
             6 -> setAppBarTitle(L.t("recurring"), null)
             7 -> setAppBarTitle(L.t("vouchers"), null)
+            8 -> setAppBarTitle(L.t("rate_label"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
@@ -608,12 +610,24 @@ class MainActivity : Activity() {
             5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }, dimFilters).build()
             6 -> RecurringPage(this, c, store) { showPage(6) }.build()
             7 -> VouchersPage(this, c, store, dimFilters) { showPage(7) }.build()
+            8 -> ratesPage()
             else -> editorPage()
         }
     }
 
+    /**
+     * 二级页面（账户 / 定期 / 凭证 / 汇率）是**从某一页点进来的**，返回时该回到那一页：
+     * 从设置进的回设置，从报表进的回报表。以前一律 showPage(0)，等于把来的路丢了。
+     *
+     * 只记一层：二级页之间不互相跳，够用，也不会像完整栈那样跟底部 tab 打架。
+     */
+    private val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8)
+    private var pageOrigin = 0
+
     private fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
         val old = if (host.childCount > 0) host.getChildAt(0) else null
+        // 只记「顶层 → 二级」这一次跃迁；二级页内部重建（保存后 showPage(4)）不改来源
+        if (p in SECONDARY_PAGES && page !in SECONDARY_PAGES) pageOrigin = page
         page = p
         // 转账的两步点击只在管理页内成立，离开就作废，避免下次进来还挂着半截状态
         if (p != 4) pendingTransferFrom = null
@@ -836,7 +850,7 @@ class MainActivity : Activity() {
             return
         }
         if (page != 0) {
-            showPage(0, PageAnim.SLIDE_BACK)
+            showPage(if (page in SECONDARY_PAGES) pageOrigin else 0, PageAnim.SLIDE_BACK)
             return
         }
         @Suppress("DEPRECATION")
@@ -1693,6 +1707,13 @@ class MainActivity : Activity() {
             ) { explainBaseCurrency() }
         )
         g1.addView(divider(56f))
+        // 汇率表：这一行只说「登记了几个币种」，真正的表在二级页里（逐币种可改可清）
+        g1.addView(
+            settingRow(L.t("rate_label"), rateCountText(), iconRes = R.drawable.ui_rate) {
+                showPage(8, PageAnim.SLIDE_FORWARD)
+            }
+        )
+        g1.addView(divider(56f))
         g1.addView(
             settingRow(
                 L.t("set_budget"),
@@ -1873,6 +1894,14 @@ class MainActivity : Activity() {
         else cash?.id ?: 0L
         containerTransform(origin, closing = false) {}
     }
+
+    /** 设置页「汇率」行右侧：`3 / 8` = 已登记币种数 / 外币总数。纯数字，不用翻译。 */
+    private fun rateCountText(): String {
+        val foreign = Currencies.ALL.filter { it.iso != store.baseCurrency }
+        return "${foreign.count { store.rateOf(it.iso) != null }} / ${foreign.size}"
+    }
+
+    private fun ratesPage(): View = RatesPage(this, c, store) { showPage(8) }.build()
 
     private fun accountsPage(): View = AccountsPage(
         this, c, store,

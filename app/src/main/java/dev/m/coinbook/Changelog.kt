@@ -17,6 +17,23 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.28", "2026-12-07", listOf(
+            i(
+                "新增「设置 → 汇率」：9 个币种里除本位币外逐个列出当前汇率和上次填写时间，" +
+                    "留空保存即删除这条汇率；设置页那一行右侧显示已登记几个币种",
+                "New Settings → Rate page: every currency except the base one is listed with its current rate " +
+                    "and when it was last edited, and saving an empty field removes that rate. The settings row " +
+                    "shows how many currencies already have a rate",
+                "「設定 → 為替レート」を追加しました。基軸通貨を除く通貨ごとに現在のレートと最終入力を表示し、" +
+                    "空欄で保存するとそのレートを削除します。設定の行には登録済みの通貨数を表示します"
+            ),
+            i(
+                "二级页面（账户 / 定期 / 凭证 / 汇率）返回时回到进来的那一页，不再一律掉回首页",
+                "Secondary pages (accounts, recurring, vouchers, rates) now return to the page you came from " +
+                    "instead of always dropping back to home",
+                "副次画面（口座・定期・伝票・為替レート）から戻ると、開いた元の画面に戻るようになりました"
+            )
+        )),
         Entry("3.27", "2026-12-07", listOf(
             i(
                 "报表页分开口径：账户余额按账户自己的币种显示，有外币的组会在小计后标明「本位币折算」；" +

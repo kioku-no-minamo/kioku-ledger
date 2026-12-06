@@ -116,6 +116,23 @@ object SelfTest {
             cat == null || account == null || account.isGroup || cat.isGroup
         }
         check("recurring rules point at live accounts", badRules.isEmpty(), "bad=${badRules.map { it.id }}")
+
+        // 汇率表：值必须是正的（0 或负数会让折算把金额变成 0 / 反向），
+        // 另外记一笔「有多少外币分录的币种已经没有汇率了」——这不是错误
+        // （删汇率是允许的动作），但看日志时得知道报表里那些「缺汇率」是哪儿来的
+        val rateRows = store.rateRows()
+        val badRates = rateRows.filterValues { (r, _) -> r <= 0L }.keys
+        check("rate table values positive", badRates.isEmpty(), "bad=$badRates")
+        val rateMap = store.db.rates()
+        val foreignCurs = entries.flatMap { it.postings }
+            .map { it.origCurrency }.filter { it.isNotEmpty() && it != store.baseCurrency }
+            .distinct()
+        val unrated = foreignCurs.filter { rateMap[it] == null }
+        Log.i(
+            TAG,
+            "rates=${rateRows.size} base=${store.baseCurrency} foreign=$foreignCurs " +
+                "missing_rate=$unrated"
+        )
         Log.i(
             TAG,
             "book=${store.book.displayName()} schema=${store.db.meta("schema")} projects=${projectIds.size} " +

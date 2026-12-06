@@ -44,6 +44,7 @@ CATEGORY_ICONS = {
 UI_ICONS = {
     "language": ("translate", "language"),
     "currency": ("payments", "attach_money"),
+    "rate": ("currency_exchange", "sync_alt"),
     "budget": ("savings", "account_balance_wallet"),
     "balance": ("balance", "account_balance"),
     "error": ("error", "report_problem"),
