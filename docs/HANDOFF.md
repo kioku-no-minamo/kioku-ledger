@@ -1,4 +1,4 @@
-# 交接（3.12 已发 · 更多面板 / 拉丁语彩蛋 / 导出补分钟 / 表单可记时刻）
+# 交接（3.13 已发 · 首页月历 / 更多面板 / 拉丁语彩蛋 / 导出补分钟 / 表单可记时刻）
 
 > 给「下一个接手的人（或 AI 会话）」：当前状态、已定决策、下一步、这个仓库特有的坑。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）与 `docs/COPY_STYLE.md`。
@@ -35,7 +35,7 @@ python tools/check_i18n.py                  # 四语文案表齐平
 
 ## 当前状态
 
-**版本**：`3.12 / versionCode 26`，tag `v3.12`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.13 / versionCode 27`，tag `v3.13`；tag 与 HEAD 一致，**没有未发版提交**。
 （上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
 先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
@@ -87,6 +87,16 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.13 包含什么（`v3.12..v3.13`）
+
+| 提交 | 内容 |
+| --- | --- |
+| `79d7d02` | **首页只读月历**：`HomeCalendar.kt` + `Store.dailyNet`，日号 + 当天净额、周日开头、今天标记 |
+| `8a2aa2d` | 日历版式重排（对齐 / 层级 / 今天标记） |
+| `80015ce` | 日历改周日为周首；今天不画圈，只用主色 + 加粗 |
+| `(本次)` | 修 `HomeCalendar.kt` 两处字面量 `\n`（补丁脚本留下）与一处缩进；切 3.13 (27) |
+| `(本次)` | 修 CHANGELOG：日历条目原来误挂在 3.11 下，且口径与最终实现不符（「标题右侧当月净额」并没有做） |
 
 ## 3.12 包含什么（`v3.11..v3.12`）
 
@@ -192,7 +202,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 1. **收尾 token 化**：还剩 49 处一次性字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线），
    M3 规范要求的语义值已全部 token 化。
-2. 时刻选择器目前是**点选**（滚一格点一下），不支持「滚动吸附选中」。要改的话得自己做
+2. 首页月历目前**只读**：点某天跳到那天的记录没做（`HomeCalendar` 里也刻意不给点击反馈）。
+   要做的话是「点格子 → 列表滚到该天 / 只筛该天」，得先定要不要串进现有的维度筛选。
+3. 时刻选择器目前是**点选**（滚一格点一下），不支持「滚动吸附选中」。要改的话得自己做
    惯性 + 吸附 + 中心判定；不做也不影响，一分钟内最多点两下。
    另外：**新记一笔默认不记时刻**（不是「现在」），这是刻意的——见下面「已定决策」。
 3. 维度筛选的多选结果在报表/统计页的口径提示可以更完整（当前用 ` + ` 拼接展示）。
@@ -371,5 +383,6 @@ verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周�
 | `MoreSheet.kt` | FAB 长按的「更多」面板：转账 / 往来 / 报销 / 期初（全部复用现有凭证模型，无新 schema） |
 | `Dialogs.kt` | `MdDialog`（长列表自动包 ScrollView、28dp 圆角、标题 24sp） |
 | `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面 |
+| `HomeCalendar.kt` | 首页只读月历（日号 + 当天净额；数据来自 `Store.dailyNet`） |
 | `TimePicker.kt` / `DatePicker.kt` | 手搓的 M3 时刻 / 日历选择器（对话框内容，不是 Dialog 本身） |
 | `tools/test_ledger.ps1` + `tools/LedgerTest.kt` | 纯逻辑断言（171 项） |

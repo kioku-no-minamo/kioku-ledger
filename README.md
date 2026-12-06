@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.12-6750A4)
+![version](https://img.shields.io/badge/version-3.13-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.12**（versionCode 26）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.13**（versionCode 27）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.13 | 27 | **首页只读月历**：每格显示日号 + 当天收支净额，周日开头，今天主色加粗；跟随月份与维度筛选，只算叶子收支科目（转账 / 期初不进日历），只读不可点 |
 | 3.12 | 26 | **记账表单补上时刻**：日期下方一行，点开是时/分两列滚轮（默认落在当前时刻），时刻可选、可一键清除；转账同样带时刻，并与 3.11 的 `Date time` 导出打通 |
 | 3.11 | 25 | **「更多」面板**（长按 +：转账 / 往来 / 报销 / 期初，带待还待收）、**拉丁语彩蛋**、**导出补 `Date time` 的分钟**（`00:00` 当占位符，不再覆盖已有 `time_min`）、底部面板抽成公共 `BottomSheet`。修复：英文界面露出 11 个 i18n key、日语界面星期显示成中文、`Home` / `Lend` 导入被忽略、折扣行无商户时挂不上 |
 | 3.10 | 24 | **导出侧对齐 Sprouts 约定**：转账写 `Payment account → Account receivable`、折扣单独一行 `Transfer` + `Discount`、退款保持正数 `Expense`，导出文件可被 Sprouts 读回。修复：**多行备注的凭证导出后再导入会被拆碎**、**同名科目（两个「其他」）回读串类** |
@@ -245,6 +246,7 @@ coinbook/
     │   ├── Ui.kt                   # 通用视图工具 + 字体入口 + 自绘 BarView/DonutView/TrendView
     │   │   ── 页面与外壳
     │   ├── MainActivity.kt         # 页面骨架、底栏/FAB、记账表单、导入导出入口（约 3000 行）
+    │   ├── HomeCalendar.kt         # 首页的只读月历（日号 + 当天净额，周日开头）
     │   ├── AccountsPage.kt         # 账户与科目管理（含维度管理）
     │   ├── ReportsPage.kt          # 报表：净资产 / 试算平衡 / 会计等式 / 账户余额 / 回收站
     │   ├── RecurringPage.kt        # 周期记账规则页

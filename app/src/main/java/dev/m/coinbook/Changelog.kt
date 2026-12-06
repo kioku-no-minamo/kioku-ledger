@@ -17,6 +17,18 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.13", "2026-12-06", listOf(
+            i(
+                "首页加了只读月历：每格是日号和当天收支净额，一周从周日开始，今天用主色加粗标出。" +
+                    "跟上面的数字同口径，跟随月份切换与维度筛选；只显示，不响应点击",
+                "The home page gained a read-only month calendar: each cell shows the day and that day's net, " +
+                    "weeks start on Sunday, and today is marked in the accent colour. It follows the same " +
+                    "figures as the rest of the page and respects the month and filters. It only displays",
+                "ホーム画面に読み取り専用の月カレンダーを追加：各マスに日付とその日の収支差額を表示し、" +
+                    "週は日曜始まり、今日はアクセント色の太字で示します。上の数字と同じ基準で、" +
+                    "月の切り替えと絞り込みに追従します。表示のみでタップには反応しません"
+            )
+        )),
         Entry("3.12", "2026-12-06", listOf(
             i(
                 "记账表单补上时刻：日期下面一行，点开是时/分两列滚轮，打开时落在当前时刻。" +
