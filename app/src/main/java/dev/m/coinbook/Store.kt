@@ -52,6 +52,59 @@ class Store(ctx: Context) {
      */
     val currency: String get() = Currencies.symbol(baseCurrency)
 
+    /** 重标历史的预演：影响多少条、净资产（本位币）会从多少变到多少。 */
+    data class RelabelPlan(val count: Int, val netBefore: Long, val netAfter: Long)
+
+    fun relabelPlan(accountId: Long, iso: String, rateMicro: Long): RelabelPlan {
+        val acc = accountMap()
+        val all = entries()
+        val hit = all.filter { e -> e.postings.any { it.accountId == accountId } }
+        val before = Ledger.netAssets(acc.values, Ledger.visible(all))
+        val after = all.map {
+            if (it.postings.any { p -> p.accountId == accountId }) {
+                Ledger.relabelEntry(it, acc, accountId, iso, rateMicro)
+            } else {
+                it
+            }
+        }
+        return RelabelPlan(hit.size, before, Ledger.netAssets(acc.values, Ledger.visible(after)))
+    }
+
+    /**
+     * 重标历史（**会改账**）：把该账户的全部历史分录按 [rateMicro] 折算成 [iso]，
+     * 同时把该账户的币种改过去。返回改动的凭证条数。
+     *
+     * 动手之前先把整包快照落到 `files/backup-relabel-*.json`——出问题可以手工回灌。
+     */
+    fun relabelHistory(accountId: Long, iso: String, rateMicro: Long): Int {
+        val acc = accountMap()
+        val target = acc[accountId] ?: return 0
+        if (rateMicro <= 0L) return 0
+        val hit = entries().filter { e -> e.postings.any { it.accountId == accountId } }
+        if (hit.isEmpty()) {
+            db.upsertAccount(target.copy(currency = iso))
+            return 0
+        }
+        backupJson("relabel")
+        val out = hit.map { Ledger.relabelEntry(it, acc, accountId, iso, rateMicro) }
+        db.replaceEntries(out)
+        db.upsertAccount(target.copy(currency = iso))
+        db.setRate(iso, rateMicro)
+        return out.size
+    }
+
+    /** 危险操作前的整包快照（`files/backup-<tag>-<ts>.json`），返回文件名。 */
+    fun backupJson(tag: String): String {
+        val name = "backup-" + tag + "-" + System.currentTimeMillis() + ".json"
+        try {
+            java.io.File(app.filesDir, name).writeText(bundleJson(), Charsets.UTF_8)
+        } catch (e: Exception) {
+            // 备份失败也要让调用方知道；这里不吞异常
+            throw e
+        }
+        return name
+    }
+
     /** 某币种对当前本位币的汇率（1 单位 = rate/1e6）；没填过返回 null。 */
     fun rateOf(iso: String): Long? =
         if (iso == baseCurrency) 1_000_000L else db.rates()[iso]

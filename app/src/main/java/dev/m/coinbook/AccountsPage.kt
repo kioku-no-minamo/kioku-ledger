@@ -368,23 +368,69 @@ class AccountsPage(
      * （余额是 A 币的数、标签写 B 币）。「重标历史」需要汇率、会改报表数字，
      * 单独做成一个明确的动作，不在这个列表里顺手做。
      */
+    /**
+     * 账户币种。空账户直接改；**有历史的账户**走「重标历史」：
+     * 先选币种 → 填一次性汇率 → 看预演（影响几条、净资产怎么变）→ 确认。
+     * 重标会改报表数字，所以 confirm 用 error 色，并且动手前自动落一份整包快照。
+     */
     private fun askCurrency(a: Account) {
         val used = store.db.postingCount(a.id)
-        if (used > 0) {
-            MdDialog(act, c)
-                .title(L.t("account_currency"))
-                .body(String.format(L.t("account_currency_locked"), used))
-                .positive(L.t("ok")) {}
-                .show()
-            return
-        }
         val labels = Currencies.ALL.map { it.iso + " · " + it.symbol }
         MdDialog(act, c)
             .title(L.t("account_currency"))
             .items(labels, Currencies.indexOf(a.currency)) { i ->
-                if (store.setAccountCurrency(a.id, Currencies.ALL[i].iso)) reload()
+                val iso = Currencies.ALL[i].iso
+                if (iso == a.currency) return@items
+                if (used == 0) {
+                    if (store.setAccountCurrency(a.id, iso)) reload()
+                } else {
+                    askRelabelRate(a, iso, used)
+                }
             }
             .negative(L.t("cancel"))
+            .show()
+    }
+
+    /** 重标历史的汇率输入。 */
+    private fun askRelabelRate(a: Account, iso: String, used: Int) {
+        val input = amountInput()
+        input.hint = "7.1000"
+        MdDialog(act, c)
+            .title(String.format(L.t("relabel_title"), iso))
+            .body(String.format(L.t("relabel_body"), used))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("next")) {
+                val v = input.text.toString().trim().toDoubleOrNull()
+                if (v == null || v <= 0) {
+                    toast(L.t("relabel_rate_bad"))
+                    return@positive
+                }
+                val rate = Math.round(v * 1_000_000)
+                val plan = store.relabelPlan(a.id, iso, rate)
+                MdDialog(act, c)
+                    .title(L.t("relabel_confirm_title"))
+                    .body(
+                        String.format(
+                            L.t("relabel_confirm_body"), plan.count,
+                            moneyText(plan.netBefore, store.currency),
+                            moneyText(plan.netAfter, store.currency)
+                        )
+                    )
+                    .negative(L.t("cancel"))
+                    .positive(L.t("relabel_do"), c.error) {
+                        // 备份写不出来就中止（宁可不改账，也不能改了没回退）
+                        val n = try {
+                            store.relabelHistory(a.id, iso, rate)
+                        } catch (e: Exception) {
+                            toast(L.t("relabel_failed"))
+                            return@positive
+                        }
+                        toast(String.format(L.t("relabel_done"), n))
+                        reload()
+                    }
+                    .show()
+            }
             .show()
     }
 

@@ -638,6 +638,37 @@ fun main() {
         ok("fx: 零汇率得 0", Ledger.baseOf(1490, 0L) == 0L)
     }
 
+    // ---- 重标历史（P1c）：把某账户的历史按汇率改成新币种
+    run {
+        val acc2 = accounts()
+        val rate = 7_100_000L
+        val exp = Ledger.expense("2026-12-01", 1490, 4, 2, "咖啡")
+        val out = Ledger.relabelEntry(exp, acc2, 2, "USD", rate)
+        ok("relabel: 折算后仍平衡", Ledger.balanced(out, acc2), out.postings.toString())
+        ok("relabel: 科目腿按汇率放大", out.postings.first { it.accountId == 4L }.amountMinor == 10579L)
+        val cashLeg = out.postings.first { it.accountId == 2L }
+        ok("relabel: 账户腿标了原币", cashLeg.origMinor == -1490L && cashLeg.origCurrency == "USD", cashLeg.toString())
+        ok("relabel: 汇率快照", cashLeg.rateMicro == rate)
+
+        // 收入（两腿都为正数）
+        val inc = Ledger.income("2026-12-01", 2000, 5, 2, "工资")
+        val incOut = Ledger.relabelEntry(inc, acc2, 2, "USD", rate)
+        ok("relabel: 收入仍平衡", Ledger.balanced(incOut, acc2), incOut.postings.toString())
+
+        // 三腿 + 除不尽的汇率：残差必须补掉
+        val multi = Entry(
+            id = 9, date = "2026-12-02", memo = "拼单",
+            postings = listOf(Posting(4, 1001), Posting(2, -500), Posting(1, -501))
+        )
+        val oddRate = 7_130_000L
+        val multiOut = Ledger.relabelEntry(multi, acc2, 2, "USD", oddRate)
+        ok("relabel: 三腿残差补平", Ledger.balanced(multiOut, acc2), multiOut.postings.toString())
+
+        // 不涉及该账户的凭证原样返回
+        val other = Ledger.expense("2026-12-03", 500, 4, 1, "晚饭")
+        ok("relabel: 无关凭证不动", Ledger.relabelEntry(other, acc2, 2, "USD", rate) == other)
+    }
+
     // ---- 币种清单与格式化（v13）
     run {
         val us = java.util.Locale.US

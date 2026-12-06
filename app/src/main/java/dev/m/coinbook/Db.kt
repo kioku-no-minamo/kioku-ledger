@@ -938,6 +938,18 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         }
     }
 
+    /** 批量整条替换（重标历史用）：一个事务里做完，中途失败不会只改一半。 */
+    fun replaceEntries(list: List<Entry>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (e in list) upsertEntry(e)   // 内部是嵌套事务，SQLite 支持
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** 同步用：整条凭证替换（含分录），不破坏平衡。 */
     fun upsertEntry(e: Entry) {
         val db = writableDatabase

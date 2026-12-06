@@ -17,6 +17,17 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.26", "2026-12-07", listOf(
+            i(
+                "有历史的账户现在也能改币种了：填一次当时的汇率，把历史按它折算过去。" +
+                    "会先告诉你影响几条、净资产怎么变，并自动备份一份快照——这是改账，数字会变",
+                "Accounts with history can change currency now: enter the rate you used and the history " +
+                    "gets converted at it. You are told how many entries are affected and how net assets " +
+                    "change, and a snapshot is saved first. This does rewrite the books",
+                "履歴のある口座も通貨を変更できるようになりました。当時のレートを一度入力すると、履歴がそれで換算されます。" +
+                    "対象件数と純資産の変化を先に表示し、スナップショットも自動保存します（帳簿を書き換える操作です）"
+            )
+        )),
         Entry("3.25", "2026-12-07", listOf(
             i(
                 "外币账户可以按原币记账了：金额按该币种输入，表单里填一次汇率（会记住），" +

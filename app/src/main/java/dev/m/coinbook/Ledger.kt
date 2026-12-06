@@ -810,6 +810,56 @@ object Ledger {
             .toLong()
     }
 
+    /**
+     * **重标历史**：把某账户的历史分录改成新币种。
+     *
+     * 前提：这个账户以前的金额其实是**原币数字**（当时 App 不认识币种，一律按本位币记）。
+     * 所以做法是：账户腿的原币 = 折算前的金额、原币币种 = 新币种、汇率 = 快照；
+     * 同时**整张凭证的所有腿等比缩放**（否则凭证就不平了）。
+     *
+     * 舍入：逐腿折算后把差额补到**最后一条腿**，保证 Σ sign·amount 严格为 0。
+     * 这是一次**改账**：报表数字会变。
+     */
+    fun relabelEntry(
+        e: Entry,
+        accounts: Map<Long, Account>,
+        accountId: Long,
+        currency: String,
+        rateMicro: Long
+    ): Entry {
+        if (rateMicro <= 0L) return e
+        if (e.postings.none { it.accountId == accountId }) return e
+        val legs = e.postings.mapIndexed { i, p ->
+            val scaled = baseOf(p.amountMinor, rateMicro)
+            if (p.accountId != accountId && p.origCurrency.isNotEmpty()) {
+                // 另一条腿本身也是外币：只缩放本位币金额，它自己的原币/汇率不动
+                p.copy(amountMinor = scaled)
+            } else {
+                p.copy(amountMinor = scaled, origMinor = scaled, origCurrency = "")
+            }
+        }.toMutableList()
+
+        fun signOf(p: Posting): Long = accounts[p.accountId]?.type?.balanceSign ?: 1L
+        val resid = legs.sumOf { signOf(it) * it.amountMinor }
+        if (resid != 0L && legs.isNotEmpty()) {
+            val i = legs.lastIndex
+            val s = signOf(legs[i])
+            legs[i] = legs[i].copy(
+                amountMinor = legs[i].amountMinor - resid * s,
+                origMinor = legs[i].origMinor - resid * s
+            )
+        }
+        val out = legs.map { p ->
+            if (p.accountId != accountId) {
+                p
+            } else {
+                // 原币 = 折算前的数字（用户当时敲的就是它），由最终金额反算以免差 1 分
+                p.copy(origMinor = origOf(p.amountMinor, rateMicro), origCurrency = currency, rateMicro = rateMicro)
+            }
+        }
+        return e.copy(postings = out)
+    }
+
     /** 各账户的原币余额（Σ origMinor）；本币账户与 [balances] 相同。 */
     fun balancesOrig(entries: List<Entry>): Map<Long, Long> {
         val out = HashMap<Long, Long>()
