@@ -130,6 +130,12 @@ class MainActivity : Activity() {
 
     /** 选中的方向；null = 没筛。 */
     private val chosenKind: FlowKind? get() = dimFilters.firstOrNull { it.kind != null }?.kind
+
+    /**
+     * 首页日历是否展开。默认**收起**：展开的六行月历会把「最近记录」整个顶到屏幕外。
+     * 存在 Activity 上而不是卡片里——筛选、换页都会重建卡片，卡片自己记不住。
+     */
+    private var calendarExpanded = false
     /** 统计页口径：0 = 月，1 = 周，2 = 年 */
     private var statsPeriod = 0
 
@@ -1040,10 +1046,15 @@ class MainActivity : Activity() {
 
         budgetCard(budgets, budgetSpend)?.let { col.addView(it, lpw(top = Space.cardGap)) }
 
-        // 日历：每天收支净额 + 今天标记。数字只跟维度筛选走（它自己就是按天分的），
-        // 点某天 = 把「某一天」加进筛选，再点一次取消。
+        // 日历：默认收起成一行（今天/选中日那一周），点表头展开成整月。
+        // 数字只跟维度筛选走（它自己就是按天分的）；点某天 = 把「某一天」加进筛选，再点一次取消。
         col.addView(
-            HomeCalendar.build(this, c, store, month, dimOnly, chosenDay) { toggleDay(it) },
+            HomeCalendarCard(
+                this, c, store, month, dimOnly, chosenDay,
+                expanded = calendarExpanded,
+                onToggleExpand = { calendarExpanded = it },
+                onPickDay = { toggleDay(it) }
+            ),
             lpw(top = Space.cardGap)
         )
 

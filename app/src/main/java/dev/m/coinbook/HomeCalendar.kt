@@ -1,16 +1,26 @@
 package dev.m.coinbook
 
 import android.app.Activity
-import android.content.Context
 import android.view.Gravity
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 
 /**
- * 首页的「日历」：只读月历，每个格子显示当天的**收支净额**（收入 − 支出）。
+ * 首页的「日历」卡片：只读月历，每个格子显示当天的**收支净额**（收入 − 支出）。
+ *
+ * 两种形态：
+ * - **收起**（默认）：只有表头 + **一行**（今天所在的那一周，选了某天就跟着那一天走）。
+ *   首页本来就要能直接看到最近几笔账，展开的六行月历会把它们全顶到屏幕外。
+ * - **展开**：完整月历 + 星期表头。
+ *
+ * 点表头切换形态；切换只重建卡片内部，**不走 `showPage`**——否则整页重建会把列表滚回顶部，
+ * 展开一下就被弹回上面很难受。展开状态存在 Activity 上（[MainActivity.calendarExpanded]），
+ * 筛选、换页导致的重建都不会把它重置。
+ *
  * 一周从**周日**开始（不是 ISO 的周一）；今天用主色 + 加粗标出，不画圈。
  *
  * 版式上几个必须守住的点（踩过）：
@@ -26,114 +36,183 @@ import java.util.Locale
  * 点格子 = 把「这一天」加进筛选（再点一次取消）。选中态用整格 `secondaryContainer` 圆角底，
  * 不用圆圈套日号：今天已经用主色 + 加粗表达了，两种圆会打架。
  */
-object HomeCalendar {
+class HomeCalendarCard(
+    private val act: Activity,
+    private val c: Colors,
+    store: Store,
+    private val ym: YearMonth,
+    filters: List<DimFilter> = emptyList(),
+    /** 当前选中的日（当月日号）；null = 没选。 */
+    private val selectedDay: Int? = null,
+    expanded: Boolean = false,
+    /** 形态变了就回调一次，调用方把它存在 Activity 上，页面重建后才知道该展开还是收起。 */
+    private val onToggleExpand: (Boolean) -> Unit = {},
+    /** 点某天（只回调 1..月末，空白格不响应）。 */
+    private val onPickDay: (Int) -> Unit = {}
+) : LinearLayout(act) {
 
-    fun build(
-        act: Activity,
-        c: Colors,
-        store: Store,
-        ym: YearMonth,
-        filters: List<DimFilter> = emptyList(),
-        /** 当前选中的日（当月日号）；null = 没选。 */
-        selectedDay: Int? = null,
-        /** 点某天（只回调 1..月末，空白格不响应）。 */
-        onPickDay: (Int) -> Unit = {}
-    ): View {
-        val ctx: Context = act
-        val net = store.dailyNet(ym, filters)
-        val today = LocalDate.now()
-        // **周起始 = 周日**（不是 ISO 的周一）：周日 = 0，周一 = 1 … 周六 = 6
-        val lead = ym.atDay(1).dayOfWeek.value % 7
-        val days = ym.lengthOfMonth()
-        val weeks = (lead + days + 6) / 7
-        val isThisMonth = ym == YearMonth.from(today)
+    private val net: Map<Int, Long> = store.dailyNet(ym, filters)
+    private val currency: String = store.currency
+    private val today: LocalDate = LocalDate.now()
+    /** 周起始 = 周日：周日 = 0，周一 = 1 … 周六 = 6。 */
+    private val lead: Int = ym.atDay(1).dayOfWeek.value % 7
+    private val days: Int = ym.lengthOfMonth()
+    private val weeks: Int = (lead + days + 6) / 7
+    private val isThisMonth: Boolean = ym == YearMonth.from(today)
 
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(ctx.dp(Space.m), ctx.dp(Space.m), ctx.dp(Space.m), ctx.dp(Space.m))
+    private val body = LinearLayout(act).apply { orientation = VERTICAL }
+    private val chevron = ImageView(act).apply {
+        setImageResource(R.drawable.ic_chevron_right)
+        setColorFilter(c.onSurfaceVariant)
+    }
+
+    private var expanded: Boolean = expanded
+
+    init {
+        orientation = VERTICAL
+        background = act.roundBg(c.surfaceContainer, Shape.L)
+        setPadding(act.dp(Space.m), act.dp(Space.m), act.dp(Space.m), act.dp(Space.m))
+
+        addView(header(), LayoutParams(MATCH, WRAP))
+        addView(body, LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(Space.s) })
+        renderBody()
+    }
+
+    /** 表头：标题 + 当月净额 + 展开箭头；整行都可点。 */
+    private fun header(): View {
+        val row = LinearLayout(act).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = act.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            setOnClickListener { setExpanded(!expanded) }
+            // 表头是「切换形态」的按钮，不是列表项，左右各收一点内边距
+            setPadding(act.dp(Space.xs), 0, act.dp(Space.xs), 0)
         }
-
-        card.addView(
-            ctx.txt(L.t("home_calendar"), TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = ctx.dp(Space.s) }
+        row.addView(
+            act.txt(L.t("home_calendar"), TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
+            LayoutParams(0, WRAP, 1f)
         )
-        card.addView(weekHeader(ctx, c))
+        // 收起时表头就是全部信息，把当月净额摆出来，省得为了看一眼总额还要展开
+        val total = net.values.sum()
+        row.addView(
+            act.txt(
+                signedMoney(total),
+                TypeRole.BodySmall.size,
+                when {
+                    total < 0 -> c.error
+                    total > 0 -> c.primary
+                    else -> c.onSurfaceVariant
+                }
+            )
+        )
+        row.addView(
+            chevron,
+            LayoutParams(act.dp(Size.iconSmall), act.dp(Size.iconSmall)).apply {
+                marginStart = act.dp(Space.s)
+            }
+        )
+        return row
+    }
 
-        var day = 1 - lead
-        for (w in 0 until weeks) {
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, 0, 0, ctx.dp(Space.xs))
-            }
-            for (col in 0 until 7) {
-                val cellDay = if (day in 1..days) day else 0
-                row.addView(
-                    dayCell(
-                        ctx, c,
-                        cellDay,
-                        if (cellDay > 0) net[cellDay] else null,
-                        cellDay > 0 && isThisMonth && cellDay == today.dayOfMonth,
-                        cellDay > 0 && cellDay == selectedDay
-                    ) { onPickDay(cellDay) },
-                    LinearLayout.LayoutParams(0, ctx.dp(Size.calendarRow), 1f)
-                )
-                day++
-            }
-            card.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+    fun setExpanded(value: Boolean) {
+        if (expanded == value) return
+        expanded = value
+        renderBody()
+        onToggleExpand(value)
+    }
+
+    private fun renderBody() {
+        // 收起 → 箭头朝下（点开）；展开 → 朝上（收起）
+        chevron.animate()
+            .rotation(if (expanded) -90f else 90f)
+            .setDuration(MotionSpec.stateMs(act))
+            .setInterpolator(MotionSpec.enter)
+            .start()
+        body.removeAllViews()
+        if (expanded) {
+            // 星期表头只在展开时有意义；收起时一行格子省下 28dp，够多显示半条记录
+            body.addView(weekHeader(), LayoutParams(MATCH, WRAP))
+            for (w in 0 until weeks) body.addView(rowAt(w), LayoutParams(MATCH, WRAP))
+        } else {
+            body.addView(rowAt(collapsedRow()), LayoutParams(MATCH, WRAP))
         }
-        return card
+    }
+
+    /**
+     * 收起时显示哪一行：跟着选中日走，其次今天（当月），再其次第一行。
+     * 选了某天却看不到它，收起形态就成了误导。
+     */
+    private fun collapsedRow(): Int {
+        val anchor = selectedDay ?: if (isThisMonth) today.dayOfMonth else 1
+        return (((anchor - 1) + lead) / 7).coerceIn(0, weeks - 1)
+    }
+
+    private fun rowAt(week: Int): View {
+        val row = LinearLayout(act).apply {
+            orientation = HORIZONTAL
+            setPadding(0, 0, 0, act.dp(Space.xs))
+        }
+        var day = week * 7 - lead + 1
+        for (col in 0 until 7) {
+            val cellDay = if (day in 1..days) day else 0
+            row.addView(
+                dayCell(
+                    cellDay,
+                    if (cellDay > 0) net[cellDay] else null,
+                    cellDay > 0 && isThisMonth && cellDay == today.dayOfMonth,
+                    cellDay > 0 && cellDay == selectedDay
+                ) { onPickDay(cellDay) },
+                LayoutParams(0, act.dp(Size.calendarRow), 1f)
+            )
+            day++
+        }
+        return row
     }
 
     /** 星期表头：**周日开头**（Sun Mon … Sat），文案仍是 `week_7, week_1 .. week_6`。 */
-    private fun weekHeader(ctx: Context, c: Colors): View {
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, ctx.dp(Space.xs))
+    private fun weekHeader(): View {
+        val row = LinearLayout(act).apply {
+            orientation = HORIZONTAL
+            setPadding(0, 0, 0, act.dp(Space.xs))
         }
         for (dow in intArrayOf(7, 1, 2, 3, 4, 5, 6)) {
             row.addView(
-                ctx.txt(L.t("week_$dow"), TypeRole.LabelSmall.size, c.onSurfaceVariant).apply {
+                act.txt(L.t("week_$dow"), TypeRole.LabelSmall.size, c.onSurfaceVariant).apply {
                     gravity = Gravity.CENTER
                 },
-                LinearLayout.LayoutParams(0, ctx.dp(Space.xl), 1f)
+                LayoutParams(0, act.dp(Space.xl), 1f)
             )
         }
         return row
     }
 
-    /**
-     * 一个日期格：日号槽 + 金额槽（无金额也占位，保证同一行日号对齐）。
-     */
+    /** 一个日期格：日号槽 + 金额槽（无金额也占位，保证同一行日号对齐）。 */
     private fun dayCell(
-        ctx: Context,
-        c: Colors,
         day: Int,
         minor: Long?,
         today: Boolean,
         selected: Boolean,
         onClick: () -> Unit
     ): View {
-        val cell = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
+        val cell = LinearLayout(act).apply {
+            orientation = VERTICAL
             gravity = Gravity.CENTER
         }
         // 空白格（月初/月末补位）不参与点击，也不给 ripple
         if (day == 0) return cell
         cell.background = if (selected) {
-            ctx.rippleBg(
+            act.rippleBg(
                 c.secondaryContainer,
                 Shape.M,
                 withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
             )
         } else {
-            ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            act.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
         }
         cell.isClickable = true
         cell.setOnClickListener { onClick() }
 
-        // 三层：今天 = 主色 + 加粗；有记录 = onSurface；空日期退到 onSurfaceVariant。
-        // 今天**不画圈**——实心圆像「选中」，描边圈像「未选/禁用」，都不如直接用颜色和字重。
         val hasData = minor != null && minor != 0L
         // 选中 > 今天 > 有记录 > 空日期。选中时整格已经是容器色，日号用 on 色保证对比度。
         val numColor = when {
@@ -142,21 +221,27 @@ object HomeCalendar {
             hasData -> c.onSurface
             else -> c.onSurfaceVariant
         }
-        val num = ctx.txt("$day", TypeRole.LabelMedium.size, numColor, today || hasData, today)
+        val num = act.txt("$day", TypeRole.LabelMedium.size, numColor, today || hasData, today)
             .apply { gravity = Gravity.CENTER }
-        cell.addView(num, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.calendarDay)))
+        cell.addView(num, LayoutParams(WRAP, act.dp(Size.calendarDay)))
 
-        val amount = ctx.txt(
-            if (minor != null && minor != 0L) compact(minor) else "",
+        val amount = act.txt(
+            if (hasData) compact(minor ?: 0L) else "",
             TypeRole.LabelSmall.size,
             when {
-                minor == null || minor == 0L -> c.onSurfaceVariant
-                minor < 0 -> withAlpha(c.error, 0.9f)
+                !hasData -> c.onSurfaceVariant
+                (minor ?: 0L) < 0 -> withAlpha(c.error, 0.9f)
                 else -> withAlpha(c.primary, 0.9f)
             }
         ).apply { gravity = Gravity.CENTER }
-        cell.addView(amount, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.calendarAmount)))
+        cell.addView(amount, LayoutParams(WRAP, act.dp(Size.calendarAmount)))
         return cell
+    }
+
+    /** 当月净额：正数补 `+`，负数交给货币格式化器带 `-`。 */
+    private fun signedMoney(minor: Long): String = when {
+        minor > 0 -> "+" + moneyText(minor, currency)
+        else -> moneyText(minor, currency)
     }
 
     /**
@@ -173,7 +258,10 @@ object HomeCalendar {
         return (if (minor < 0) "-" else "+") + body
     }
 
-
-    private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
-    private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+    private companion object {
+        const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
+        const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+        const val HORIZONTAL = LinearLayout.HORIZONTAL
+        const val VERTICAL = LinearLayout.VERTICAL
+    }
 }
