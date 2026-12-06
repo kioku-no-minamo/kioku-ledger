@@ -17,6 +17,27 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.15", "2026-12-06", listOf(
+            i(
+                "首页日历默认收起成一行（今天所在的那一周），点表头展开成整月。" +
+                    "选了某天会跟着那一天走；表头右侧直接给出当月净额",
+                "The home calendar now starts collapsed to a single row (the week you are in); " +
+                    "tap the header to open the whole month. It follows the day you pick, and the " +
+                    "month net sits right in the header",
+                "ホームのカレンダーは 1 行（今日の週）にたたんだ状態で始まり、見出しをタップすると 1 か月分に展開します。" +
+                    "選んだ日に追従し、見出しの右側に当月の収支を表示します"
+            ),
+            i(
+                "首页密度重排：月份条与筛选入口并成一行（月份居中）、支出卡内边距收窄且预算入口改成" +
+                    "金额右侧的按钮、大标题降到 120dp 并在滚动 40dp 内收起。一屏能多看到 3–4 条记录",
+                "Denser home page: the month bar and filter entry share one row with the month centred, " +
+                    "the expenses card got tighter padding with the budget action moved beside the amount, " +
+                    "and the large title drops to 120dp, collapsing within 40dp of scroll. " +
+                    "Three to four more records fit on screen",
+                "ホーム画面を高密度化：月バーと絞り込み入口を 1 行に統合（月名は中央）、支出カードの余白を詰めて" +
+                    "予算の入口を金額の右へ移動、大見出しは 120dp にして 40dp スクロールで収納。1 画面に 3〜4 件多く表示できます"
+            )
+        )),
         Entry("3.14", "2026-12-06", listOf(
             i(
                 "首页可以直接点着筛：点日历的某一天 = 只看那天，点「本月支出」= 只看支出，" +

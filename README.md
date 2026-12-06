@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.14-6750A4)
+![version](https://img.shields.io/badge/version-3.15-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.14**（versionCode 28）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.15**（versionCode 29）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.15 | 29 | **首页密度重排**：日历默认收起成一行（点表头展开）、月份条与筛选入口并成一行（月份居中）、hero 卡内边距 24→16 且预算入口改成金额右侧图标按钮、大标题 120dp 并在滚动 40dp 内收起 |
 | 3.14 | 28 | **首页快速筛选**：点日历某天 = 只看那天（换月自动清）、点支出卡片 / 收入 tile = 只看该方向、点结余跳报表页；三种筛选共用同一排 chip 与 AND 语义；顶部三个数字只跟维度 + 某天走 |
 | 3.13 | 27 | **首页只读月历**：每格显示日号 + 当天收支净额，周日开头，今天主色加粗；跟随月份与维度筛选，只算叶子收支科目（转账 / 期初不进日历），只读不可点 |
 | 3.12 | 26 | **记账表单补上时刻**：日期下方一行，点开是时/分两列滚轮（默认落在当前时刻），时刻可选、可一键清除；转账同样带时刻，并与 3.11 的 `Date time` 导出打通 |
@@ -312,7 +313,7 @@ coinbook/
 
 | 场景 | 约定 |
 | --- | --- |
-| 大标题页（首页） | 展开 152dp / 收起 64dp；滚动 0–72dp 之间平滑收起；标题 `TitleLarge`、副标题 `BodyLarge` |
+| 大标题页（首页） | 展开 120dp / 收起 64dp；滚动 **0–40dp** 之间平滑收起；标题 `TitleLarge`、副标题 `BodyLarge` |
 | 列表页 / 二级页 | 顶部让出 `Size.pageTopInset`，底部让出 `Size.pageBottomInset`；左右 `Space.page` |
 | 区块标题 | `m3SectionHeader`：`titleSmall` + `onSurfaceVariant`，右侧计数 `BodyMedium` |
 | 列表项 | 单行 56dp / 双行 72dp；水平 16dp；前置图标 24dp 且间距 16dp；箭头 24dp |

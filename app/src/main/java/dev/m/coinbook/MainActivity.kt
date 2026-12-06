@@ -222,65 +222,6 @@ class MainActivity : Activity() {
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     private fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
-    /**
-     * 维度筛选：M3 Input chip。
-     * 点主体改筛选，点 ✕ 直接清除（不再回到弹窗）。
-     */
-    /**
-     * 维度筛选 chip 行：每个已选维度一个 chip（点 ✕ 移除），末尾一个「+ 维度」打开筛选面板。
-     * 未选中时只显示一个「维度」chip。
-     */
-    private fun filterRow(): View {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val chips = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        for (f in dimFilters) {
-            val chip = with(Components) {
-                m3InputChip(
-                    label = f.label,
-                    selected = true,
-                    // 维度 chip 点主体继续进面板；日/方向这两种快速筛选点主体就是取消
-                    onBody = {
-                        if (f.isDim) {
-                            openFilterSheet()
-                        } else {
-                            dimFilters = dimFilters.filterNot { it == f }
-                            showPage(0)
-                        }
-                    },
-                    onClose = {
-                        dimFilters = dimFilters.filterNot { it == f }
-                        showPage(0)
-                    },
-                    c = c
-                )
-            }
-            chips.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply {
-                rightMargin = dp(Space.s)
-            })
-        }
-        chips.addView(
-            with(Components) {
-                m3AssistChip(
-                    // 只有「某一天 / 只看收支」时不能说「按维度筛选」——那里面一个维度都没选
-                    label = if (dimFilters.none { it.isDim }) L.t("dimensions") else L.t("filter_title"),
-                    iconRes = R.drawable.ic_filter,
-                    c = c,
-                    contentColor = if (dimFilters.isEmpty()) c.onSurfaceVariant else c.primary,
-                    onClick = { openFilterSheet() }
-                )
-            }
-        )
-        val hsv = android.widget.HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(chips)
-        }
-        row.addView(hsv, LinearLayout.LayoutParams(MATCH, WRAP))
-        return row
-    }
-
     /** 打开维度筛选面板（M3 bottom sheet，多选 AND）。 */
     private fun openFilterSheet() {
         FilterSheet.show(this, c, store, dimFilters) { picked ->
@@ -350,10 +291,17 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- top app bar
 
-    /** LargeTopAppBar：展开 148dp（标题 36 + 副标题），收起 64dp（标题 22）。 */
-    private val AB_EXPANDED = 148f   // 带副标题（首页）
-    private val AB_COMPACT = 112f    // 只有标题（统计 / 设置）
+    /** LargeTopAppBar：展开 120dp（标题 36 + 副标题），收起 64dp（标题 22）。 */
+    private val AB_EXPANDED = 120f   // 带副标题（首页）
+    private val AB_COMPACT = 100f    // 只有标题（统计 / 设置）
     private val AB_COLLAPSED = 64f
+
+    /**
+     * 大标题收起的滚动距离：**固定 40dp**。
+     * 原来按「栏高差」算（148 - 64 = 84dp），得划半个屏幕标题才让开；
+     * 手指刚动就该把位置让给内容。
+     */
+    private val AB_COLLAPSE_SCROLL = 40f
 
     private fun buildAppBar(): FrameLayout {
         val bar = FrameLayout(this)
@@ -419,7 +367,9 @@ class MainActivity : Activity() {
     /** 滚动 0..72dp 之间把大标题栏收成 64dp 的小标题栏。 */
     private fun applyAppBarHeight(scrollY: Int) {
         lastScrollY = scrollY
-        val range = dpf(abExpanded - AB_COLLAPSED)
+        // 收起过程比栏高收缩更快（40dp vs 56dp）：栏在 t=1 就到底，内容差不多同时钻进去，
+        // 中间最多差 16dp，且那一段是同样的 surface 底色，看不出来
+        val range = dpf(AB_COLLAPSE_SCROLL)
         val t = if (range <= 0f) 1f else (scrollY / range).coerceIn(0f, 1f)
         val lp = appBar.layoutParams
         // 栏高 = 内容高度 + 状态栏 inset：否则收起后 64dp 里只剩 16dp，标题会被裁掉
@@ -881,6 +831,94 @@ class MainActivity : Activity() {
         return sv to col
     }
 
+    /**
+     * 月份条 + 筛选入口，**一行**解决：`‹   Dec 2026   ›  ▣`。
+     *
+     * 用 FrameLayout 而不是 LinearLayout：月份要落在这一行的**正中**，
+     * 而右侧要塞下「›」和「漏斗」两个按钮——用权重拼的话月份会被挤偏一格。
+     * 原来这行 + 下面那行「Dimensions」chip 占掉 72dp，现在 48dp。
+     */
+    private fun monthBar(): FrameLayout {
+        // 换月要丢掉「某一天」——日号只对当前这个月有意义，留着会变成「下个月 6 日」的隐身筛选
+        fun go(delta: Long) {
+            month = month.plusMonths(delta)
+            if (dimFilters.any { it.day != null }) dimFilters = dimFilters.filterNot { it.day != null }
+            showPage(page)
+        }
+        val slot = dp(Size.iconButton)
+        val bar = FrameLayout(this).apply {
+            background = roundBg(0x00000000, Shape.M, c.outlineVariant)
+            setPadding(dp(Space.xs), dp(Space.xs), dp(Space.xs), dp(Space.xs))
+        }
+        bar.addView(
+            iconButton(R.drawable.ic_chevron_left) { go(-1) },
+            FrameLayout.LayoutParams(slot, slot, Gravity.START or Gravity.CENTER_VERTICAL)
+        )
+        bar.addView(
+            txt(L.monthLabel(month), TypeRole.BodyMedium.size, c.onSurface, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                // 两侧各让出「按钮 + 一点」，长月名也不会盖到箭头上
+                setPadding(dp(Size.iconButton), 0, dp(Size.iconButton), 0)
+            },
+            FrameLayout.LayoutParams(MATCH, slot, Gravity.CENTER)
+        )
+        bar.addView(
+            iconButton(R.drawable.ic_chevron_right) { go(1) },
+            FrameLayout.LayoutParams(slot, slot, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                marginEnd = slot
+            }
+        )
+        bar.addView(
+            iconButton(
+                R.drawable.ic_filter,
+                tint = if (dimFilters.isEmpty()) c.onSurfaceVariant else c.primary
+            ) { openFilterSheet() }.apply {
+                contentDescription = L.t(if (dimFilters.isEmpty()) "dimensions" else "filter_title")
+            },
+            FrameLayout.LayoutParams(slot, slot, Gravity.END or Gravity.CENTER_VERTICAL)
+        )
+        return bar
+    }
+
+    /** 有筛选才出现的 chip 行：入口已经在月份条上，这里只负责「看得见、点得掉」。 */
+    private fun filterChipsRow(): View {
+        val chips = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        for (f in dimFilters) {
+            val chip = with(Components) {
+                m3InputChip(
+                    label = f.label,
+                    selected = true,
+                    // 维度 chip 点主体继续进面板；日/方向这两种快速筛选点主体就是取消
+                    onBody = {
+                        if (f.isDim) {
+                            openFilterSheet()
+                        } else {
+                            dimFilters = dimFilters.filterNot { it == f }
+                            showPage(0)
+                        }
+                    },
+                    onClose = {
+                        dimFilters = dimFilters.filterNot { it == f }
+                        showPage(0)
+                    },
+                    c = c
+                )
+            }
+            chips.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply {
+                rightMargin = dp(Space.s)
+            })
+        }
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(chips)
+        }
+    }
+
     private fun monthSwitcher(): LinearLayout {
         // M3 里月份切换不是一个自带底色的长胶囊：用 1dp 描边的 outlined 容器，
         // 让它在页面上"退后"，视觉焦点留给金额。
@@ -905,10 +943,10 @@ class MainActivity : Activity() {
         return row
     }
 
-    private fun iconButton(res: Int, action: () -> Unit): ImageView =
+    private fun iconButton(res: Int, tint: Int = c.onSurface, action: () -> Unit): ImageView =
         ImageView(this).apply {
             setImageResource(res)
-            setColorFilter(c.onSurface)
+            setColorFilter(tint)
             // M3 icon button：24dp 图标装在 40dp 容器里（padding = (40-24)/2 = 8）
             val p = dp((Size.iconButton - Size.icon) / 2f)
             setPadding(p, p, p, p)
@@ -955,42 +993,12 @@ class MainActivity : Activity() {
             if (page == buildingPage) applyAppBarHeight(y)
         }
         // 月份切换独占一行，右侧一个小的筛选按钮（不占地方，需要时才点）；筛选生效后才显示 chip
-        val monthRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        monthRow.addView(monthSwitcher(), LinearLayout.LayoutParams(0, WRAP, 1f))
-        monthRow.addView(
-            iconButton(R.drawable.ic_filter) { openFilterSheet() },
-            LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)).apply {
-                leftMargin = dp(Space.xs)
-            }
-        )
-        col.addView(monthRow, lpw(top = Space.xs))
-        if (dimFilters != null) col.addView(filterRow(), lpw(top = Space.s))
+        // 月份条与筛选入口共用一行（省一整行）；chip 行只在真的有筛选时才出现
+        col.addView(monthBar(), lpw(top = Space.xs))
+        if (dimFilters.isNotEmpty()) col.addView(filterChipsRow(), lpw(top = Space.s))
 
         val exp = store.expenseOf(month, dimWithDay)
         val inc = store.incomeOf(month, dimWithDay)
-
-        // Hero 卡片：XL(28dp) 圆角 + primaryContainer，数字用 700 字重压住版面。
-        // 预算从正文里挪出来，做成 AssistChip——它是个操作，不是一段说明。
-        // 整块可点 = 「只看支出」。选中给 2dp 描边，光靠数字没法表达「我正在筛」。
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = if (chosenKind == FlowKind.EXPENSE) {
-                roundBg(c.primaryContainer, Shape.XL, c.onPrimaryContainer)
-            } else {
-                roundBg(c.primaryContainer, Shape.XL)
-            }
-            setPadding(dp(Space.xl), dp(Space.xl), dp(Space.xl), dp(Space.xl))
-            isClickable = true
-            setOnClickListener { toggleKind(FlowKind.EXPENSE) }
-        }
-        card.addView(txt(expenseLabel(), TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f), true))
-        card.addView(
-            txt(money(exp), TypeRole.DisplaySmall.size, c.onPrimaryContainer, heavy = true)
-                .apply { setPadding(0, dp(Space.xs), 0, 0) }
-        )
 
         // 预算：按科目设了就用「已设科目的额度合计 / 这些科目的已花」，没设过才回落到旧的单一总额。
         // （用「全月支出 vs 部分科目额度」比会把没设预算的科目也算成超支，看着莫名其妙。）
@@ -1006,17 +1014,47 @@ class MainActivity : Activity() {
         } else {
             budgets.keys.sumOf { budgetSpend[it] ?: 0L }
         }
+
+        // Hero 卡片：XL(28dp) 圆角 + primaryContainer，数字用 700 字重压住版面。
+        // 内边距 24 → 16：这块是首屏最贵的地方，收的都是白边。
+        // 预算入口从 32dp 的 chip 挪到金额右侧的图标按钮——一个动作不值得占一整行。
+        // 整块可点 = 「只看支出」。选中给 2dp 描边，光靠数字没法表达「我正在筛」。
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = if (chosenKind == FlowKind.EXPENSE) {
+                roundBg(c.primaryContainer, Shape.XL, c.onPrimaryContainer)
+            } else {
+                roundBg(c.primaryContainer, Shape.XL)
+            }
+            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+            isClickable = true
+            setOnClickListener { toggleKind(FlowKind.EXPENSE) }
+        }
+        card.addView(txt(expenseLabel(), TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f), true))
+        val amountRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        amountRow.addView(
+            txt(money(exp), TypeRole.DisplaySmall.size, c.onPrimaryContainer, heavy = true).apply {
+                setPadding(0, dp(Space.xxs), 0, 0)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        amountRow.addView(
+            iconButton(R.drawable.ui_budget, tint = c.onPrimaryContainer) { askBudget() }.apply {
+                contentDescription = L.t(if (budgetTotalMinor > 0) "set_budget" else "budget_hint")
+            },
+            LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)).apply {
+                marginStart = dp(Space.s)
+            }
+        )
+        card.addView(amountRow)
+        // 已经设了预算才画进度条；没设的话整张卡就是「一个大数字 + 一个按钮」
         if (budgetTotalMinor > 0) {
             card.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0))
-            card.addView(
-                assistChip(L.t("set_budget"), R.drawable.ic_add) { askBudget() },
-                LinearLayout.LayoutParams(WRAP, dp(Space.xxl)).apply { topMargin = dp(Space.l) }
-            )
-        } else {
-            card.addView(
-                assistChip(L.t("budget_hint"), R.drawable.ic_add) { askBudget() },
-                LinearLayout.LayoutParams(WRAP, dp(Space.xxl)).apply { topMargin = dp(Space.l) }
-            )
         }
         col.addView(card, lpw(top = Space.cardGap))
 

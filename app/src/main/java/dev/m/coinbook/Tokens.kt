@@ -88,8 +88,8 @@ object Size {
     // ---- 顶栏 ----
     /** 收起态 TopAppBar 高度。 */
     const val topBarCollapsed = 64f
-    /** 大标题 TopAppBar 展开高度（含副标题）。 */
-    const val topBarExpanded = 152f
+    /** 大标题 TopAppBar 展开高度（含副标题）；收起 64dp，滚动 40dp 内完成收起。 */
+    const val topBarExpanded = 120f
 
     // ---- 底栏 ----
     /** M3 NavigationBar 容器高度（不含系统手势区）。 */
