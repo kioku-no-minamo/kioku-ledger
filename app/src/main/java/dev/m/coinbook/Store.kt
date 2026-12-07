@@ -1293,8 +1293,12 @@ class Store(ctx: Context) {
         val acc = accountMap()
         val projects = projects().associate { it.id to it.name }
         val merchants = merchants().associate { it.id to it.name }
+        // 带上本位币：外币腿才会把「原币金额 + 币种 + 汇率」一起写进文件
         return Ledger.visible(entries()).flatMap { e ->
-            Vouchers.rowsOf(e, acc, { a -> accountLabel(a) }, projects, merchants, tagNamesOf(e.id))
+            Vouchers.rowsOf(
+                e, acc, { a -> accountLabel(a) }, projects, merchants, tagNamesOf(e.id),
+                base = baseCurrency
+            )
         }
     }
 
@@ -1319,7 +1323,7 @@ class Store(ctx: Context) {
         var same = 0
         var invalid = 0
         for (group in Vouchers.groupByEntry(rows)) {
-            val e = Vouchers.entryOf(group, index, projectIds, merchantIds)
+            val e = Vouchers.entryOf(group, index, projectIds, merchantIds, baseCurrency)
             if (e == null || Ledger.validate(e, acc) != null) {
                 invalid++
                 continue
@@ -1345,7 +1349,7 @@ class Store(ctx: Context) {
         var updated = 0
         val now = System.currentTimeMillis()
         for (group in Vouchers.groupByEntry(rows)) {
-            val e = Vouchers.entryOf(group, index, projectIds, merchantIds) ?: continue
+            val e = Vouchers.entryOf(group, index, projectIds, merchantIds, baseCurrency) ?: continue
             if (Ledger.validate(e, acc) != null) continue
             val cur = existing[e.id]
             if (cur != null) {

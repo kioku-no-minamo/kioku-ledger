@@ -73,7 +73,15 @@ object SelfTest {
         // 导出/回导自洽：按凭证导出后能原样拼回（转账靠 Account receivable、折扣是单独一行）
         val index = Vouchers.accountIndex(store.accounts()) { a -> accountLabel(a) }
         val rows = store.exportVouchers()
-        val back = Vouchers.groupByEntry(rows).mapNotNull { Vouchers.entryOf(it, index) }
+        // 走**和导入完全一样**的参数：项目/商户按名字找回 id，否则这里比出来的差异是假的
+        val back = Vouchers.groupByEntry(rows).mapNotNull {
+            Vouchers.entryOf(
+                it, index,
+                projectIds = store.projects().associate { p -> p.name to p.id },
+                merchantIds = store.merchants().associate { m -> m.name to m.id },
+                base = store.baseCurrency
+            )
+        }
         check(
             "csv export groups back to every visible entry",
             back.size == visible.size,
@@ -86,6 +94,30 @@ object SelfTest {
             "bad=${badBack.size} ids=${badBack.take(5).map { it.id }} " +
                 "postings=${badBack.firstOrNull()?.postings}"
         )
+        // 外币：导出必须把「原币金额 + 币种 + 汇率快照」一起写进文件。
+        // 只写本位币金额的话，导出再导入一次，一笔 10 美元的账就变回人民币账了。
+        val visibleById = visible.associateBy { it.id }
+        // 逐条比整组分录（金额 / 原币 / 币种 / 汇率）：外币列漏写、或者 rate 被截断，
+        // 都会在这里露出来，而不是等到下次导入才发现账被改了
+        fun byContent(e: Entry): List<Posting> = e.postings.sortedWith(
+            compareBy({ it.accountId }, { it.amountMinor }, { it.origMinor }, { it.origCurrency })
+        )
+        val lostFx = back.filter { b ->
+            visibleById[b.id]?.let { o -> byContent(b) != byContent(o) } == true
+        }
+        val fxLegs = visible.flatMap { it.postings }.count { it.origCurrency.isNotEmpty() }
+        check(
+            "csv export keeps foreign amounts",
+            lostFx.isEmpty(),
+            "legs=$fxLegs bad=${lostFx.size} ids=${lostFx.take(5).map { it.id }}"
+        )
+        // 第一次不匹配的那条：把两边的分录打出来，否则「bad=736」没法定位
+        lostFx.firstOrNull()?.let { b ->
+            val o = visibleById[b.id]
+            Log.i(TAG, "diff id=${b.id} old=${o?.postings}")
+            Log.i(TAG, "diff id=${b.id} new=${b.postings}")
+        }
+
         // 真正写成字节再读回来：UTF-16LE + BOM、制表符转义、多行备注都在这一层
         val reread = Vouchers.read(
             Vouchers.write(rows, store.currency, SproutsCsv.isoCurrency(store.currency))
@@ -95,6 +127,14 @@ object SelfTest {
             reread != null && Vouchers.groupByEntry(reread).size == visible.size,
             "reread=${reread?.size ?: -1} groups=" +
                 (reread?.let { Vouchers.groupByEntry(it).size } ?: -1)
+        )
+
+        // 幂等：拿刚导出的这份文件再导入一次，应该一条都不新增、不更新
+        val plan = store.previewVouchers(rows)
+        check(
+            "re-importing our own export changes nothing",
+            plan.added == 0 && plan.updated == 0 && plan.invalid == 0,
+            "added=${plan.added} updated=${plan.updated} same=${plan.same} invalid=${plan.invalid}"
         )
 
         // 时刻：库里带 time_min 的凭证（Sprouts 导入的），导出→回导后不能丢

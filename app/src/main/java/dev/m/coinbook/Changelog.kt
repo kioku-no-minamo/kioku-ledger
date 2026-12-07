@@ -17,6 +17,19 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.29", "2026-12-07", listOf(
+            i(
+                "导出的 CSV 现在按行带币种：外币腿写原币金额 + 币种 + 记账那一刻的汇率，" +
+                    "末尾追加一列本位币金额。以前只写本位币金额，导出的文件再导回来外币账就变成人民币账了",
+                "Exported CSV now carries the currency per row: a foreign leg is written with its original " +
+                    "amount, its currency code and the rate used at the time, plus a trailing base-amount " +
+                    "column. It used to hold only the base amounts, so re-importing turned foreign entries " +
+                    "into base-currency ones",
+                "書き出した CSV は行ごとに通貨を持つようになりました。外貨の行は現地通貨の金額・通貨コード・" +
+                    "記帳時のレートを書き、末尾に基軸通貨換算額の列を足します。以前は基軸通貨の金額しか" +
+                    "書いておらず、読み込み直すと外貨の仕訳が基軸通貨の仕訳になっていました"
+            )
+        )),
         Entry("3.28", "2026-12-07", listOf(
             i(
                 "新增「设置 → 汇率」：9 个币种里除本位币外逐个列出当前汇率和上次填写时间，" +

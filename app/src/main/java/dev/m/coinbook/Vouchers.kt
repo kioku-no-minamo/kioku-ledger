@@ -20,7 +20,12 @@ import java.util.Locale
 data class VoucherRow(
     /** expense / income / transfer */
     val type: String,
-    /** 带符号的腿金额（分）：支出行为负、收入行为正、transfer 为转入金额正。 */
+    /**
+     * 这一行的金额（分，带符号）：支出行为负、收入行为正、transfer 为转入金额正。
+     *
+     * **口径跟 `Currency` 走**：外币行这里是原币，本币行这里是本位币。
+     * 折成本位币的数在 [baseMinor] 里（导出时两个都写，回导就不必反算）。
+     */
     val amountMinor: Long,
     /** 科目显示名（transfer 为空；折扣行为 `Discount`）。 */
     val category: String,
@@ -45,12 +50,37 @@ data class VoucherRow(
      * 时刻 HH:mm（凭证级，各腿共用）。
      * 空 = 文件里没带时刻：老导出（3.10 及以前）一律写 `00:00`，回读时按「没有时刻」处理。
      */
-    val time: String = ""
+    val time: String = "",
+    /**
+     * 这一行的币种（ISO 大写）。**空串 = 本位币**（3.27 及以前的文件没有这一列）。
+     *
+     * 外币行有三个数要一起才说得清：`Amount` 是原币、`Currency rate` 是原币对本位币、
+     * `Currency` 是哪个币。少了任何两个，回导之后就只能当人民币记。
+     */
+    val currency: String = "",
+    /** 1 单位 [currency] = rate/1e6 单位本位币（记账那一刻的快照）。 */
+    val rateMicro: Long = MICRO,
+    /**
+     * 文件 `Base amount` 列：这一行折成**本位币**的金额（分，带符号）。0 = 文件里没有这一列。
+     *
+     * 有这个数时回导直接用它，不再 `orig × rate` 反算——两者会差一分（见 [BASE_AMOUNT_HEADER]）。
+     */
+    val baseMinor: Long = 0L
 )
 
 object Vouchers {
 
     const val ENTRY_ID_HEADER = "Entry ID"
+
+    /**
+     * 追加的最后一列：这一行的**本位币**金额（分，带符号）。
+     *
+     * 为什么不能只靠 `Amount × rate` 反算：重标历史时残差会补到某条腿上，
+     * 那一条的 `amount` 与 `baseOf(orig, rate)` 会差 1 分；只写原币三项的话，
+     * 回导时反算出来的数跟库里差一分，一次导出导入就把账改了。
+     * Sprouts 读文件按列名取列，多一列在末尾它不认也不碍事（`Entry ID` 同理）。
+     */
+    const val BASE_AMOUNT_HEADER = "Base amount"
 
     /** Sprouts 表达折扣的方式：`Type=Transfer` 且 `Category=Discount`。 */
     const val DISCOUNT_CATEGORY = "Discount"
@@ -62,12 +92,25 @@ object Vouchers {
         "Type", "Currency", "Amount", "Currency rate (Relative standard currency)",
         "Project", "Category", "Parent Category", "Account", "Payment account",
         "Account receivable", "Merchant", "Address", "Date time", "Tags", "Author",
-        "Note", "Image 1", "Image 2", "Image 3", ENTRY_ID_HEADER
+        "Note", "Image 1", "Image 2", "Image 3", ENTRY_ID_HEADER, BASE_AMOUNT_HEADER
     )
 
     private val TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
     // ---------------------------------------------------------------- 导出
+
+    /**
+     * 一条腿的外币信息（币种 / 原币分 / 汇率快照）；本币腿返回 null。
+     *
+     * `postings.origCurrency` 空着就是「跟凭证本位币一样」，这种腿的 orig 与 amount 恒等，
+     * 写进 CSV 只是噪音。
+     */
+    private fun fxOf(p: Posting, base: String): Triple<String, Long, Long>? {
+        val cur = p.origCurrency.trim().uppercase(Locale.ROOT)
+        if (cur.isEmpty()) return null
+        if (base.isNotEmpty() && cur == base.trim().uppercase(Locale.ROOT)) return null
+        return Triple(cur, p.origMinor, p.rateMicro)
+    }
 
     /** 一条凭证 → N−1 行。转账/期初（没有费用/收入腿）走 transfer 分支。 */
     fun rowsOf(
@@ -76,7 +119,9 @@ object Vouchers {
         label: (Account) -> String,
         projects: Map<Long, String> = emptyMap(),
         merchants: Map<Long, String> = emptyMap(),
-        tags: List<String> = emptyList()
+        tags: List<String> = emptyList(),
+        /** 当前本位币（ISO）。给了才会把外币腿的币种/汇率写进文件；空 = 一律按本位币写。 */
+        base: String = ""
     ): List<VoucherRow> {
         val subject = e.postings.firstOrNull { accounts[it.accountId]?.isExpenseSide == true }
         if (subject != null) {
@@ -85,9 +130,11 @@ object Vouchers {
             val note = e.memo
             val rows = e.postings.filter { it !== subject }.mapNotNull { leg ->
                 val acc = accounts[leg.accountId] ?: return@mapNotNull null
+                val fx = fxOf(leg, base)
                 VoucherRow(
                     type = if (income) "income" else "expense",
-                    amountMinor = leg.amountMinor,
+                    amountMinor = fx?.second ?: leg.amountMinor,
+                    baseMinor = leg.amountMinor,
                     category = label(cat),
                     account = label(acc),
                     payAccount = "",
@@ -97,7 +144,9 @@ object Vouchers {
                     project = subject.projectId?.let { projects[it] } ?: "",
                     merchant = subject.merchantId?.let { merchants[it] } ?: "",
                     tags = tags,
-                    time = e.timeMin
+                    time = e.timeMin,
+                    currency = fx?.first ?: "",
+                    rateMicro = fx?.third ?: MICRO
                 )
             }
             // 折扣：Sprouts 用一行「Type=Transfer + Category=Discount」表达，不是转账。
@@ -125,10 +174,14 @@ object Vouchers {
         val to = e.postings.firstOrNull { it.amountMinor > 0 } ?: return emptyList()
         val fromAcc = accounts[from.accountId] ?: return emptyList()
         val toAcc = accounts[to.accountId] ?: return emptyList()
+        // 跨币种转账只有一条腿带原币（`Ledger.transferFx` 把原币记在币种不同的那一侧），
+        // 单行也只能表达一个币种，所以取「带原币的那条腿」。
+        val fx = listOf(from, to).firstNotNullOfOrNull { fxOf(it, base) }
         return listOf(
             VoucherRow(
                 type = "transfer",
-                amountMinor = to.amountMinor,
+                amountMinor = fx?.second?.let { Math.abs(it) } ?: to.amountMinor,
+                baseMinor = to.amountMinor,
                 category = "",
                 account = "",
                 payAccount = label(fromAcc),
@@ -136,7 +189,9 @@ object Vouchers {
                 date = e.date,
                 note = e.memo,
                 entryId = e.id,
-                time = e.timeMin
+                time = e.timeMin,
+                currency = fx?.first ?: "",
+                rateMicro = fx?.third ?: MICRO
             )
         )
     }
@@ -168,14 +223,19 @@ object Vouchers {
         val sb = StringBuilder()
         sb.append(HEADER.joinToString("\t")).append('\n')
         for (r in rows.sortedWith(compareBy({ it.date }, { it.entryId }))) {
+            // 外币行：Amount 写**原币**、Currency 写那个币、Currency rate 写这一笔的汇率快照。
+            // 只写本位币金额的话，导出的文件再导回来，一笔 10 美元的账就变成一笔人民币账。
+            val foreign = r.currency.isNotEmpty() &&
+                !r.currency.equals(currencyCode, ignoreCase = true)
+            val code = if (foreign) r.currency else currencyCode
             val sign = if (r.amountMinor < 0) "-" else ""
-            val amount = sign + currencySymbol +
+            val amount = sign + (if (foreign) Currencies.symbol(code) else currencySymbol) +
                 String.format(Locale.US, "%.2f", Math.abs(r.amountMinor) / 100.0)
             val cells = arrayOf(
                 r.type.replaceFirstChar { it.uppercase() },
-                currencyCode,
+                code,
                 amount,
-                "1.0000",
+                if (foreign) rateText(r.rateMicro) else "1.0000",
                 clean(r.project),
                 clean(r.category),
                 "",
@@ -191,7 +251,8 @@ object Vouchers {
                 "",
                 "",
                 "",
-                r.entryId.toString()
+                r.entryId.toString(),
+                baseText(if (r.baseMinor != 0L) r.baseMinor else r.amountMinor)
             )
             sb.append(cells.joinToString("\t") { esc(it) }).append('\n')
         }
@@ -233,6 +294,11 @@ object Vouchers {
         val iProject = idx("project")
         val iMerchant = idx("merchant")
         val iTags = idx("tags")
+        // 汇率列的标题是 Sprouts 的长名字，前缀匹配就够（"Currency rate (Relative standard currency)"）
+        val iCur = idx("currency")
+        val iBase = idx(BASE_AMOUNT_HEADER.lowercase(Locale.ROOT))
+        val iRate = header.indexOfFirst { it.startsWith("currency rate") }
+            .let { if (it >= 0) it else idx("rate") }
         val out = ArrayList<VoucherRow>()
         for (li in 1 until records.size) {
             val cells = records[li]
@@ -263,6 +329,9 @@ object Vouchers {
                     tags = cell(iTags).split(TAG_SEP, ",")
                         .map { it.trim().trimStart('#') }
                         .filter { it.isNotEmpty() },
+                    currency = cell(iCur).uppercase(Locale.ROOT),
+                    rateMicro = parseRate(cell(iRate)),
+                    baseMinor = parseSignedMinor(cell(iBase)),
                     // Sprouts 的折扣标记：Type=Transfer + Category=Discount
                     discount = type == "transfer" &&
                         category.equals(DISCOUNT_CATEGORY, ignoreCase = true)
@@ -316,7 +385,9 @@ object Vouchers {
         rows: List<VoucherRow>,
         index: Map<String, List<Account>>,
         projectIds: Map<String, Long> = emptyMap(),
-        merchantIds: Map<String, Long> = emptyMap()
+        merchantIds: Map<String, Long> = emptyMap(),
+        /** 当前本位币：文件里的 `Currency` 等于它就是本币行，否则按这一行的汇率折回来。 */
+        base: String = BASE_DEFAULT
     ): Entry? {
         if (rows.isEmpty()) return null
         val discountRow = rows.firstOrNull { it.discount }
@@ -329,17 +400,44 @@ object Vouchers {
             // 老文件把转入账户写在 Account；新文件（Sprouts 口径）写在 Account receivable
             val to = pick(index, first.receivable.ifEmpty { first.account }, null) ?: return null
             val from = pick(index, first.payAccount, null) ?: return null
-            val e = Ledger.transfer(date, first.amountMinor, from, to, note)
-            return e.copy(id = first.entryId, memo = note, timeMin = timeOf(first))
+            val baseMinor = baseOfRow(first, base)
+            var toLeg = Posting(to.id, baseMinor * to.type.balanceSign)
+            var fromLeg = Posting(from.id, -baseMinor * from.type.balanceSign)
+            // 跨币种转账：原币记在币种不同的那一侧（与 Ledger.transferFx 的口径一致）
+            val cur = currencyOf(first, base)
+            if (cur.isNotEmpty()) {
+                val orig = Math.abs(first.amountMinor)
+                val rate = rateOf(first)
+                if (from.currency.equals(cur, ignoreCase = true)) {
+                    fromLeg = fromLeg.copy(
+                        origMinor = -orig * from.type.balanceSign,
+                        origCurrency = cur, rateMicro = rate
+                    )
+                } else if (to.currency.equals(cur, ignoreCase = true)) {
+                    toLeg = toLeg.copy(
+                        origMinor = orig * to.type.balanceSign,
+                        origCurrency = cur, rateMicro = rate
+                    )
+                }
+            }
+            return Entry(
+                id = first.entryId, date = date, memo = note,
+                baseCurrency = base, timeMin = timeOf(first),
+                postings = listOf(toLeg, fromLeg)
+            )
         }
         val income = first.type == "income"
         // 科目名可能与另一类的科目重名（支出「其他」vs 收入「其他」），按 Type 定类型
         val cat = pick(index, first.category, if (income) AccType.INCOME else AccType.EXPENSE)
             ?: return null
         // 支出：科目腿 = −Σ(Payer)；收入：科目腿 = Σ(收款腿)
-        val others = legs.mapNotNull { r -> pick(index, r.account, null)?.let { it.id to r.amountMinor } }
-        if (others.size != legs.size) return null
-        val sum = others.sumOf { it.second }
+        // 外币行的 Amount 是原币，先按这一行自己的汇率折成本位币，再求和
+        val resolved = ArrayList<Pair<VoucherRow, Account>>()
+        for (r in legs) {
+            val a = pick(index, r.account, null) ?: return null
+            resolved.add(r to a)
+        }
+        val sum = resolved.sumOf { (r, _) -> baseOfRow(r, base) }
         val subjectAmount = if (income) sum else -sum
         if (subjectAmount == 0L) return null
         val postings = ArrayList<Posting>()
@@ -351,14 +449,45 @@ object Vouchers {
                 merchantId = merchantIds[first.merchant]?.takeIf { it != 0L }
             )
         )
-        for ((accId, amount) in others) postings.add(Posting(accId, amount))
+        for ((r, a) in resolved) postings.add(postingOf(r, a, base))
         return Entry(
             id = first.entryId, date = date, memo = note,
             discountMinor = discountRow?.amountMinor ?: 0L,
             discountNote = discountRow?.note ?: "",
+            baseCurrency = base,
             timeMin = timeOf(first),
             postings = postings
         )
+    }
+
+    /** 行的币种（大写 ISO）；空串 = 本位币行。 */
+    private fun currencyOf(r: VoucherRow, base: String): String {
+        val cur = r.currency.trim().uppercase(Locale.ROOT)
+        if (cur.isEmpty()) return ""
+        return if (cur == base.trim().uppercase(Locale.ROOT)) "" else cur
+    }
+
+    private fun rateOf(r: VoucherRow): Long = if (r.rateMicro > 0L) r.rateMicro else MICRO
+
+    /** 这一行的金额换成本位币（分）。本币行原样返回。 */
+    private fun baseOfRow(r: VoucherRow, base: String): Long {
+        if (currencyOf(r, base).isEmpty()) return r.amountMinor
+        // 文件里直接写了本位币金额（3.29 起的导出），用它：orig × rate 会差一分
+        if (r.baseMinor != 0L) return r.baseMinor
+        return Ledger.baseOf(r.amountMinor, rateOf(r))
+    }
+
+    /** CSV 行 → 分录。外币行把原币金额与汇率快照一起留在分录上，导出时才能写回去。 */
+    private fun postingOf(r: VoucherRow, a: Account, base: String): Posting {
+        val cur = currencyOf(r, base)
+        return if (cur.isEmpty()) {
+            Posting(a.id, r.amountMinor)
+        } else {
+            Posting(
+                a.id, baseOfRow(r, base),
+                origMinor = r.amountMinor, origCurrency = cur, rateMicro = rateOf(r)
+            )
+        }
     }
 
     /** 按 Entry ID 分组，保持行序。 */
@@ -369,6 +498,42 @@ object Vouchers {
 
     private fun clean(s: String): String =
         s.replace("\t", " ").replace("\n", " ").replace("\r", " ").trim()
+
+    /**
+     * 汇率写盘：最多 6 位小数、末尾 0 去掉（`6.6805` / `0.04755` / `1`）。
+     *
+     * 不用固定的 `%.4f`：汇率内部是 micro（6 位），手工填 0.04755 写成 0.0476
+     * 回导后本位币金额就会差几分，凭证也就不平了。6 位能覆盖 micro 的全部精度。
+     */
+    internal fun rateText(micro: Long): String {
+        val v = if (micro <= 0L) 1.0 else micro / 1_000_000.0
+        val s = String.format(Locale.US, "%.6f", v)
+        val dot = s.indexOf('.')
+        if (dot < 0) return s
+        val frac = s.substring(dot + 1).trimEnd('0')
+        return if (frac.isEmpty()) s.substring(0, dot) else s.substring(0, dot) + "." + frac
+    }
+
+    /** `Base amount` 列：带符号的两位小数，纯数字（不带币种符号，回导只按数值用）。 */
+    internal fun baseText(minor: Long): String =
+        String.format(Locale.US, "%.2f", minor / 100.0)
+
+    /** `Base amount` 列 → 分。缺列 / 认不出来返回 0（表示「文件里没有」）。 */
+    internal fun parseSignedMinor(raw: String): Long {
+        val t = raw.trim()
+        if (t.isEmpty()) return 0L
+        val negative = t.startsWith("-")
+        val digits = t.filter { it.isDigit() || it == '.' }
+        val v = digits.toDoubleOrNull() ?: return 0L
+        val minor = Math.round(v * 100.0)
+        return if (negative) -minor else minor
+    }
+
+    /** 汇率列 → micro。缺列 / 认不出来按 1.0（老文件本来就没有这一列）。 */
+    internal fun parseRate(raw: String): Long {
+        val v = raw.trim().replace(",", "").toDoubleOrNull() ?: return MICRO
+        return if (v > 0.0) Math.round(v * 1_000_000.0) else MICRO
+    }
 
     private fun encodeUtf16Le(text: String): ByteArray {
         val body = text.toByteArray(Charsets.UTF_16LE)

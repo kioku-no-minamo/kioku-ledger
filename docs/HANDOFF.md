@@ -35,7 +35,7 @@ python tools/check_i18n.py                  # 四语文案表齐平
 
 ## 当前状态
 
-**版本**：`3.28 / versionCode 42`，tag `v3.28`；tag 与 HEAD 一致，**没有未发版提交**。
+**版本**：`3.29 / versionCode 43`，tag `v3.29`；tag 与 HEAD 一致，**没有未发版提交**。
 （上一手交接时说「没有未发版提交」，实际当时已经有 10 个未发版提交——**状态行最容易过期，
 先跑 `git log --oneline --decorate` 和 `git rev-list --count v<tag>..HEAD` 再信这段文字**。）
 
@@ -66,9 +66,10 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 > 这组数字一直在长（12-01 那版是 842 凭证 / 19 退款 / 84 商户），**别把旧数字当断言**：
 > 自检与冒烟只查不变量（平衡、无悬挂引用、schema 版本），不查具体条数。
 
-**测试**：纯逻辑 **239 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
+**测试**：纯逻辑 **254 项全绿**（含金额、复式不变量、凭证 CSV 往返、CSV 切分、账户映射、
 标签拆分、节假日、多选筛选 AND、退款匹配、红字冲销日期、导出侧 Sprouts 口径、`Date time` 分钟往返、
-币种清单与小数位、`Ledger.convert` 缺汇率返回 null、双金额四类分录、`relabelEntry` 等比缩放与残差）。
+币种清单与小数位、`Ledger.convert` 缺汇率返回 null、双金额四类分录、`relabelEntry` 等比缩放与残差、
+CSV 外币列往返（含残差腿、5 位小数汇率、跨币种转账）、`differs` 不比分录顺序）。
 真机自检 17 项 `schema=13`；真机冒烟 `tools/verify_smoke.ps1` **11 项**（3.11 的几处 UI 改动
 没过 Windows 侧那一轮，**下次在 Windows 上补跑一次**）。
 
@@ -91,6 +92,15 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | `a2a5a72` | **修「新账本 / 全新安装第一次启动必崩」**（`onCreate` 里递归 `getDatabase`）+ 手续费科目列名 `group_flag` → `is_group` |
 | `dbb08e0` | **周期规则表单改 M3 全屏对话框**：金额面板原来渲染在对话框背后，`保存` 点不到，规则建不出来 |
 | `6407343` | 冒烟脚本改用内置键盘驱动（预算 / 周期两项从「脚本坏了」恢复为 PASS） |
+
+## 3.29 包含什么（`v3.28..3.29`）
+
+| 提交 | 内容 |
+| --- | --- |
+| `(本次)` | **CSV 按行带币种**：`Currency` 写原币、`Amount` 跟 `Currency` 走（外币腿是原币）、`Currency rate` 写**记账那一刻的快照**（6 位小数，`0.04755` 不被截断）；末尾追加第 21 列 `Base amount`（本位币分）——重标残差补过的那条腿 `amount × rate ≠ amount`，只靠前两列回导会差一分 |
+| `(本次)` | 回导：外币腿按自家汇率折回本位币并把原币三项写回分录；没有这几列的老文件 / 第三方 Sprouts 文件行为不变（`idx()` 取不到列就回落） |
+| `(本次)` | `Ledger.differs` 改成分录**按内容比、不比顺序**（CSV 一行一个账户，回导时科目腿总在最前）；否则重复导入每次都报「更新 72 条」 |
+| `(本次)` | 真机自检 +2 项：`csv export keeps foreign amounts`（逐条比对整组分录，实测 `legs=8 bad=0`）与 `re-importing our own export changes nothing`（实测 `added=0 updated=0 same=919`） |
 
 ## 3.28 包含什么（`v3.27..3.28`）
 
@@ -308,7 +318,7 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 | 维度 | projects / merchants 两张表，挂在**科目腿**上；标签是凭证级（`entry_tags`） |
 | 预算 | 按 (科目, 月) 存；进度只拿已设预算的科目比 |
 | 周期/分期 | 同一张 `recurring_rules`；启动时补记，凭证日期取到期日 |
-| CSV 导出 | 按凭证拆行（两腿 1 行、多腿 N−1 行 + `Entry ID`），回导按 Entry ID 幂等替换 |
+| CSV 导出 | 按凭证拆行（两腿 1 行、多腿 N−1 行 + `Entry ID` + `Base amount`），回导按 Entry ID 幂等替换；外币腿写原币 / 币种 / 汇率快照 |
 | **维度筛选** | **多选语义 = AND**（`Ledger.matchesFilters`）：选的每一条都要命中 |
 | **退款** | 独立镜像凭证，不进记录列表，只在原凭证上标注 |
 | **快速筛选** | 「某一天 / 只看支出 / 只看收入」与维度筛选**同一个列表、同一个 AND**（`DimFilter.day` / `.kind`）。日号只对当月有效，换月清掉 |
@@ -440,6 +450,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 - **长按要用 `input motionevent DOWN/UP`**：`input swipe x y x y 1500` 有时会被
   ScrollView 吃掉（版本号长按触发自检时踩过，连试两次都没反应）；`motionevent` 中间
   `sleep 1.5` 再 UP 才稳
+- **别硬记坐标**：「设置 → 版本 x.y」那一行的 y 坐标随**界面语言**变（英文 1812 /
+  拉丁语 1762，因为 About 那段说明文字的换行数不同），按死坐标会点到下面的段落、
+  长按毫无反应还不报错。每次先 `uiautomator dump` 取 `text="Version ..."` 的 `bounds`
 - 中文无法用 `adb shell input text` 输入；纯字母 + 回车最稳；`input text` 里字母后跟数字
   会被拼音候选吃掉
 - 截图验证流程：`adb exec-out screencap -p > ~/x.png`（Termux 侧写文件）→ `scp` 回 Windows
@@ -482,8 +495,8 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 ## 验收基线（别让这些数字变差）
 
 ```
-纯逻辑（kotlinc + java）   239 passed, 0 failed
-SelfTest（真机）           17 项 PASS，schema = 13
+纯逻辑（kotlinc + java）   254 passed, 0 failed
+SelfTest（真机）           19 项 PASS，schema = 13
 check_i18n.py              zh=en=ja=la=309，used=269
 verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周期 / 凭证流水）
 设备账本（2026-12-07）      entries 919 / 红字 0 / 账户 32 / 带时刻 784 / 汇率 1 条（USD 6.6805）

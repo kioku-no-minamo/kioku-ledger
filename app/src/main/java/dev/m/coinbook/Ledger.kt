@@ -748,11 +748,22 @@ object Ledger {
     }
 
     /** 内容是否不同（忽略 id 与 updatedAt）。 */
-    fun differs(a: Entry, b: Entry): Boolean =
-        a.date != b.date || a.memo != b.memo ||
-            a.discountMinor != b.discountMinor ||
-            a.timeMin != b.timeMin ||
-            a.postings != b.postings
+    /**
+     * 两条凭证内容是否不同（导入预览用它判断「重复导入有没有变化」）。
+     *
+     * 分录**按内容比，不比顺序**：CSV 一行只带一个账户，回导时科目腿一定排在最前，
+     * 而库里有些凭证（两条腿都是收入/支出科目的）原本第一腿是另一条。
+     * 顺序不影响平衡、报表、筛选任何一件事，拿它判「变了」只会让重复导入每次报更新。
+     */
+    fun differs(a: Entry, b: Entry): Boolean {
+        if (a.date != b.date || a.memo != b.memo ||
+            a.discountMinor != b.discountMinor || a.timeMin != b.timeMin
+        ) return true
+        fun sorted(e: Entry): List<Posting> = e.postings.sortedWith(
+            compareBy({ it.accountId }, { it.amountMinor }, { it.origMinor }, { it.origCurrency })
+        )
+        return sorted(a) != sorted(b)
+    }
     /**
      * 红字冲销：金额全部取反，reversalOf 指向原件。
      *

@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.28-6750A4)
+![version](https://img.shields.io/badge/version-3.29-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.28**（versionCode 42）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.29**（versionCode 43）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.29 | 43 | **CSV 按行带币种**：外币腿写原币金额 + `Currency` + 记账时的汇率快照，末尾追加 `Base amount`（本位币金额）；回导按行折回本位币并还原原币信息（只写本位币金额的话，导出的文件再导回来外币账就变人民币账）；`differs` 不再把分录顺序当成「变了」，重复导入 919 条全判「无变化」 |
 | 3.28 | 42 | **汇率表页**：设置 → 汇率，除本位币外的 8 个币种逐个显示当前汇率 + 上次填写时间，留空保存即删除（不按 1.0 兜底）；设置页那行右侧显示 `3 / 8`。顺手修：二级页（账户/定期/凭证/汇率）返回回到进来的那一页，不再一律掉回首页 |
 | 3.27 | 41 | **多币种 P2（报表口径）**：账户余额按账户币种显示原币；组小计在有外币时标注「本位币折算」；新增「按币种」汇总卡（跨币种不能相加，按币种列出） |
 | 3.26 | 40 | **多币种 P1c：重标历史**——有历史的账户改币种时，填一次性汇率，把该账户全部历史按它折成本位币（整张凭证等比缩放、残差补最后一条腿），预演里显示「影响几条 + 净资产怎么变」，动手前自动落整包快照 |
@@ -467,8 +468,9 @@ t=1.00 rect=[0,0→1216,2384]      r=0.0         content=1.00   ← 全屏、圆
 与 **Sprouts** 记账 App 的导出格式对齐，两边可以互导：
 
 - **UTF-16LE + BOM**，**制表符**分隔，**LF** 换行
-- 19 列固定表头：`Type / Currency / Amount / Currency rate / Project / Category / Parent Category / Account / Payment account / Account receivable / Merchant / Address / Date time / Tags / Author / Note / Image 1~3`；本库导出时在末尾追加 `Entry ID`
-- 金额列带符号和货币符号：支出 `-¥14.90`，收入 `¥12000.00`
+- 19 列固定表头：`Type / Currency / Amount / Currency rate / Project / Category / Parent Category / Account / Payment account / Account receivable / Merchant / Address / Date time / Tags / Author / Note / Image 1~3`；本库导出时在末尾追加 `Entry ID` 与 `Base amount`（本位币金额）
+- 金额列带符号和货币符号：支出 `-¥14.90`，收入 `¥12000.00`；**外币腿按原币写**（`-$10.00`），
+  `Currency` 写原币 ISO、`Currency rate` 写这一笔记账时的汇率快照
 - **导出按 Sprouts 的约定写**：转账用 `Payment account → Account receivable`（`Account` 留空）；
   折扣单独写一行 `Type=Transfer` + `Category=Discount`；退款写成**正数**的 `Expense`
 - **导入**：`Expense` 且金额为正 → 退款；`Transfer` + `Category=Discount` → 折扣（商户为空时按当天那笔支出挂）；

@@ -369,6 +369,130 @@ fun main() {
         timedBack?.toString() ?: "null"
     )
 
+    // 外币：Amount 写**原币**、Currency 写币种、Currency rate 写快照。
+    // 只写本位币金额的话，导出的文件再导回来，一笔 10 美元的账会变成一笔人民币账。
+    val fxAcc = acc + listOf(
+        Account(20, "Visa USD", AccType.ASSET, currency = "USD"),
+        Account(21, "ICBC USD", AccType.LIABILITY, currency = "USD")
+    ).associateBy { it.id }
+    val fxExp = Ledger.expenseFx("2026-11-25", 1000, "USD", 7_100_000L, 4, 20, "咖啡")
+        .copy(id = 1020)
+    ok("fx expense balances", Ledger.balanced(fxExp, fxAcc), fxExp.postings.toString())
+    val fxRows = Vouchers.rowsOf(fxExp, fxAcc, label, base = "CNY")
+    ok(
+        "fx row carries currency, original amount and rate",
+        fxRows.size == 1 && fxRows[0].currency == "USD" &&
+            fxRows[0].amountMinor == -1000L && fxRows[0].baseMinor == -7100L &&
+            fxRows[0].rateMicro == 7_100_000L,
+        fxRows.toString()
+    )
+    val fxCells = Vouchers.write(fxRows, "¥", "CNY")
+        .toString(Charsets.UTF_16LE).removePrefix("\uFEFF").split('\n')[1].split('\t')
+    ok(
+        "fx row writes Amount in the original currency",
+        fxCells.size > 3 && fxCells[1] == "USD" && fxCells[2] == "-$10.00" && fxCells[3] == "7.1",
+        fxCells.take(4).joinToString("|")
+    )
+    val fxBack = Vouchers.read(Vouchers.write(fxRows, "¥", "CNY"))
+        ?.let { Vouchers.groupByEntry(it) }
+        ?.mapNotNull { Vouchers.entryOf(it, Vouchers.accountIndex(fxAcc.values), base = "CNY") }
+        ?.firstOrNull()
+    val fxLeg = fxBack?.postings?.firstOrNull { it.accountId == 20L }
+    ok(
+        "fx leg keeps original amount, currency and rate",
+        fxLeg != null && fxLeg.origMinor == -1000L && fxLeg.origCurrency == "USD" &&
+            fxLeg.rateMicro == 7_100_000L && fxLeg.amountMinor == -7100L,
+        fxLeg.toString()
+    )
+    ok(
+        "fx entry still balances after the round-trip",
+        fxBack != null && Ledger.balanced(fxBack, fxAcc) &&
+            fxBack.postings.sumOf { it.amountMinor } == fxExp.postings.sumOf { it.amountMinor },
+        fxBack?.postings?.toString() ?: "null"
+    )
+
+    // 汇率写盘不能用固定的 %.4f：0.04755 写成 0.0476 会让本位币金额差几分、凭证不平
+    val jpy = Ledger.expenseFx("2026-11-25", 123400, "JPY", 47_550L, 4, 20, "拉面").copy(id = 1021)
+    val jpyCells = Vouchers.write(Vouchers.rowsOf(jpy, fxAcc, label, base = "CNY"), "¥", "CNY")
+        .toString(Charsets.UTF_16LE).removePrefix("\uFEFF").split('\n')[1].split('\t')
+    ok("rate keeps five decimals", jpyCells.size > 3 && jpyCells[3] == "0.04755", jpyCells.getOrNull(3) ?: "missing")
+    val jpyBack = Vouchers.read(Vouchers.write(Vouchers.rowsOf(jpy, fxAcc, label, base = "CNY"), "¥", "CNY"))
+        ?.let { Vouchers.groupByEntry(it) }
+        ?.mapNotNull { Vouchers.entryOf(it, Vouchers.accountIndex(fxAcc.values), base = "CNY") }
+        ?.firstOrNull()
+    ok(
+        "jpy entry round-trips at the same rate",
+        jpyBack != null && Ledger.balanced(jpyBack, fxAcc) &&
+            jpyBack.postings.first { it.accountId == 20L }.rateMicro == 47_550L,
+        jpyBack?.postings?.toString() ?: "null"
+    )
+
+    // 调用方没告诉本位币时，行上仍然带着分录自己的币种；
+    // 真正决定「写哪个币」的是 write() 收到的 currencyCode —— 两者相同就收敛成本币行
+    val plainRows = Vouchers.rowsOf(fxExp, fxAcc, label)
+    val plainCells = Vouchers.write(plainRows, "¥", "CNY")
+        .toString(Charsets.UTF_16LE).removePrefix("\uFEFF").split('\n')[1].split('\t')
+    ok(
+        "a row still knows its own currency when the caller omits the base",
+        plainCells.size > 3 && plainCells[1] == "USD" &&
+            plainCells[2] == "-$10.00" && plainCells[3] == "7.1",
+        plainCells.take(4).joinToString("|")
+    )
+
+    // 跨币种转账：原币记在币种不同的那一侧，回导要还原到同一条腿
+    val xfer = Ledger.transferFx(
+        "2026-11-26", 7100, "USD", 7_100_000L, acc[1]!!, fxAcc[20]!!, "换汇", origIsFrom = false
+    ).copy(id = 1022)
+    ok("cross-currency transfer balances", Ledger.balanced(xfer, fxAcc), xfer.postings.toString())
+    val xferRows = Vouchers.rowsOf(xfer, fxAcc, label, base = "CNY")
+    ok(
+        "cross-currency transfer writes the foreign side",
+        xferRows.size == 1 && xferRows[0].currency == "USD" &&
+            xferRows[0].amountMinor == 1000L && xferRows[0].baseMinor == 7100L,
+        xferRows.toString()
+    )
+    val xferBack = Vouchers.read(Vouchers.write(xferRows, "¥", "CNY"))
+        ?.let { Vouchers.groupByEntry(it) }
+        ?.mapNotNull { Vouchers.entryOf(it, Vouchers.accountIndex(fxAcc.values), base = "CNY") }
+        ?.firstOrNull()
+    val xferToLeg = xferBack?.postings?.firstOrNull { it.accountId == 20L }
+    ok(
+        "cross-currency transfer round-trips",
+        xferBack != null && Ledger.balanced(xferBack, fxAcc) &&
+            xferToLeg != null && xferToLeg.origCurrency == "USD" && xferToLeg.origMinor == 1000L &&
+            xferBack.postings.sumOf { it.amountMinor } == 0L,
+        xferBack?.postings?.toString() ?: "null"
+    )
+
+    // 重标历史时残差会补到某条腿上：这条腿的 amount 与 baseOf(orig, rate) 差一分，
+    // 所以只有「原币 + 汇率」两列是不够的，得把本位币金额也写进文件
+    val residual = Entry(
+        id = 1030, date = "2026-11-27", memo = "残差",
+        postings = listOf(
+            Posting(4, 7101),
+            Posting(20, -7101, origMinor = -1000, origCurrency = "USD", rateMicro = 7_100_000L)
+        )
+    )
+    val residualRows = Vouchers.rowsOf(residual, fxAcc, label, base = "CNY")
+    val residualBack = Vouchers.read(Vouchers.write(residualRows, "¥", "CNY"))
+        ?.let { Vouchers.groupByEntry(it) }
+        ?.mapNotNull { Vouchers.entryOf(it, Vouchers.accountIndex(fxAcc.values), base = "CNY") }
+        ?.firstOrNull()
+    ok(
+        "residual legs round-trip exactly (base amount column)",
+        residualBack != null && residualBack.postings == residual.postings,
+        residualBack?.postings?.toString() ?: "null"
+    )
+    // 没有 Base amount 列的老文件（第三方 / 3.28 之前导的）仍回落到 orig × rate
+    val noBaseRows = residualRows.map { it.copy(baseMinor = 0L) }
+    val noBaseBack = Vouchers.entryOf(noBaseRows, Vouchers.accountIndex(fxAcc.values), base = "CNY")
+    ok(
+        "without the base column the amount falls back to orig x rate",
+        noBaseBack != null &&
+            noBaseBack.postings.first { it.accountId == 20L }.amountMinor == -7100L,
+        noBaseBack?.postings?.toString() ?: "null"
+    )
+
     // 老导出把这一列写死 00:00：那是占位符，回读不能变成「午夜记账」
     val noTime = Ledger.expense("2026-11-21", 1490, 4, 1, "午饭").copy(id = 1011)
     val noTimeCells = Vouchers.write(Vouchers.rowsOf(noTime, acc, label), "¥", "CNY")
@@ -488,6 +612,17 @@ fun main() {
         )
         ok("differs: postings equality", Ledger.differs(base, base.copy(updatedAt = 999L)) == false)
         ok("differs: memo", Ledger.differs(base, base.copy(memo = "x")))
+    // 分录顺序不算「变了」：CSV 回导时科目腿一定排最前，顺序差异不该让重复导入报更新
+    ok(
+        "differs: posting order is not a change",
+        Ledger.differs(base, base.copy(postings = base.postings.reversed())) == false
+    )
+    ok(
+        "differs: amount change is still a change",
+        Ledger.differs(base, base.copy(postings = base.postings.mapIndexed { i, p ->
+            if (i == 0) p.copy(amountMinor = p.amountMinor + 1) else p
+        }))
+    )
         // 账户表用于校验，这里只确认凭证本身合法
         ok("conflict fixture balanced", Ledger.validate(base, acc) == null)
     }
