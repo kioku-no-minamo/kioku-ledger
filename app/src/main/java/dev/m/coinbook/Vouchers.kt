@@ -65,7 +65,14 @@ data class VoucherRow(
      *
      * 有这个数时回导直接用它，不再 `orig × rate` 反算——两者会差一分（见 [BASE_AMOUNT_HEADER]）。
      */
-    val baseMinor: Long = 0L
+    val baseMinor: Long = 0L,
+    /**
+     * 文件**导出时**的本位币（ISO）。空串 = 老文件，没有这一列（按当前本位币理解）。
+     *
+     * 切过本位币之后，同一个 `Base amount` 可能来自 USD 账也可能来自 CNY 账：
+     * 不看这一列就会把 −$5,212 当成 −¥5,212 记进来。
+     */
+    val baseCurrency: String = ""
 )
 
 object Vouchers {
@@ -82,6 +89,14 @@ object Vouchers {
      */
     const val BASE_AMOUNT_HEADER = "Base amount"
 
+    /**
+     * 最后一列：这份文件用的是哪个本位币（ISO）。
+     *
+     * `Base amount` 是**文件本位币**的金额，切过本位币之后必须知道它属于哪个账；
+     * 老文件没有这一列 → 按当前本位币理解（和以前一样）。
+     */
+    const val BASE_CURRENCY_HEADER = "Base currency"
+
     /** Sprouts 表达折扣的方式：`Type=Transfer` 且 `Category=Discount`。 */
     const val DISCOUNT_CATEGORY = "Discount"
 
@@ -92,7 +107,8 @@ object Vouchers {
         "Type", "Currency", "Amount", "Currency rate (Relative standard currency)",
         "Project", "Category", "Parent Category", "Account", "Payment account",
         "Account receivable", "Merchant", "Address", "Date time", "Tags", "Author",
-        "Note", "Image 1", "Image 2", "Image 3", ENTRY_ID_HEADER, BASE_AMOUNT_HEADER
+        "Note", "Image 1", "Image 2", "Image 3", ENTRY_ID_HEADER, BASE_AMOUNT_HEADER,
+        BASE_CURRENCY_HEADER
     )
 
     private val TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
@@ -252,7 +268,8 @@ object Vouchers {
                 "",
                 "",
                 r.entryId.toString(),
-                baseText(if (r.baseMinor != 0L) r.baseMinor else r.amountMinor)
+                baseText(if (r.baseMinor != 0L) r.baseMinor else r.amountMinor),
+                currencyCode
             )
             sb.append(cells.joinToString("\t") { esc(it) }).append('\n')
         }
@@ -297,6 +314,7 @@ object Vouchers {
         // 汇率列的标题是 Sprouts 的长名字，前缀匹配就够（"Currency rate (Relative standard currency)"）
         val iCur = idx("currency")
         val iBase = idx(BASE_AMOUNT_HEADER.lowercase(Locale.ROOT))
+        val iBaseCur = idx(BASE_CURRENCY_HEADER.lowercase(Locale.ROOT))
         val iRate = header.indexOfFirst { it.startsWith("currency rate") }
             .let { if (it >= 0) it else idx("rate") }
         val out = ArrayList<VoucherRow>()
@@ -332,6 +350,7 @@ object Vouchers {
                     currency = cell(iCur).uppercase(Locale.ROOT),
                     rateMicro = parseRate(cell(iRate)),
                     baseMinor = parseSignedMinor(cell(iBase)),
+                    baseCurrency = cell(iBaseCur).uppercase(Locale.ROOT),
                     // Sprouts 的折扣标记：Type=Transfer + Category=Discount
                     discount = type == "transfer" &&
                         category.equals(DISCOUNT_CATEGORY, ignoreCase = true)
@@ -387,11 +406,48 @@ object Vouchers {
         projectIds: Map<String, Long> = emptyMap(),
         merchantIds: Map<String, Long> = emptyMap(),
         /** 当前本位币：文件里的 `Currency` 等于它就是本币行，否则按这一行的汇率折回来。 */
-        base: String = BASE_DEFAULT
+        base: String = BASE_DEFAULT,
+        /**
+         * 当前汇率表（`rates`）。只在「文件本位币 ≠ 当前本位币」时用到：
+         * 文件里的 `Base amount` 属于**文件**本位币，要用它折成当前本位币。
+         */
+        rates: Map<String, Long> = emptyMap()
     ): Entry? {
         if (rows.isEmpty()) return null
-        val discountRow = rows.firstOrNull { it.discount }
-        val legs = if (discountRow == null) rows else rows.filterNot { it.discount }
+        // 文件本位币与当前本位币不同：先把每行的「文件本位币金额」折成当前本位币。
+        // 缺汇率就整条跳过（不按 1.0 兜底，否则会把 −$5,212 记成 −¥5,212）。
+        val rebased = ArrayList<VoucherRow>(rows.size)
+        for (r in rows) {
+            val fb = r.baseCurrency
+            if (fb.isEmpty() || fb.equals(base, ignoreCase = true)) {
+                rebased.add(r)
+                continue
+            }
+            val fileBaseAmount = when {
+                r.baseMinor != 0L -> r.baseMinor
+                currencyOf(r, base).isNotEmpty() -> Ledger.baseOf(r.amountMinor, rateOf(r))
+                else -> r.amountMinor
+            }
+            val converted = Ledger.convert(fileBaseAmount, fb, base, rates) ?: return null
+            // 行本身就是「文件本位币」的（Currency 为空）：金额也要换成本位币，
+            // 否则 baseOfRow 会先取 amountMinor，把这次折算整个跳过
+            val foreignRow = currencyOf(r, base).isNotEmpty()
+            val effRate = if (foreignRow && r.amountMinor != 0L) {
+                Math.round(Math.abs(converted).toDouble() * MICRO / Math.abs(r.amountMinor).toDouble())
+            } else {
+                MICRO
+            }
+            rebased.add(
+                r.copy(
+                    baseMinor = converted,
+                    amountMinor = if (foreignRow) r.amountMinor else converted,
+                    rateMicro = effRate,
+                    baseCurrency = base
+                )
+            )
+        }
+        val discountRow = rebased.firstOrNull { it.discount }
+        val legs = if (discountRow == null) rebased else rebased.filterNot { it.discount }
         if (legs.isEmpty()) return null
         val first = legs.first()
         val date = first.date

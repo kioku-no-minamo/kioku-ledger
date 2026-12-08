@@ -1728,7 +1728,8 @@ class Store(ctx: Context) {
         var updated = 0
         val now = System.currentTimeMillis()
         for (group in Vouchers.groupByEntry(rows)) {
-            val e = Vouchers.entryOf(group, index, projectIds, merchantIds, baseCurrency) ?: continue
+            // rates：文件本位币与当前本位币不同时，Base amount 要折过来
+            val e = Vouchers.entryOf(group, index, projectIds, merchantIds, baseCurrency, db.rates()) ?: continue
             if (Ledger.validate(e, acc) != null) continue
             val cur = existing[e.id]
             if (cur != null) {

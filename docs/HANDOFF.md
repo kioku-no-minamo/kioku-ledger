@@ -105,9 +105,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 **测试基线**：
 
 ```
-纯逻辑（kotlinc + java）   254 passed, 0 failed
-SelfTest（真机）           19 项 PASS，schema = 13
-check_i18n.py              zh=en=ja=la=333，used=290
+纯逻辑（kotlinc + java）   260 passed, 0 failed
+SelfTest（真机）           19 项 PASS，schema = 13（含导出回导 added=0 / updated=0）
+check_i18n.py              zh=en=ja=la=344，used=300
 ```
 
 ## 4. 记账模型（不变量，改任何东西都不能破）
@@ -155,12 +155,12 @@ check_i18n.py              zh=en=ja=la=333，used=290
   按 `balanceSign` 带符号算，否则会把收入腿翻成负数；新建凭证要在插入时按当前本位币打标
   （`Store.tagBase`），`Ledger.expense/income` 的构造器不知道本位币
 
-**还没做的（P3 的尾巴）**：
+**CSV 的文件本位币（已补）**：导出末尾追加第 22 列 `Base currency`；回导时文件本位币 ≠
+当前本位币就按当前汇率把 `Base amount` 折过来（缺汇率跳过，不兜底）；老文件没这列 → 行为不变。
 
-1. **CSV 的 `Currency rate` 是相对「文件当时」的本位币**：现在默认文件本位币 = 当前本位币。
-   切过本位币之后，旧文件的汇率不能直接用在现在的库里——要么加一列 `Base currency`，
-   要么导入时显式问一次。
-2. 汇率表页还没有「批量拉取 / 改本位币后重算提示」；`rates` 表也没有历史版本。
+**还没做的**：
+
+1. 汇率表页还没有「批量拉取」；`rates` 表也没有历史版本（切本位币只有整包快照，没有汇率史）。
 
 **已知的数据事实**：用户自己把 `ICBC Visa Dollars`（id 25）按 6.6805 重标了 8 条分录，
 所以净资产从 −¥34,126.28 变成 −¥34,823.76。这是**改账**，不是 bug。
@@ -331,16 +331,16 @@ check_i18n.py              zh=en=ja=la=333，used=290
 | `DatePicker.kt` / `TimePicker.kt` | 手搓的日历 / 时刻选择器（对话框内容，不是 Dialog 本身） |
 | `AmountPad.kt` / `FilterSheet.kt` / `MoreSheet.kt` / `Keypad.kt` / `BottomSheet.kt` | 三个半屏面板（金额 / 筛选 / 更多）+ 键盘本体 + 公共骨架 |
 | `SelfTest.kt` | 真机自检 19 项（不平衡、悬挂引用、导出回导、外币往返、汇率表） |
-| `tools/LedgerTest.kt` + `tools/test_ledger.ps1` | 纯逻辑断言 254 项（Windows 侧脚本要带 `Currency.kt`） |
+| `tools/LedgerTest.kt` + `tools/test_ledger.ps1` | 纯逻辑断言 260 项（Windows 侧脚本要带 `Currency.kt`） |
 | `tools/check_i18n.py` | 四语文案表齐平 + 占位符一致性 |
 | `tools/verify_smoke.ps1` | 真机冒烟 11 项（**前提**：UTF-8 with BOM、App 语言必须中文） |
 
 ## 12. 验收基线（别让这些数字变差）
 
 ```
-纯逻辑（kotlinc + java）   254 passed, 0 failed
-SelfTest（真机）           19 项 PASS，schema = 13
-check_i18n.py              zh=en=ja=la=333，used=290
+纯逻辑（kotlinc + java）   260 passed, 0 failed
+SelfTest（真机）           19 项 PASS，schema = 13（含导出回导 added=0 / updated=0）
+check_i18n.py              zh=en=ja=la=344，used=300
 verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周期 / 凭证流水）
 设备账本（2026-12-07）      entries 919 / 红字 0 / 账户 32 / 带时刻 784 / 外币腿 8 / 汇率 1 条
 自检输出                   all entries balanced · 净资产 −¥34,823.76（资产 −¥34,823.76 / 负债 0）

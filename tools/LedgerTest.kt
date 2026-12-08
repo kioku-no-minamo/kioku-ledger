@@ -525,6 +525,63 @@ fun main() {
         timedTransferBack?.toString() ?: "null"
     )
 
+    // ---- 文件本位币（切过本位币之后的文件不能按当前本位币硬读）
+    // 用 transfer 行来测：单行、金额符号明确，不依赖「支出/收入腿」的推导
+    val usdTransfer = Ledger.transfer("2026-11-22", 100, acc[2]!!, acc[1]!!, "取现").copy(id = 2002)
+    // 模拟「这份文件是本位币 = USD 时导出的」：100 分 = 1 美元
+    val usdRows = Vouchers.rowsOf(usdTransfer, acc, label).map {
+        it.copy(amountMinor = 100, baseMinor = 100, rateMicro = 1_000_000L, baseCurrency = "USD")
+    }
+    val cnyRates = mapOf("USD" to 6_680_500L, "CNY" to 1_000_000L)
+    val crossBase = Vouchers.entryOf(
+        usdRows, Vouchers.accountIndex(acc.values), base = "CNY", rates = cnyRates
+    )
+    ok(
+        "cross-base import converts the base amount",
+        crossBase != null && crossBase.baseCurrency == "CNY" &&
+            crossBase.postings.any { it.amountMinor == 668L } &&
+            crossBase.postings.any { it.amountMinor == -668L },
+        crossBase?.postings?.toString() ?: "null"
+    )
+    ok(
+        "cross-base import keeps the entry balanced",
+        crossBase != null && crossBase.postings.sumOf { it.amountMinor } == 0L,
+        crossBase?.postings?.toString() ?: "null"
+    )
+    // 缺汇率不能按 1.0 兜底：宁可跳过，也不能把 1 美元记成 1 人民币
+    ok(
+        "cross-base import without a rate is skipped",
+        Vouchers.entryOf(
+            usdRows, Vouchers.accountIndex(acc.values), base = "CNY", rates = emptyMap()
+        ) == null
+    )
+    // 老文件没有这一列：行为不变（按当前本位币理解，不再折算）
+    val legacyRows = usdRows.map { it.copy(baseCurrency = "") }
+    val legacyBack = Vouchers.entryOf(
+        legacyRows, Vouchers.accountIndex(acc.values), base = "CNY", rates = cnyRates
+    )
+    ok(
+        "a file without the base column keeps the old behaviour",
+        legacyBack != null &&
+            legacyBack.postings.any { it.amountMinor == 100L } &&
+            legacyBack.postings.any { it.amountMinor == -100L },
+        legacyBack?.postings?.toString() ?: "null"
+    )
+    // 导出要带上文件本位币
+    val baseCurCells = Vouchers.write(Vouchers.rowsOf(noTime, acc, label), "¥", "CNY")
+        .toString(Charsets.UTF_16LE).removePrefix("\uFEFF").split('\n')[0].split('\t')
+    ok(
+        "csv header carries the base currency column",
+        baseCurCells.last() == Vouchers.BASE_CURRENCY_HEADER,
+        baseCurCells.last()
+    )
+    val baseCurBack = Vouchers.read(Vouchers.write(Vouchers.rowsOf(noTime, acc, label), "¥", "CNY"))
+    ok(
+        "csv rows carry the file base currency",
+        baseCurBack != null && baseCurBack.isNotEmpty() && baseCurBack.all { it.baseCurrency == "CNY" },
+        baseCurBack?.firstOrNull()?.baseCurrency ?: "null"
+    )
+
     // 多行备注：写成文件再读回不能被拆成两条记录（真实账本里就有三行备注的凭证）
     val multiline = Entry(
         id = 1009, date = "2026-11-27", memo = "第一行\n第二行",
