@@ -71,6 +71,17 @@ class RatesPage(
                 withAlpha(c.onSurfaceVariant, 0.75f)
             ).apply { setPadding(0, dp(Space.s), 0, 0) }
         )
+        // 缺汇率的凭证不会进报表（约定「不按 1.0 兜底」），所以在这里点名。
+        val missing = store.missingRateEntries()
+        if (missing > 0) {
+            intro.addView(
+                ctx.txt(
+                    String.format(L.t("rates_missing_entries"), missing),
+                    TypeRole.BodySmall.size,
+                    c.error
+                ).apply { setPadding(0, dp(Space.s), 0, 0) }
+            )
+        }
         col.addView(intro, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // 一张卡装所有外币：这是同一张表，不该按币种拆成一堆卡片

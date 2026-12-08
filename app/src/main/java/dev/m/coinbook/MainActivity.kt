@@ -1706,7 +1706,7 @@ class MainActivity : Activity() {
                 L.t("currency"),
                 "${store.baseCurrency} · ${store.currency}",
                 iconRes = R.drawable.ui_currency
-            ) { explainBaseCurrency() }
+            ) { askBaseCurrency() }
         )
         g1.addView(divider(56f))
         // 汇率表：这一行只说「登记了几个币种」，真正的表在二级页里（逐币种可改可清）
@@ -3079,11 +3079,66 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun explainBaseCurrency() {
+    /**
+     * 本位币：选一个 → 预演（要折算多少条 / 缺哪些汇率 / 净资产怎么变）→ red 确认 → 切换。
+     *
+     * 切换**不改历史金额**：每张凭证都记着记账那一刻的本位币，报表按 `rates` 两级折算。
+     */
+    private fun askBaseCurrency() {
+        val cur = store.baseCurrency
+        val items = Currencies.ALL.map { "${it.iso}  ${it.symbol}" }
+        val selected = Currencies.ALL.indexOfFirst { it.iso == cur }
         MdDialog(this, c)
-            .title(L.t("currency"))
-            .body(String.format(L.t("base_currency_hint"), "${store.baseCurrency} · ${store.currency}"))
-            .positive(L.t("ok")) {}
+            .title(L.t("base_switch_title"))
+            .items(items, selected) { i ->
+                val to = Currencies.ALL[i].iso
+                if (to != cur) confirmBaseSwitch(to)
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    private fun confirmBaseSwitch(to: String) {
+        val p = store.planBaseSwitch(to)
+        val body = StringBuilder()
+        body.append(String.format(L.t("base_switch_what"), Currencies.symbol(p.from), Currencies.symbol(p.to)))
+        body.append("\n\n")
+        body.append(
+            String.format(
+                L.t("base_switch_plan"),
+                p.entriesConverted,
+                moneyText(p.netNow, store.currency),
+                moneyText(p.netAfter, Currencies.symbol(to))
+            )
+        )
+        if (p.missingCurrencies.isEmpty()) {
+            body.append('\n')
+            body.append(L.t("base_switch_rates_ok"))
+        } else {
+            body.append('\n')
+            body.append(
+                String.format(
+                    L.t("base_switch_missing"),
+                    p.missingCurrencies.joinToString("、") { it + " · " + Currencies.symbol(it) }
+                )
+            )
+            if (p.entriesDropped > 0) {
+                body.append('\n')
+                body.append(String.format(L.t("base_switch_dropped"), p.entriesDropped))
+            }
+        }
+        body.append("\n\n")
+        body.append(L.t("base_switch_safe"))
+
+        MdDialog(this, c)
+            .title(String.format(L.t("base_switch_confirm"), to))
+            .body(body.toString())
+            .negative(L.t("cancel"))
+            .positive(L.t("base_switch_do"), c.error) {
+                val ok = store.switchBase(to)
+                toast(if (ok) L.t("base_switch_done") else L.t("backup_failed"))
+                if (ok) showPage(2)
+            }
             .show()
     }
 

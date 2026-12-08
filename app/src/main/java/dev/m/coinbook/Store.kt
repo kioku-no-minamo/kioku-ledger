@@ -448,10 +448,10 @@ class Store(ctx: Context) {
             .take(limit)
 
     fun expenseOf(ym: YearMonth, filters: List<DimFilter> = emptyList()): Double =
-        Ledger.flowTotal(accounts(), monthEntries(ym, filters), AccType.EXPENSE) / 100.0
+        Ledger.flowTotal(accounts(), convertForReport(monthEntries(ym, filters)), AccType.EXPENSE) / 100.0
 
     fun incomeOf(ym: YearMonth, filters: List<DimFilter> = emptyList()): Double =
-        Ledger.flowTotal(accounts(), monthEntries(ym, filters), AccType.INCOME) / 100.0
+        Ledger.flowTotal(accounts(), convertForReport(monthEntries(ym, filters)), AccType.INCOME) / 100.0
 
     /**
      * 某月**每天**的净额（分，收入 − 支出）：日 → 净额。首页日历用。
@@ -464,7 +464,7 @@ class Store(ctx: Context) {
         val expenseIds = acc.values.filter { it.leaf && it.type == AccType.EXPENSE }.map { it.id }.toSet()
         val incomeIds = acc.values.filter { it.leaf && it.type == AccType.INCOME }.map { it.id }.toSet()
         val out = HashMap<Int, Long>()
-        for (e in monthEntries(ym, filters)) {
+        for (e in convertForReport(monthEntries(ym, filters))) {
             var net = 0L
             for (p in e.postings) {
                 when {
@@ -481,10 +481,192 @@ class Store(ctx: Context) {
     }
 
     fun netAssets(): Double =
-        Ledger.netAssets(accounts(), visibleEntries()) / 100.0
+        Ledger.netAssets(accounts(), convertForReport(visibleEntries())) / 100.0
 
-    /** 账户余额（分），只含叶子。 */
-    fun balances(): Map<Long, Long> = Ledger.balances(visibleEntries())
+    /** 账户余额（分），只含叶子。**当前本位币口径**（外币凭证已折算）。 */
+    fun balances(): Map<Long, Long> = Ledger.balances(convertForReport(visibleEntries()))
+
+    // ---------------------------------------------------------------- 本位币折算
+
+    /**
+     * 上一次报表折算里**因为缺汇率被跳过**的凭证数。
+     *
+     * 约定是「不按 1.0 兜底」——宁可在界面上说「N 笔缺汇率」，也不要悄悄给出一个错的净资产。
+     */
+    var lastMissingRate: Int = 0
+        private set
+
+    /** 折算用的汇率表；`db.rates()` 已经含本位币自己那一行（1.0）。 */
+    private fun reportRates(): Map<String, Long> = db.rates()
+
+    /**
+     * 把凭证金额折算到**当前**本位币——只给报表口径用，不改库、不影响列表与编辑。
+     *
+     * 每条凭证按它自己的 [Entry.baseCurrency]（记账那一刻的本位币）逐腿换算；
+     * **末腿承担舍入残差**，保证 Σ=0 不被四舍五入破坏。缺汇率的凭证整条跳过并计数。
+     */
+    private fun convertForReport(list: List<Entry>): List<Entry> {
+        val base = baseCurrency
+        val rates = reportRates()
+        val acc = accountMap()
+        var missing = 0
+        val out = ArrayList<Entry>(list.size)
+        for (e in list) {
+            if (e.baseCurrency == base || e.postings.isEmpty()) {
+                out.add(e)
+                continue
+            }
+            val ps = ArrayList<Posting>(e.postings.size)
+            var signed = 0L
+            var ok = true
+            for (i in 0 until e.postings.size - 1) {
+                val p = e.postings[i]
+                val v = Ledger.convert(p.amountMinor, e.baseCurrency, base, rates)
+                if (v == null) {
+                    ok = false
+                    break
+                }
+                ps.add(p.copy(amountMinor = v))
+                signed += signOf(acc, p) * v
+            }
+            if (!ok) {
+                missing++
+                continue
+            }
+            val last = e.postings.last()
+            val s = signOf(acc, last)
+            ps.add(last.copy(amountMinor = if (s == 0L) -signed else -signed * s))
+            out.add(e.copy(postings = ps))
+        }
+        lastMissingRate = missing
+        return out
+    }
+
+    /**
+     * 当前本位币下，有多少条凭证因为缺汇率而**折算不出来**。
+     *
+     * 约定是「不按 1.0 兜底」：这些凭证不会进报表，所以必须显式告诉用户有几条、
+     * 缺的是哪个币种（汇率页会一并列出缺的币种）。
+     */
+    fun missingRateEntries(): Int {
+        val base = baseCurrency
+        val rates = reportRates()
+        return visibleEntries().count { e ->
+            e.baseCurrency != base &&
+                e.postings.any { Ledger.convert(it.amountMinor, e.baseCurrency, base, rates) == null }
+        }
+    }
+
+    /**
+     * 平衡是 `Σ sign(type)·amount = 0`（每条腿按自己的正常方向为正），
+     * 所以缩放后要把**带符号的**残差吃掉，不能按 `Σ amount = 0` 算——收入腿两条都是正数。
+     */
+    private fun signOf(acc: Map<Long, Account>, p: Posting): Long =
+        acc[p.accountId]?.type?.balanceSign ?: 1L
+
+    /**
+     * 切换本位币的预演。
+     *
+     * 切换本身**不改任何历史数字**（每张凭证仍记着记账那一刻的 [Entry.baseCurrency]），
+     * 变的是「折算到哪个本位币」——所以这里算出的是：切换后有多少条要重算、
+     * 缺哪些汇率、净资产会从多少变成多少。
+     */
+    data class BaseSwitchPlan(
+        val from: String,
+        val to: String,
+        /** baseCurrency 不等于目标本位币、需要折算的凭证数。 */
+        val entriesConverted: Int,
+        /** 折算要用但目前 `rates` 里没有的币种（含旧本位币）。 */
+        val missingCurrencies: List<String>,
+        /** 缺汇率、切换后会从报表里消失的凭证数。 */
+        val entriesDropped: Int,
+        val netNow: Long,
+        val netAfter: Long
+    )
+
+    fun planBaseSwitch(to: String): BaseSwitchPlan {
+        val from = baseCurrency
+        val now = Ledger.netAssets(accounts(), convertForReport(visibleEntries()))
+        if (to == from) {
+            return BaseSwitchPlan(from, to, 0, emptyList(), 0, now, now)
+        }
+        val rates = db.rates()
+        val r = rates[to] ?: return BaseSwitchPlan(from, to, 0, listOf(to), 0, now, now)
+        // 切换后整张表都要按新基准缩放：new = old * 1e6 / r（r = 1 单位新本位币值多少旧本位币）
+        val after = HashMap<String, Long>()
+        for ((cur, v) in rates) after[cur] = scaleRate(v, r)
+        after[to] = MICRO
+
+        val acc = accountMap()
+        var need = 0
+        var dropped = 0
+        val missing = LinkedHashSet<String>()
+        val converted = ArrayList<Entry>(visibleEntries().size)
+        for (e in visibleEntries()) {
+            if (e.baseCurrency == to || e.postings.isEmpty()) {
+                converted.add(e)
+                continue
+            }
+            need++
+            val ps = ArrayList<Posting>(e.postings.size)
+            var signed = 0L
+            var ok = true
+            for (i in 0 until e.postings.size - 1) {
+                val p = e.postings[i]
+                val v = Ledger.convert(p.amountMinor, e.baseCurrency, to, after)
+                if (v == null) {
+                    ok = false
+                    missing.add(e.baseCurrency)
+                    break
+                }
+                ps.add(p.copy(amountMinor = v))
+                signed += signOf(acc, p) * v
+            }
+            if (ok) {
+                val last = e.postings.last()
+                val s = signOf(acc, last)
+                ps.add(last.copy(amountMinor = if (s == 0L) -signed else -signed * s))
+                converted.add(e.copy(postings = ps, baseCurrency = to))
+            } else {
+                dropped++
+            }
+        }
+        val netAfter = Ledger.netAssets(accounts(), converted)
+        return BaseSwitchPlan(from, to, need, missing.toList(), dropped, now, netAfter)
+    }
+
+    /** 汇率换算：把「相对旧本位币」的 1e6 分值改成「相对新本位币」。 */
+    private fun scaleRate(rateMicro: Long, r: Long): Long =
+        if (r <= 0L) 0L else java.math.BigDecimal.valueOf(rateMicro)
+            .multiply(java.math.BigDecimal.valueOf(MICRO))
+            .divide(java.math.BigDecimal.valueOf(r), 0, java.math.RoundingMode.HALF_UP)
+            .toLong()
+
+    /**
+     * 切换本位币（**会改口径**）。
+     *
+     * 只改 `meta.base_currency` 一行、外加把整张 `rates` 按新基准缩放：历史金额不动，
+     * 报表从这一刻起按新本位币折算。动手前先落一份整包快照 `backup-base-<ts>.json`。
+     *
+     * 为什么必须缩放整张表：`rates` 存的是「1 单位外币 = 多少**当前**本位币」，
+     * 换基准之后原来每一行的含义都变了（CNY 从 1.0 变成 1/r），不缩放会把所有折算算错。
+     */
+    fun switchBase(to: String): Boolean {
+        if (to == baseCurrency) return false
+        if (Currencies.of(to).iso != to) return false
+        val rates = db.rates()
+        val r = rates[to] ?: return false       // 没有目标币种的汇率，无从换算
+        backupJson("base")
+        val scaled = rates.map { (cur, v) -> cur to scaleRate(v, r) }
+        db.setMeta("base_currency", to)
+        for ((cur, v) in scaled) db.setRate(cur, v)
+        db.setRate(to, MICRO)
+        return true
+    }
+
+    /** 本地新建的凭证按**当前**本位币打标（Ledger 的构造器不知道本位币是谁）。 */
+    private fun tagBase(e: Entry): Entry =
+        if (e.baseCurrency == BASE_DEFAULT) e.copy(baseCurrency = baseCurrency) else e
 
     // ---------------------------------------------------------------- 预算
 
@@ -505,7 +687,7 @@ class Store(ctx: Context) {
         val acc = accountMap()
         val expenseIds = acc.values.filter { it.leaf && it.type == AccType.EXPENSE }.map { it.id }.toSet()
         val out = HashMap<Long, Long>()
-        for (e in monthEntries(ym, filters)) {
+        for (e in convertForReport(monthEntries(ym, filters))) {
             for (p in e.postings) {
                 if (p.accountId in expenseIds) out[p.accountId] = (out[p.accountId] ?: 0L) + p.amountMinor
             }
@@ -729,7 +911,7 @@ class Store(ctx: Context) {
         if (rules.isEmpty()) return 0
         val due = Recurring.dueEntries(today, rules, accountMap())
         if (due.isEmpty()) return 0
-        for ((_, entry) in due) db.insertEntry(entry)
+        for ((_, entry) in due) db.insertEntry(tagBase(entry))
         for (r in rules) {
             val f = Recurring.finalState(r, today)
             if (f.doneCount != r.doneCount || f.nextDate != r.nextDate || f.active != r.active) {
@@ -822,7 +1004,7 @@ class Store(ctx: Context) {
         memo: String,
         projectId: Long? = null,
         merchantId: Long? = null
-    ): Long = db.insertEntry(Ledger.expense(date, amountMinor, categoryId, accountId, memo, projectId, merchantId))
+    ): Long = db.insertEntry(tagBase(Ledger.expense(date, amountMinor, categoryId, accountId, memo, projectId, merchantId)))
 
     fun addIncome(
         date: String,
@@ -832,9 +1014,9 @@ class Store(ctx: Context) {
         memo: String,
         projectId: Long? = null,
         merchantId: Long? = null
-    ): Long = db.insertEntry(Ledger.income(date, amountMinor, categoryId, accountId, memo, projectId, merchantId))
+    ): Long = db.insertEntry(tagBase(Ledger.income(date, amountMinor, categoryId, accountId, memo, projectId, merchantId)))
 
-    fun addEntry(e: Entry): Long = db.insertEntry(e)
+    fun addEntry(e: Entry): Long = db.insertEntry(tagBase(e))
 
     /** 删除 = 红字冲销。 */
     fun deleteEntry(id: Long): Boolean = db.reverseEntry(id) != null
