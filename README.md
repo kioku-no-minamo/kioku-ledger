@@ -262,7 +262,7 @@ coinbook/
     │   ├── Components.kt           # M3 组件工厂（chip / 按钮 / card / listItem / segmented…）
     │   ├── Ui.kt                   # 通用视图工具 + 字体入口 + 自绘 BarView/DonutView/TrendView
     │   │   ── 页面与外壳
-    │   ├── MainActivity.kt         # 页面骨架、底栏/FAB、记账表单、导入导出入口（约 3000 行）
+    │   ├── MainActivity.kt         # 页面骨架、底栏/FAB、记账表单、导入导出入口（3522 行）
     │   ├── HomeCalendar.kt         # 首页的只读月历（日号 + 当天净额，周日开头）
     │   ├── AccountsPage.kt         # 账户与科目管理（含维度管理）
     │   ├── ReportsPage.kt          # 报表：净资产 / 试算平衡 / 会计等式 / 账户余额 / 回收站
@@ -298,7 +298,7 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 13800 行（39 个 Kotlin 文件）。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（约 3000 行），
+代码量约 16500 行（41 个 Kotlin 文件）。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（3522 行），
 其余页面已经按文件拆开（`AccountsPage` / `ReportsPage` / `RecurringPage` / `VouchersPage`）；
 账务规则全在 `Ledger.kt` + `Vouchers.kt`，不依赖 Android，所以 `tools/test_ledger.ps1` 能直接跑断言。
 
