@@ -931,6 +931,31 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         }
     }
 
+    /**
+     * 恢复快照前**清空整本账**（只留 `meta.schema`）。
+     *
+     * 恢复的语义是「让这本账变回快照那一刻」，不是合并：合并（[Store.importBundle]）
+     * 会把「快照之后新记的凭证」留下来，那样恢复完还是一本被改过的账。
+     * 删表顺序先子后父，`entry_tags` 和 `postings` 都是引用方。
+     */
+    fun wipeBook() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (t in arrayOf(
+                "entry_tags", "postings", "entries", "tags", "budgets",
+                "recurring_rules", "projects", "merchants", "accounts", "rates"
+            )) {
+                db.delete(t, null, null)
+            }
+            // 本位币跟着快照走，但不能连 schema 一起删
+            db.delete("meta", "key = ?", arrayOf("base_currency"))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** 编辑：同一 id 原地替换内容与分录（仍须平衡）。 */
     fun updateEntry(e: Entry) {
         val db = writableDatabase

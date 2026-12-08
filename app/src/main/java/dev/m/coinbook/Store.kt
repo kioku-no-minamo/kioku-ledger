@@ -105,6 +105,199 @@ class Store(ctx: Context) {
         return name
     }
 
+    // ---------------------------------------------------------------- 备份与恢复
+
+    /** 一份本机快照的元信息。只解析文件头，不建对象图。 */
+    data class BackupInfo(
+        val name: String,
+        val at: Long,
+        val bytes: Long,
+        val entries: Int,
+        val schema: Int,
+        val book: String,
+        val base: String
+    )
+
+    /**
+     * 恢复预演：**现在这本账**和**快照**差多少。
+     *
+     * 恢复的语义是「变回快照那一刻」，所以这里给出的是**增 / 删 / 改**三档，
+     * 而不是合并时会「更新几条」。用户在确认前必须看到「会丢掉 N 条」。
+     */
+    data class RestorePlan(
+        val name: String,
+        val at: Long,
+        val book: String,
+        val schema: Int,
+        val snapBase: String,
+        val nowBase: String,
+        val snapEntries: Int,
+        val nowEntries: Int,
+        /** 只有快照里有：恢复后会被加回来。 */
+        val added: Int,
+        /** 只有现在有：恢复后会**消失**。 */
+        val removed: Int,
+        /** 两边都有但内容不同：恢复后回到快照那一版。 */
+        val changed: Int,
+        val netNow: Long,
+        val netSnap: Long,
+        /** 非空 = 不能恢复，值是给用户看的 key（`backup_bad_schema` 等）。 */
+        val blocked: String? = null
+    )
+
+    private fun backupFiles(): List<java.io.File> =
+        (app.filesDir.listFiles() ?: emptyArray())
+            .filter { it.isFile && it.name.startsWith("backup-") && it.name.endsWith(".json") }
+            .sortedByDescending { it.lastModified() }
+
+    private fun readJson(f: java.io.File): JSONObject? = try {
+        JSONObject(f.readText())
+    } catch (e: Exception) {
+        null
+    }
+
+    /** 本机快照列表，新的在前。解析不了的包直接跳过（不让一个坏文件挡住整页）。 */
+    fun backups(): List<BackupInfo> = backupFiles().mapNotNull { f ->
+        val root = readJson(f) ?: return@mapNotNull null
+        BackupInfo(
+            name = f.name,
+            at = f.lastModified(),
+            bytes = f.length(),
+            entries = root.optJSONArray("entries")?.length() ?: 0,
+            schema = root.optInt("schema", 0),
+            book = root.optString("book", ""),
+            base = root.optString("baseCurrency", BASE_DEFAULT)
+        )
+    }
+
+    fun planRestore(name: String): RestorePlan? {
+        val f = java.io.File(app.filesDir, name)
+        if (!f.isFile) return null
+        val root = readJson(f) ?: return null
+        val schema = root.optInt("schema", 0)
+        val snapBook = root.optString("book", "")
+        val snapAcc = bundleAccounts(root).associateBy { it.id }
+        val snapEnt = Ledger.visible(bundleEntries(root))
+        val nowEnt = visibleEntries()
+        val nowById = nowEnt.associateBy { it.id }
+        val snapById = snapEnt.associateBy { it.id }
+
+        var added = 0
+        var changed = 0
+        for ((id, e) in snapById) {
+            val cur = nowById[id]
+            if (cur == null) added++ else if (cur.updatedAt != e.updatedAt) changed++
+        }
+        var removed = 0
+        for (id in nowById.keys) if (id !in snapById) removed++
+
+        val blocked = when {
+            schema < Ledger.MIN_COMPAT || schema > Ledger.SCHEMA -> "backup_bad_schema"
+            snapBook.isNotEmpty() && snapBook != book.id -> "backup_other_book"
+            else -> null
+        }
+        return RestorePlan(
+            name = f.name,
+            at = f.lastModified(),
+            book = snapBook,
+            schema = schema,
+            snapBase = root.optString("baseCurrency", BASE_DEFAULT),
+            nowBase = baseCurrency,
+            snapEntries = snapEnt.size,
+            nowEntries = nowEnt.size,
+            added = added,
+            removed = removed,
+            changed = changed,
+            netNow = Ledger.netAssets(accountMap().values, nowEnt),
+            netSnap = Ledger.netAssets(snapAcc.values, snapEnt),
+            blocked = blocked
+        )
+    }
+
+    /**
+     * 用快照**整体替换**这本账（不是合并）。
+     *
+     * 步骤：先给当前状态落一份 `backup-before-restore-*.json`（恢复错了还能再回来），
+     * 再清空整本、按快照全量写回，最后把本位币也切回快照里的那个。
+     *
+     * 之所以不直接 `importBundle`：那是**合并**（按 updatedAt 取新、不删本地多出来的），
+     * 恢复要的是「一模一样」，否则快照之后新记的凭证会留下来。
+     */
+    fun restoreBackup(name: String): Boolean {
+        val f = java.io.File(app.filesDir, name)
+        if (!f.isFile) return false
+        val text = try {
+            f.readText()
+        } catch (e: Exception) {
+            return false
+        }
+        val root = readJson(f) ?: return false
+        val schema = root.optInt("schema", 0)
+        if (schema < Ledger.MIN_COMPAT || schema > Ledger.SCHEMA) return false
+        val snapBook = root.optString("book", "")
+        if (snapBook.isNotEmpty() && snapBook != book.id) return false
+
+        backupJson("before-restore")
+        db.wipeBook()
+        importBundle(text)
+        root.optString("baseCurrency", "").takeIf { it.isNotEmpty() }?.let {
+            db.setMeta("base_currency", it)
+        }
+        return true
+    }
+
+    /** 快照里的账户（与 [importBundle] 同一套字段，旧包缺 currency 就按本位币）。 */
+    private fun bundleAccounts(root: JSONObject): List<Account> {
+        val arr = root.optJSONArray("accounts") ?: return emptyList()
+        val out = ArrayList<Account>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.optLong("id", 0L)
+            if (id == 0L) continue
+            out.add(
+                Account(
+                    id = id,
+                    name = o.optString("name", ""),
+                    type = AccType.of(o.optString("type")),
+                    parentId = if (o.has("parentId")) o.optLong("parentId") else null,
+                    isGroup = o.optBoolean("isGroup", false),
+                    archived = o.optBoolean("archived", false),
+                    sortOrder = o.optInt("sortOrder", 0),
+                    legacyKey = if (o.has("legacyKey")) o.optString("legacyKey") else null,
+                    currency = o.optString("currency", BASE_DEFAULT)
+                )
+            )
+        }
+        return out
+    }
+
+    /** 快照里的凭证（只用于预演计数与净资产，不写库）。 */
+    private fun bundleEntries(root: JSONObject): List<Entry> {
+        val arr = root.optJSONArray("entries") ?: return emptyList()
+        val out = ArrayList<Entry>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.optLong("id", 0L)
+            if (id == 0L) continue
+            out.add(
+                Entry(
+                    id = id,
+                    date = o.optString("date", ""),
+                    memo = o.optString("memo", ""),
+                    reversalOf = if (o.has("reversalOf")) o.optLong("reversalOf") else null,
+                    discountMinor = o.optLong("discountMinor", 0L),
+                    discountNote = o.optString("discountNote", ""),
+                    refundOf = if (o.has("refundOf")) o.optLong("refundOf") else null,
+                    feeOf = if (o.has("feeOf")) o.optLong("feeOf") else null,
+                    updatedAt = o.optLong("updatedAt", 0L),
+                    postings = parsePostings(o.optJSONArray("postings"))
+                )
+            )
+        }
+        return out
+    }
+
+
     /** 某币种对当前本位币的汇率（1 单位 = rate/1e6）；没填过返回 null。 */
     fun rateOf(iso: String): Long? =
         if (iso == baseCurrency) 1_000_000L else db.rates()[iso]
@@ -739,7 +932,8 @@ class Store(ctx: Context) {
         }
         // v3：维度也要整包带走，否则另一台设备上的分录会指向不存在的项目/商户
         val proj = JSONArray()
-        for (p in projects()) {
+        // includeArchived：归档也是一种状态，丢了它就等于把归档的项目/商户复活或删掉
+        for (p in allProjects()) {
             proj.put(JSONObject().apply {
                 put("id", p.id)
                 put("name", p.name)
@@ -748,7 +942,7 @@ class Store(ctx: Context) {
             })
         }
         val merch = JSONArray()
-        for (m in merchants()) {
+        for (m in allMerchants()) {
             merch.put(JSONObject().apply {
                 put("id", m.id)
                 put("name", m.name)
@@ -787,6 +981,7 @@ class Store(ctx: Context) {
         }
         // 汇率表：切换本位币后折算全靠它，丢了两台设备算出来的净资产会不一样
         val rateArr = JSONArray()
+
         for ((cur, micro) in db.rates()) {
             rateArr.put(JSONObject().apply {
                 put("currency", cur)
@@ -935,13 +1130,15 @@ class Store(ctx: Context) {
         // 汇率：本机没有的币种才补，已有的不覆盖——远端可能是个更旧的包，
         // 覆盖会把本机刚手工填的汇率顶掉（汇率没有 updatedAt 可比较，见 v13 的 rates 表）
         val rateArr = root.optJSONArray("rates") ?: JSONArray()
-        val localRates = db.rates()
+        // 必须是**物理行**：db.rates() 会 putIfAbsent 一个本位币行，
+        // 用它判断「本地已有」会让本位币的 1.0 永远写不回库（新账本 / 恢复后都缺）
+        val localRates = db.rateRows().keys
         for (i in 0 until rateArr.length()) {
             val o = rateArr.optJSONObject(i) ?: continue
             val cur = o.optString("currency", "")
             val micro = o.optLong("rateMicro", 0L)
             if (cur.isEmpty() || micro <= 0L) continue
-            if (!localRates.containsKey(cur)) {
+            if (cur !in localRates) {
                 db.setRate(cur, micro)
                 changed++
             }

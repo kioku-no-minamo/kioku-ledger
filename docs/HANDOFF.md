@@ -107,7 +107,7 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 ```
 纯逻辑（kotlinc + java）   254 passed, 0 failed
 SelfTest（真机）           19 项 PASS，schema = 13
-check_i18n.py              zh=en=ja=la=309，used=269
+check_i18n.py              zh=en=ja=la=333，used=290
 ```
 
 ## 4. 记账模型（不变量，改任何东西都不能破）
@@ -201,8 +201,10 @@ check_i18n.py              zh=en=ja=la=309，used=269
 ## 8. 下一步（按优先级）
 
 1. **P3 本位币切换**（最大的一块）：两级折算、预演 + 快照、CSV 汇率口径（见 §5）。
-2. **备份回灌**：P1c 每次重标都落 `files/backup-relabel-<ts>.json`，但**还没有恢复入口**。
-   在动 P3 之前先有它更踏实。
+2. ~~备份回灌~~ **已完成**：设置 → 备份与恢复（`BackupsPage.kt`）。恢复是**替换**语义，
+   先预演（加回 / 删除 / 改回），恢复前自动落 `backup-before-restore-*`。
+   同时修掉整包快照的两个漏项（归档维度、本位币汇率行，见 §9）。P3 可以直接复用它的
+   「预演 + 整包快照」这套骨架。
 3. `MainActivity.kt` **3522 行**待拆（页面骨架 / 记账表单 / 导入导出 / 同步各自成文件）。
 4. **55 处**一次性 `dp(<数字>)` 字面量（图表高度 150/210、dialog 宽 400、1dp 分隔线）收尾 token 化。
 5. 快速筛选是内存态：换月会清掉「某一天」；选中某天后列表回顶部（整页重建）。
@@ -261,6 +263,12 @@ check_i18n.py              zh=en=ja=la=309，used=269
 
 见 §6。
 
+- **`db.rates()` 会在内存里补一个本位币行**（`putIfAbsent`），拿它判断「本地已有这条汇率」
+  会让本位币的 1.0 **永远写不回库**：新账本、快照恢复后都少一行。判断存在性要用
+  `db.rateRows().keys`（物理行）。
+- **整包快照要带归档维度**：`bundleJson` 曾经用「只取未归档」的项目 / 商户，恢复和换设备
+  同步会把归档的那些悄悄丢掉（实测丢过 1 项目 + 1 商户）。用 `allProjects()` / `allMerchants()`。
+
 ### UI / 覆盖层
 
 - `AmountPad` / `FilterSheet` / `MoreSheet` 是 `addView` 到 Activity content 的 **overlay**，
@@ -307,6 +315,7 @@ check_i18n.py              zh=en=ja=la=309，used=269
 | `Tokens.kt` | `Space` / `Size` / `Elev` |
 | `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效 |
 | `RatesPage.kt` | 汇率表页（逐币种看 / 改 / 删） |
+| `BackupsPage.kt` | 备份与恢复页（快照列表 / 预演 / 恢复 / 手动备份） |
 | `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面 |
 | `HomeCalendar.kt` | 首页只读月历（日号 + 当天净额，数据来自 `Store.dailyNet`） |
 | `Dialogs.kt` | `MdDialog`（28dp 圆角、24sp 标题、长列表自动滚、`fullscreen()`） |
@@ -322,7 +331,7 @@ check_i18n.py              zh=en=ja=la=309，used=269
 ```
 纯逻辑（kotlinc + java）   254 passed, 0 failed
 SelfTest（真机）           19 项 PASS，schema = 13
-check_i18n.py              zh=en=ja=la=309，used=269
+check_i18n.py              zh=en=ja=la=333，used=290
 verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周期 / 凭证流水）
 设备账本（2026-12-07）      entries 919 / 红字 0 / 账户 32 / 带时刻 784 / 外币腿 8 / 汇率 1 条
 自检输出                   all entries balanced · 净资产 −¥34,823.76（资产 −¥34,823.76 / 负债 0）

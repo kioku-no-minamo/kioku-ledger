@@ -600,6 +600,7 @@ class MainActivity : Activity() {
             6 -> setAppBarTitle(L.t("recurring"), null)
             7 -> setAppBarTitle(L.t("vouchers"), null)
             8 -> setAppBarTitle(L.t("rate_label"), null)
+            9 -> setAppBarTitle(L.t("backups"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
@@ -611,6 +612,7 @@ class MainActivity : Activity() {
             6 -> RecurringPage(this, c, store) { showPage(6) }.build()
             7 -> VouchersPage(this, c, store, dimFilters) { showPage(7) }.build()
             8 -> ratesPage()
+            9 -> backupsPage()
             else -> editorPage()
         }
     }
@@ -621,7 +623,7 @@ class MainActivity : Activity() {
      *
      * 只记一层：二级页之间不互相跳，够用，也不会像完整栈那样跟底部 tab 打架。
      */
-    private val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8)
+    private val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9)
     private var pageOrigin = 0
 
     private fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
@@ -1742,6 +1744,12 @@ class MainActivity : Activity() {
         g2.addView(divider(56f))
         g2.addView(settingRow(L.t("import_csv"), "", iconRes = R.drawable.ui_import) { importCsv() })
         g2.addView(divider(56f))
+        // 备份与恢复：快照只在本机，跟导出/导入不是一回事（那是搬数据，这是回滚）
+        g2.addView(
+            settingRow(L.t("backups"), store.backups().size.let { if (it > 0) "$it" else "" },
+                iconRes = R.drawable.ui_history) { showPage(9, PageAnim.SLIDE_FORWARD) }
+        )
+        g2.addView(divider(56f))
         g2.addView(settingRow(L.t("clear"), "", c.error, iconRes = R.drawable.ui_delete) { confirmClear() })
         col.addView(g2, lpw(top = 12f))
 
@@ -1902,6 +1910,8 @@ class MainActivity : Activity() {
     }
 
     private fun ratesPage(): View = RatesPage(this, c, store) { showPage(8) }.build()
+
+    private fun backupsPage(): View = BackupsPage(this, c, store) { showPage(9) }.build()
 
     private fun accountsPage(): View = AccountsPage(
         this, c, store,
