@@ -102,6 +102,50 @@ class RatesPage(
             box,
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.cardGap) }
         )
+
+        // 批量拉取：一次性按 ECB 参考汇率填满所有外币（需要联网，失败要能说清原因）
+        val actions = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(Space.m), 0, 0)
+        }
+        var fetching = false
+        val fetchBtn = with(Components) {
+            ctx.m3Button(L.t("rates_fetch"), Components.ButtonStyle.TONAL, c) {
+                if (fetching) return@m3Button
+                fetching = true
+                toast(L.t("rates_fetching"))
+                RateFetch.fetch(base, Currencies.ALL.map { it.iso }) { res ->
+                    fetching = false
+                    when (res) {
+                        is RateFetch.Result.Ok -> {
+                            var n = 0
+                            for ((iso, micro) in res.rates) {
+                                if (iso == base) continue
+                                store.setRate(iso, micro, "fetch")
+                                n++
+                            }
+                            toast(String.format(L.t("rates_fetch_ok"), n))
+                            onReload()
+                        }
+                        is RateFetch.Result.Err -> {
+                            MdDialog(act, c)
+                                .title(L.t("rates_fetch"))
+                                .body(String.format(L.t("rates_fetch_fail"), res.message))
+                                .negative(L.t("close"))
+                                .show()
+                        }
+                    }
+                }
+            }
+        }
+        actions.addView(fetchBtn, LinearLayout.LayoutParams(WRAP, WRAP))
+        col.addView(actions, LinearLayout.LayoutParams(MATCH, WRAP))
+        col.addView(
+            ctx.txt(L.t("rates_fetch_hint"), TypeRole.BodySmall.size, withAlpha(c.onSurfaceVariant, 0.8f))
+                .apply { setPadding(dp(Space.l), dp(Space.s), dp(Space.l), 0) },
+            LinearLayout.LayoutParams(MATCH, WRAP)
+        )
         return sv
     }
 
@@ -153,11 +197,43 @@ class RatesPage(
     private fun askRate(cur: Currency) {
         val base = store.baseCurrency
         val old = store.rateOf(cur.iso)
-        val input = rateInput(if (old == null) "" else rateLabel(old), jpyLike = cur.decimals == 0)
+        val input = rateInput(if (old == null) "" else exactRateText(old), jpyLike = cur.decimals == 0)
+        // 历史放在输入框下面：同一个币种改过几次、每次是几，一眼能看到，点一条就填回去
+        val history = store.rateHistory(cur.iso, 5)
+        val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(input, LinearLayout.LayoutParams(MATCH, WRAP))
+        if (history.isNotEmpty()) {
+            content.addView(
+                ctx.txt(
+                    String.format(L.t("rates_history"), history.size),
+                    TypeRole.LabelMedium.size,
+                    c.onSurfaceVariant
+                ).apply { setPadding(0, dp(Space.m), 0, dp(Space.xxs)) },
+                LinearLayout.LayoutParams(MATCH, WRAP)
+            )
+            for (pt in history) {
+                val line = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(Space.xs), 0, dp(Space.xs))
+                    background = ctx.rippleBg(0x00000000, Shape.S, withAlpha(c.onSurface, StateLayer.PRESSED))
+                    isClickable = true
+                    setOnClickListener { input.setText(exactRateText(pt.rateMicro)) }
+                }
+                line.addView(
+                    ctx.txt(rateLabel(pt.rateMicro), TypeRole.BodyMedium.size, c.onSurface),
+                    LinearLayout.LayoutParams(0, WRAP, 1f)
+                )
+                line.addView(
+                    ctx.txt(L.dateShort(dateOf(pt.at)), TypeRole.BodySmall.size, c.onSurfaceVariant)
+                )
+                content.addView(line, LinearLayout.LayoutParams(MATCH, WRAP))
+            }
+        }
         MdDialog(act, c)
             .title(String.format(L.t("rate_title"), cur.symbol, Currencies.symbol(base)))
             .body(L.t("rates_clear_hint"))
-            .content(input)
+            .content(content)
             .negative(L.t("cancel"))
             .positive(L.t("save")) {
                 val raw = input.text.toString().trim()
@@ -214,8 +290,18 @@ class RatesPage(
      * micro → 人看的字符串：最多 4 位小数，末尾 0 去掉，但整数位不参与去掉
      * （`7.1000` → `7.1`，`10.0000` → `10`，`0.0049` → `0.0049`）。
      */
-    private fun rateLabel(micro: Long): String {
-        val s = String.format(Locale.US, "%.4f", micro / 1_000_000.0)
+    /** 列表显示用：4 位小数就够读。 */
+    private fun rateLabel(micro: Long): String = trimZeros(String.format(Locale.US, "%.4f", micro / 1_000_000.0))
+
+    /**
+     * 输入框 / 历史用：**6 位**，micro 的完整精度。
+     *
+     * 用 4 位的 `rateLabel` 填回输入框会悄悄丢精度：JPY 的 0.041406 变成 0.0414，
+     * 存回去就差了 0.6‰；打开对话框什么都不改再保存也会被截断。
+     */
+    private fun exactRateText(micro: Long): String = trimZeros(String.format(Locale.US, "%.6f", micro / 1_000_000.0))
+
+    private fun trimZeros(s: String): String {
         val dot = s.indexOf('.')
         if (dot < 0) return s
         val frac = s.substring(dot + 1).trimEnd('0')

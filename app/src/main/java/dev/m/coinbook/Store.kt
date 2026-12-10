@@ -302,10 +302,13 @@ class Store(ctx: Context) {
     fun rateOf(iso: String): Long? =
         if (iso == baseCurrency) 1_000_000L else db.rates()[iso]
 
-    /** 记住手工填的汇率（下次记账带出来）。 */
-    fun setRate(iso: String, rateMicro: Long) {
-        if (iso != baseCurrency && rateMicro > 0L) db.setRate(iso, rateMicro)
+    /** 记住一条汇率（下次记账带出来）。[source] 只用于历史展示：manual / fetch / base / relabel。 */
+    fun setRate(iso: String, rateMicro: Long, source: String = "manual") {
+        if (iso != baseCurrency && rateMicro > 0L) db.setRate(iso, rateMicro, source)
     }
+
+    /** 某币种的汇率历史（新的在前），给汇率页的「历史」用。 */
+    fun rateHistory(iso: String, limit: Int = 50): List<Db.RatePoint> = db.rateHistory(iso, limit)
 
     /** 汇率页要的「汇率 + 更新时间」；本位币不在这里面（它永远是 1.0）。 */
     fun rateRows(): Map<String, Pair<Long, Long>> = db.rateRows()
@@ -659,8 +662,8 @@ class Store(ctx: Context) {
         backupJson("base")
         val scaled = rates.map { (cur, v) -> cur to scaleRate(v, r) }
         db.setMeta("base_currency", to)
-        for ((cur, v) in scaled) db.setRate(cur, v)
-        db.setRate(to, MICRO)
+        for ((cur, v) in scaled) db.setRate(cur, v, "base")
+        db.setRate(to, MICRO, "base")
         return true
     }
 

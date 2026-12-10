@@ -70,11 +70,11 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 **版本**：`3.29 / versionCode 43`，tag `v3.29`；HEAD 上另有 1 个未发版的提交（见 §0）。
 
-**数据层**：严格复式，SQLite（每本账一个 db 文件），schema **13**：
+**数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
 ```
 meta / accounts / entries / postings / projects / merchants / tags / entry_tags
-/ budgets / recurring_rules / rates        (+ books.json 账本注册表在 files/)
+/ budgets / recurring_rules / rates / rate_history   (+ books.json 账本注册表在 files/)
 ```
 
 多币种引入的四列（schema 13）：
@@ -106,8 +106,8 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 
 ```
 纯逻辑（kotlinc + java）   260 passed, 0 failed
-SelfTest（真机）           19 项 PASS，schema = 13（含导出回导 added=0 / updated=0）
-check_i18n.py              zh=en=ja=la=344，used=300
+SelfTest（真机）           20 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
+check_i18n.py              zh=en=ja=la=350，used=306
 ```
 
 ## 4. 记账模型（不变量，改任何东西都不能破）
@@ -158,9 +158,11 @@ check_i18n.py              zh=en=ja=la=344，used=300
 **CSV 的文件本位币（已补）**：导出末尾追加第 22 列 `Base currency`；回导时文件本位币 ≠
 当前本位币就按当前汇率把 `Base amount` 折过来（缺汇率跳过，不兜底）；老文件没这列 → 行为不变。
 
-**还没做的**：
+**汇率历史 + 批量拉取（已补，schema 14）**：`rate_history` 表在 `Db.setRate` 里自动追加
+（值变化才写，source = manual/fetch/base/relabel/migrated）；汇率页对话框里能看最近 5 条并
+点一条填回；底部「批量拉取」从 frankfurter.app 拉 ECB 参考价（只覆盖拉得到的币种）。
 
-1. 汇率表页还没有「批量拉取」；`rates` 表也没有历史版本（切本位币只有整包快照，没有汇率史）。
+**还没做的**：没有（多币种这一块按 §5 的清单已经清完）。
 
 **已知的数据事实**：用户自己把 `ICBC Visa Dollars`（id 25）按 6.6805 重标了 8 条分录，
 所以净资产从 −¥34,126.28 变成 −¥34,823.76。这是**改账**，不是 bug。
@@ -323,7 +325,8 @@ check_i18n.py              zh=en=ja=la=344，used=300
 | `L.kt` / `LJp.kt` / `LLa.kt` | 四语文案：zh+en / ja / la（彩蛋） |
 | `Tokens.kt` | `Space` / `Size` / `Elev` |
 | `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效 |
-| `RatesPage.kt` | 汇率表页（逐币种看 / 改 / 删） |
+| `RatesPage.kt` | 汇率表页（逐币种看 / 改 / 删 / 历史 / 批量拉取） |
+| `RateFetch.kt` | 批量拉取汇率（frankfurter.app / ECB，后台线程 + 主线程回调） |
 | `BackupsPage.kt` | 备份与恢复页（快照列表 / 预演 / 恢复 / 手动备份） |
 | `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面 |
 | `HomeCalendar.kt` | 首页只读月历（日号 + 当天净额，数据来自 `Store.dailyNet`） |
@@ -339,8 +342,8 @@ check_i18n.py              zh=en=ja=la=344，used=300
 
 ```
 纯逻辑（kotlinc + java）   260 passed, 0 failed
-SelfTest（真机）           19 项 PASS，schema = 13（含导出回导 added=0 / updated=0）
-check_i18n.py              zh=en=ja=la=344，used=300
+SelfTest（真机）           20 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
+check_i18n.py              zh=en=ja=la=350，used=306
 verify_smoke.ps1（真机）   11 项 PASS（自检 / 多账本 / 预算 / 周期 / 凭证流水）
 设备账本（2026-12-07）      entries 919 / 红字 0 / 账户 32 / 带时刻 784 / 外币腿 8 / 汇率 1 条
 自检输出                   all entries balanced · 净资产 −¥34,823.76（资产 −¥34,823.76 / 负债 0）

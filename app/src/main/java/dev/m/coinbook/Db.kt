@@ -72,6 +72,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createRecurringTable(db)
         createEntryTagTable(db)
         createRateTable(db)
+        createRateHistoryTable(db)
         seed(db)
         db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "13") })
         // 本位币：切它属于后续版本的事，但 v13 起就有这一行，报表按它折算
@@ -134,6 +135,22 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                  currency TEXT PRIMARY KEY, rate_micro INTEGER NOT NULL,
                  updated_at INTEGER NOT NULL)"""
         )
+    }
+
+    /**
+     * v14：汇率历史。每改一次汇率留一条，可以回头看「三月份我是按几折算的」。
+     *
+     * 为什么另立一张表：`rates` 只放**当前**值（主键是币种），改一次旧值就没了；
+     * 而汇率是「凭证快照的解释依据」——三个月后想核对某笔外币账，得知道自己当时填的是多少。
+     */
+    private fun createRateHistoryTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS rate_history(
+                 id INTEGER PRIMARY KEY, currency TEXT NOT NULL,
+                 rate_micro INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+                 source TEXT NOT NULL DEFAULT 'manual')"""
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_rate_history ON rate_history(currency, updated_at)")
     }
 
     /** v4：按科目、按月的预算。(account_id, month) 唯一，改预算就是 upsert。 */
@@ -234,12 +251,22 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             db.execSQL("ALTER TABLE postings ADD COLUMN rate_micro INTEGER NOT NULL DEFAULT $MICRO")
             db.execSQL("UPDATE postings SET orig_minor = amount_minor")
             createRateTable(db)
+        createRateHistoryTable(db)
             db.execSQL(
                 "INSERT OR REPLACE INTO rates(currency, rate_micro, updated_at) " +
                     "VALUES('$BASE_DEFAULT', $MICRO, ${System.currentTimeMillis()})"
             )
             db.execSQL("INSERT OR REPLACE INTO meta(key, value) VALUES('base_currency', '$BASE_DEFAULT')")
             db.execSQL("UPDATE meta SET value='13' WHERE key='schema'")
+        }
+        if (oldV < 14) {
+            // v14：汇率历史。把当前这张表原样抄一份当起点，别让用户看到「一片空白的历史」
+            createRateHistoryTable(db)
+            db.execSQL(
+                "INSERT INTO rate_history(currency, rate_micro, updated_at, source) " +
+                    "SELECT currency, rate_micro, updated_at, 'migrated' FROM rates"
+            )
+            db.execSQL("UPDATE meta SET value='14' WHERE key='schema'")
         }
     }
 
@@ -286,17 +313,61 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         writableDatabase.delete("rates", "currency=?", arrayOf(currency))
     }
 
-    fun setRate(currency: String, rateMicro: Long) {
-        writableDatabase.insertWithOnConflict(
-            "rates", null,
-            ContentValues().apply {
-                put("currency", currency)
-                put("rate_micro", rateMicro)
-                put("updated_at", System.currentTimeMillis())
-            },
-            SQLiteDatabase.CONFLICT_REPLACE
-        )
+    /**
+     * 记住一条汇率，**同时在历史表里留一笔**。
+     *
+     * 值没变就不写历史（避免每次打开页面 Save 都刷一条）；[source] 只用于展示
+     * （manual / base / relabel / fetch），不参与任何计算。
+     */
+    fun setRate(currency: String, rateMicro: Long, source: String = "manual") {
+        if (currency.isEmpty() || rateMicro <= 0L) return
+        val db = writableDatabase
+        val now = System.currentTimeMillis()
+        val before = db.rawQuery(
+            "SELECT rate_micro FROM rates WHERE currency=?", arrayOf(currency)
+        ).use { if (it.moveToFirst()) it.getLong(0) else -1L }
+        db.beginTransaction()
+        try {
+            db.insertWithOnConflict(
+                "rates", null,
+                ContentValues().apply {
+                    put("currency", currency)
+                    put("rate_micro", rateMicro)
+                    put("updated_at", now)
+                },
+                SQLiteDatabase.CONFLICT_REPLACE
+            )
+            if (before != rateMicro) {
+                db.insert(
+                    "rate_history", null,
+                    ContentValues().apply {
+                        put("currency", currency)
+                        put("rate_micro", rateMicro)
+                        put("updated_at", now)
+                        put("source", source)
+                    }
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
+
+    /** 一条汇率历史：值 + 时间 + 来源。 */
+    data class RatePoint(val rateMicro: Long, val at: Long, val source: String)
+
+    /** 某币种的汇率历史，新的在前（最多 [limit] 条）。 */
+    fun rateHistory(currency: String, limit: Int = 50): List<RatePoint> =
+        readableDatabase.rawQuery(
+            "SELECT rate_micro, updated_at, source FROM rate_history " +
+                "WHERE currency=? ORDER BY updated_at DESC, id DESC LIMIT ?",
+            arrayOf(currency, limit.toString())
+        ).use { c ->
+            val out = ArrayList<RatePoint>()
+            while (c.moveToNext()) out.add(RatePoint(c.getLong(0), c.getLong(1), c.getString(2)))
+            out
+        }
 
     /** 建默认树：权益>期初余额、资产组、负债组、支出科目组、收入科目组。 */
     private fun seed(db: SQLiteDatabase) {

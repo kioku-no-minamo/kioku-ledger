@@ -163,6 +163,10 @@ object SelfTest {
         val rateRows = store.rateRows()
         val badRates = rateRows.filterValues { (r, _) -> r <= 0L }.keys
         check("rate table values positive", badRates.isEmpty(), "bad=$badRates")
+        // 每条当前汇率都该在历史里有对应的一笔（改汇率时自动写，迁移时补写）。
+        // 缺了说明「历史被绕过」——之后想核对某笔外币账按几折算就会查不到。
+        val noHistory = rateRows.keys.filter { store.rateHistory(it, 1).isEmpty() }
+        check("every rate has a history entry", noHistory.isEmpty(), "missing=$noHistory")
         val rateMap = store.db.rates()
         val foreignCurs = entries.flatMap { it.postings }
             .map { it.origCurrency }.filter { it.isNotEmpty() && it != store.baseCurrency }
