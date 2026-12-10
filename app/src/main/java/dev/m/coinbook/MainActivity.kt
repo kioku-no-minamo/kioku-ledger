@@ -244,6 +244,33 @@ class MainActivity : Activity() {
     private fun draftCurrency(): String =
         store.accountMap()[draftAccountId]?.currency ?: store.baseCurrency
 
+    /**
+     * 点金额栏的币种符号：解释「这一笔为什么是这个币种」。
+     *
+     * 币种**跟着账户走**（账户币种是唯一真相，凭证记的是账户的原币金额），所以这里不能
+     * 直接给个币种下拉——那样会造出「账户是 CNY、凭证却被当成 USD」的脏数据。
+     * 要记外币，就得去账户页把那个账户的币种改掉（改币种会走 P1c 的重标流程）。
+     */
+    private fun explainDraftCurrency() {
+        val acc = store.accountMap()[draftAccountId]
+        val cur = draftCurrency()
+        val body = if (cur == store.baseCurrency) {
+            String.format(L.t("cur_info_base"), acc?.name ?: "—")
+        } else {
+            String.format(
+                L.t("cur_info_foreign"),
+                acc?.name ?: "—",
+                cur + " · " + Currencies.symbol(cur),
+                Currencies.symbol(store.baseCurrency)
+            )
+        }
+        MdDialog(this, c)
+            .title(L.t("cur_info_title"))
+            .body(body)
+            .negative(L.t("close"))
+            .show()
+    }
+
     /** 转账时哪一侧是外币：转出优先（外币 → 本位币），否则看转入。 */
     private fun draftIsForeign(): Boolean = draftCurrency() != store.baseCurrency
 
@@ -2235,7 +2262,7 @@ class MainActivity : Activity() {
 
         // 备注用系统输入法时内置键盘让位；点键盘顶栏可把键盘要回来
         val pad = Keypad(this, c, Currencies.symbol(draftCurrency()), { v -> edMoney(v) }, { key -> onKeypad(key) }) {
-            toast(L.t("currency_later"))
+            explainDraftCurrency()
         }.apply {
             // 手势导航下 systemWindowInsetBottom 常报 0，所以再补一段固定留白，别让最后一排压在手势条上
             view.setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.l) + navInset)
