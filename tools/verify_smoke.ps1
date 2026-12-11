@@ -107,12 +107,14 @@ function Dump {
 
 function Get-Nodes($xml) {
     $out = @()
-    foreach ($n in $xml.SelectNodes('//node[@text!=""]')) {
+    # 图标按钮只有 content-desc、text 是空的，所以两类节点都要收
+    foreach ($n in $xml.SelectNodes('//node[@text!="" or @content-desc!=""]')) {
         if ($n.bounds -match '\[(\d+),(\d+)\]\[(\d+),(\d+)\]') {
             $x1 = [int]$Matches[1]; $y1 = [int]$Matches[2]
             $x2 = [int]$Matches[3]; $y2 = [int]$Matches[4]
             $out += [pscustomobject]@{
                 Text   = $n.text
+                Desc   = $n.GetAttribute('content-desc')
                 Class  = $n.class
                 X      = [int](($x1 + $x2) / 2)
                 Y      = [int](($y1 + $y2) / 2)
@@ -185,6 +187,18 @@ function Tap-Text([string]$pattern, [int]$index = 0) {
     Tap-Node $n
 }
 
+# 首页的预算入口是图标按钮：uiautomator 里只有 content-desc，没有 text。
+# 3.15 把「设置月度预算」从一行文字改成 hero 卡右侧图标之后，按 text 找就永远找不到。
+function Tap-Desc([string]$pattern) {
+    $n = $null
+    for ($try = 0; $try -lt 10 -and -not $n; $try++) {
+        $n = @(Get-Nodes (Dump)) | Where-Object { $_.Desc -like $pattern } | Select-Object -First 1
+        if (-not $n) { Start-Sleep -Milliseconds 400 }
+    }
+    if (-not $n) { throw "找不到 content-desc：$pattern" }
+    Tap-Node $n
+}
+
 function Tap-Nav([string]$label) {
     $nodes = Get-Nodes (Dump)
     $nav = $nodes | Where-Object { $_.Text -ceq $label } | Sort-Object Y -Descending |
@@ -237,6 +251,14 @@ function Wake-Screen {
 function Scroll-Down([int]$times = 1) {
     for ($i = 0; $i -lt $times; $i++) {
         Adb "shell input swipe 600 1900 600 900 300" | Out-Null
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+# 一次 300ms 的滑动带惯性，会直接滚到底；设置页那一屏看不到的项要先把页顶拉回来。
+function Scroll-Up([int]$times = 1) {
+    for ($i = 0; $i -lt $times; $i++) {
+        Adb "shell input swipe 600 900 600 1900 300" | Out-Null
         Start-Sleep -Milliseconds 500
     }
 }
@@ -340,7 +362,7 @@ function Check-Books {
 
 function Check-Budget {
     Tap-Nav "首页"
-    Tap-Text "设置月度预算"
+    Tap-Desc "设置月度预算"
     Tap-Text "餐饮*"
     if (-not (Wait-Text "C")) { throw "预算金额面板没打开" }
     Pad-Input 300
@@ -354,7 +376,7 @@ function Check-Budget {
         Check "按科目预算显示在首页" $true
     }
 
-    Tap-Text "设置月度预算"
+    Tap-Desc "设置月度预算"
     Tap-Text "餐饮*"
     if (-not (Wait-Text "C")) { throw "预算金额面板没打开（清零）" }
     Pad-Input 0
@@ -365,7 +387,9 @@ function Check-Budget {
 
 function Check-Recurring {
     Tap-Nav "设置"
-    Scroll-Down 1
+    # 「周期记账」本来就在设置页首屏；再往下滑一次会带惯性滚到底，把它顶出屏幕。
+    # 先拉回页顶，避免上一步（多账本）留下的滚动位置。
+    Scroll-Up 2
     Tap-Text "周期记账"
     Tap-Text "+ 新增"
     # 金额字段是只读的，点一下才弹内置键盘
