@@ -17,6 +17,20 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.33", "2026-12-12", listOf(
+            i(
+                "宽屏内容布局：设置页排两列（语言/币种/汇率/预算 与 管理/WebDAV/关于），" +
+                    "报表页的「试算平衡」「会计等式」并排，统计页的环形图与分类明细并排。" +
+                    "只在 ≥840dp 出现，窄屏顺序不变",
+                "Wide-screen content: settings now uses two columns (language/currency/rate/budget on the " +
+                    "left, management/WebDAV/about on the right), the report puts trial balance and the " +
+                    "accounting equation side by side, and stats pairs the donut with the category list. " +
+                    "Only at 840dp and up; narrow layouts keep their order",
+                "大画面の内容レイアウト：設定は 2 列（左：言語・通貨・レート・予算、右：管理・WebDAV・" +
+                    "アプリ情報）、レポートは試算表と会計等式を並べ、統計はドーナツとカテゴリ内訳を並べます。" +
+                    "840dp 以上のみで、狭い画面の順序は変わりません"
+            )
+        )),
         Entry("3.32", "2026-12-12", listOf(
             i(
                 "宽屏适配：宽度 ≥600dp 时底栏换成左侧导航轨，内容列最多 840dp（记账表单 640dp）居中，" +
