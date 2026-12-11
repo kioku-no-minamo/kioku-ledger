@@ -1,4 +1,4 @@
-# 交接（v3.30 已发布 · HEAD 干净）
+# 交接（v3.31 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.30..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.31..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -36,7 +36,7 @@ WebDAV 整包 JSON 同步，四语界面（中 / 英 / 日 / 拉丁语彩蛋）�
 cd ~/workspace/coinbook
 ./build.sh                       # 产物 Coinbook-<versionName>.apk（约 11 MB）
 
-# 纯逻辑断言（260 项）：编译器要的源文件清单必须写全，漏一个就编不过
+# 纯逻辑断言（262 项）：编译器要的源文件清单必须写全，漏一个就编不过
 kotlinc -nowarn -include-runtime -d ~/tmp/lt.jar \
   app/src/main/java/dev/m/coinbook/{Ledger,Vouchers,Calc,Money,Holidays,Currency}.kt \
   tools/LedgerTest.kt && java -jar ~/tmp/lt.jar
@@ -51,7 +51,7 @@ export TMPDIR=/data/data/com.termux/files/usr/tmp     # /tmp 在 Termux 不可�
 adb connect 127.0.0.1:9999                            # 连不上见 §9「真机自动化」
 adb install -r Coinbook-<版本>.apk
 adb shell am start -n dev.m.coinbook/.MainActivity
-# 设置页 → **长按**「Version x.y」那一行 → 20 项自检写进 logcat
+# 设置页 → **长按**「Version x.y」那一行 → 22 项自检写进 logcat
 adb logcat -d -s CoinbookSelfTest
 ```
 
@@ -62,12 +62,20 @@ build-tools 36）：
 Set-ExecutionPolicy -Scope Process Bypass -Force
 .\build.ps1                 # 构建
 .\deploy.ps1 -NoShot        # 构建 + 推包 + 安装 + 启动 + 健康检查
-.\tools\test_ledger.ps1     # 与上面 kotlinc 那条等价（260 项）
+.\tools\test_ledger.ps1     # 与上面 kotlinc 那条等价（262 项）
 ```
 
 ## 3. 当前状态
 
-**版本**：`3.30 / versionCode 44`（tag `v3.30`）。本版内容：
+**版本**：`3.31 / versionCode 45`（tag `v3.31`）。本版内容：
+
+| 内容 | 说明 |
+| --- | --- |
+| 币种符号 → ISO | `Currencies.isoOfSymbol` 认全 9 个符号；`JP¥` / `HK$` / `S$` / `NT$` 不再被兜底成 `CNY` |
+| 老格式导入读币种 | 行级 `Currency` / `Currency rate` → `expenseFx` / `incomeFx` / `transferFx`；缺汇率整条跳过并在结果里计数 |
+| 导入凭证打本位币 | 插入时显式 `baseCurrency = store.baseCurrency`（以前只在 CNY 账本上碰巧正确） |
+
+3.30 的内容（既有记录）：
 
 | 内容 | 提交 |
 | --- | --- |
@@ -112,10 +120,10 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 **测试基线**（§12 有同一份数字，改完请两边一起改）：
 
 ```
-纯逻辑（kotlinc + java）   260 passed, 0 failed
-SelfTest（真机）           20 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
-check_i18n.py              zh=en=ja=la=352，used=308
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.30 实测全绿）
+纯逻辑（kotlinc + java）   262 passed, 0 failed
+SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0、老格式外币折算）
+check_i18n.py              zh=en=ja=la=353，used=309
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.31 实测全绿）
 ```
 
 ## 4. 记账模型（不变量，改任何东西都不能破）
@@ -158,6 +166,8 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.30 实测全绿）
 | P3 本位币 | 3.30 | 预演 → 切换：历史金额不动、汇率表按新基准缩放、报表两级折算 |
 | 汇率历史 | 3.30 | schema 14、每次改动留痕、对话框看最近 5 条、批量拉取 ECB 参考价 |
 | 备份与恢复 | 3.30 | 快照列表 / 预演 / 替换式恢复（恢复前自动备份当前） |
+| 符号表 | 3.31 | `isoCurrency` 认 9 个符号 → ISO（`JP¥ / HK$ / S$ / NT$`） |
+| 老格式导入外币 | 3.31 | 读行级 `Currency` / `Currency rate` → 外币分录；缺汇率跳过并计数 |
 
 **3.30 的四个机制（看代码前先知道）**：
 
@@ -176,9 +186,8 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.30 实测全绿）
 
 | 缺口 | 现状 | 影响 |
 | --- | --- | --- |
-| `SproutsCsv.isoCurrency` 只有 5 个符号 | `¥ $ € £ ₩`，兜底 `CNY` | 本位币若是 JPY/HKD 等，导出会把本币行写成 `CNY`（真 bug） |
-| **老格式导入不读 `Currency` / `rate`** | `SproutsCsv` 的 Record 只有金额 | 第三方 Sprouts 文件里的外币账全部按本位币入账 |
 | 批量拉取没有缓存 / 失败重试 | 每次点都直接请求 | 弱网下体验一般，但失败会说清原因 |
+| 老格式导入的账户仍按本位币建 | `ensureAssetAccount(name)` 不带币种 | 导入外币文件会建出「CNY 账户装 USD 分录」；P1c 重标可以事后纠正 |
 
 > **已知的数据事实**：用户把 `ICBC Visa Dollars`（id 25）按 6.6805 重标了 8 条分录，
 > 净资产从 −¥34,126.28 变成 −¥34,823.76。这是**改账**，不是 bug。
@@ -221,12 +230,11 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.30 实测全绿）
 
 ## 8. 下一步（按优先级）
 
-1. **`SproutsCsv.isoCurrency` 补齐符号**（`JP¥ / HK$ / S$ / NT$ / ₩`）——现在是真 bug：
-   本位币一旦不是 CNY/USD/EUR/GBP/KRW，导出会把本币行写成 `CNY`。
-2. **老格式导入读币种**：第三方 Sprouts 文件里的 `Currency` / `Currency rate` 现在被忽略。
-3. `MainActivity.kt` **3614 行**待拆（页面骨架 / 记账表单 / 导入导出 / 同步各自成文件）。
-4. **54 处**一次性 `dp(<数字>)` 收尾 token 化（图表高度 150/210、dialog 宽 400、1dp 分隔线）；
+1. `MainActivity.kt` **3614 行**待拆（页面骨架 / 记账表单 / 导入导出 / 同步各自成文件）。
+2. **54 处**一次性 `dp(<数字>)` 收尾 token 化（图表高度 150/210、dialog 宽 400、1dp 分隔线）；
    裸字号 **0**、裸时长 **0**，另有 53 处 `0x…` 字面量（多数是 `rippleBg` 的透明底 `0x00000000`，属正常）。
+3. **老格式导入建账户时带币种**：外币行目前会建出「CNY 账户装 USD 分录」，只能事后用 P1c 重标。
+4. **批量拉取加缓存 / 失败重试**（弱网体验；现在失败会说清原因）。
 5. 快速筛选是内存态：换月会清掉「某一天」；选中某天后列表回顶部（整页重建）。
 6. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
 
@@ -292,8 +300,12 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.30 实测全绿）
   USD 账导出的文件导进 CNY 账会把 −$5,212 记成 −¥5,212。
 - **`Ledger.differs` 不比分录顺序**（3.29 改的）：CSV 一行一个账户，回导时科目腿总在最前，
   比顺序会让重复导入每次都报「更新 72 条」。
-- 自检里有三条端到端不变式：导出分组数 = 可见凭证数、回导后每条都平衡、
-  **自己的导出再导入必须 added=0 / updated=0**。
+- **符号反查 ISO 要全等匹配**（3.31）：`JP¥` / `¥` 只差一个前缀，用 `startsWith` 或首字符猜
+  会把日元记成人民币；统一走 `Currencies.isoOfSymbol`。
+- **老格式外币行缺汇率要整条跳过**（3.31）：不能按 1.0 兜底，否则静默把 `$10` 记成 `¥10`；
+  跳过的条数在导入结果里单独说。
+- 自检里有四条端到端不变式：导出分组数 = 可见凭证数、回导后每条都平衡、
+  **自己的导出再导入必须 added=0 / updated=0**、老格式外币行按行汇率折算（含缺汇率跳过）。
 
 ### 数据库
 
@@ -354,7 +366,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.30 实测全绿）
 | `Store.kt` | 数据门面：查询、统计、报表折算（`convertForReport`）、导入（Sprouts / 凭证 CSV）、同步快照、预算、维度、汇率与历史、重标、备份与恢复、本位币切换 |
 | `Db.kt` | SQLite schema 14、迁移、CRUD（含 `rates` / `rate_history`）、`wipeBook` |
 | `Vouchers.kt` | 凭证 CSV 导出 / 回导、RFC4180 简化切分、账户名映射、外币列 `Base amount` / `Base currency` |
-| `SproutsCsv.kt` | Sprouts 导出解析（Record / Discount / Refund / TransferRow） |
+| `SproutsCsv.kt` | Sprouts 导出解析（Record / Discount / Refund / TransferRow）；行级 `Currency` / `Currency rate` → 外币纪录 |
 | `Currency.kt` | 9 个币种清单、符号、小数位、按币种格式化（不依赖 `L`，可在纯逻辑测试里跑） |
 | `RateFetch.kt` | 批量拉取汇率（frankfurter.app / ECB，后台线程 + 主线程回调） |
 | `Components.kt` | M3 组件工厂（唯一允许拼 UI 的地方） |
@@ -370,18 +382,18 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.30 实测全绿）
 | `AmountPad.kt` / `FilterSheet.kt` / `MoreSheet.kt` / `Keypad.kt` / `BottomSheet.kt` | 三个半屏面板（金额 / 筛选 / 更多）+ 键盘本体 + 公共骨架 |
 | `Sync.kt` | WebDAV（`HttpURLConnection`；MKCOL 走裸 socket 绕开方法白名单） |
 | `Changelog.kt` | App 内更新日志的文案表（中 / 英 / 日） |
-| `SelfTest.kt` | 真机自检 20 项（不平衡、悬挂引用、导出回导、外币往返、汇率表与历史） |
-| `tools/LedgerTest.kt` + `tools/test_ledger.ps1` | 纯逻辑断言 260 项（Windows 侧脚本要带 `Currency.kt`） |
+| `SelfTest.kt` | 真机自检 22 项（不平衡、悬挂引用、导出回导、外币往返、老格式外币折算、汇率表与历史） |
+| `tools/LedgerTest.kt` + `tools/test_ledger.ps1` | 纯逻辑断言 262 项（Windows 侧脚本要带 `Currency.kt`） |
 | `tools/check_i18n.py` | 四语文案表齐平 + 占位符一致性 |
 | `tools/verify_smoke.ps1` | 真机冒烟 11 项（**前提**：UTF-8 with BOM、App 语言必须中文） |
 
 ## 12. 验收基线（别让这些数字变差）
 
 ```
-纯逻辑（kotlinc + java）   260 passed, 0 failed
-SelfTest（真机）           20 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
-check_i18n.py              zh=en=ja=la=352，used=308
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-11，3.30）
+纯逻辑（kotlinc + java）   262 passed, 0 failed
+SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
+check_i18n.py              zh=en=ja=la=353，used=309
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-11，3.31）
 设备账本（2026-12-11）      entries 919 / 红字 0 / 账户 32 / 外币腿 8 / rates 2 / 历史 4
 自检输出                   all entries balanced · 净资产 −¥34,823.76（资产 −¥34,823.76 / 负债 0）
 ```

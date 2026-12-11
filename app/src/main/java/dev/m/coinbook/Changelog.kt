@@ -17,6 +17,28 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.31", "2026-12-11", listOf(
+            i(
+                "导出的 Currency 列补齐 9 个币种：以前只认 5 个符号，本位币是 JPY / HKD / SGD / TWD 时，" +
+                    "本币行会被写成 CNY——金额对、币种错，回导之后账就串了",
+                "The exported Currency column now knows all nine currencies. It used to recognise only five " +
+                    "symbols, so a JPY / HKD / SGD / TWD base was written as CNY: the amount was right, the " +
+                    "currency was not, and re-importing mixed the books up",
+                "書き出しの通貨列が 9 通貨すべてを認識するようになりました。以前は 5 つの記号しか" +
+                    "認識せず、基軸通貨が JPY / HKD / SGD / TWD だと CNY として書かれていました。" +
+                    "金額は正しいまま通貨だけ違うため、読み込み直すと帳簿が混ざります"
+            ),
+            i(
+                "老格式（第三方 Sprouts）导入开始读 Currency / Currency rate：外币行按行汇率折成本位币，" +
+                    "原币金额与汇率留在分录上；缺汇率的行整条跳过，并在导入结果里说明",
+                "Old-format (third-party Sprouts) imports now read the Currency and Currency rate columns: " +
+                    "foreign rows are converted at the row's rate and keep their original amount and rate on " +
+                    "the posting. Rows without a usable rate are skipped and reported in the import result",
+                "旧形式（第三者の Sprouts）の取り込みが Currency / Currency rate 列を読むようになりました。" +
+                    "外貨の行は行ごとのレートで基軸通貨に換算し、現地通貨の金額とレートを明細に残します。" +
+                    "使えるレートがない行はスキップし、取り込み結果に表示します"
+            )
+        )),
         Entry("3.30", "2026-12-11", listOf(
             i(
                 "新增「设置 → 备份与恢复」：列出本机所有快照，点开先预演会加回几条、删除几条、" +
