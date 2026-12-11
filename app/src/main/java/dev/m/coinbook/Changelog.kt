@@ -17,6 +17,53 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.30", "2026-12-11", listOf(
+            i(
+                "新增「设置 → 备份与恢复」：列出本机所有快照，点开先预演会加回几条、删除几条、" +
+                    "净资产怎么变；恢复是整本替换，动手前自动再把当前状态存一份",
+                "New Settings → Backups: every local snapshot is listed, and opening one previews how many " +
+                    "entries it would add back, delete and change the net assets. Restoring replaces the " +
+                    "whole book, and the current state is snapshotted first",
+                "「設定 → バックアップと復元」を追加しました。端末内のスナップショットを一覧し、開くと何件戻るか・" +
+                    "何件消えるか・純資産がどう変わるかを事前に表示します。復元は帳簿全体の置き換えで、" +
+                    "実行前に現在の状態を自動で保存します"
+            ),
+            i(
+                "本位币可以切换了：先预演要折算多少条、净资产从多少变多少、缺哪些汇率，确认后切换。" +
+                    "历史金额一个数都不动，变的是折算目标——整张汇率表按新基准缩放。" +
+                    "CSV 也跟着多写一列 Base currency",
+                "The base currency can now be switched: preview how many entries are converted, how net " +
+                    "assets change and which rates are missing, then confirm. No historical amount changes; " +
+                    "the conversion target does, and the whole rate table is rescaled to the new base. " +
+                    "Exported CSV gains a Base currency column",
+                "基軸通貨を切り替えられるようになりました。換算対象の件数、純資産の変化、不足しているレートを" +
+                    "先に表示し、確認後に切り替えます。過去の金額は一切変わりません（変わるのは換算の基準で、" +
+                    "為替表全体を新しい基準に合わせて再計算します）。CSV にも Base currency 列を追加しました"
+            ),
+            i(
+                "汇率表开始留历史：每次改动记一条（手工改、批量拉取、迁移都留），对话框里能看最近 5 条、" +
+                    "点一条填回输入框；新增批量拉取（ECB 参考价，只覆盖拿得到的币种）。" +
+                    "顺手修掉「打开对话框不做修改、直接保存会把 JPY 汇率截短」的精度问题",
+                "The rate table now keeps history: every change is recorded (manual edits, bulk fetch and " +
+                    "migration), the dialog lists the latest five and fills one back on tap. New bulk fetch " +
+                    "pulls ECB reference rates and only overwrites the currencies it gets. Also fixed: " +
+                    "opening the dialog and saving without edits used to truncate the JPY rate",
+                "為替表に履歴が付きました。変更のたびに 1 件記録し（手入力・一括取得・移行のいずれも）、" +
+                    "ダイアログには直近 5 件を表示してタップで入力欄に戻せます。ECB 参考レートの一括取得も" +
+                    "追加し、取得できた通貨だけを上書きします。あわせて、開いてそのまま保存すると JPY の" +
+                    "レートが切り捨てられる精度の問題を修正しました"
+            ),
+            i(
+                "记账页点金额栏的币种符号，现在解释「这一笔为什么是这个币种」——点名付款账户、" +
+                    "说明币种跟着账户走，不再是一句「稍后支持」",
+                "Tapping the currency symbol on the entry screen now explains why this entry is in that " +
+                    "currency, naming the paying account and the rule that currency follows the account, " +
+                    "instead of the old placeholder text",
+                "記帳画面の金額欄の通貨記号をタップすると、「この仕訳がなぜその通貨なのか」を説明するように" +
+                    "なりました。支払口座を明示し、通貨は口座に従うことを示します。以前の「後で対応」という" +
+                    "固定文言はなくなりました"
+            )
+        )),
         Entry("3.29", "2026-12-07", listOf(
             i(
                 "导出的 CSV 现在按行带币种：外币腿写原币金额 + 币种 + 记账那一刻的汇率，" +

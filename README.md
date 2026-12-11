@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.29-6750A4)
+![version](https://img.shields.io/badge/version-3.30-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,10 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.29**（versionCode 43）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.30**（versionCode 44）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.30 | 44 | **本位币切换（P3）**：预演影响件数与净资产变化后切换，历史金额一个数不动、整张汇率表按新基准缩放，报表按 `base_currency` 两级折算；**CSV 加 `Base currency` 列**，跨本位币回导按当前汇率折算；**汇率历史（schema 14）+ 批量拉取**（ECB 参考价，留空即删、可回滚）；**备份与恢复页**（预演 + 替换式恢复 + 恢复前自动备份）；记账页币种符号改为解释「这一笔为什么是这个币种」 |
 | 3.29 | 43 | **CSV 按行带币种**：外币腿写原币金额 + `Currency` + 记账时的汇率快照，末尾追加 `Base amount`（本位币金额）；回导按行折回本位币并还原原币信息（只写本位币金额的话，导出的文件再导回来外币账就变人民币账）；`differs` 不再把分录顺序当成「变了」，重复导入 919 条全判「无变化」 |
 | 3.28 | 42 | **汇率表页**：设置 → 汇率，除本位币外的 8 个币种逐个显示当前汇率 + 上次填写时间，留空保存即删除（不按 1.0 兜底）；设置页那行右侧显示 `3 / 8`。顺手修：二级页（账户/定期/凭证/汇率）返回回到进来的那一页，不再一律掉回首页 |
 | 3.27 | 41 | **多币种 P2（报表口径）**：账户余额按账户币种显示原币；组小计在有外币时标注「本位币折算」；新增「按币种」汇总卡（跨币种不能相加，按币种列出） |
@@ -262,7 +263,7 @@ coinbook/
     │   ├── Components.kt           # M3 组件工厂（chip / 按钮 / card / listItem / segmented…）
     │   ├── Ui.kt                   # 通用视图工具 + 字体入口 + 自绘 BarView/DonutView/TrendView
     │   │   ── 页面与外壳
-    │   ├── MainActivity.kt         # 页面骨架、底栏/FAB、记账表单、导入导出入口（3522 行）
+    │   ├── MainActivity.kt         # 页面骨架、底栏/FAB、记账表单、导入导出入口（3614 行）
     │   ├── HomeCalendar.kt         # 首页的只读月历（日号 + 当天净额，周日开头）
     │   ├── AccountsPage.kt         # 账户与科目管理（含维度管理）
     │   ├── ReportsPage.kt          # 报表：净资产 / 试算平衡 / 会计等式 / 账户余额 / 回收站
@@ -279,7 +280,7 @@ coinbook/
     │   ├── DatePicker.kt           # 手搓的 M3 日历选择器
     │   ├── TimePicker.kt           # 手搓的 M3 时刻选择器（时 / 分两列滚轮）
     │   │   ── 数据与系统
-    │   ├── Db.kt                   # SQLite schema 13、迁移、CRUD、汇率表
+    │   ├── Db.kt                   # SQLite schema 14、迁移、CRUD、汇率表
     │   ├── Store.kt                # 数据门面：查询、统计、导入、同步快照、预算、维度
     │   ├── Books.kt                # 多账本注册表（books.json，每本一个 db 文件）
     │   ├── Sync.kt                 # WebDAV（GET/PUT/裸 socket MKCOL）+ 同步编排与墓碑
@@ -298,7 +299,7 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 16500 行（41 个 Kotlin 文件）。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（3522 行），
+代码量约 17700 行（43 个 Kotlin 文件）。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（3614 行），
 其余页面已经按文件拆开（`AccountsPage` / `ReportsPage` / `RecurringPage` / `VouchersPage`）；
 账务规则全在 `Ledger.kt` + `Vouchers.kt`，不依赖 Android，所以 `tools/test_ledger.ps1` 能直接跑断言。
 
