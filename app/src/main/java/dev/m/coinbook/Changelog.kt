@@ -17,6 +17,22 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.32", "2026-12-12", listOf(
+            i(
+                "宽屏适配：宽度 ≥600dp 时底栏换成左侧导航轨，内容列最多 840dp（记账表单 640dp）居中，" +
+                    "面板也不再横贯整屏；手机横屏顶栏收成 64dp。手机竖屏布局一个像素都不变。" +
+                    "旋转、分屏、拖动窗口会重算布局，但保留正在记的账",
+                "Large-screen support: at 600dp wide and up the bottom bar becomes a navigation rail, " +
+                    "content columns cap at 840dp (640dp for the entry form) and centre, and sheets no " +
+                    "longer span the whole window; phone landscape collapses the top bar to 64dp. The " +
+                    "phone layout is unchanged pixel for pixel. Rotation, split-screen and window " +
+                    "resizing recompute the layout but keep the entry you were making",
+                "大画面対応：幅 600dp 以上では下部バーを左のナビゲーションレールに置き換え、本文は最大 " +
+                    "840dp（記帳フォームは 640dp）で中央寄せ、シートも全幅ではなくなります。スマートフォンの" +
+                    "横向きでは上部バーを 64dp に縮めます。縦向きのレイアウトは 1 ピクセルも変わりません。" +
+                    "回転・分割画面・ウィンドウ変更時は再計算しますが、入力中の内容は保持します"
+            )
+        )),
         Entry("3.31", "2026-12-11", listOf(
             i(
                 "导出的 Currency 列补齐 9 个币种：以前只认 5 个符号，本位币是 JPY / HKD / SGD / TWD 时，" +

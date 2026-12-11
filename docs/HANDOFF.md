@@ -1,4 +1,4 @@
-# 交接（v3.31 已发布 · HEAD 干净）
+# 交接（v3.32 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.31..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.32..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,23 +67,14 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.31 / versionCode 45`（tag `v3.31`）。本版内容：
+**版本**：`3.32 / versionCode 46`（tag `v3.32`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 币种符号 → ISO | `Currencies.isoOfSymbol` 认全 9 个符号；`JP¥` / `HK$` / `S$` / `NT$` 不再被兜底成 `CNY` |
-| 老格式导入读币种 | 行级 `Currency` / `Currency rate` → `expenseFx` / `incomeFx` / `transferFx`；缺汇率整条跳过并在结果里计数 |
-| 导入凭证打本位币 | 插入时显式 `baseCurrency = store.baseCurrency`（以前只在 CNY 账本上碰巧正确） |
-
-3.30 的内容（既有记录）：
-
-| 内容 | 提交 |
-| --- | --- |
-| 备份与恢复页（快照列表 / 预演 / 替换式恢复 / 手动备份） | `8ca206d` |
-| **P3 本位币切换**（预演 + 缩放汇率表 + 报表按 `base_currency` 折算） | `2e4f5f6` |
-| CSV 追加 `Base currency` 列，跨本位币回导时折算 | `6b706b8` |
-| 汇率历史（schema 14）+ 批量拉取；修汇率回填精度 | `a20f44e` |
-| 记账页点币种符号：从死文案改成真解释 | `eecb85f` |
+| 宽屏地基 | `Adaptive.kt`：≥600dp 用 NavigationRail、内容列 840 / 表单 640、面板 640、矮窗口顶栏 64 |
+| 配置变更 | `onConfigurationChanged` 重建骨架（保留页面 / 月份 / 筛选 / 草稿）；只在尺寸变化时触发 |
+| 手机回归 | 竖屏首页 / 统计 / 设置与 3.31 逐像素一致（状态栏以下 0 像素差异） |
+| 实机矩阵 | 1706 / 853 / 600 / 533dp + 手机横屏 887×409dp 逐档看过 |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -123,7 +114,7 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 纯逻辑（kotlinc + java）   262 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0、老格式外币折算）
 check_i18n.py              zh=en=ja=la=353，used=309
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.31 实测全绿）
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 ```
 
 ## 4. 记账模型（不变量，改任何东西都不能破）
@@ -227,16 +218,20 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.31 实测全绿）
 | 汇率 | 只存「对当前本位币」的 micro 值（1e6 = 1.0），改汇率**不改历史凭证**；每次改动进 `rate_history` |
 | 备份 | 快照只在本机 `files/`，不参与 WebDAV；**恢复 = 替换**（先自动备份当前，再清空整本按快照写回） |
 | 危险操作 | 改币种 / 切本位币 / 恢复快照：都走「预演 → red 确认 → 整包快照」同一套骨架 |
+| 宽屏 | ≥600dp 用 NavigationRail；内容列 840 / 表单 640 / 面板 640；**断点只写 `Adaptive.kt`** |
+| 配置变更 | `configChanges` 已声明，所以旋转/分屏**不会重建 Activity**：必须在 `onConfigurationChanged` 手动重建骨架，否则停在旧布局 |
 
 ## 8. 下一步（按优先级）
 
-1. `MainActivity.kt` **3614 行**待拆（页面骨架 / 记账表单 / 导入导出 / 同步各自成文件）。
-2. **54 处**一次性 `dp(<数字>)` 收尾 token 化（图表高度 150/210、dialog 宽 400、1dp 分隔线）；
+1. **3.33 宽屏内容布局**：设置页 / 报表页在 ≥840dp 改两列卡片、宽屏列表密度、字体 1.3× 检查。
+2. `MainActivity.kt` **3768 行**待拆（页面骨架 / 记账表单 / 导入导出 / 同步各自成文件）；
+   首页 list-detail 两栏要等这一步之后再做。
+3. **54 处**一次性 `dp(<数字>)` 收尾 token 化（图表高度 150/210、dialog 宽 400、1dp 分隔线）；
    裸字号 **0**、裸时长 **0**，另有 53 处 `0x…` 字面量（多数是 `rippleBg` 的透明底 `0x00000000`，属正常）。
-3. **老格式导入建账户时带币种**：外币行目前会建出「CNY 账户装 USD 分录」，只能事后用 P1c 重标。
-4. **批量拉取加缓存 / 失败重试**（弱网体验；现在失败会说清原因）。
-5. 快速筛选是内存态：换月会清掉「某一天」；选中某天后列表回顶部（整页重建）。
-6. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
+4. **老格式导入建账户时带币种**：外币行目前会建出「CNY 账户装 USD 分录」，只能事后用 P1c 重标。
+5. **批量拉取加缓存 / 失败重试**（弱网体验；现在失败会说清原因）。
+6. 快速筛选是内存态：换月会清掉「某一天」；选中某天后列表回顶部（整页重建）。
+7. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
 
 ## 9. 这个仓库的坑（都踩过）
 
@@ -336,6 +331,15 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.31 实测全绿）
   会被截成 `0.0414`（差 0.6‰），打开对话框不改再保存就悄悄改数。
 - **拉丁语月份必须用属格**（主格 Sep–Dec 与英文同形，看着像没翻译）；`shortMonth` 用 `take(4)`。
 - `LA_MONTHS` / `app_name` 这类是**值**不是 key，`check_i18n.py` 看不出来，要人眼过。
+- **旋转 / 分屏不会重建 Activity**（manifest 声明了 `configChanges`）：只要布局依赖窗口宽度，
+  就必须在 `onConfigurationChanged` 里重建骨架。只在窗口尺寸变了时重建——否则点输入框弹键盘
+  也会重建页面、丢焦点。
+- **页面宽度只在一个地方加**：`showPage()` 的 `pageParams()`。二级页不要自己再包一层宽度，
+  否则平板上会双重留白、手机上也会差 1px。
+- **编辑页根视图保持全屏**：container transform 用 `hostW/hostH` 算缩放，页面变窄会把落点算歪；
+  收窄的是里面的表单列和内置键盘。
+- **`BottomSheet` 的宽度上限改的是 holder 的测量宽度**：`先 measure → 先 translationY = h → addView`
+  这个顺序不能动，否则第一帧会闪。
 
 ### 文案
 
@@ -361,7 +365,8 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.31 实测全绿）
 
 | 文件 | 职责 |
 | --- | --- |
-| `MainActivity.kt` | 页面骨架（0 首页 / 1 统计 / 2 设置 / 3 编辑 / 4 账户 / 5 报表 / 6 周期 / 7 凭证 / 8 汇率 / 9 备份）、底栏 / FAB、记账表单、导入导出入口；**3614 行**，**该拆** |
+| `MainActivity.kt` | 页面骨架（0 首页 / 1 统计 / 2 设置 / 3 编辑 / 4 账户 / 5 报表 / 6 周期 / 7 凭证 / 8 汇率 / 9 备份）、底栏 / FAB、记账表单、导入导出入口；**3768 行**，**该拆** |
+| `Adaptive.kt` | 宽屏断点与尺寸：rail ≥600dp、矮窗口 <480dp、内容列 840/表单 640/面板 640、页面留白 |
 | `Ledger.kt` | 纯逻辑：凭证构造与校验、复式不变量、退款/手续费、周期、筛选匹配、`convert` / `baseOf` / `origOf` / `relabelEntry`；`SCHEMA` 常量 |
 | `Store.kt` | 数据门面：查询、统计、报表折算（`convertForReport`）、导入（Sprouts / 凭证 CSV）、同步快照、预算、维度、汇率与历史、重标、备份与恢复、本位币切换 |
 | `Db.kt` | SQLite schema 14、迁移、CRUD（含 `rates` / `rate_history`）、`wipeBook` |
@@ -371,7 +376,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.31 实测全绿）
 | `RateFetch.kt` | 批量拉取汇率（frankfurter.app / ECB，后台线程 + 主线程回调） |
 | `Components.kt` | M3 组件工厂（唯一允许拼 UI 的地方） |
 | `L.kt` / `LJp.kt` / `LLa.kt` | 四语文案：zh+en / ja / la（彩蛋） |
-| `Tokens.kt` | `Space` / `Size` / `Elev` |
+| `Tokens.kt` | `Space` / `Size` / `Elev`（含 rail / 内容列 / 面板宽度） |
 | `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效 |
 | `RatesPage.kt` | 汇率表页（逐币种看 / 改 / 删 / 历史 / 批量拉取 / 缺汇率提示） |
 | `BackupsPage.kt` | 备份与恢复页（快照列表 / 预演 / 恢复 / 手动备份） |
@@ -393,7 +398,8 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-11 于 3.31 实测全绿）
 纯逻辑（kotlinc + java）   262 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
 check_i18n.py              zh=en=ja=la=353，used=309
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-11，3.31）
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-12，3.32）
+宽屏（真机模拟）           1706 / 853 / 600 / 533dp + 手机横屏 887×409dp；手机竖屏截图 0 像素差异
 设备账本（2026-12-11）      entries 919 / 红字 0 / 账户 32 / 外币腿 8 / rates 2 / 历史 4
 自检输出                   all entries balanced · 净资产 −¥34,823.76（资产 −¥34,823.76 / 负债 0）
 ```
