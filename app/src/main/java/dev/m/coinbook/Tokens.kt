@@ -139,6 +139,24 @@ object Size {
 
     /** 页面内容底部留白：要躲开 80dp 底栏 + 56dp FAB。 */
     const val pageBottomInset = 140f
+
+    // ---- 宽屏（平板 / 横屏）----
+    /** M3 NavigationRail 容器宽度。 */
+    const val railWidth = 80f
+    /** 导航轨单项高度：32 指示器 + 4 间隙 + 标签 + 上下呼吸。 */
+    const val railItem = 72f
+    /** 导航轨选中指示器 56 × 32（底栏是 64 × 32）。 */
+    const val railIndicatorW = 56f
+    /** 页面内容列最大宽度（M3 expanded 的正文列）。 */
+    const val contentMax = 840f
+    /** 表单类内容列最大宽度：再宽输入框会拉得没法看。 */
+    const val formMax = 640f
+    /** 底部面板内容最大宽度（M3 大屏建议 640）。 */
+    const val sheetMax = 640f
+    /** 有导航轨时没有底栏，页面底部只需躲开 FAB（56 + 24 + 16）。 */
+    const val pageBottomInsetRail = 96f
+    /** 有导航轨时 FAB 距底部。 */
+    const val fabBottomMarginRail = 24f
 }
 
 /**

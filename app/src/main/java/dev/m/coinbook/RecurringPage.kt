@@ -38,7 +38,7 @@ class RecurringPage(
     fun build(): View {
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(Space.page), dp(Size.pageTopInset), dp(Space.page), dp(Size.pageBottomInset))
+            setPadding(dp(Space.page), ctx.pageTopInsetPx(), dp(Space.page), ctx.pageBottomInsetPx())
         }
         val sv = ScrollView(ctx).apply {
             isFillViewport = true

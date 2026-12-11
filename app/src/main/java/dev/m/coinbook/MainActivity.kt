@@ -51,8 +51,14 @@ class MainActivity : Activity() {
     private var month: YearMonth = YearMonth.now()
 
     private lateinit var host: FrameLayout
-    private lateinit var navRow: LinearLayout
+    private lateinit var nav: View
     private lateinit var fab: ImageView
+    /** 宽度 ≥ 600dp：底栏换成左侧 NavigationRail。 */
+    private var railMode = false
+    /** 高度 < 480dp（手机横屏）：顶栏收成 64dp、不显示副标题。 */
+    private var shortWindow = false
+    /** 上一次布局用的窗口尺寸；只有尺寸类变了才重建（键盘/焦点变化不重建）。 */
+    private var layoutKey = ""
     /** FAB 是否因为首页下滑而收起（只在首页生效）。 */
     private var fabHiddenByScroll = false
     private lateinit var appBar: FrameLayout
@@ -178,9 +184,35 @@ class MainActivity : Activity() {
         val posted = try { store.postDueRules() } catch (e: Exception) { 0 }
         applySystemBars()
         buildShell()
+        layoutKey = layoutKeyOf(resources.configuration)
         showPage(0)
         if (posted > 0) toast(String.format(L.t("recurring_posted"), posted))
     }
+
+    /**
+     * 旋转 / 分屏 / 拖动窗口：Activity 不会被重建（manifest 声明了 configChanges），
+     * 所以骨架和内容列的宽度必须在这里主动重算。页面号、月份、筛选、草稿都是 Activity
+     * 字段，重建骨架后直接重画当前页即可，不会丢状态。
+     *
+     * 只在窗口尺寸真的变了时重建：焦点、键盘、语言等其它配置变化不触发。
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val key = layoutKeyOf(newConfig)
+        if (key == layoutKey) return
+        layoutKey = key
+        transforming = false
+        BottomSheet.dismiss()
+        c = AppTheme.of(this, isDark())
+        applySystemBars()
+        lastScrollY = 0
+        buildShell()
+        layoutKey = layoutKeyOf(resources.configuration)
+        showPage(if (editorOpen) 3 else page)
+    }
+
+    private fun layoutKeyOf(cfg: Configuration): String =
+        "${cfg.screenWidthDp}x${cfg.screenHeightDp}@${cfg.orientation}"
 
     override fun onDestroy() {
         // 切账本会重建 Activity：先把当前库关掉，别让旧连接挂着文件
@@ -313,24 +345,32 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- shell
 
     private fun buildShell() {
+        railMode = Adaptive.useRail(resources.configuration.screenWidthDp)
+        shortWindow = Adaptive.isShort(resources.configuration.screenHeightDp)
         val root = FrameLayout(this)
         root.setBackgroundColor(c.surface)
 
         // host 铺满全屏，顶部 AppBar 与底部导航都叠在它上面（不占布局高度）：
         // 这样收起 AppBar / 隐藏导航时不会引起内容重排，容器变换的几何也保持稳定。
+        // 有导航轨时 host 左侧让出 rail 的宽度，页面在剩下的区域里居中。
         host = FrameLayout(this)
         root.addView(host, FrameLayout.LayoutParams(MATCH, MATCH))
 
         appBar = buildAppBar()
         root.addView(appBar, FrameLayout.LayoutParams(MATCH, dp(AB_EXPANDED), Gravity.TOP))
 
-        navRow = buildNav()
-        root.addView(navRow, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        // 宽屏用侧边轨道，手机竖屏仍用底栏（M3：两者互斥，不叠加）
+        nav = if (railMode) buildRail() else buildNav()
+        if (railMode) {
+            root.addView(nav, FrameLayout.LayoutParams(dp(Size.railWidth), MATCH, Gravity.START))
+        } else {
+            root.addView(nav, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        }
 
         fab = buildFab()
         val flp = FrameLayout.LayoutParams(dp(Size.fab), dp(Size.fab), Gravity.BOTTOM or Gravity.END)
-        flp.rightMargin = dp(Space.l)
-        flp.bottomMargin = dp(Size.fabBottomMargin)
+        flp.rightMargin = dp(Space.l) + contentGutterPx()
+        flp.bottomMargin = dp(if (railMode) Size.fabBottomMarginRail else Size.fabBottomMargin)
         root.addView(fab, flp)
 
         setContentView(root)
@@ -338,13 +378,22 @@ class MainActivity : Activity() {
         root.setOnApplyWindowInsetsListener { v, insets ->
             val top = insets.systemWindowInsetTop
             val bottom = insets.systemWindowInsetBottom
-            host.setPadding(0, top, 0, 0)
+            host.setPadding(railWidthPx(), top, 0, 0)
             statusInset = top
-            appBar.setPadding(dp(Space.page), top, dp(Space.page), 0)
+            // AppBar 横跨整屏，但标题左沿要跟内容列对齐：rail + 留白 + 页边距
+            val lead = dp(Space.page) + railWidthPx() + contentGutterPx()
+            appBar.setPadding(lead, top, lead, 0)
             applyAppBarHeight(lastScrollY)
-            navRow.setPadding(0, dp(Space.xs), 0, dp(Space.xs) + bottom)
+            if (railMode) {
+                nav.setPadding(0, top + dp(Space.s), 0, dp(Space.s) + bottom)
+            } else {
+                nav.setPadding(0, dp(Space.xs), 0, dp(Space.xs) + bottom)
+            }
             navInset = bottom
-            (fab.layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(Size.fabBottomMargin) + bottom
+            val fabParams = fab.layoutParams as FrameLayout.LayoutParams
+            fabParams.bottomMargin =
+                dp(if (railMode) Size.fabBottomMarginRail else Size.fabBottomMargin) + bottom
+            fabParams.rightMargin = dp(Space.l) + contentGutterPx()
             fab.requestLayout()
             insets
         }
@@ -395,13 +444,19 @@ class MainActivity : Activity() {
     }
 
     private fun setAppBarTitle(title: String, sub: String?) {
-        abExpanded = if (sub.isNullOrEmpty()) AB_COMPACT else AB_EXPANDED
+        // 矮窗口（手机横屏）里 120dp 的展开态会把内容压到只剩半屏，直接在 64dp 里放小标题
+        abExpanded = when {
+            shortWindow -> AB_COLLAPSED
+            sub.isNullOrEmpty() -> AB_COMPACT
+            else -> AB_EXPANDED
+        }
         (abBig.layoutParams as FrameLayout.LayoutParams).bottomMargin =
             dp(if (sub.isNullOrEmpty()) 20f else 44f)
         abBig.text = title
         abSmall.text = title
         abSub.text = sub ?: ""
-        abSub.visibility = if (sub.isNullOrEmpty()) View.GONE else View.VISIBLE
+        abSub.visibility = if (!shortWindow && !sub.isNullOrEmpty()) View.VISIBLE else View.GONE
+        abBig.visibility = if (shortWindow) View.GONE else View.VISIBLE
         applyAppBarHeight(0)
         setAppBarVisible(true)
     }
@@ -428,6 +483,16 @@ class MainActivity : Activity() {
     /** 滚动 0..72dp 之间把大标题栏收成 64dp 的小标题栏。 */
     private fun applyAppBarHeight(scrollY: Int) {
         lastScrollY = scrollY
+        // 矮窗口：固定 64dp 收起态，用不到「滚动收起」那套插值
+        if (shortWindow) {
+            val lp = appBar.layoutParams
+            lp.height = dp(AB_COLLAPSED) + statusInset
+            appBar.layoutParams = lp
+            abBig.alpha = 0f
+            abSmall.alpha = 1f
+            abSub.alpha = 0f
+            return
+        }
         // 收起过程比栏高收缩更快（40dp vs 56dp）：栏在 t=1 就到底，内容差不多同时钻进去，
         // 中间最多差 16dp，且那一段是同样的 surface 底色，看不出来
         val range = dpf(AB_COLLAPSE_SCROLL)
@@ -444,33 +509,116 @@ class MainActivity : Activity() {
     }
 
     /**
-     * 底部导航显隐：编辑页是全屏目的地，M3 的 bottom nav 只属于顶层目的地。
-     * 导航是叠在内容上的浮层，所以隐藏它不会引起内容重排。
+     * 导航显隐：编辑页是全屏目的地，M3 的导航只属于顶层目的地。
+     * 底栏从下方落下，导航轨从左侧滑入；两者都是叠在内容上的浮层，不会引起内容重排。
      */
     private fun setNavVisible(visible: Boolean) {
-        navRow.animate().cancel()
+        nav.animate().cancel()
         if (!Motion.enabled(this)) {
-            navRow.visibility = if (visible) View.VISIBLE else View.GONE
-            navRow.alpha = 1f
-            navRow.translationY = 0f
+            nav.visibility = if (visible) View.VISIBLE else View.GONE
+            nav.alpha = 1f
+            nav.translationY = 0f
+            nav.translationX = 0f
             return
         }
-        val drop = if (navRow.height > 0) navRow.height.toFloat() else dpf(72f)
         val ms = Motion.scaled(this, Motion.MEDIUM2)
+        val off = if (railMode) dpf(Size.railWidth) else (if (nav.height > 0) nav.height.toFloat() else dpf(72f))
         if (visible) {
-            // 已经在位就不要重复播「从下方落回」的动画（每次 showPage 都会调到这里）
-            if (navRow.visibility == View.VISIBLE && navRow.translationY == 0f) return
-            navRow.visibility = View.VISIBLE
-            navRow.alpha = 0f
-            navRow.translationY = drop
-            navRow.animate().alpha(1f).translationY(0f).setDuration(ms)
-                .setInterpolator(Motion.emphasizedDecelerate).start()
+            // 已经在位就不要重复播入场动画（每次 showPage 都会调到这里）
+            if (nav.visibility == View.VISIBLE && nav.translationY == 0f && nav.translationX == 0f) return
+            nav.visibility = View.VISIBLE
+            nav.alpha = 0f
+            if (railMode) {
+                nav.translationX = -off
+                nav.animate().alpha(1f).translationX(0f).setDuration(ms)
+                    .setInterpolator(Motion.emphasizedDecelerate).start()
+            } else {
+                nav.translationY = off
+                nav.animate().alpha(1f).translationY(0f).setDuration(ms)
+                    .setInterpolator(Motion.emphasizedDecelerate).start()
+            }
         } else {
-            navRow.animate().alpha(0f).translationY(drop).setDuration(ms)
-                .setInterpolator(Motion.emphasizedAccelerate)
-                .withEndAction { navRow.visibility = View.GONE }
-                .start()
+            if (railMode) {
+                nav.animate().alpha(0f).translationX(-off).setDuration(ms)
+                    .setInterpolator(Motion.emphasizedAccelerate)
+                    .withEndAction { nav.visibility = View.GONE }
+                    .start()
+            } else {
+                nav.animate().alpha(0f).translationY(off).setDuration(ms)
+                    .setInterpolator(Motion.emphasizedAccelerate)
+                    .withEndAction { nav.visibility = View.GONE }
+                    .start()
+            }
         }
+    }
+
+    /** 四个顶层目的地：图标与文案（导航条 / 导航轨共用）。 */
+    private val NAV_ICONS = intArrayOf(
+        R.drawable.ic_home, R.drawable.ic_stats, R.drawable.ui_balance, R.drawable.ic_settings
+    )
+    private val NAV_KEYS = arrayOf("tab_home", "tab_stats", "tab_report", "tab_settings")
+
+    /**
+     * 一个导航项：选中指示器（胶囊）+ 图标 + label。
+     *
+     * 底栏与导航轨只有尺寸/排布不同（指示器 64→56、内边距、单项高度），
+     * 状态、点击、动画都走同一份代码，避免两套导航各写一遍后行为漂移。
+     */
+    private fun navItem(i: Int, rail: Boolean): View {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            if (rail) {
+                setPadding(0, dp(Space.m), 0, dp(Space.m))
+            } else {
+                setPadding(0, dp(Size.navTop), 0, dp(Size.navBottom))
+            }
+            isClickable = true
+            setOnClickListener {
+                // 已经在这一页：不重建、不播页面过渡，但按钮本身要有按一下的反馈
+                if (page == NAV_PAGES[i]) {
+                    val pill = navPills.getOrNull(i)
+                    if (pill != null && Motion.enabled(this@MainActivity)) {
+                        pill.animate().cancel()
+                        pill.scaleX = 0.88f
+                        pill.scaleY = 0.88f
+                        pill.animate().scaleX(1f).scaleY(1f)
+                            .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT4))
+                            .setInterpolator(Motion.emphasizedDecelerate)
+                            .start()
+                    }
+                    return@setOnClickListener
+                }
+                showPage(NAV_PAGES[i], PageAnim.FADE_THROUGH)
+            }
+        }
+        val pill = FrameLayout(this)
+        val icon = ImageView(this).apply {
+            setImageResource(NAV_ICONS[i])
+            setColorFilter(c.onSurfaceVariant)
+        }
+        pill.addView(
+            icon,
+            FrameLayout.LayoutParams(dp(Size.icon), dp(Size.icon), Gravity.CENTER)
+        )
+        val indicatorW = if (rail) Size.railIndicatorW else Size.navIndicatorW
+        item.addView(
+            pill,
+            LinearLayout.LayoutParams(dp(indicatorW), dp(Size.navIndicatorH))
+        )
+
+        // labelMedium：12sp / 500。以前用 400，看着比 M3 弱一档
+        val label = txt(L.t(NAV_KEYS[i]), TypeRole.LabelMedium.size, c.onSurfaceVariant, true)
+        label.gravity = Gravity.CENTER
+        item.addView(
+            label,
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(Size.navLabelGap) }
+        )
+
+        navPills.add(pill)
+        navIcons.add(icon)
+        navLabels.add(label)
+        return item
     }
 
     /** M3 NavigationBar：容器 80dp 高（不含手势区），选中指示器 64×32 胶囊，图标 24dp，label 12sp/500。 */
@@ -480,63 +628,31 @@ class MainActivity : Activity() {
             setBackgroundColor(c.surfaceContainer)
             minimumHeight = dp(Size.navBar)
         }
-        val icons = intArrayOf(
-            R.drawable.ic_home, R.drawable.ic_stats, R.drawable.ui_balance, R.drawable.ic_settings
-        )
-        val keys = arrayOf("tab_home", "tab_stats", "tab_report", "tab_settings")
-
-        for (i in icons.indices) {
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(Size.navTop), 0, dp(Size.navBottom))
-                isClickable = true
-                setOnClickListener {
-                    // 已经在这一页：不重建、不播页面过渡，但按钮本身要有按一下的反馈
-                    if (page == NAV_PAGES[i]) {
-                        val pill = navPills.getOrNull(i)
-                        if (pill != null && Motion.enabled(this@MainActivity)) {
-                            pill.animate().cancel()
-                            pill.scaleX = 0.88f
-                            pill.scaleY = 0.88f
-                            pill.animate().scaleX(1f).scaleY(1f)
-                                .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT4))
-                                .setInterpolator(Motion.emphasizedDecelerate)
-                                .start()
-                        }
-                        return@setOnClickListener
-                    }
-                    showPage(NAV_PAGES[i], PageAnim.FADE_THROUGH)
-                }
-            }
-            val pill = FrameLayout(this)
-            val icon = ImageView(this).apply {
-                setImageResource(icons[i])
-                setColorFilter(c.onSurfaceVariant)
-            }
-            pill.addView(
-                icon,
-                FrameLayout.LayoutParams(dp(Size.icon), dp(Size.icon), Gravity.CENTER)
-            )
-            item.addView(
-                pill,
-                LinearLayout.LayoutParams(dp(Size.navIndicatorW), dp(Size.navIndicatorH))
-            )
-
-            // labelMedium：12sp / 500。以前用 400，看着比 M3 弱一档
-            val label = txt(L.t(keys[i]), TypeRole.LabelMedium.size, c.onSurfaceVariant, true)
-            label.gravity = Gravity.CENTER
-            item.addView(
-                label,
-                LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(Size.navLabelGap) }
-            )
-
-            navPills.add(pill)
-            navIcons.add(icon)
-            navLabels.add(label)
-            row.addView(item, LinearLayout.LayoutParams(0, WRAP, 1f))
+        // 重建骨架时数组要清空，否则旧的 View 还挂在里面，updateNav 会去改已经脱离屏幕的视图
+        navPills.clear()
+        navIcons.clear()
+        navLabels.clear()
+        navSel = -1
+        for (i in NAV_ICONS.indices) {
+            row.addView(navItem(i, false), LinearLayout.LayoutParams(0, WRAP, 1f))
         }
         return row
+    }
+
+    /** M3 NavigationRail：80dp 宽，选中指示器 56×32，label 在下；只在 ≥600dp 出现。 */
+    private fun buildRail(): LinearLayout {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(c.surface)
+        }
+        navPills.clear()
+        navIcons.clear()
+        navLabels.clear()
+        navSel = -1
+        for (i in NAV_ICONS.indices) {
+            col.addView(navItem(i, true), LinearLayout.LayoutParams(MATCH, dp(Size.railItem)))
+        }
+        return col
     }
 
     /** 首页下滑收起 FAB、上滑或回到顶部再放出。 */
@@ -653,6 +769,19 @@ class MainActivity : Activity() {
     private val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9)
     private var pageOrigin = 0
 
+    /**
+     * 页面根视图的布局：宽屏上内容列居中（最多 [Size.contentMax]），手机上就是铺满。
+     *
+     * 编辑页保持全屏——它的入场/退场是 container transform，按「整页 vs FAB」算的缩放，
+     * 页面本身变窄会把落点算歪；表单宽度由 [pageScroll] 在里面收窄。
+     */
+    private fun pageParams(p: Int): FrameLayout.LayoutParams =
+        FrameLayout.LayoutParams(
+            if (p == 3) MATCH else contentWidthPx(),
+            MATCH,
+            Gravity.CENTER_HORIZONTAL
+        )
+
     private fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
         val old = if (host.childCount > 0) host.getChildAt(0) else null
         // 只记「顶层 → 二级」这一次跃迁；二级页内部重建（保存后 showPage(4)）不改来源
@@ -670,7 +799,7 @@ class MainActivity : Activity() {
 
         if (!Motion.enabled(this) || anim == PageAnim.NONE || old == null) {
             host.removeAllViews()
-            host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+            host.addView(v, pageParams(p))
             return
         }
 
@@ -695,7 +824,7 @@ class MainActivity : Activity() {
                 v.alpha = 0f
                 v.scaleX = 0.92f
                 v.scaleY = 0.92f
-                host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+                host.addView(v, pageParams(p))
                 v.animate().alpha(1f).scaleX(1f).scaleY(1f)
                     .setStartDelay(outMs)
                     .setDuration(MotionSpec.pageInMs(this))
@@ -716,7 +845,7 @@ class MainActivity : Activity() {
                     .setInterpolator(Motion.emphasizedAccelerate).start()
                 v.alpha = 0f
                 v.translationX = dir * dpf(24f)
-                host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+                host.addView(v, pageParams(p))
                 v.animate()
                     .alpha(1f)
                     .translationX(0f)
@@ -783,7 +912,7 @@ class MainActivity : Activity() {
                 return
             }
             host.removeAllViews()
-            host.addView(buildPage(0), params)
+            host.addView(buildPage(0), pageParams(0))
             editor.setBackgroundColor(c.surface)
             host.addView(editor, params)
             editor.pivotX = cx
@@ -891,16 +1020,30 @@ class MainActivity : Activity() {
     private fun pageScroll(): Pair<ScrollView, LinearLayout> {
         // 内容从 AppBar 展开高度之下开始；内边距在滚动区内，所以向上滚时会被 AppBar 吃掉，
         // 这正是 LargeTopAppBar "收起" 的视觉效果。
-        val topPad = if (buildingPage == 3) 16f else abExpanded
+        val topPad = if (buildingPage == 3) Space.l else abExpanded
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(Space.page), dp(topPad), dp(Space.page), dp(Size.pageBottomInset))
+            setPadding(dp(Space.page), dp(topPad), dp(Space.page), pageBottomInsetPx())
+        }
+        // 编辑页的页面根视图保持全屏（container transform 按整页算缩放），
+        // 真正收窄的是里面的表单列：640dp 居中，手机上就是原来的宽度。
+        val body: View = if (buildingPage == 3) {
+            FrameLayout(this).apply {
+                addView(
+                    col,
+                    FrameLayout.LayoutParams(
+                        contentWidthPx(form = true), WRAP, Gravity.CENTER_HORIZONTAL
+                    )
+                )
+            }
+        } else {
+            col
         }
         val sv = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            addView(col, ViewGroup.LayoutParams(MATCH, WRAP))
+            addView(body, ViewGroup.LayoutParams(MATCH, WRAP))
         }
         sv.setOnScrollChangeListener { _, _, y, _, _ ->
             if (page == buildingPage) applyAppBarHeight(y)
@@ -2276,10 +2419,17 @@ class MainActivity : Activity() {
         keypad = pad
         keypadView = pad.view
 
-        // 内置键盘固定在底部：滚动区留在上面，记账时不用来回切输入法
+        // 内置键盘固定在底部：滚动区留在上面，记账时不用来回切输入法。
+        // 宽屏上键盘跟表单同宽居中（垂直 LinearLayout 里 child gravity 管横向位置），
+        // 直接挂在 root 上而不是再包一层，收起动画改的是它自己的 height，不受影响。
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(sv, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        root.addView(pad.view, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(
+            pad.view,
+            LinearLayout.LayoutParams(contentWidthPx(form = true), WRAP).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+        )
         // 记下完全展开时的高度：收起动画按 0 ↔ 这个高度 插值
         pad.view.post { if (keypadFullHeight == 0) keypadFullHeight = pad.view.height }
         refreshAmount()

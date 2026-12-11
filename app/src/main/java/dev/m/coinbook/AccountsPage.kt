@@ -36,7 +36,7 @@ class AccountsPage(
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             // 顶部留出 AppBar 的高度（112dp = AB_COMPACT），否则首行会被标题栏压住
-            setPadding(dp(Space.page), dp(Size.pageTopInset), dp(Space.page), dp(Size.pageBottomInset))
+            setPadding(dp(Space.page), ctx.pageTopInsetPx(), dp(Space.page), ctx.pageBottomInsetPx())
         }
         val sv = ScrollView(ctx).apply {
             isFillViewport = true

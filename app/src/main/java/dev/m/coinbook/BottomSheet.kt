@@ -2,6 +2,7 @@ package dev.m.coinbook
 
 import android.app.Activity
 import android.content.Context
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -52,7 +53,9 @@ object BottomSheet {
 
     /**
      * 显示面板。[panel] 是内容视图（背景与圆角自理）。
-     * 面板高度按内容测量，宽度铺满。
+     *
+     * 面板高度按内容测量；宽度在手机上铺满，宽屏上最多 [Size.sheetMax] 并居中
+     * （M3 大屏的 modal sheet 是 640dp 的居中容器，不是横贯整屏）。
      */
     fun show(act: Activity, c: Colors, panel: View) {
         dismiss()
@@ -69,15 +72,18 @@ object BottomSheet {
         }
         overlay.addView(scrim, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
+        val panelW = minOf(act.resources.displayMetrics.widthPixels, act.dp(Size.sheetMax))
         val holder = DragHolder(ctx).apply {
             addView(panel, FrameLayout.LayoutParams(MATCH, WRAP))
         }
-        overlay.addView(holder, LinearLayout.LayoutParams(MATCH, WRAP))
+        overlay.addView(
+            holder,
+            LinearLayout.LayoutParams(panelW, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        )
 
         // 先量一遍：入栈前把面板挪到屏幕下方，第一帧就在屏幕外
-        val width = act.resources.displayMetrics.widthPixels
         holder.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(panelW, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
         val h = holder.measuredHeight.coerceAtLeast(1)
