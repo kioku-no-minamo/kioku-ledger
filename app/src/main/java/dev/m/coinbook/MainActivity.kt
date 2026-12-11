@@ -1749,7 +1749,6 @@ class MainActivity : Activity() {
         avgRow.addView(statLine(L.t("stats_avg"), money(total / days.coerceAtLeast(1))), LinearLayout.LayoutParams(0, WRAP, 1f))
         avgRow.addView(statLine(L.t("stats_count"), "${exp.size}"), LinearLayout.LayoutParams(0, WRAP, 1f))
         donutCard.addView(avgRow)
-        col.addView(donutCard, lpw(top = 14f))
 
         val listCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1760,7 +1759,20 @@ class MainActivity : Activity() {
         for (item in byCat) {
             listCard.addView(catRow(item.first, item.second, total))
         }
-        col.addView(listCard, lpw(top = 12f))
+
+        // 宽屏（≥840dp）：环形图与分类明细并排，趋势图仍然独占一行。
+        // 窄屏保持原来的单列顺序（环形图 → 明细 → 趋势）。
+        if (isExpandedWindow()) {
+            val pair = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.addView(donutCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                rightMargin = dp(Space.m)
+            })
+            pair.addView(listCard, LinearLayout.LayoutParams(0, WRAP, 1f))
+            col.addView(pair, lpw(top = 14f))
+        } else {
+            col.addView(donutCard, lpw(top = 14f))
+            col.addView(listCard, lpw(top = 12f))
+        }
 
         val trendCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1893,7 +1905,6 @@ class MainActivity : Activity() {
                 iconRes = R.drawable.ui_budget
             ) { askBudget() }
         )
-        col.addView(g1, lpw(top = 14f))
 
         val g0 = cardBox()
         g0.addView(settingRow(L.t("accounts"), "", iconRes = R.drawable.ui_budget) { showPage(4) })
@@ -1907,7 +1918,6 @@ class MainActivity : Activity() {
         )
         g0.addView(divider(56f))
         g0.addView(settingRow(L.t("books"), store.book.displayName(), iconRes = R.drawable.ui_info) { askBooks() })
-        col.addView(g0, lpw(top = 12f))
 
         val g2 = cardBox()
         g2.addView(settingRow(L.t("export"), "${store.live().size}", iconRes = R.drawable.ui_export) { exportCsv() })
@@ -1921,14 +1931,12 @@ class MainActivity : Activity() {
         )
         g2.addView(divider(56f))
         g2.addView(settingRow(L.t("clear"), "", c.error, iconRes = R.drawable.ui_delete) { confirmClear() })
-        col.addView(g2, lpw(top = 12f))
 
         val g4 = cardBox()
         g4.addView(cardHeader(L.t("dav_section")))
         g4.addView(settingRow(L.t("dav_url"), davLabel(), iconRes = R.drawable.ui_cloud) { askDav() })
         g4.addView(divider(56f))
         g4.addView(settingRow(L.t("dav_sync_now"), lastSyncText(), iconRes = R.drawable.ui_sync) { runSync() })
-        col.addView(g4, lpw(top = 12f))
 
         val g3 = cardBox()
         // 版本号挪到标题行右侧：原来卡在卡片底部，孤零零一行、跟谁都不成组。
@@ -1957,7 +1965,30 @@ class MainActivity : Activity() {
             settingRow(L.t("changelog"), "", iconRes = R.drawable.ui_history) { showChangelog() },
             lpw(top = Space.s)
         )
-        col.addView(g3, lpw(top = 12f))
+
+        // 宽屏（≥840dp）：设置页排两列。左列是「怎么说 / 怎么记」，右列是「管理 / 同步 / 关于」。
+        // 手机与窄平板上仍是单列，顺序与以前完全一致。
+        if (isExpandedWindow()) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            left.addView(g1, lpw(top = 14f))
+            left.addView(g2, lpw(top = 12f))
+            right.addView(g0, lpw(top = 14f))
+            right.addView(g4, lpw(top = 12f))
+            right.addView(g3, lpw(top = 12f))
+            row.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                rightMargin = dp(Space.m)
+            })
+            row.addView(right, LinearLayout.LayoutParams(0, WRAP, 1f))
+            col.addView(row)
+        } else {
+            col.addView(g1, lpw(top = 14f))
+            col.addView(g0, lpw(top = 12f))
+            col.addView(g2, lpw(top = 12f))
+            col.addView(g4, lpw(top = 12f))
+            col.addView(g3, lpw(top = 12f))
+        }
         return sv
     }
 

@@ -89,8 +89,10 @@ class ReportsPage(
         col.addView(hero, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // 试算平衡：核对「每一笔都借贷相等」这条不变式
-        section(col, L.t("report_trial"))
-        val trial = card(col)
+        // 宽屏（≥840dp）时和会计等式并排成两列：这两张卡都是「全账体检」，放一起对照更方便。
+        val trialCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        section(trialCol, L.t("report_trial"))
+        val trial = card(trialCol)
         row(trial, L.t("report_debit"), money(debit))
         row(trial, L.t("report_credit"), money(credit))
         row(trial, L.t("report_diff"), money(debit - credit), strong = true)
@@ -98,8 +100,9 @@ class ReportsPage(
         status(trial, L.t(if (debit == credit) "report_balanced" else "report_unbalanced"), debit == credit)
 
         // 会计等式：资产 − 负债 = 权益 + 收支结余
-        section(col, L.t("report_equation"))
-        val eq = card(col)
+        val eqCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        section(eqCol, L.t("report_equation"))
+        val eq = card(eqCol)
         row(eq, L.t("report_assets"), money(assets))
         row(eq, L.t("report_liabilities"), money(liabilities))
         divider(eq)
@@ -110,6 +113,18 @@ class ReportsPage(
         row(eq, L.t("report_equity"), money(equity))
         row(eq, L.t("net_assets"), money(net), strong = true)
         status(eq, L.t(if (net == equity + surplus) "report_ok" else "report_bad"), net == equity + surplus)
+
+        if (ctx.isExpandedWindow()) {
+            val pair = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.addView(trialCol, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                rightMargin = dp(Space.m)
+            })
+            pair.addView(eqCol, LinearLayout.LayoutParams(0, WRAP, 1f))
+            col.addView(pair, LinearLayout.LayoutParams(MATCH, WRAP))
+        } else {
+            col.addView(trialCol, LinearLayout.LayoutParams(MATCH, WRAP))
+            col.addView(eqCol, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
 
         // 账户余额：按类型分组，组头带小计（含权益——账户页不显示它）
         // 账户余额：**每个类型单独一张卡**，卡头是小计（titleMedium），明细行缩进 + 细分隔线。

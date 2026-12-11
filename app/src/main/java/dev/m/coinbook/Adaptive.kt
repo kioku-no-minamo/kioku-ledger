@@ -18,10 +18,15 @@ object Adaptive {
     /** M3：medium 窗口的起点（也是 NavigationRail 的下限）。 */
     const val railMinWidthDp = 600
 
+    /** M3：expanded 窗口的起点。设置了内容列上限的页面到这里开始可以排两列。 */
+    const val expandedMinWidthDp = 840
+
     /** M3：height 的 compact 上限。手机横屏大约 400dp，落在这里。 */
     const val shortMaxHeightDp = 480
 
     fun useRail(widthDp: Int): Boolean = widthDp >= railMinWidthDp
+
+    fun isExpanded(widthDp: Int): Boolean = widthDp >= expandedMinWidthDp
 
     fun isShort(heightDp: Int): Boolean = heightDp < shortMaxHeightDp
 }
@@ -29,6 +34,10 @@ object Adaptive {
 /** 侧边导航轨的宽度（px）；手机竖屏为 0。 */
 fun Context.railWidthPx(): Int =
     if (Adaptive.useRail(resources.configuration.screenWidthDp)) dp(Size.railWidth) else 0
+
+/** 是否到了「可以排两列」的宽度（M3 expanded，≥840dp）。 */
+fun Context.isExpandedWindow(): Boolean =
+    Adaptive.isExpanded(resources.configuration.screenWidthDp)
 
 /**
  * 内容列的最大宽度（px）：普通页 [Size.contentMax]，表单页 [Size.formMax]。
