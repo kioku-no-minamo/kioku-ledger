@@ -30,7 +30,12 @@ data class Record(
     /** 外币凭证的**原币**金额；[amount] 仍是本位币（统计/合计只认它）。 */
     var origAmount: Double = 0.0,
     /** 原币 ISO；空 = 本位币凭证（列表直接用 [amount]）。 */
-    var currency: String = ""
+    var currency: String = "",
+    /**
+     * 导入外币行时的汇率快照（1 原币 = rateMicro/1e6 本位币）；
+     * 0 = 文件里没给可用汇率（外贸行会被跳过）。[amount] 始终是**本位币**金额。
+     */
+    var rateMicro: Long = MICRO
 ) {
     fun day(): LocalDate = try {
         LocalDate.parse(date)

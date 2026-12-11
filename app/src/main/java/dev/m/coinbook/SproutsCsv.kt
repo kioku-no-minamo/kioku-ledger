@@ -46,6 +46,9 @@ object SproutsCsv {
     /**
      * Sprouts 的转账：「Payment account」（转出）→「Account receivable」（转入），
      * Account 列对转账是空的。导入时映射成本库的转账凭证。
+     *
+     * [currency] / [rateMicro] 是这一行的原币与汇率快照（老文件为空 / 1.0）；
+     * 跨币种转账靠它们走 `Ledger.transferFx`。
      */
     data class TransferRow(
         val amountMinor: Long,
@@ -54,7 +57,9 @@ object SproutsCsv {
         val from: String,
         /** 转入账户名（Sprouts 原文）。 */
         val to: String,
-        val note: String
+        val note: String,
+        val currency: String = "",
+        val rateMicro: Long = MICRO
     )
 
     data class ParseResult(
@@ -62,19 +67,14 @@ object SproutsCsv {
         val transfers: List<TransferRow>,
         val total: Int,
         val discounts: List<Discount> = emptyList(),
-        val refunds: List<Refund> = emptyList()
+        val refunds: List<Refund> = emptyList(),
+        /** 外币行但缺可用汇率、被跳过的条数（宁可少一条，也不把 $10 记成 ¥10）。 */
+        val unrated: Int = 0
     )
 
     private val TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
-    fun isoCurrency(symbol: String): String = when (symbol) {
-        "¥" -> "CNY"
-        "\$" -> "USD"
-        "€" -> "EUR"
-        "£" -> "GBP"
-        "₩" -> "KRW"
-        else -> "CNY"
-    }
+    fun isoCurrency(symbol: String): String = Currencies.isoOfSymbol(symbol) ?: "CNY"
 
     // ---------------------------------------------------------------- 导出
 
@@ -135,7 +135,14 @@ object SproutsCsv {
     // ---------------------------------------------------------------- 导入
 
 
-    fun read(bytes: ByteArray): ParseResult {
+    /**
+     * 读第三方 Sprouts 文件。
+     *
+     * [baseIso] 是**当前账本**的本位币：行里的 `Currency` 与它不同时，按 `Currency rate`
+     * 把金额折成本位币、并把原币金额与汇率留在 [Record] 上，导入时才会生成外币分录。
+     * 老文件没有 `Currency` / `Currency rate` 列时行为完全不变（按本位币理解）。
+     */
+    fun read(bytes: ByteArray, baseIso: String = BASE_DEFAULT): ParseResult {
         val text = decode(bytes).let { if (it.startsWith("\uFEFF")) it.substring(1) else it }
         val firstLine = text.lineSequence().firstOrNull() ?: return ParseResult(emptyList(), emptyList(), 0)
         val sep = if (firstLine.count { it == '\t' } >= firstLine.count { it == ',' }) '\t' else ','
@@ -153,6 +160,8 @@ object SproutsCsv {
 
         val iType = idx("type")
         val iAmount = idx("amount")
+        val iCurrency = idx("currency")
+        val iRate = idx("currency rate (relative standard currency)", "currency rate", "rate")
         val iCat = idx("category")
         val iParent = idx("parent category")
         val iDate = idx("date time", "datetime", "date")
@@ -165,11 +174,13 @@ object SproutsCsv {
         val iProject = idx("project")
         if (iAmount < 0) return ParseResult(emptyList(), emptyList(), 0)
 
+        val base = baseIso.trim().uppercase(Locale.ROOT)
         val rows = ArrayList<Record>()
         val discounts = ArrayList<Discount>()
         val refunds = ArrayList<Refund>()
         val transfers = ArrayList<TransferRow>()
         var total = 0
+        var unrated = 0
 
         for (li in 1 until records.size) {
             val cells = records[li]
@@ -178,6 +189,18 @@ object SproutsCsv {
             val amount = parseAmount(rawAmount)
             if (amount <= 0.0) continue
             total++
+            // 行级币种：Currency 可能是 ISO，也可能被写成符号（先认符号再按 ISO 大写）。
+            // 与当前本位币不同 => 按这一行的汇率快照折算；缺汇率就整条跳过，不按 1.0 兜底。
+            val curRaw = cell(cells, iCurrency)
+            val cur = Currencies.isoOfSymbol(curRaw) ?: curRaw.trim().uppercase(Locale.ROOT)
+            val rateMicro = rateMicroOf(cell(cells, iRate))
+            val foreign = cur.isNotEmpty() && cur != base
+            if (foreign && rateMicro <= 0L) {
+                unrated++
+                continue
+            }
+            val origMinor = Math.round(amount * 100.0)
+            val baseMinor = if (foreign) Ledger.baseOf(origMinor, rateMicro) else origMinor
             // Sprouts 的符号约定：支出为负、收入为正；支出却是正数 => 这笔是退款
             val negative = rawAmount.contains('-')
             val catRaw = cell(cells, iCat).lowercase(Locale.ROOT)
@@ -186,7 +209,7 @@ object SproutsCsv {
                 if (catRaw == "discount") {
                     discounts.add(
                         Discount(
-                            amountMinor = Math.round(amount * 100.0),
+                            amountMinor = baseMinor,
                             date = parseDate(cell(cells, iDate)),
                             merchant = cell(cells, iMerchant),
                             note = cell(cells, iNote)
@@ -195,11 +218,13 @@ object SproutsCsv {
                 } else {
                     transfers.add(
                         TransferRow(
-                            amountMinor = Math.round(amount * 100.0),
+                            amountMinor = origMinor,
                             date = parseDate(cell(cells, iDate)),
                             from = cell(cells, iPay),
                             to = cell(cells, iRecv),
-                            note = cell(cells, iNote)
+                            note = cell(cells, iNote),
+                            currency = if (foreign) cur else "",
+                            rateMicro = if (foreign) rateMicro else MICRO
                         )
                     )
                 }
@@ -208,7 +233,7 @@ object SproutsCsv {
             if (type == "expense" && !negative) {
                 refunds.add(
                     Refund(
-                        amountMinor = Math.round(amount * 100.0),
+                        amountMinor = baseMinor,
                         date = parseDate(cell(cells, iDate)),
                         merchant = cell(cells, iMerchant),
                         note = cell(cells, iNote)
@@ -226,7 +251,8 @@ object SproutsCsv {
                 Record(
                     id = 0L,
                     income = income,
-                    amount = amount,
+                    // amount 恒为**本位币**（统计 / 去重只认它）；原币金额单独留在 origAmount
+                    amount = baseMinor / 100.0,
                     category = mapCategory(catText + " " + parentText, income),
                     note = noteText.trim(),
                     account = cell(cells, iAccount),
@@ -236,11 +262,20 @@ object SproutsCsv {
                     date = parseDate(cell(cells, iDate)),
                     time = parseTime(cell(cells, iDate)),
                     updatedAt = System.currentTimeMillis(),
-                    deleted = false
+                    deleted = false,
+                    origAmount = if (foreign) amount else 0.0,
+                    currency = if (foreign) cur else "",
+                    rateMicro = if (foreign) rateMicro else MICRO
                 )
             )
         }
-        return ParseResult(rows, transfers, total, discounts, refunds)
+        return ParseResult(rows, transfers, total, discounts, refunds, unrated)
+    }
+
+    /** `Currency rate` 列 → micro；缺列 / 认不出来返回 0（调用方据此跳过外币行）。 */
+    private fun rateMicroOf(raw: String): Long {
+        val v = raw.trim().replace(",", "").toDoubleOrNull() ?: return 0L
+        return if (v > 0.0) Math.round(v * 1_000_000.0) else 0L
     }
 
     private fun cell(cells: List<String>, i: Int): String =

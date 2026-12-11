@@ -3548,7 +3548,7 @@ class MainActivity : Activity() {
                     .show()
                 return
             }
-            val parsed = SproutsCsv.read(bytes)
+            val parsed = SproutsCsv.read(bytes, store.baseCurrency)
             if (parsed.rows.isEmpty()) {
                 toast(L.t("import_none"))
                 return
@@ -3560,6 +3560,10 @@ class MainActivity : Activity() {
             // 改成 M3 对话框把「导入数 / 重复数 / 折扣 / 退款 / 未映射账户 / 跳过转账」一次列清。
             val lines = ArrayList<String>()
             lines.add(String.format(L.t("import_ok"), counts.added, counts.dup))
+            // 外币行缺汇率：read() 已跳过，单独说清，不然用户只会发现「少了几条」
+            if (parsed.unrated > 0) {
+                lines.add(String.format(L.t("import_unrated"), parsed.unrated))
+            }
             if (counts.discountsApplied > 0 || counts.discountsUnmatched > 0) {
                 lines.add(
                     String.format(

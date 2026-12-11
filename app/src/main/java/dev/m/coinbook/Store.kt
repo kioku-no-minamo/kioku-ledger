@@ -1456,6 +1456,7 @@ class Store(ctx: Context) {
         }
         val seen = HashMap<String, Int>()
         val acc = accountMap()
+        val base = baseCurrency
         val byLegacy = acc.values.filter { it.legacyKey != null }.associateBy { it.legacyKey!! }
         val cash = acc.values.firstOrNull { it.name == "现金" && it.leaf }
             ?: acc.values.firstOrNull { it.type == AccType.ASSET && it.leaf }
@@ -1479,8 +1480,13 @@ class Store(ctx: Context) {
                 continue
             }
             val cat = byLegacy[r.category] ?: byLegacy[if (r.income) "other_in" else "other"] ?: continue
+            // 外币行：read() 已按行汇率把 amount 折成本位币，原币金额与汇率快照单独带过来，
+            // 这里直接生成外币分录（否则第三方文件里的 $10 会被记成 ¥10）。
+            val fx = r.currency.isNotBlank() &&
+                !r.currency.equals(base, ignoreCase = true) && r.rateMicro > 0L
             val minor = Math.round(r.amount * 100.0)
-            if (minor <= 0L) continue
+            val origMinor = Math.round(r.origAmount * 100.0)
+            if ((if (fx) origMinor else minor) <= 0L) continue
             // 账户：按 Sprouts 的 Account 列映射到本库账户；认不出来就落到默认账户并记下来
             val bookName = Vouchers.mapSproutsAccount(r.account)
             val payAcc = bookName?.let { ensureAssetAccount(it) }
@@ -1492,13 +1498,18 @@ class Store(ctx: Context) {
             val merchantId = if (mName.isEmpty()) null else merchantByName(mName)
             val pName = r.project.trim()
             val projectId = if (pName.isEmpty()) null else projectByName(pName)
-            val e = if (r.income) {
-                Ledger.income(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
-            } else {
-                Ledger.expense(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
+            val e = when {
+                fx && r.income -> Ledger.incomeFx(
+                    r.date, origMinor, r.currency, r.rateMicro, cat.id, payId, r.note, projectId, merchantId
+                )
+                fx -> Ledger.expenseFx(
+                    r.date, origMinor, r.currency, r.rateMicro, cat.id, payId, r.note, projectId, merchantId
+                )
+                r.income -> Ledger.income(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
+                else -> Ledger.expense(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
             }
             val entryId = db.insertEntry(
-                e.copy(updatedAt = System.currentTimeMillis(), timeMin = r.time)
+                e.copy(updatedAt = System.currentTimeMillis(), timeMin = r.time, baseCurrency = base)
             )
             if (entryId > 0L && !r.income) {
                 touched["${r.date}|${mName}"] = entryId
@@ -1532,8 +1543,15 @@ class Store(ctx: Context) {
                 if (toName == null && tr.to.isNotBlank()) unmapped.add(tr.to.trim())
                 continue
             }
-            val e = Ledger.transfer(tr.date, tr.amountMinor, fromAcc, toAcc, tr.note.trim())
-            val id = db.insertEntry(e.copy(updatedAt = System.currentTimeMillis()))
+            // 外币转账：行金额是**转出账户**的原币，走 transferFx 让转入侧按汇率折成本位币
+            val isFxTransfer = tr.currency.isNotBlank() &&
+                !tr.currency.equals(base, ignoreCase = true) && tr.rateMicro > 0L
+            val e = if (isFxTransfer) {
+                Ledger.transferFx(tr.date, tr.amountMinor, tr.currency, tr.rateMicro, fromAcc, toAcc, tr.note.trim())
+            } else {
+                Ledger.transfer(tr.date, tr.amountMinor, fromAcc, toAcc, tr.note.trim())
+            }
+            val id = db.insertEntry(e.copy(updatedAt = System.currentTimeMillis(), baseCurrency = base))
             if (id > 0L) appliedTransfers++ else unmatchedTransfers++
         }
         // 退款：Sprouts 用「正数 Expense」表示退款，这里对接成本库的内置退款凭证。

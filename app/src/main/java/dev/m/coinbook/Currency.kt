@@ -35,6 +35,15 @@ object Currencies {
 
     fun symbol(iso: String): String = of(iso).symbol
 
+    /**
+     * 符号 → ISO；认不出来返回 null。
+     *
+     * `JP¥ / HK$ / S$ / NT$` 是多字符符号，别拿首字符去猜：JP¥ 与 ¥ 只差一个前缀，
+     * 认错了就是把日元记成人民币。
+     */
+    fun isoOfSymbol(symbol: String): String? =
+        ALL.firstOrNull { it.symbol == symbol.trim() }?.iso
+
     fun decimals(iso: String): Int = of(iso).decimals
 
     /** 清单里的顺序下标，给单选列表用。 */

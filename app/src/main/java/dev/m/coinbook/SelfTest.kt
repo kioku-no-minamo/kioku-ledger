@@ -148,6 +148,39 @@ object SelfTest {
                 "ids=${lostTimes.keys.take(5)}"
         )
 
+        // 老格式（第三方 Sprouts）的 Currency / Currency rate：外币行必须按行汇率折成本位币，
+        // 原币金额与汇率快照留在 Record 上；缺汇率的行整条跳过。这里只解析、不写库。
+        val sproutsHeader = "Type\tCurrency\tAmount\tCurrency rate (Relative standard currency)\t" +
+            "Project\tCategory\tParent Category\tAccount\tPayment account\tAccount receivable\t" +
+            "Merchant\tAddress\tDate time\tTags\tAuthor\tNote\tImage 1\tImage 2\tImage 3"
+        val sproutsBody = sproutsHeader + "\n" +
+            "Expense\tUSD\t-\$10.00\t7.1000\t\tFood\t\t\tICBC Visa Dollars\t\tCafe\t\t" +
+            "2026-01-02 10:00\t\t\tcoffee\t\t\t\n" +
+            "Expense\tCNY\t-¥20.00\t1.0000\t\tFood\t\t\tICBC\t\t\t\t" +
+            "2026-01-02 12:00\t\t\tlunch\t\t\t\n" +
+            "Expense\tUSD\t-\$5.00\t\t\tFood\t\t\tICBC Visa Dollars\t\t\t\t" +
+            "2026-01-03 09:00\t\t\tno rate\t\t\t\n"
+        val sprouts = SproutsCsv.read(sproutsBody.toByteArray(Charsets.UTF_8), "CNY")
+        val fxRow = sprouts.rows.firstOrNull { it.currency == "USD" }
+        check(
+            "old Sprouts rows fold foreign amounts into base",
+            fxRow != null && fxRow.amount == 71.0 && fxRow.origAmount == 10.0 &&
+                fxRow.rateMicro == 7_100_000L && sprouts.rows.size == 2 && sprouts.unrated == 1,
+            "rows=${sprouts.rows.size} unrated=${sprouts.unrated} " +
+                "fx=${fxRow?.amount}/${fxRow?.origAmount}/${fxRow?.currency}"
+        )
+        // 符号 → ISO：JP¥ / HK$ / S$ / NT$ 是多字符符号，兜底成 CNY 就是「日元记成人民币」
+        val symbols = listOf(
+            "¥" to "CNY", "\$" to "USD", "JP¥" to "JPY", "€" to "EUR", "£" to "GBP",
+            "HK\$" to "HKD", "S\$" to "SGD", "NT\$" to "TWD", "₩" to "KRW"
+        )
+        val badSymbols = symbols.filter { (s, iso) -> SproutsCsv.isoCurrency(s) != iso }
+        check(
+            "currency symbols map to ISO",
+            badSymbols.isEmpty(),
+            "bad=$badSymbols"
+        )
+
         // 周期规则：科目/账户必须存在，且不能挂在分组节点上
         val rules = store.rules()
         val badRules = rules.filter { r ->

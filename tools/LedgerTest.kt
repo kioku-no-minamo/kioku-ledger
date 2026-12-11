@@ -871,6 +871,16 @@ fun main() {
         ok("cur: USD 2 位小数", Currencies.decimals("USD") == 2)
         ok("cur: 认不出的 ISO 回落 CNY", Currencies.of("XYZ").iso == "CNY")
         ok("cur: 清单 9 个", Currencies.ALL.size == 9)
+        // 符号 → ISO：JP¥ / HK$ / S$ / NT$ 是多字符符号，兜底成 CNY 就是把日元记成人民币
+        ok(
+            "cur: 符号映射到 ISO",
+            Currencies.isoOfSymbol("¥") == "CNY" && Currencies.isoOfSymbol("\$") == "USD" &&
+                Currencies.isoOfSymbol("JP¥") == "JPY" && Currencies.isoOfSymbol("€") == "EUR" &&
+                Currencies.isoOfSymbol("£") == "GBP" && Currencies.isoOfSymbol("HK\$") == "HKD" &&
+                Currencies.isoOfSymbol("S\$") == "SGD" && Currencies.isoOfSymbol("NT\$") == "TWD" &&
+                Currencies.isoOfSymbol("₩") == "KRW"
+        )
+        ok("cur: 认不出的符号返回 null", Currencies.isoOfSymbol("XYZ") == null)
         val usd = Currencies.format(123456, "USD", us)
         ok("cur: USD 两位小数带千分位", usd.contains("1,234.56"), usd)
         val jpy = Currencies.format(123456, "JPY", us)

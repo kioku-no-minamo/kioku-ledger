@@ -288,6 +288,7 @@ internal val JP: Map<String, String> = mapOf(
     "sync_conflict_body" to "%1\$d 件が両側で変更されました：%2\$d 件はサーバー側、%3\$d 件はこの端末側を採用（新しい方が優先）。上書きされた側は保存されません。必要なら同期前に CSV を書き出してください。",
     "no_url" to "先に WebDAV のサーバー URL を設定してください",
     "import_ok" to "%1\$d 件を取り込み、%2\$d 件の重複をスキップしました",
+    "import_unrated" to "外貨の記録 %1\$d 件は為替レートがないためスキップしました",
     "import_unmapped" to "未対応の口座（既定の口座に計上）：%1\$s",
     "import_discounts" to "割引：%1\$d 件の支出に反映、%2\$d 件は対応する支出なし",
     "filter_title" to "軸で絞り込む",

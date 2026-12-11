@@ -293,6 +293,7 @@ internal val LA: Map<String, String> = mapOf(
     "sync_conflict_body" to "%1\$d syngraphae utrimque mutatae: %2\$d ex servo, %3\$d ex hoc instrumento retentae (recentior vincit). Exemplar superatum non servatur — si opus est, CSV prius exporta.",
     "no_url" to "Prius inscriptio WebDAV configuretur",
     "import_ok" to "%1\$d syngraphae importatae · %2\$d duplicatae omissae",
+    "import_unrated" to "%1\$d cautiones alienae sine ratione omissae",
     "import_unmapped" to "Arcae non agnitae (ad arcam praedefinitam positae): %1\$s",
     "import_discounts" to "Remissiones: %1\$d impensis adiunctae, %2\$d sine impensa",
     "filter_title" to "Filtra per dimensiones",
