@@ -17,6 +17,19 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.38", "2026-12-12", listOf(
+            i(
+                "键盘与鼠标：编辑页里数字和运算符直接用键盘输，回车等于键盘上的「=」，Esc 关面板/取消选中/关弹窗；" +
+                    "宽屏首页方向键换选中、回车打开编辑；鼠标右键行有编辑/删除菜单。手机上不受影响",
+                "Keyboard and mouse: type amounts with the physical keyboard (digits and operators), Enter acts " +
+                    "like the keypad's equals, and Esc closes sheets, clears the selection or dismisses dialogs. " +
+                    "On wide screens the arrow keys move the selection and Enter opens the editor; right-clicking " +
+                    "a row offers edit and delete. Phones are unaffected",
+                "キーボードとマウス：編集画面では数字と演算子をキーボードから直接入力でき、Enter はキーパッドの「=」、" +
+                    "Esc はシートを閉じる・選択解除・ダイアログを閉じる。広い画面では矢印キーで選択を移動し、" +
+                    "Enter で編集を開きます。行の右クリックで編集・削除メニュー。スマートフォンは変わりません"
+            )
+        )),
         Entry("3.37", "2026-12-12", listOf(
             i(
                 "平板上的编辑改成居中弹窗：640dp 宽的卡片浮在列表上，列表在后面变暗但仍可见；" +

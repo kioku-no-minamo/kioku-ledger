@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.37-6750A4)
+![version](https://img.shields.io/badge/version-3.38-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,11 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.37**（versionCode 51）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.38**（versionCode 52）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 3.37 | 51 | **平板编辑居中 modal**：≥840dp 编辑是 640dp 宽卡片浮在列表上（列表变暗仍可见），改账户/类型只换卡片；返回/保存回到原列表与选中，滚动位置不丢；手机仍全屏 |
+| 3.38 | 52 | **键鼠**：编辑页物理键盘输金额（数字 / 运算符 / 退格 / 回车 = / Esc 关弹窗）；宽屏方向键换选中、回车开编辑；行右键菜单（编辑 / 删除） |
 | 3.31 | 45 | **币种符号补齐**：导出的 `Currency` 列认得全部 9 个币种（`JP¥ / HK$ / S$ / NT$` 不再兜底成 `CNY`）；**老格式 Sprouts 导入读 `Currency` / `Currency rate`**：外币行按行汇率折成本位币并保留原币金额与汇率快照，缺汇率的行整条跳过并在导入结果里说明；导入凭证显式打当前本位币 |
 | 3.30 | 44 | **本位币切换（P3）**：预演影响件数与净资产变化后切换，历史金额一个数不动、整张汇率表按新基准缩放，报表按 `base_currency` 两级折算；**CSV 加 `Base currency` 列**，跨本位币回导按当前汇率折算；**汇率历史（schema 14）+ 批量拉取**（ECB 参考价，留空即删、可回滚）；**备份与恢复页**（预演 + 替换式恢复 + 恢复前自动备份）；记账页币种符号改为解释「这一笔为什么是这个币种」 |
 | 3.29 | 43 | **CSV 按行带币种**：外币腿写原币金额 + `Currency` + 记账时的汇率快照，末尾追加 `Base amount`（本位币金额）；回导按行折回本位币并还原原币信息（只写本位币金额的话，导出的文件再导回来外币账就变人民币账）；`differs` 不再把分录顺序当成「变了」，重复导入 919 条全判「无变化」 |
@@ -301,7 +301,7 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 18700 行（45 个 Kotlin 文件）。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（4051 行），
+代码量约 18850 行（45 个 Kotlin 文件）。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（4190 行），
 其余页面已经按文件拆开（`AccountsPage` / `ReportsPage` / `RecurringPage` / `VouchersPage`）；
 账务规则全在 `Ledger.kt` + `Vouchers.kt`，不依赖 Android，所以 `tools/test_ledger.ps1` 能直接跑断言。
 
@@ -353,6 +353,7 @@ coinbook/
 | 底部面板 | 铺满 | ≤640dp 居中 |
 | 两列内容 | 无 | 首页（列表 / 详情或概况）、设置、报表（试算 + 等式）、统计（图表 / 明细）在 ≥840dp 排两列 |
 | 首页交互 | 点行 → 编辑页 | ≥840dp 点行 → **右栏详情**（选中态）；编辑是**居中 modal**（640dp），列表在后面可见；手机仍全屏 |
+| 键鼠 | 无 | 编辑页数字 / 运算符 / 退格 / 回车 / Esc 走物理键盘；宽屏方向键换选中、回车开编辑；行右键菜单 |
 | 三列内容 | 无 | 设置页在 ≥1200dp 排三列（短行列表）；统计左栏限宽 ≤480dp |
 | 顶栏 | 120dp 大标题 | 矮窗口收成 64dp，不显示副标题 |
 
