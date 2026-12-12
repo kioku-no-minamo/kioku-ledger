@@ -168,10 +168,11 @@ class MainActivity : Activity() {
     /** 列表顺序（键盘上下移动选中）与 id → Record。 */
     private val rowOrder = ArrayList<Long>()
     private val rowRecords = HashMap<Long, Record>()
-    /** 平板上的居中编辑 modal（scrim + 卡片）；手机上为空（走全屏 morph）。 */
-    private var tabletModal: View? = null
-    /** modal scrim：与底部面板同一档 40% 黑。 */
-    private val MODAL_SCRIM = 0x66000000
+    /** 平板上的编辑是**贴右边栏**的面板（盖住首页右栏），列表在左边继续可见。 */
+    private var editingInPane = false
+    /** 面板里表单列的宽度（px）。 */
+    private var editorPaneW = 0
+    private var editorPane: View? = null
     /** 物理键盘上能直接进金额的字符（`=` 也走 onKeypad，和点键盘一样）。 */
     private val KEY_CHARS = "0123456789+-*/().="
 
@@ -226,18 +227,25 @@ class MainActivity : Activity() {
         transforming = false
         BottomSheet.dismiss()
         val wasEditor = editorOpen
-        tabletModal = null
+        editorPane = null
         c = AppTheme.of(this, isDark())
         applySystemBars()
         lastScrollY = 0
         buildShell()
         layoutKey = layoutKeyOf(resources.configuration)
-        // 平板 modal 必须先铺一层底页，再把 modal 叠上去；手机仍是一整页
         if (wasEditor && isExpandedWindow()) {
+            // 平板：先重建首页，再把编辑面板贴回右栏（草稿字段都在 Activity 上）
+            editingInPane = false
             showPage(0, PageAnim.NONE)
+            editingInPane = true
+            editorOpen = true
+            showEditorPane()
+        } else if (wasEditor) {
+            // 窄了：回到全屏编辑页
+            editingInPane = false
             showPage(3, PageAnim.NONE)
         } else {
-            showPage(if (wasEditor) 3 else page, PageAnim.NONE)
+            showPage(page, PageAnim.NONE)
         }
     }
 
@@ -814,20 +822,17 @@ class MainActivity : Activity() {
         )
 
     private fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
-        // 平板上的编辑页是**叠在当前页上的 modal**：不替换底下的列表。
-        // 表单里改账户/类型会重建编辑页，走同一分支：换掉旧 modal，首页仍在下面。
-        if (p == 3 && isExpandedWindow() && host.childCount > 0) {
-            val oldModal = tabletModal
-            if (oldModal != null && oldModal.parent === host) host.removeView(oldModal)
-            tabletModal = null
-            page = 3
-            hideKeyboard()
-            val v = buildPage(3)
-            fab.visibility = View.INVISIBLE
-            setNavVisible(false)
-            updateNav()
-            host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+        // 平板右栏编辑：表单里改账户/类型会重建编辑页 → 只重建右栏面板，首页不动
+        if (p == 3 && editingInPane) {
+            showEditorPane()
             return
+        }
+        // 面板开着的时候切到别的页：先收面板（等同返回），别把旧面板留在新页上
+        if (editingInPane) {
+            editingInPane = false
+            editorOpen = false
+            editId = -1L
+            dismissEditorPane()
         }
         val old = if (host.childCount > 0) host.getChildAt(0) else null
         // 只记「顶层 → 二级」这一次跃迁；二级页内部重建（保存后 showPage(4)）不改来源
@@ -1184,20 +1189,20 @@ class MainActivity : Activity() {
         // 内容从 AppBar 展开高度之下开始；内边距在滚动区内，所以向上滚时会被 AppBar 吃掉，
         // 这正是 LargeTopAppBar "收起" 的视觉效果。
         val topPad = if (buildingPage == 3) Space.l else abExpanded
-        // 平板 modal 里编辑表单就在卡片内，不需要再让出底栏/FAB 的 96dp
+        // 平板面板 / 手机全屏：编辑表单都在容器内，不需要再让出底栏/FAB 的 96dp
         val bottomPad = if (buildingPage == 3 && isExpandedWindow()) dp(Space.xl) else pageBottomInsetPx()
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(Space.page), dp(topPad), dp(Space.page), bottomPad)
         }
         // 编辑页的页面根视图保持全屏（container transform 按整页算缩放），
-        // 真正收窄的是里面的表单列：640dp 居中，手机上就是原来的宽度。
+        // 真正收窄的是里面的表单列：平板面板内 = 面板宽，手机 = 640dp 上限。
         val body: View = if (buildingPage == 3) {
             FrameLayout(this).apply {
                 addView(
                     col,
                     FrameLayout.LayoutParams(
-                        contentWidthPx(form = true), WRAP, Gravity.CENTER_HORIZONTAL
+                        editorWidthPx(), WRAP, Gravity.CENTER_HORIZONTAL
                     )
                 )
             }
@@ -1582,9 +1587,9 @@ class MainActivity : Activity() {
      */
     // ---- 宽屏首页：列表 + 详情 ----
 
-    /** 选中一条：右栏换成详情、行高亮；再点同一条取消。 */
+    /** 选中一条：右栏换成详情、行高亮；再点同一条取消。编辑面板开着时不响应。 */
     private fun selectEntry(r: Record) {
-        if (!splitMode) return
+        if (!splitMode || editingInPane) return
         if (selectedEntryId == r.id) {
             clearSelection()
             return
@@ -2433,9 +2438,11 @@ class MainActivity : Activity() {
             ?: accs.firstOrNull { it.type == AccType.ASSET && it.leaf }
         draftAccountId = if (draftAccountId != 0L && accs.any { it.id == draftAccountId }) draftAccountId
         else cash?.id ?: 0L
-        // 平板：编辑是居中的 modal，列表留在后面；手机仍然是 FAB → 全屏的 container transform
+        // 平板：编辑是贴着右边缘的面板（正好盖住首页右栏），列表继续可见/可滚。
+        // 手机仍然是 FAB → 全屏的 container transform。
         if (isExpandedWindow()) {
-            showPage(3, PageAnim.NONE)
+            editingInPane = true
+            showEditorPane()
             return
         }
         containerTransform(origin, closing = false) {}
@@ -2463,29 +2470,58 @@ class MainActivity : Activity() {
         AmountPad.dismiss()
         editorOpen = false
         editId = -1L
-        // 平板：modal 淡出后，底下的首页原样回来（不重建，滚动位置与选中都保留）
-        val modal = tabletModal
-        if (modal != null) {
-            tabletModal = null
-            page = 0
-            fun restore() {
-                if (modal.parent === host) host.removeView(modal)
-                fab.visibility = View.VISIBLE
-                setAppBarVisible(true)
-                setNavVisible(true)
-                updateNav()
-            }
-            if (Motion.enabled(this)) {
-                modal.animate().alpha(0f)
-                    .setDuration(Motion.scaled(this, Motion.SHORT4))
-                    .withEndAction { restore() }
-                    .start()
-            } else {
-                restore()
-            }
+        // 平板：把右侧面板摘掉，底下的首页原样回来（滚动位置与选中都保留）
+        if (editingInPane) {
+            editingInPane = false
+            dismissEditorPane()
             return
         }
         containerTransform(fab, closing = true) { editId = -1L }
+    }
+
+    /** 首页右栏宽度：详情面板与编辑面板共用，编辑面板正好盖住右栏。 */
+    private fun homePaneWidthPx(): Int =
+        minOf(dp(560f), maxOf(dp(380f), (contentWidthPx() * 0.42f).toInt()))
+
+    /** 编辑表单列宽：面板里就是面板宽；手机/全屏时仍是 640dp 上限。 */
+    private fun editorWidthPx(): Int =
+        if (editingInPane && editorPaneW > 0) editorPaneW else contentWidthPx(form = true)
+
+    /**
+     * 平板：把编辑页贴到右边缘，宽度 = 右栏 + 右侧页边距，顶到 AppBar 之下。
+     * 背景用左圆角的卡片，右侧贴屏幕边；底下的首页不重建，也不加遮罩。
+     */
+    private fun showEditorPane() {
+        dismissEditorPane()
+        editorPaneW = homePaneWidthPx()
+        val paneW = editorPaneW + dp(Space.l)
+        val savedBuilding = buildingPage
+        buildingPage = 3
+        val ed = editorPage()
+        buildingPage = savedBuilding
+        val card = FrameLayout(this).apply {
+            background = roundBgCorners(
+                c.surfaceContainerHigh,
+                floatArrayOf(Shape.XL, 0f, 0f, Shape.XL)
+            )
+            elevation = dpf(3f)
+            addView(ed, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+        host.addView(
+            card,
+            FrameLayout.LayoutParams(paneW, MATCH, Gravity.END).apply {
+                topMargin = dp(abExpanded)
+            }
+        )
+        editorPane = card
+        fab.visibility = View.INVISIBLE
+    }
+
+    private fun dismissEditorPane() {
+        val v = editorPane ?: return
+        editorPane = null
+        if (v.parent === host) host.removeView(v)
+        fab.visibility = View.VISIBLE
     }
 
     private fun numText(v: Double): String {
@@ -2817,45 +2853,15 @@ class MainActivity : Activity() {
         root.addView(sv, LinearLayout.LayoutParams(MATCH, 0, 1f))
         root.addView(
             pad.view,
-            LinearLayout.LayoutParams(contentWidthPx(form = true), WRAP).apply {
+            LinearLayout.LayoutParams(editorWidthPx(), WRAP).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
             }
         )
         // 记下完全展开时的高度：收起动画按 0 ↔ 这个高度 插值
         pad.view.post { if (keypadFullHeight == 0) keypadFullHeight = pad.view.height }
         refreshAmount()
-
-        // 平板：编辑页是一层 scrim + 居中卡片（宽度 = 表单列宽），列表留在后面并变暗。
-        // 手机上直接返回全屏页，仍走 FAB → 全屏的 container transform。
-        if (!isExpandedWindow()) return root
-        root.background = roundBg(c.surfaceContainerHigh, Shape.XL)
-        val wrap = FrameLayout(this).apply { setBackgroundColor(MODAL_SCRIM); alpha = 0f }
-        val vMargin = if (shortWindow) Space.s else Space.xxl
-        wrap.addView(
-            root,
-            FrameLayout.LayoutParams(contentWidthPx(form = true), MATCH, Gravity.CENTER).apply {
-                topMargin = dp(vMargin)
-                bottomMargin = dp(vMargin)
-            }
-        )
-        tabletModal = wrap
-        wrap.post {
-            if (!Motion.enabled(this)) {
-                wrap.alpha = 1f
-                return@post
-            }
-            root.scaleX = 0.96f
-            root.scaleY = 0.96f
-            wrap.animate().alpha(1f)
-                .setDuration(Motion.scaled(this, Motion.MEDIUM2))
-                .setInterpolator(MotionSpec.enter)
-                .start()
-            root.animate().scaleX(1f).scaleY(1f)
-                .setDuration(Motion.scaled(this, Motion.MEDIUM2))
-                .setInterpolator(Motion.emphasizedDecelerate)
-                .start()
-        }
-        return wrap
+        // 平板上面板由 showEditorPane() 包一层卡片；这里始终返回表单本体
+        return root
     }
 
     /**
@@ -3657,11 +3663,13 @@ class MainActivity : Activity() {
         draftDiscount = 0L
         editId = -1L
         editorOpen = false
-        val savedModal = tabletModal
-        tabletModal = null
-        if (savedModal != null && savedModal.parent === host) host.removeView(savedModal)
+        val wasPane = editingInPane
+        if (wasPane) {
+            editingInPane = false
+            dismissEditorPane()
+        }
         month = YearMonth.from(draftDate)
-        showPage(0, if (savedModal != null) PageAnim.NONE else PageAnim.FADE_THROUGH)
+        showPage(0, if (wasPane) PageAnim.NONE else PageAnim.FADE_THROUGH)
     }
 
     // ---------------------------------------------------------------- dialogs
