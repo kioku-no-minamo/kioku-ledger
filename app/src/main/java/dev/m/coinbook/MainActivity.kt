@@ -153,6 +153,18 @@ class MainActivity : Activity() {
     /** 统计页口径：0 = 月，1 = 周，2 = 年 */
     private var statsPeriod = 0
 
+    // ---- 宽屏首页的「列表 + 详情」----
+    /** ≥840dp 时首页是左右两栏：左列表、右详情/概况。手机上是单列，这些字段保持空。 */
+    private var splitMode = false
+    /** 右栏当前选中的凭证；-1 = 没选，右栏显示「本月概况」。 */
+    private var selectedEntryId = -1L
+    private var selectedRecord: Record? = null
+    private var paneHost: FrameLayout? = null
+    private var overviewPane: View? = null
+    /** 列表行 → 视图，选中 / 悬停时改背景用（不重建整页，列表滚动位置不会跳）。 */
+    private val rowViews = HashMap<Long, View>()
+    private val hoveredRows = HashSet<Long>()
+
     /** 转账的转出账户。放在 Activity 上而不是页面里：页面每次重建都会换实例。 */
     private var pendingTransferFrom: Long? = null
 
@@ -1008,6 +1020,11 @@ class MainActivity : Activity() {
             closeEditor()
             return
         }
+        // 宽屏首页：返回先取消选中、回到概况，再按才退出 App
+        if (page == 0 && selectedEntryId != -1L) {
+            clearSelection()
+            return
+        }
         if (page != 0) {
             showPage(if (page in SECONDARY_PAGES) pageOrigin else 0, PageAnim.SLIDE_BACK)
             return
@@ -1200,6 +1217,8 @@ class MainActivity : Activity() {
     private fun homePage(): View {
         refundMarks = store.refundMap()
         discountMarks = store.discountMap()
+        rowViews.clear()
+        hoveredRows.clear()
         val (sv, col) = pageScroll()
         // 下滑收起右下角的「+」，上滑或回到顶部再出现，避免挡住列表
         var lastScroll = 0
@@ -1215,13 +1234,13 @@ class MainActivity : Activity() {
             if (page == buildingPage) applyAppBarHeight(y)
         }
         // 月份条与筛选入口共用一行（省一整行）；chip 行只在真的有筛选时才出现。
-        // 它们是「本月概况」的控件：宽屏时放进左栏，右栏的列表从顶部开始。
+        // 宽屏时它们属于**左栏的列表**；右栏是选中项的详情（没选中时显示本月概况）。
         // 窄屏两栏都指向同一个 col，顺序与以前完全一致。
         val wide = isExpandedWindow()
-        val summary = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
-        val recent = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
-        summary.addView(monthBar(), lpw(top = Space.xs))
-        if (dimFilters.isNotEmpty()) summary.addView(filterChipsRow(), lpw(top = Space.s))
+        val listCol = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
+        val overview = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
+        listCol.addView(monthBar(), lpw(top = Space.xs))
+        if (dimFilters.isNotEmpty()) listCol.addView(filterChipsRow(), lpw(top = Space.s))
 
         val exp = store.expenseOf(month, dimWithDay)
         val inc = store.incomeOf(month, dimWithDay)
@@ -1282,7 +1301,7 @@ class MainActivity : Activity() {
         if (budgetTotalMinor > 0) {
             card.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0))
         }
-        summary.addView(card, lpw(top = Space.cardGap))
+        overview.addView(card, lpw(top = Space.cardGap))
 
         // 收入 / 结余做成两块 tonal tile：给动态色多两个角色（secondary / tertiary），
         // 也让 hero 卡片不再塞三行信息。
@@ -1306,13 +1325,13 @@ class MainActivity : Activity() {
             ),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.s) }
         )
-        summary.addView(tiles, lpw(top = Space.cardGap))
+        overview.addView(tiles, lpw(top = Space.cardGap))
 
-        budgetCard(budgets, budgetSpend)?.let { summary.addView(it, lpw(top = Space.cardGap)) }
+        budgetCard(budgets, budgetSpend)?.let { overview.addView(it, lpw(top = Space.cardGap)) }
 
         // 日历：默认收起成一行（今天/选中日那一周），点表头展开成整月。
         // 数字只跟维度筛选走（它自己就是按天分的）；点某天 = 把「某一天」加进筛选，再点一次取消。
-        summary.addView(
+        overview.addView(
             HomeCalendarCard(
                 this, c, store, month, dimOnly, chosenDay,
                 expanded = calendarExpanded,
@@ -1331,32 +1350,53 @@ class MainActivity : Activity() {
         // M3 区块标题：titleSmall / onSurfaceVariant，右侧计数用 bodyMedium。
         // 宽屏时它是右栏的第一块，顶部间距跟左栏的 hero card 对齐（都用 cardGap）。
         val head = with(Components) { m3SectionHeader(L.t("recent"), "${sorted.size}", c) }
-        recent.addView(
+        listCol.addView(
             head,
-            lpw(top = if (wide) Space.cardGap else Space.sectionGap, bottom = Space.xxs)
+            lpw(top = if (wide) Space.s else Space.sectionGap, bottom = Space.xxs)
         )
 
         if (sorted.isEmpty()) {
             // 「还没有记录」和「筛选后没剩下」是两件事，别用同一句话搪塞
             val msg = if (dimFilters.isEmpty()) L.t("no_records") else L.t("no_match")
-            recent.addView(emptyCard(msg), lpw(top = Space.s))
+            listCol.addView(emptyCard(msg), lpw(top = Space.s))
         } else {
             for (group in sorted.groupBy { it.date }) {
-                recent.addView(dayHeader(group.key, group.value), lpw(top = Space.xl, bottom = Space.xxs))
+                listCol.addView(dayHeader(group.key, group.value), lpw(top = Space.xl, bottom = Space.xxs))
                 for (r in group.value) {
                     val row = recordRow(r)
-                    recent.addView(row, lpw())
+                    listCol.addView(row, lpw())
                     entrance.add(row)
                 }
             }
         }
+        splitMode = wide
         if (wide) {
-            val pair = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.addView(summary, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-                rightMargin = dp(Space.l)
+            // 右栏：默认「本月概况」，选中一条后换成详情。宽度 380–560dp（内容的 42%）。
+            val paneW = minOf(dp(560f), maxOf(dp(380f), (contentWidthPx() * 0.42f).toInt()))
+            val host = FrameLayout(this)
+            host.addView(overview, FrameLayout.LayoutParams(MATCH, WRAP))
+            overviewPane = overview
+            paneHost = host
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(listCol, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(host, LinearLayout.LayoutParams(paneW, WRAP).apply {
+                leftMargin = dp(Space.l)
             })
-            pair.addView(recent, LinearLayout.LayoutParams(0, WRAP, 1f))
-            col.addView(pair)
+            col.addView(row)
+            // 从编辑页回来时保留选中；那条记录被删了就退回概况
+            val rec = selectedRecord
+            if (rec != null && store.entries().any { it.id == rec.id }) {
+                showDetailPane(rec)
+            } else {
+                selectedEntryId = -1L
+                selectedRecord = null
+            }
+        } else {
+            splitMode = false
+            paneHost = null
+            overviewPane = null
+            selectedEntryId = -1L
+            selectedRecord = null
         }
         if (Motion.enabled(this)) {
             entrance.forEachIndexed { i, row ->
@@ -1384,6 +1424,68 @@ class MainActivity : Activity() {
      * - [onClick] 非空才可点，交给 `rippleBg` 的状态层；
      * - [chevron] 给「点进去还有下一页」的入口（结余 → 报表页）。
      */
+    // ---- 宽屏首页：列表 + 详情 ----
+
+    /** 选中一条：右栏换成详情、行高亮；再点同一条取消。 */
+    private fun selectEntry(r: Record) {
+        if (!splitMode) return
+        if (selectedEntryId == r.id) {
+            clearSelection()
+            return
+        }
+        selectedEntryId = r.id
+        selectedRecord = r
+        refreshRowPaint()
+        showDetailPane(r)
+    }
+
+    /** 回到「本月概况」，并清掉选中态。 */
+    private fun clearSelection() {
+        selectedEntryId = -1L
+        selectedRecord = null
+        refreshRowPaint()
+        val host = paneHost ?: return
+        val overview = overviewPane ?: return
+        host.removeAllViews()
+        host.addView(overview, FrameLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    private fun showDetailPane(r: Record) {
+        val host = paneHost ?: return
+        host.removeAllViews()
+        host.addView(
+            HomeDetail.build(
+                this, c, store, r,
+                onEdit = { openEditor(r, null) },
+                onDelete = { confirmDelete(r) },
+                onClose = { clearSelection() }
+            ),
+            FrameLayout.LayoutParams(MATCH, WRAP)
+        )
+    }
+
+    /** 选中态用 secondaryContainer 圆角底；未选中的行保持水波纹。 */
+    private fun refreshRowPaint() {
+        for ((id, v) in rowViews) {
+            v.background = if (id == selectedEntryId) {
+                roundBg(c.secondaryContainer, Shape.M)
+            } else {
+                rippleBg(0x00000000, 0f, withAlpha(c.onSurface, StateLayer.PRESSED))
+            }
+        }
+    }
+
+    /** 鼠标悬停（WSA / 桌面）：只叠一层 6% 的 foreground，不抢选中态与按压反馈。 */
+    private fun setRowHover(id: Long, hovered: Boolean) {
+        if (hovered) hoveredRows.add(id) else hoveredRows.remove(id)
+        val v = rowViews[id] ?: return
+        v.foreground = if (hovered && id != selectedEntryId) {
+            roundBg(withAlpha(c.onSurface, 0.06f), Shape.M)
+        } else {
+            null
+        }
+    }
+
     private fun statTile(
         label: String,
         value: String,
@@ -1596,12 +1698,22 @@ class MainActivity : Activity() {
             minimumHeight = dp(Size.listRowTwoLine)
             setPadding(0, dp(Size.listRowVertical), 0, dp(Size.listRowVertical))
             isClickable = true
-            setOnClickListener { openEditor(r, this) }
+            // 宽屏：点一行是「选中」，详情进右栏；手机上仍然直接进编辑页
+            setOnClickListener { if (splitMode) selectEntry(r) else openEditor(r, this) }
             setOnLongClickListener {
                 confirmDelete(r)
                 true
             }
+            setOnHoverListener { _, ev ->
+                when (ev.action) {
+                    android.view.MotionEvent.ACTION_HOVER_ENTER -> setRowHover(r.id, true)
+                    android.view.MotionEvent.ACTION_HOVER_EXIT -> setRowHover(r.id, false)
+                }
+                true
+            }
         }
+        rowViews[r.id] = row
+        if (selectedEntryId == r.id) row.background = roundBg(c.secondaryContainer, Shape.M)
         val cc = categoryColor(this, r.category, c)
         val badge = ImageView(this).apply {
             setImageResource(categoryIconRes(r.category))
