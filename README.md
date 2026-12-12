@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.33-6750A4)
+![version](https://img.shields.io/badge/version-3.34-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,11 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.33**（versionCode 47）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.34**（versionCode 48）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 3.33 | 47 | **宽屏内容两列**：≥840dp 时设置页、报表页（试算平衡 / 会计等式）、统计页（环形图 / 分类明细）排两列；窄屏顺序不变 |
+| 3.34 | 48 | **宽屏首页两栏**：≥840dp 左「本月概况」/ 右「最近记录」，月份条横跨两栏；修复导航轨标签被裁掉下半截（单项 72→80dp） |
 | 3.31 | 45 | **币种符号补齐**：导出的 `Currency` 列认得全部 9 个币种（`JP¥ / HK$ / S$ / NT$` 不再兜底成 `CNY`）；**老格式 Sprouts 导入读 `Currency` / `Currency rate`**：外币行按行汇率折成本位币并保留原币金额与汇率快照，缺汇率的行整条跳过并在导入结果里说明；导入凭证显式打当前本位币 |
 | 3.30 | 44 | **本位币切换（P3）**：预演影响件数与净资产变化后切换，历史金额一个数不动、整张汇率表按新基准缩放，报表按 `base_currency` 两级折算；**CSV 加 `Base currency` 列**，跨本位币回导按当前汇率折算；**汇率历史（schema 14）+ 批量拉取**（ECB 参考价，留空即删、可回滚）；**备份与恢复页**（预演 + 替换式恢复 + 恢复前自动备份）；记账页币种符号改为解释「这一笔为什么是这个币种」 |
 | 3.29 | 43 | **CSV 按行带币种**：外币腿写原币金额 + `Currency` + 记账时的汇率快照，末尾追加 `Base amount`（本位币金额）；回导按行折回本位币并还原原币信息（只写本位币金额的话，导出的文件再导回来外币账就变人民币账）；`differs` 不再把分录顺序当成「变了」，重复导入 919 条全判「无变化」 |
@@ -351,7 +351,7 @@ coinbook/
 | 顶部留白 | 112dp | 112dp；矮窗口 64dp + 8dp |
 | 底部留白 | 140dp（底栏 + FAB） | 96dp（只有 FAB） |
 | 底部面板 | 铺满 | ≤640dp 居中 |
-| 两列内容 | 无 | 设置 / 报表（试算 + 等式）/ 统计（环形图 + 明细）在 ≥840dp 排两列 |
+| 两列内容 | 无 | 首页（概况 / 记录）、设置、报表（试算 + 等式）、统计（环形图 + 明细）在 ≥840dp 排两列 |
 | 顶栏 | 120dp 大标题 | 矮窗口收成 64dp，不显示副标题 |
 
 约定：

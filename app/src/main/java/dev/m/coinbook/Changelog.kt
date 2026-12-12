@@ -17,6 +17,19 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.34", "2026-12-12", listOf(
+            i(
+                "宽屏首页改成两栏：左边本月概况（支出 / 预算 / 收入结余 / 日历），右边最近记录；" +
+                    "月份条横跨两栏。另外修掉导航轨标签被切掉下半截的问题（单项高度 72→80dp）",
+                "The home screen now uses two columns on wide screens: this month's summary (expense, " +
+                    "budget, income and balance, calendar) on the left and recent entries on the right, with " +
+                    "the month bar spanning both. Also fixed the navigation rail clipping the bottom half of " +
+                    "its labels (item height 72→80dp)",
+                "大画面のホームを 2 列にしました。左が今月の概要（支出・予算・収入と残高・カレンダー）、" +
+                    "右が最近の記録で、月バーは 2 列にまたがります。ナビゲーションレールのラベルの下半分が" +
+                    "切れる問題も修正しました（項目の高さ 72→80dp）"
+            )
+        )),
         Entry("3.33", "2026-12-12", listOf(
             i(
                 "宽屏内容布局：设置页排两列（语言/币种/汇率/预算 与 管理/WebDAV/关于），" +
