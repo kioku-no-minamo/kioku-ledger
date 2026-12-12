@@ -17,6 +17,22 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.39", "2026-12-12", listOf(
+            i(
+                "平板编辑搬进右栏：表单贴着屏幕右边出现，正好占住详情/概况的位置，列表完整留在左边还能滚动；" +
+                    "改账户或类型只重画面板；返回或 Esc 回到原来的详情与选中，滚动位置不丢；保存后刷新首页。" +
+                    "窗口变窄会自动换成全屏编辑。手机不变",
+                "Editing on tablets now lives in the right pane: the form docks to the right edge where the " +
+                    "detail pane used to be, while the list stays fully visible and scrollable on the left. " +
+                    "Changing the account or type rebuilds only the pane, and returning or pressing Esc brings " +
+                    "back the same detail and selection without losing scroll position. Saving refreshes the " +
+                    "list. Narrowing the window falls back to the full-screen editor. Phones are unchanged",
+                "タブレットの編集を右ペインに移しました。フォームは画面の右端（詳細パネルの位置）に表示され、" +
+                    "一覧は左に残ったままスクロールできます。口座や種別を変えても再描画されるのはペインだけ。" +
+                    "戻る・Esc で元の詳細と選択に戻り、スクロール位置も失いません。保存後は一覧を更新します。" +
+                    "ウィンドウが狭くなると全画面編集に切り替わります。スマートフォンは変わりません"
+            )
+        )),
         Entry("3.38", "2026-12-12", listOf(
             i(
                 "键盘与鼠标：编辑页里数字和运算符直接用键盘输，回车等于键盘上的「=」，Esc 关面板/取消选中/关弹窗；" +
