@@ -164,6 +164,10 @@ class MainActivity : Activity() {
     /** 列表行 → 视图，选中 / 悬停时改背景用（不重建整页，列表滚动位置不会跳）。 */
     private val rowViews = HashMap<Long, View>()
     private val hoveredRows = HashSet<Long>()
+    /** 平板上的居中编辑 modal（scrim + 卡片）；手机上为空（走全屏 morph）。 */
+    private var tabletModal: View? = null
+    /** modal scrim：与底部面板同一档 40% 黑。 */
+    private val MODAL_SCRIM = 0x66000000
 
     /** 转账的转出账户。放在 Activity 上而不是页面里：页面每次重建都会换实例。 */
     private var pendingTransferFrom: Long? = null
@@ -215,12 +219,20 @@ class MainActivity : Activity() {
         layoutKey = key
         transforming = false
         BottomSheet.dismiss()
+        val wasEditor = editorOpen
+        tabletModal = null
         c = AppTheme.of(this, isDark())
         applySystemBars()
         lastScrollY = 0
         buildShell()
         layoutKey = layoutKeyOf(resources.configuration)
-        showPage(if (editorOpen) 3 else page)
+        // 平板 modal 必须先铺一层底页，再把 modal 叠上去；手机仍是一整页
+        if (wasEditor && isExpandedWindow()) {
+            showPage(0, PageAnim.NONE)
+            showPage(3, PageAnim.NONE)
+        } else {
+            showPage(if (wasEditor) 3 else page, PageAnim.NONE)
+        }
     }
 
     private fun layoutKeyOf(cfg: Configuration): String =
@@ -796,6 +808,21 @@ class MainActivity : Activity() {
         )
 
     private fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
+        // 平板上的编辑页是**叠在当前页上的 modal**：不替换底下的列表。
+        // 表单里改账户/类型会重建编辑页，走同一分支：换掉旧 modal，首页仍在下面。
+        if (p == 3 && isExpandedWindow() && host.childCount > 0) {
+            val oldModal = tabletModal
+            if (oldModal != null && oldModal.parent === host) host.removeView(oldModal)
+            tabletModal = null
+            page = 3
+            hideKeyboard()
+            val v = buildPage(3)
+            fab.visibility = View.INVISIBLE
+            setNavVisible(false)
+            updateNav()
+            host.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+            return
+        }
         val old = if (host.childCount > 0) host.getChildAt(0) else null
         // 只记「顶层 → 二级」这一次跃迁；二级页内部重建（保存后 showPage(4)）不改来源
         if (p in SECONDARY_PAGES && page !in SECONDARY_PAGES) pageOrigin = page
@@ -1039,9 +1066,11 @@ class MainActivity : Activity() {
         // 内容从 AppBar 展开高度之下开始；内边距在滚动区内，所以向上滚时会被 AppBar 吃掉，
         // 这正是 LargeTopAppBar "收起" 的视觉效果。
         val topPad = if (buildingPage == 3) Space.l else abExpanded
+        // 平板 modal 里编辑表单就在卡片内，不需要再让出底栏/FAB 的 96dp
+        val bottomPad = if (buildingPage == 3 && isExpandedWindow()) dp(Space.xl) else pageBottomInsetPx()
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(Space.page), dp(topPad), dp(Space.page), pageBottomInsetPx())
+            setPadding(dp(Space.page), dp(topPad), dp(Space.page), bottomPad)
         }
         // 编辑页的页面根视图保持全屏（container transform 按整页算缩放），
         // 真正收窄的是里面的表单列：640dp 居中，手机上就是原来的宽度。
@@ -1383,9 +1412,11 @@ class MainActivity : Activity() {
                 leftMargin = dp(Space.l)
             })
             col.addView(row)
-            // 从编辑页回来时保留选中；那条记录被删了就退回概况
-            val rec = selectedRecord
-            if (rec != null && store.entries().any { it.id == rec.id }) {
+            // 从编辑页回来时保留选中；重新取一次投影，避免详情里还是旧金额
+            val rec = selectedRecord?.let { old -> store.live().firstOrNull { it.id == old.id } }
+            if (rec != null) {
+                selectedEntryId = rec.id
+                selectedRecord = rec
                 showDetailPane(rec)
             } else {
                 selectedEntryId = -1L
@@ -2259,6 +2290,11 @@ class MainActivity : Activity() {
             ?: accs.firstOrNull { it.type == AccType.ASSET && it.leaf }
         draftAccountId = if (draftAccountId != 0L && accs.any { it.id == draftAccountId }) draftAccountId
         else cash?.id ?: 0L
+        // 平板：编辑是居中的 modal，列表留在后面；手机仍然是 FAB → 全屏的 container transform
+        if (isExpandedWindow()) {
+            showPage(3, PageAnim.NONE)
+            return
+        }
         containerTransform(origin, closing = false) {}
     }
 
@@ -2283,6 +2319,29 @@ class MainActivity : Activity() {
         // 面板是独立 overlay，收页时必须一起收掉，否则会浮在首页上
         AmountPad.dismiss()
         editorOpen = false
+        editId = -1L
+        // 平板：modal 淡出后，底下的首页原样回来（不重建，滚动位置与选中都保留）
+        val modal = tabletModal
+        if (modal != null) {
+            tabletModal = null
+            page = 0
+            fun restore() {
+                if (modal.parent === host) host.removeView(modal)
+                fab.visibility = View.VISIBLE
+                setAppBarVisible(true)
+                setNavVisible(true)
+                updateNav()
+            }
+            if (Motion.enabled(this)) {
+                modal.animate().alpha(0f)
+                    .setDuration(Motion.scaled(this, Motion.SHORT4))
+                    .withEndAction { restore() }
+                    .start()
+            } else {
+                restore()
+            }
+            return
+        }
         containerTransform(fab, closing = true) { editId = -1L }
     }
 
@@ -2622,7 +2681,38 @@ class MainActivity : Activity() {
         // 记下完全展开时的高度：收起动画按 0 ↔ 这个高度 插值
         pad.view.post { if (keypadFullHeight == 0) keypadFullHeight = pad.view.height }
         refreshAmount()
-        return root
+
+        // 平板：编辑页是一层 scrim + 居中卡片（宽度 = 表单列宽），列表留在后面并变暗。
+        // 手机上直接返回全屏页，仍走 FAB → 全屏的 container transform。
+        if (!isExpandedWindow()) return root
+        root.background = roundBg(c.surfaceContainerHigh, Shape.XL)
+        val wrap = FrameLayout(this).apply { setBackgroundColor(MODAL_SCRIM); alpha = 0f }
+        val vMargin = if (shortWindow) Space.s else Space.xxl
+        wrap.addView(
+            root,
+            FrameLayout.LayoutParams(contentWidthPx(form = true), MATCH, Gravity.CENTER).apply {
+                topMargin = dp(vMargin)
+                bottomMargin = dp(vMargin)
+            }
+        )
+        tabletModal = wrap
+        wrap.post {
+            if (!Motion.enabled(this)) {
+                wrap.alpha = 1f
+                return@post
+            }
+            root.scaleX = 0.96f
+            root.scaleY = 0.96f
+            wrap.animate().alpha(1f)
+                .setDuration(Motion.scaled(this, Motion.MEDIUM2))
+                .setInterpolator(MotionSpec.enter)
+                .start()
+            root.animate().scaleX(1f).scaleY(1f)
+                .setDuration(Motion.scaled(this, Motion.MEDIUM2))
+                .setInterpolator(Motion.emphasizedDecelerate)
+                .start()
+        }
+        return wrap
     }
 
     /**
@@ -3423,8 +3513,12 @@ class MainActivity : Activity() {
         draftTagIds.clear()
         draftDiscount = 0L
         editId = -1L
+        editorOpen = false
+        val savedModal = tabletModal
+        tabletModal = null
+        if (savedModal != null && savedModal.parent === host) host.removeView(savedModal)
         month = YearMonth.from(draftDate)
-        showPage(0, PageAnim.FADE_THROUGH)
+        showPage(0, if (savedModal != null) PageAnim.NONE else PageAnim.FADE_THROUGH)
     }
 
     // ---------------------------------------------------------------- dialogs
