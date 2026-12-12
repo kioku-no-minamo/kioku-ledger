@@ -17,6 +17,20 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.35", "2026-12-12", listOf(
+            i(
+                "大屏不再留白：页面铺满可用宽度（只留 16dp 页边距，表单仍 640dp）。" +
+                    "首页两栏随宽度伸缩、月份条收进左栏；统计改成「左图表 / 右明细」；" +
+                    "设置在超宽屏排三列",
+                "Large screens now use the full width instead of a centred 840dp column: pages run " +
+                    "edge to edge (16dp page margin) while forms stay at 640dp. Home's two columns stretch, " +
+                    "the month bar moves into the left column, stats becomes charts on the left and the " +
+                    "category list on the right, and settings uses three columns on very wide windows",
+                "大画面で余白を残さないようにしました。ページは利用可能な幅いっぱい（左右 16dp のみ、" +
+                    "フォームは 640dp のまま）に広がります。ホームの 2 列は幅に追従し、月バーは左列へ、" +
+                    "統計は左にグラフ・右に内訳、設定は超ワイドで 3 列になります"
+            )
+        )),
         Entry("3.34", "2026-12-12", listOf(
             i(
                 "宽屏首页改成两栏：左边本月概况（支出 / 预算 / 收入结余 / 日历），右边最近记录；" +
