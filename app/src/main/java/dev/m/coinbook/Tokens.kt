@@ -150,9 +150,7 @@ object Size {
     const val railItem = 80f
     /** 导航轨选中指示器 56 × 32（底栏是 64 × 32）。 */
     const val railIndicatorW = 56f
-    /** 页面内容列最大宽度（M3 expanded 的正文列）。 */
-    const val contentMax = 840f
-    /** 表单类内容列最大宽度：再宽输入框会拉得没法看。 */
+    /** 表单类内容列最大宽度：再宽输入框会拉得没法看。普通页铺满，不设上限。 */
     const val formMax = 640f
     /** 底部面板内容最大宽度（M3 大屏建议 640）。 */
     const val sheetMax = 640f

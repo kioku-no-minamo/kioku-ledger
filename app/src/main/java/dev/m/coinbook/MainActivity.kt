@@ -770,7 +770,8 @@ class MainActivity : Activity() {
     private var pageOrigin = 0
 
     /**
-     * 页面根视图的布局：宽屏上内容列居中（最多 [Size.contentMax]），手机上就是铺满。
+     * 页面根视图的布局：普通页**铺满可用宽度**（大屏不留两侧空档），手机上也是铺满；
+     * 表单列的宽度在 [pageScroll] 里单独收窄。
      *
      * 编辑页保持全屏——它的入场/退场是 container transform，按「整页 vs FAB」算的缩放，
      * 页面本身变窄会把落点算歪；表单宽度由 [pageScroll] 在里面收窄。
@@ -1213,16 +1214,14 @@ class MainActivity : Activity() {
             // 这里替换了 pageScroll 里挂的监听器，大标题收起要照旧执行
             if (page == buildingPage) applyAppBarHeight(y)
         }
-        // 月份切换独占一行，右侧一个小的筛选按钮（不占地方，需要时才点）；筛选生效后才显示 chip
-        // 月份条与筛选入口共用一行（省一整行）；chip 行只在真的有筛选时才出现
-        col.addView(monthBar(), lpw(top = Space.xs))
-        if (dimFilters.isNotEmpty()) col.addView(filterChipsRow(), lpw(top = Space.s))
-
-        // 宽屏（≥840dp）：左栏「本月概况」，右栏「最近记录」；月份条与筛选 chip 横跨两栏。
+        // 月份条与筛选入口共用一行（省一整行）；chip 行只在真的有筛选时才出现。
+        // 它们是「本月概况」的控件：宽屏时放进左栏，右栏的列表从顶部开始。
         // 窄屏两栏都指向同一个 col，顺序与以前完全一致。
         val wide = isExpandedWindow()
         val summary = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
         val recent = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
+        summary.addView(monthBar(), lpw(top = Space.xs))
+        if (dimFilters.isNotEmpty()) summary.addView(filterChipsRow(), lpw(top = Space.s))
 
         val exp = store.expenseOf(month, dimWithDay)
         val inc = store.incomeOf(month, dimWithDay)
@@ -1693,6 +1692,11 @@ class MainActivity : Activity() {
 
     private fun statsPage(): View {
         val (sv, col) = pageScroll()
+        // 宽屏（≥840dp）：左栏是「口径 + 环形图 + 趋势」，右栏是分类明细。
+        // 左栏限宽（≤480dp），环形图不会躺在一张 800dp 的空卡里；窄屏两栏都指向 col。
+        val wide = isExpandedWindow()
+        val charts = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
+        val list = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
 
         // 口径切换：月 / 周 / 年。周取本周（周一至周日），年取所选月份的年份。
         // M3 segmented button：40dp 高、FULL 圆角、选中段带勾选图标
@@ -1710,8 +1714,8 @@ class MainActivity : Activity() {
                 showPage(page)
             }
         }
-        col.addView(seg, lpw(top = Space.l))
-        if (statsPeriod == 0) col.addView(monthSwitcher(), lpw(top = 10f))
+        charts.addView(seg, lpw(top = Space.l))
+        if (statsPeriod == 0) charts.addView(monthSwitcher(), lpw(top = 10f))
 
         val today = LocalDate.now()
         val range: Pair<java.time.LocalDate, java.time.LocalDate> = when (statsPeriod) {
@@ -1719,7 +1723,7 @@ class MainActivity : Activity() {
             2 -> LocalDate.of(month.year, 1, 1) to LocalDate.of(month.year, 12, 31)
             else -> month.atDay(1) to month.atEndOfMonth()
         }
-        col.addView(
+        charts.addView(
             txt(rangeText(range.first, range.second), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                 setPadding(dp(Space.xs), dp(Space.s), 0, 0)
             },
@@ -1778,19 +1782,10 @@ class MainActivity : Activity() {
             listCard.addView(catRow(item.first, item.second, total))
         }
 
-        // 宽屏（≥840dp）：环形图与分类明细并排，趋势图仍然独占一行。
+        // 宽屏（≥840dp）：左栏「口径 + 环形图 + 趋势」，右栏分类明细；两栏顶部对齐。
         // 窄屏保持原来的单列顺序（环形图 → 明细 → 趋势）。
-        if (isExpandedWindow()) {
-            val pair = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.addView(donutCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-                rightMargin = dp(Space.m)
-            })
-            pair.addView(listCard, LinearLayout.LayoutParams(0, WRAP, 1f))
-            col.addView(pair, lpw(top = 14f))
-        } else {
-            col.addView(donutCard, lpw(top = 14f))
-            col.addView(listCard, lpw(top = 12f))
-        }
+        charts.addView(donutCard, lpw(top = 14f))
+        list.addView(listCard, lpw(top = if (wide) Space.l else 12f))
 
         val trendCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1838,7 +1833,17 @@ class MainActivity : Activity() {
             }
         }
         trendCard.addView(trend, LinearLayout.LayoutParams(MATCH, dp(150f)).apply { topMargin = dp(Space.m) })
-        col.addView(trendCard, lpw(top = 12f))
+        charts.addView(trendCard, lpw(top = 12f))
+        if (wide) {
+            // 左栏限宽：环形图与趋势都是 210/150dp 高的自绘图，给 800dp 宽只会中间一个小圆。
+            val chartsW = minOf(dp(480f), ((contentWidthPx() - dp(Space.l)) * 0.45f).toInt())
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(charts, LinearLayout.LayoutParams(chartsW, WRAP))
+            row.addView(list, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                leftMargin = dp(Space.l)
+            })
+            col.addView(row)
+        }
         return sv
     }
 
@@ -1984,28 +1989,51 @@ class MainActivity : Activity() {
             lpw(top = Space.s)
         )
 
-        // 宽屏（≥840dp）：设置页排两列。左列是「怎么说 / 怎么记」，右列是「管理 / 同步 / 关于」。
+        // 宽屏（≥840dp）：设置页排两列；超宽（≥1200dp）排三列，别让一行拉出 1600dp。
+        // 左列是「怎么说 / 怎么记」，中列是「管理 / 同步」，右列是「关于」。
         // 手机与窄平板上仍是单列，顺序与以前完全一致。
-        if (isExpandedWindow()) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            left.addView(g1, lpw(top = 14f))
-            left.addView(g2, lpw(top = 12f))
-            right.addView(g0, lpw(top = 14f))
-            right.addView(g4, lpw(top = 12f))
-            right.addView(g3, lpw(top = 12f))
-            row.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-                rightMargin = dp(Space.m)
-            })
-            row.addView(right, LinearLayout.LayoutParams(0, WRAP, 1f))
-            col.addView(row)
-        } else {
-            col.addView(g1, lpw(top = 14f))
-            col.addView(g0, lpw(top = 12f))
-            col.addView(g2, lpw(top = 12f))
-            col.addView(g4, lpw(top = 12f))
-            col.addView(g3, lpw(top = 12f))
+        when {
+            isWideWindow() -> {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val col1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val col2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val col3 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                col1.addView(g1, lpw(top = 14f))
+                col1.addView(g2, lpw(top = 12f))
+                col2.addView(g0, lpw(top = 14f))
+                col2.addView(g4, lpw(top = 12f))
+                col3.addView(g3, lpw(top = 14f))
+                row.addView(col1, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                    rightMargin = dp(Space.m)
+                })
+                row.addView(col2, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                    rightMargin = dp(Space.m)
+                })
+                row.addView(col3, LinearLayout.LayoutParams(0, WRAP, 1f))
+                col.addView(row)
+            }
+            isExpandedWindow() -> {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                left.addView(g1, lpw(top = 14f))
+                left.addView(g2, lpw(top = 12f))
+                right.addView(g0, lpw(top = 14f))
+                right.addView(g4, lpw(top = 12f))
+                right.addView(g3, lpw(top = 12f))
+                row.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                    rightMargin = dp(Space.m)
+                })
+                row.addView(right, LinearLayout.LayoutParams(0, WRAP, 1f))
+                col.addView(row)
+            }
+            else -> {
+                col.addView(g1, lpw(top = 14f))
+                col.addView(g0, lpw(top = 12f))
+                col.addView(g2, lpw(top = 12f))
+                col.addView(g4, lpw(top = 12f))
+                col.addView(g3, lpw(top = 12f))
+            }
         }
         return sv
     }

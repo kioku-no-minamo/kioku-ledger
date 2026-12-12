@@ -18,8 +18,11 @@ object Adaptive {
     /** M3：medium 窗口的起点（也是 NavigationRail 的下限）。 */
     const val railMinWidthDp = 600
 
-    /** M3：expanded 窗口的起点。设置了内容列上限的页面到这里开始可以排两列。 */
+    /** M3：expanded 窗口的起点。到这里开始排两列。 */
     const val expandedMinWidthDp = 840
+
+    /** 超宽窗口：再往上排三列（设置页这种行很短的列表），避免一行拉出 1600dp。 */
+    const val wideMinWidthDp = 1200
 
     /** M3：height 的 compact 上限。手机横屏大约 400dp，落在这里。 */
     const val shortMaxHeightDp = 480
@@ -27,6 +30,8 @@ object Adaptive {
     fun useRail(widthDp: Int): Boolean = widthDp >= railMinWidthDp
 
     fun isExpanded(widthDp: Int): Boolean = widthDp >= expandedMinWidthDp
+
+    fun isWide(widthDp: Int): Boolean = widthDp >= wideMinWidthDp
 
     fun isShort(heightDp: Int): Boolean = heightDp < shortMaxHeightDp
 }
@@ -39,16 +44,23 @@ fun Context.railWidthPx(): Int =
 fun Context.isExpandedWindow(): Boolean =
     Adaptive.isExpanded(resources.configuration.screenWidthDp)
 
+/** 超宽窗口（≥1200dp）：设置这类短行列表排三列。 */
+fun Context.isWideWindow(): Boolean =
+    Adaptive.isWide(resources.configuration.screenWidthDp)
+
 /**
- * 内容列的最大宽度（px）：普通页 [Size.contentMax]，表单页 [Size.formMax]。
- * 不会超过「窗口宽 − 导航轨」。
+ * 内容列宽度（px）。
+ *
+ * **普通页铺满可用宽度**（窗口宽 − 导航轨），大屏上不留两侧空档；
+ * 表单页（记账）仍然收在 [Size.formMax]，输入框不跟着拉宽。
+ * 页面根的宽度由 `MainActivity.pageParams()` 统一加，二级页不要自己再包一层。
  */
 fun Context.contentWidthPx(form: Boolean = false): Int {
     val avail = resources.displayMetrics.widthPixels - railWidthPx()
-    return minOf(avail, dp(if (form) Size.formMax else Size.contentMax))
+    return if (form) minOf(avail, dp(Size.formMax)) else avail
 }
 
-/** 内容列两侧剩下多少留白（px，单侧）。导航轨在左，但居中是在剩余区域里做的。 */
+/** 内容列两侧的留白（px，单侧）。铺满时是 0；只有表单列居中时才有。 */
 fun Context.contentGutterPx(): Int {
     val avail = resources.displayMetrics.widthPixels - railWidthPx()
     return ((avail - contentWidthPx()) / 2).coerceAtLeast(0)
