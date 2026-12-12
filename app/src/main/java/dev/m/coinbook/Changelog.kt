@@ -17,6 +17,22 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.36", "2026-12-12", listOf(
+            i(
+                "平板首页改成「列表 + 详情」：左边是记录列表，右边默认显示本月概况；" +
+                    "点一行，右栏就换成这条的详情（金额 / 账户 / 商户 / 备注 / 折扣），" +
+                    "带编辑、删除、返回概况。再点同一行或按返回回到概况。手机上点一行仍然直接进编辑",
+                "Home is now a list-plus-detail layout on tablets: the record list on the left, this " +
+                    "month's summary on the right by default, and tapping a row swaps the right pane to " +
+                    "that entry's details (amount, account, merchant, note, discount) with edit, delete " +
+                    "and back-to-summary. Tapping the row again or pressing back returns to the summary. " +
+                    "On phones a tap still opens the editor directly",
+                "タブレットのホームを「一覧 + 詳細」にしました。左が記録一覧、右は既定で今月の概要、" +
+                    "行をタップすると右側がその記録の詳細（金額・口座・店舗・メモ・割引）に変わり、" +
+                    "編集・削除・概要へ戻るボタンがあります。同じ行をもう一度タップするか戻るキーで概要に戻ります。" +
+                    "スマートフォンでは従来どおりタップで編集画面が開きます"
+            )
+        )),
         Entry("3.35", "2026-12-12", listOf(
             i(
                 "大屏不再留白：页面铺满可用宽度（只留 16dp 页边距，表单仍 640dp）。" +
