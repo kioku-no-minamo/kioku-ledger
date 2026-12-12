@@ -223,14 +223,19 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         }
         // 面板在对话框窗口里，返回键先被对话框吃掉；照「先收面板」的规矩拦一道，
         // 否则按返回会把整个表单连同已填内容一起关掉。
+        // Esc 走同一条路（物理键盘 / WSA）：先收面板，再关对话框。
         d.setOnKeyListener { _, keyCode, ev ->
-            if (keyCode == android.view.KeyEvent.KEYCODE_BACK &&
-                ev.action == android.view.KeyEvent.ACTION_UP && AmountPad.isShowing()
-            ) {
-                AmountPad.dismiss()
-                true
-            } else {
-                false
+            val up = ev.action == android.view.KeyEvent.ACTION_UP
+            when {
+                keyCode == android.view.KeyEvent.KEYCODE_ESCAPE && up -> {
+                    if (AmountPad.isShowing()) AmountPad.dismiss() else dismissAnimated()
+                    true
+                }
+                keyCode == android.view.KeyEvent.KEYCODE_BACK && up && AmountPad.isShowing() -> {
+                    AmountPad.dismiss()
+                    true
+                }
+                else -> false
             }
         }
 

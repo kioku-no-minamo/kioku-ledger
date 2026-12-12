@@ -42,6 +42,9 @@ class ReportsPage(
             isFillViewport = true
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
+            // 键盘导航时别让整页滚动区抢焦点（默认焦点高亮会盖住内容）
+            isFocusable = false
+            defaultFocusHighlightEnabled = false
             addView(col, ViewGroup.LayoutParams(MATCH, WRAP))
         }
 

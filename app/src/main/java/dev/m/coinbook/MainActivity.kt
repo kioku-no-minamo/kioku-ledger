@@ -17,6 +17,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -164,10 +165,15 @@ class MainActivity : Activity() {
     /** 列表行 → 视图，选中 / 悬停时改背景用（不重建整页，列表滚动位置不会跳）。 */
     private val rowViews = HashMap<Long, View>()
     private val hoveredRows = HashSet<Long>()
+    /** 列表顺序（键盘上下移动选中）与 id → Record。 */
+    private val rowOrder = ArrayList<Long>()
+    private val rowRecords = HashMap<Long, Record>()
     /** 平板上的居中编辑 modal（scrim + 卡片）；手机上为空（走全屏 morph）。 */
     private var tabletModal: View? = null
     /** modal scrim：与底部面板同一档 40% 黑。 */
     private val MODAL_SCRIM = 0x66000000
+    /** 物理键盘上能直接进金额的字符（`=` 也走 onKeypad，和点键盘一样）。 */
+    private val KEY_CHARS = "0123456789+-*/().="
 
     /** 转账的转出账户。放在 Activity 上而不是页面里：页面每次重建都会换实例。 */
     private var pendingTransferFrom: Long? = null
@@ -1060,6 +1066,118 @@ class MainActivity : Activity() {
         super.onBackPressed()
     }
 
+    /**
+     * 物理键盘（平板 / WSA / 接了键盘的设备）：
+     *
+     * - **Esc**：和返回键同一条路（先收面板 / 取消选中 / 关 modal）
+     * - 编辑页里：数字与 `+ - * / ( ) . =` 直接进金额，退格删字符，回车 = 键盘上的 `=`
+     * - 首页（宽屏）：↑ / ↓ 移动选中，回车打开选中项的编辑
+     *
+     * 正在编辑备注（EditText 有焦点）时不抢按键，让输入法/文本框自己处理。
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_UP) {
+            onBackPressed()
+            return true
+        }
+        if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
+        val typing = currentFocus is EditText
+        if (editorOpen && !typing) {
+            val ch = keyChar(event)
+            if (ch != null) {
+                onKeypad(ch)
+                setKeypadShown(true)
+                return true
+            }
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DEL -> {
+                    onKeypad(Keypad.BACKSPACE)
+                    return true
+                }
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    onKeypad(Keypad.EQUALS)
+                    return true
+                }
+            }
+        }
+        if (!editorOpen && page == 0 && splitMode && !BottomSheet.isShowing()) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    moveSelection(1)
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    moveSelection(-1)
+                    return true
+                }
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    val rec = rowRecords[selectedEntryId]
+                    if (rec != null) {
+                        openEditor(rec, null)
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * 按键 → 金额键盘上的字符。
+     *
+     * 先看 unicodeChar（带 Shift 的 `+ ( )` 靠它），再按 keyCode 兜底——
+     * `input keyevent 8` 这类注入事件有时拿不到 unicodeChar，只认 keyCode。
+     */
+    private fun keyChar(e: KeyEvent): String? {
+        val c = e.unicodeChar.toChar()
+        if (c in KEY_CHARS) return c.toString()
+        val k = e.keyCode
+        if (k in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
+            return ('0' + (k - KeyEvent.KEYCODE_0)).toString()
+        }
+        if (k in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9) {
+            return ('0' + (k - KeyEvent.KEYCODE_NUMPAD_0)).toString()
+        }
+        return when (k) {
+            KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> "+"
+            KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> "-"
+            KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> "*"
+            KeyEvent.KEYCODE_SLASH, KeyEvent.KEYCODE_NUMPAD_DIVIDE -> "/"
+            KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_NUMPAD_DOT -> "."
+            KeyEvent.KEYCODE_NUMPAD_LEFT_PAREN -> "("
+            KeyEvent.KEYCODE_NUMPAD_RIGHT_PAREN -> ")"
+            KeyEvent.KEYCODE_EQUALS -> "="
+            else -> null
+        }
+    }
+
+    /** 键盘 ↑ / ↓：在首页列表里移动选中，并把那一行滚进可视区。 */
+    private fun moveSelection(delta: Int) {
+        if (rowOrder.isEmpty()) return
+        val cur = rowOrder.indexOf(selectedEntryId)
+        val next = if (cur < 0) 0 else (cur + delta).coerceIn(0, rowOrder.size - 1)
+        if (next == cur) return
+        val rec = rowRecords[rowOrder[next]] ?: return
+        selectedEntryId = rec.id
+        selectedRecord = rec
+        refreshRowPaint()
+        showDetailPane(rec)
+        rowViews[rec.id]?.let { v ->
+            v.requestRectangleOnScreen(android.graphics.Rect(0, 0, v.width, v.height), true)
+        }
+    }
+
+    /** 鼠标右键菜单：编辑 / 删除。 */
+    private fun showRowMenu(r: Record) {
+        MdDialog(this, c)
+            .title(L.cat(r.category))
+            .items(listOf(L.t("edit"), L.t("delete")), -1) { i ->
+                if (i == 0) openEditor(r, null) else confirmDelete(r)
+            }
+            .negative(L.t("close"))
+            .show()
+    }
+
     // ---------------------------------------------------------------- common bits
 
     private fun pageScroll(): Pair<ScrollView, LinearLayout> {
@@ -1090,6 +1208,9 @@ class MainActivity : Activity() {
             isFillViewport = true
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
+            // 键盘导航时不要把「整页滚动区」当成焦点目标：默认焦点高亮会盖住半个首页
+            isFocusable = false
+            defaultFocusHighlightEnabled = false
             addView(body, ViewGroup.LayoutParams(MATCH, WRAP))
         }
         sv.setOnScrollChangeListener { _, _, y, _, _ ->
@@ -1248,6 +1369,8 @@ class MainActivity : Activity() {
         discountMarks = store.discountMap()
         rowViews.clear()
         hoveredRows.clear()
+        rowOrder.clear()
+        rowRecords.clear()
         val (sv, col) = pageScroll()
         // 下滑收起右下角的「+」，上滑或回到顶部再出现，避免挡住列表
         var lastScroll = 0
@@ -1395,6 +1518,8 @@ class MainActivity : Activity() {
                     val row = recordRow(r)
                     listCol.addView(row, lpw())
                     entrance.add(row)
+                    rowOrder.add(r.id)
+                    rowRecords[r.id] = r
                 }
             }
         }
@@ -1468,6 +1593,8 @@ class MainActivity : Activity() {
         selectedRecord = r
         refreshRowPaint()
         showDetailPane(r)
+        // 让方向键从这里继续走（焦点 = 选中）
+        rowViews[r.id]?.requestFocus()
     }
 
     /** 回到「本月概况」，并清掉选中态。 */
@@ -1741,6 +1868,22 @@ class MainActivity : Activity() {
                     android.view.MotionEvent.ACTION_HOVER_EXIT -> setRowHover(r.id, false)
                 }
                 true
+            }
+            // 鼠标右键：编辑 / 删除（WSA 或接了鼠标的平板）
+            setOnContextClickListener {
+                showRowMenu(r)
+                true
+            }
+            // 物理键盘：方向键在这里是「焦点移动」，拿到焦点就等于选中
+            isFocusable = true
+            defaultFocusHighlightEnabled = false
+            setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus && splitMode && selectedEntryId != r.id) {
+                    selectedEntryId = r.id
+                    selectedRecord = r
+                    refreshRowPaint()
+                    showDetailPane(r)
+                }
             }
         }
         rowViews[r.id] = row
