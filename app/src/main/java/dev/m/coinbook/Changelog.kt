@@ -17,6 +17,19 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.37", "2026-12-12", listOf(
+            i(
+                "平板上的编辑改成居中弹窗：640dp 宽的卡片浮在列表上，列表在后面变暗但仍可见；" +
+                    "改账户/类型只换卡片、不动列表；返回或保存后回到原来的列表和选中，滚动位置不丢。手机不变",
+                "Editing on tablets is now a centred modal: a 640dp card floats over the list, which stays " +
+                    "visible behind a scrim. Changing the account or type swaps only the card, the list stays " +
+                    "put, and returning or saving restores the same list and selection without losing your " +
+                    "scroll position. Phones are unchanged",
+                "タブレットの編集を中央のモーダルにしました。640dp のカードが一覧の上に浮かび、一覧は暗く" +
+                    "なりつつ見えたままです。口座や種別を変えてもカードだけが差し替わり、一覧はそのまま。" +
+                    "戻る・保存後は元の一覧と選択に戻り、スクロール位置も失いません。スマートフォンは従来どおりです"
+            )
+        )),
         Entry("3.36", "2026-12-12", listOf(
             i(
                 "平板首页改成「列表 + 详情」：左边是记录列表，右边默认显示本月概况；" +
