@@ -143,8 +143,11 @@ object Size {
     // ---- 宽屏（平板 / 横屏）----
     /** M3 NavigationRail 容器宽度。 */
     const val railWidth = 80f
-    /** 导航轨单项高度：32 指示器 + 4 间隙 + 标签 + 上下呼吸。 */
-    const val railItem = 72f
+    /**
+     * 导航轨单项高度：32 指示器 + 4 间隙 + 12sp 标签 + 上下 8dp 呼吸。
+     * 72 会切掉标签的下半截（CJK 的 TextView 还带 font padding），所以留到 80。
+     */
+    const val railItem = 80f
     /** 导航轨选中指示器 56 × 32（底栏是 64 × 32）。 */
     const val railIndicatorW = 56f
     /** 页面内容列最大宽度（M3 expanded 的正文列）。 */

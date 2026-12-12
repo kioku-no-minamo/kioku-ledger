@@ -569,7 +569,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             if (rail) {
-                setPadding(0, dp(Space.m), 0, dp(Space.m))
+                setPadding(0, dp(Space.s), 0, dp(Space.s))
             } else {
                 setPadding(0, dp(Size.navTop), 0, dp(Size.navBottom))
             }
@@ -1218,6 +1218,12 @@ class MainActivity : Activity() {
         col.addView(monthBar(), lpw(top = Space.xs))
         if (dimFilters.isNotEmpty()) col.addView(filterChipsRow(), lpw(top = Space.s))
 
+        // 宽屏（≥840dp）：左栏「本月概况」，右栏「最近记录」；月份条与筛选 chip 横跨两栏。
+        // 窄屏两栏都指向同一个 col，顺序与以前完全一致。
+        val wide = isExpandedWindow()
+        val summary = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
+        val recent = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
+
         val exp = store.expenseOf(month, dimWithDay)
         val inc = store.incomeOf(month, dimWithDay)
 
@@ -1277,7 +1283,7 @@ class MainActivity : Activity() {
         if (budgetTotalMinor > 0) {
             card.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0))
         }
-        col.addView(card, lpw(top = Space.cardGap))
+        summary.addView(card, lpw(top = Space.cardGap))
 
         // 收入 / 结余做成两块 tonal tile：给动态色多两个角色（secondary / tertiary），
         // 也让 hero 卡片不再塞三行信息。
@@ -1301,13 +1307,13 @@ class MainActivity : Activity() {
             ),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.s) }
         )
-        col.addView(tiles, lpw(top = Space.cardGap))
+        summary.addView(tiles, lpw(top = Space.cardGap))
 
-        budgetCard(budgets, budgetSpend)?.let { col.addView(it, lpw(top = Space.cardGap)) }
+        budgetCard(budgets, budgetSpend)?.let { summary.addView(it, lpw(top = Space.cardGap)) }
 
         // 日历：默认收起成一行（今天/选中日那一周），点表头展开成整月。
         // 数字只跟维度筛选走（它自己就是按天分的）；点某天 = 把「某一天」加进筛选，再点一次取消。
-        col.addView(
+        summary.addView(
             HomeCalendarCard(
                 this, c, store, month, dimOnly, chosenDay,
                 expanded = calendarExpanded,
@@ -1323,23 +1329,35 @@ class MainActivity : Activity() {
             compareByDescending<Record> { it.date }.thenByDescending { it.id }
         )
 
-        // M3 区块标题：titleSmall / onSurfaceVariant，右侧计数用 bodyMedium
+        // M3 区块标题：titleSmall / onSurfaceVariant，右侧计数用 bodyMedium。
+        // 宽屏时它是右栏的第一块，顶部间距跟左栏的 hero card 对齐（都用 cardGap）。
         val head = with(Components) { m3SectionHeader(L.t("recent"), "${sorted.size}", c) }
-        col.addView(head, lpw(top = Space.sectionGap, bottom = Space.xxs))
+        recent.addView(
+            head,
+            lpw(top = if (wide) Space.cardGap else Space.sectionGap, bottom = Space.xxs)
+        )
 
         if (sorted.isEmpty()) {
             // 「还没有记录」和「筛选后没剩下」是两件事，别用同一句话搪塞
             val msg = if (dimFilters.isEmpty()) L.t("no_records") else L.t("no_match")
-            col.addView(emptyCard(msg), lpw(top = Space.s))
+            recent.addView(emptyCard(msg), lpw(top = Space.s))
         } else {
             for (group in sorted.groupBy { it.date }) {
-                col.addView(dayHeader(group.key, group.value), lpw(top = Space.xl, bottom = Space.xxs))
+                recent.addView(dayHeader(group.key, group.value), lpw(top = Space.xl, bottom = Space.xxs))
                 for (r in group.value) {
                     val row = recordRow(r)
-                    col.addView(row, lpw())
+                    recent.addView(row, lpw())
                     entrance.add(row)
                 }
             }
+        }
+        if (wide) {
+            val pair = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.addView(summary, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                rightMargin = dp(Space.l)
+            })
+            pair.addView(recent, LinearLayout.LayoutParams(0, WRAP, 1f))
+            col.addView(pair)
         }
         if (Motion.enabled(this)) {
             entrance.forEachIndexed { i, row ->
