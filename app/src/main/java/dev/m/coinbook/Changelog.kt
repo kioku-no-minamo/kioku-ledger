@@ -17,6 +17,20 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.40", "2026-12-14", listOf(
+            i(
+                "平板上的二级页面也进右栏：在设置里点账户、周期、汇率或备份，设置页自动收窄留在左边，" +
+                    "第二个页面贴在右栏里，自带返回按钮；窗口变窄时会切成整页，变宽再贴回来。手机上不变",
+                "Secondary pages now open in the right pane on tablets: tapping accounts, recurring, rates " +
+                    "or backups in Settings narrows Settings on the left and opens the page in a right-hand " +
+                    "panel with its own back button. Narrowing the window switches to a full page and widening " +
+                    "docks it again. Phones are unchanged",
+                "タブレットでは二次ページも右ペインに開くようになりました。設定で口座・定期・為替・バックアップを" +
+                    "タップすると、設定は左に縮んで残り、ページは右のペインに独自の戻るボタン付きで開きます。" +
+                    "ウィンドウが狭くなると全画面ページに切り替わり、広げると再び右にドッキングします。" +
+                    "スマートフォンは変わりません"
+            )
+        )),
         Entry("3.39", "2026-12-12", listOf(
             i(
                 "平板编辑搬进右栏：表单贴着屏幕右边出现，正好占住详情/概况的位置，列表完整留在左边还能滚动；" +
