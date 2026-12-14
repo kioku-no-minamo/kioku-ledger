@@ -173,6 +173,11 @@ class MainActivity : Activity() {
     /** 面板里表单列的宽度（px）。 */
     private var editorPaneW = 0
     private var editorPane: View? = null
+    /** 平板右栏的二级页（账户/周期/汇率/备份）；-1 = 没开。 */
+    private var secondaryPanePage = -1
+    private var secondaryPane: View? = null
+    /** 二级页面板的宽度（px）；reserve 也按这个值算，两边必须一致 */
+    private var secondaryPaneW = 0
     /** 物理键盘上能直接进金额的字符（`=` 也走 onKeypad，和点键盘一样）。 */
     private val KEY_CHARS = "0123456789+-*/().="
 
@@ -227,7 +232,11 @@ class MainActivity : Activity() {
         transforming = false
         BottomSheet.dismiss()
         val wasEditor = editorOpen
+        val wasSecondary = secondaryPanePage
         editorPane = null
+        secondaryPane = null
+        secondaryPaneW = 0
+        Adaptive.reserveWidthDp = 0
         c = AppTheme.of(this, isDark())
         applySystemBars()
         lastScrollY = 0
@@ -244,6 +253,18 @@ class MainActivity : Activity() {
             // 窄了：回到全屏编辑页
             editingInPane = false
             showPage(3, PageAnim.NONE)
+        } else if (wasSecondary >= 0) {
+            secondaryPanePage = -1
+            if (isExpandedWindow()) {
+                openSecondaryPane(wasSecondary)
+            } else {
+                // 变窄 → 整页；返回时还是回设置（面板模式没走过 showPage，pageOrigin 要补上）
+                pageOrigin = 2
+                showPage(wasSecondary, PageAnim.NONE)
+            }
+        } else if (page in SUBPAGES && pageOrigin == 2 && isExpandedWindow()) {
+            // 变宽：从设置开的二级页整页 → 重新贴回右栏
+            openSecondaryPane(page)
         } else {
             showPage(page, PageAnim.NONE)
         }
@@ -253,6 +274,7 @@ class MainActivity : Activity() {
         "${cfg.screenWidthDp}x${cfg.screenHeightDp}@${cfg.orientation}"
 
     override fun onDestroy() {
+        Adaptive.reserveWidthDp = 0
         // 切账本会重建 Activity：先把当前库关掉，别让旧连接挂着文件
         if (::store.isInitialized) {
             try { store.db.close() } catch (e: Exception) { }
@@ -818,8 +840,13 @@ class MainActivity : Activity() {
         FrameLayout.LayoutParams(
             if (p == 3) MATCH else contentWidthPx(),
             MATCH,
-            Gravity.CENTER_HORIZONTAL
+            // 右侧二级页面板开着时，底页必须贴左（内容宽 = 窗口 − 面板）；
+            // 居中会左边留空、右边压到面板底下
+            if (secondaryPanePage >= 0 && p != 3) Gravity.START else Gravity.CENTER_HORIZONTAL
         )
+
+    /** 二级页（账户/周期/汇率/备份）在平板上可以从设置页开成右栏面板。 */
+    private val SUBPAGES = intArrayOf(4, 6, 8, 9)
 
     private fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
         // 平板右栏编辑：表单里改账户/类型会重建编辑页 → 只重建右栏面板，首页不动
@@ -834,6 +861,19 @@ class MainActivity : Activity() {
             editId = -1L
             dismissEditorPane()
         }
+        // 平板：设置 → 账户/周期/汇率/备份 开在右栏，设置留在左边
+        if (p in SUBPAGES) {
+            if (secondaryPanePage == p) {
+                showSecondaryPane()
+                return
+            }
+            if (isExpandedWindow() && page == 2 && secondaryPane == null) {
+                openSecondaryPane(p)
+                return
+            }
+        }
+        // 右栏二级页面板开着时去别的页：先收面板
+        if (secondaryPane != null) closeSecondaryPane(rebuild = false)
         val old = if (host.childCount > 0) host.getChildAt(0) else null
         // 只记「顶层 → 二级」这一次跃迁；二级页内部重建（保存后 showPage(4)）不改来源
         if (p in SECONDARY_PAGES && page !in SECONDARY_PAGES) pageOrigin = page
@@ -1056,6 +1096,11 @@ class MainActivity : Activity() {
         if (transforming) return
         if (editorOpen || page == 3) {
             closeEditor()
+            return
+        }
+        // 平板右栏的二级页：返回先收它，再回到设置
+        if (secondaryPane != null) {
+            closeSecondaryPane(rebuild = true)
             return
         }
         // 宽屏首页：返回先取消选中、回到概况，再按才退出 App
@@ -2454,16 +2499,18 @@ class MainActivity : Activity() {
         return "${foreign.count { store.rateOf(it.iso) != null }} / ${foreign.size}"
     }
 
-    private fun ratesPage(): View = RatesPage(this, c, store) { showPage(8) }.build()
+    private fun ratesPage(inPane: Boolean = false): View =
+        RatesPage(this, c, store) { showPage(8) }.build(inPane)
 
-    private fun backupsPage(): View = BackupsPage(this, c, store) { showPage(9) }.build()
+    private fun backupsPage(inPane: Boolean = false): View =
+        BackupsPage(this, c, store) { showPage(9) }.build(inPane)
 
-    private fun accountsPage(): View = AccountsPage(
+    private fun accountsPage(inPane: Boolean = false): View = AccountsPage(
         this, c, store,
         onReload = { showPage(4) },
         pendingFrom = pendingTransferFrom,
         onPendingFrom = { pendingTransferFrom = it }
-    ).build()
+    ).build(inPane)
 
     private fun closeEditor() {
         // 面板是独立 overlay，收页时必须一起收掉，否则会浮在首页上
@@ -2522,6 +2569,99 @@ class MainActivity : Activity() {
         editorPane = null
         if (v.parent === host) host.removeView(v)
         fab.visibility = View.VISIBLE
+    }
+
+    /**
+     * 平板：从设置页打开二级页（账户 / 周期 / 汇率 / 备份）时，不整页替换——
+     * 设置页按「窗口 − 右栏」重排留在左边，二级页贴在右栏的面板里。
+     * 缩窄底页靠 [Adaptive.reserveWidthDp]，重建完立刻复位；面板自己的内容按单列建。
+     */
+    private fun openSecondaryPane(p: Int) {
+        secondaryPanePage = p
+        // 先按「没有面板」算面板宽，再把它整个留给底页
+        val paneW = homePaneWidthPx() + dp(Space.l)
+        secondaryPaneW = paneW
+        val reserveDp = (paneW / resources.displayMetrics.density + 0.5f).toInt()
+        Adaptive.reserveWidthDp = reserveDp
+        try {
+            showPage(2, PageAnim.NONE)
+        } finally {
+            Adaptive.reserveWidthDp = reserveDp
+        }
+        showSecondaryPane()
+    }
+
+    private fun showSecondaryPane() {
+        val p = secondaryPanePage
+        if (p < 0) return
+        val old = secondaryPane
+        secondaryPane = null
+        if (old != null && old.parent === host) host.removeView(old)
+        val w = if (secondaryPaneW > 0) secondaryPaneW else homePaneWidthPx() + dp(Space.l)
+        val saved = Adaptive.reserveWidthDp
+        Adaptive.reserveWidthDp = 0
+        val content = try {
+            when (p) {
+                4 -> accountsPage(inPane = true)
+                6 -> RecurringPage(this, c, store) { showPage(6) }.build(inPane = true)
+                8 -> ratesPage(inPane = true)
+                9 -> backupsPage(inPane = true)
+                else -> View(this)
+            }
+        } finally {
+            Adaptive.reserveWidthDp = saved
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBgCorners(
+                c.surfaceContainerHigh,
+                floatArrayOf(Shape.XL, 0f, 0f, Shape.XL)
+            )
+            elevation = dpf(3f)
+        }
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.s))
+        }
+        head.addView(
+            iconButton(R.drawable.ic_back) { closeSecondaryPane(rebuild = true) },
+            LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton))
+        )
+        head.addView(
+            txt(secondaryTitle(p), TypeRole.TitleLarge.size, c.onSurface).apply {
+                setPadding(dp(Space.m), 0, 0, 0)
+            }
+        )
+        card.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
+        card.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        host.addView(
+            card,
+            FrameLayout.LayoutParams(w, MATCH, Gravity.END).apply {
+                topMargin = dp(abExpanded)
+            }
+        )
+        secondaryPane = card
+        fab.visibility = View.INVISIBLE
+    }
+
+    private fun secondaryTitle(p: Int): String = when (p) {
+        4 -> L.t("accounts")
+        6 -> L.t("recurring")
+        8 -> L.t("rate_label")
+        9 -> L.t("backups")
+        else -> ""
+    }
+
+    private fun closeSecondaryPane(rebuild: Boolean) {
+        val v = secondaryPane
+        secondaryPane = null
+        secondaryPanePage = -1
+        secondaryPaneW = 0
+        Adaptive.reserveWidthDp = 0
+        if (v != null && v.parent === host) host.removeView(v)
+        fab.visibility = View.VISIBLE
+        if (rebuild) showPage(2, PageAnim.NONE)
     }
 
     private fun numText(v: Double): String {

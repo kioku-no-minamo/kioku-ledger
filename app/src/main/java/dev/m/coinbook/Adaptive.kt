@@ -34,6 +34,17 @@ object Adaptive {
     fun isWide(widthDp: Int): Boolean = widthDp >= wideMinWidthDp
 
     fun isShort(heightDp: Int): Boolean = heightDp < shortMaxHeightDp
+
+    /**
+     * 右侧面板占掉的宽度（dp）。平板把二级页开在右栏时，底下的那页要按「减去面板」后的
+     * 宽度重排（设置页 3 列 → 2 列 / 2 列 → 1 列），否则会被面板盖住或挤成一团。
+     *
+     * 全局状态：只有 MainActivity 在重建底页之前设置、重建之后立刻复位；
+     * 面板自己的内容显式用「单列」布局，不读这个值。页面重建一律用 try/finally 复位。
+     */
+    var reserveWidthDp: Int = 0
+
+    fun effectiveWidthDp(widthDp: Int): Int = (widthDp - reserveWidthDp).coerceAtLeast(0)
 }
 
 /** 侧边导航轨的宽度（px）；手机竖屏为 0。 */
@@ -42,11 +53,11 @@ fun Context.railWidthPx(): Int =
 
 /** 是否到了「可以排两列」的宽度（M3 expanded，≥840dp）。 */
 fun Context.isExpandedWindow(): Boolean =
-    Adaptive.isExpanded(resources.configuration.screenWidthDp)
+    Adaptive.isExpanded(Adaptive.effectiveWidthDp(resources.configuration.screenWidthDp))
 
 /** 超宽窗口（≥1200dp）：设置这类短行列表排三列。 */
 fun Context.isWideWindow(): Boolean =
-    Adaptive.isWide(resources.configuration.screenWidthDp)
+    Adaptive.isWide(Adaptive.effectiveWidthDp(resources.configuration.screenWidthDp))
 
 /**
  * 内容列宽度（px）。
@@ -56,12 +67,14 @@ fun Context.isWideWindow(): Boolean =
  * 页面根的宽度由 `MainActivity.pageParams()` 统一加，二级页不要自己再包一层。
  */
 fun Context.contentWidthPx(form: Boolean = false): Int {
-    val avail = resources.displayMetrics.widthPixels - railWidthPx()
-    return if (form) minOf(avail, dp(Size.formMax)) else avail
+    val avail = resources.displayMetrics.widthPixels - railWidthPx() - dp(Adaptive.reserveWidthDp.toFloat())
+    return if (form) minOf(avail.coerceAtLeast(0), dp(Size.formMax)) else avail.coerceAtLeast(0)
 }
 
 /** 内容列两侧的留白（px，单侧）。铺满时是 0；只有表单列居中时才有。 */
 fun Context.contentGutterPx(): Int {
+    // 右侧面板开着时底页贴左，没有居中留白（AppBar 标题也因此贴左对齐页边距）
+    if (Adaptive.reserveWidthDp > 0) return 0
     val avail = resources.displayMetrics.widthPixels - railWidthPx()
     return ((avail - contentWidthPx()) / 2).coerceAtLeast(0)
 }

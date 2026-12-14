@@ -35,10 +35,15 @@ class RecurringPage(
     private fun numText(v: Double): String =
         if (v == Math.floor(v)) v.toLong().toString() else v.toString()
 
-    fun build(): View {
+    fun build(inPane: Boolean = false): View {
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(Space.page), ctx.pageTopInsetPx(), dp(Space.page), ctx.pageBottomInsetPx())
+            setPadding(
+                dp(Space.page),
+                if (inPane) dp(Space.m) else ctx.pageTopInsetPx(),
+                dp(Space.page),
+                if (inPane) dp(Space.xl) else ctx.pageBottomInsetPx()
+            )
         }
         val sv = ScrollView(ctx).apply {
             isFillViewport = true
