@@ -2,6 +2,34 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.41] — 2026-12-14 · versionCode 55
+
+拆 `MainActivity`：4342 行 → 7 个文件，行为不变。
+
+### 拆法
+
+`MainActivity` 只留字段、生命周期、页面骨架、导航、页面过渡、键盘 / 返回、右侧面板的挂载；
+其余按页面拆成扩展函数（同一个类、同一个实例，只是换文件住）：
+
+| 文件 | 行数 | 内容 |
+| --- | --- | --- |
+| `MainActivity.kt` | 1290 | 壳 / 导航 / 生命周期 / 右侧面板挂载 |
+| `HomeView.kt` | 787 | 首页、列表行、月条、筛选 chip、本月概况 |
+| `StatsView.kt` | 199 | 统计页 |
+| `SettingsView.kt` | 231 | 设置页 + 设置行 / 卡片 / 分隔线 |
+| `RightPane.kt` | 211 | 打开编辑 / 右栏面板开关与宽度 |
+| `EditorView.kt` | 1189 | 记账表单、内置键盘、维度 / 折扣 / 退款 / 标签 / 日期 / 保存 |
+| `MainDialogs.kt` | 553 | 各种对话框 + 导入导出 CSV |
+
+### 细节
+- 纯搬家，不改逻辑
+- 成员函数 → `internal fun MainActivity.xxx()` 扩展函数；原来 `private` 的字段 / 方法改 `internal`
+- `PageAnim` 提到顶层
+- 编译器直接抓出了三处 `this@MainActivity` 在扩展函数里变成错的接收者（lambda 里 `this` 是 View），已用局部 `val act = this` 修掉
+
+### 验证
+真机：首页详情 / 编辑面板 / 汇率面板 / 手机竖屏逐像素（只差状态栏）、自检 22/22、冒烟 11/11、262 断言、四语 353·310
+
 ## [3.40] — 2026-12-14 · versionCode 54
 
 平板：二级页也进右栏（设置 → 账户 / 周期 / 汇率 / 备份）。

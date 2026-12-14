@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.40-6750A4)
+![version](https://img.shields.io/badge/version-3.41-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,11 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.40**（versionCode 54）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.41**（versionCode 55）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 3.40 | 54 | **二级页进右栏**：设置里点账户 / 周期 / 汇率 / 备份，设置页收窄留左，二级页贴右栏（带返回）；窄窗口回整页；手机不变 |
+| 3.41 | 55 | **拆分 MainActivity**：4342 行 → 7 个文件（首页 / 统计 / 设置 / 表单 / 右侧面板 / 对话框与 CSV / 主界面只留壳与导航），行为不变 |
 | 3.31 | 45 | **币种符号补齐**：导出的 `Currency` 列认得全部 9 个币种（`JP¥ / HK$ / S$ / NT$` 不再兜底成 `CNY`）；**老格式 Sprouts 导入读 `Currency` / `Currency rate`**：外币行按行汇率折成本位币并保留原币金额与汇率快照，缺汇率的行整条跳过并在导入结果里说明；导入凭证显式打当前本位币 |
 | 3.30 | 44 | **本位币切换（P3）**：预演影响件数与净资产变化后切换，历史金额一个数不动、整张汇率表按新基准缩放，报表按 `base_currency` 两级折算；**CSV 加 `Base currency` 列**，跨本位币回导按当前汇率折算；**汇率历史（schema 14）+ 批量拉取**（ECB 参考价，留空即删、可回滚）；**备份与恢复页**（预演 + 替换式恢复 + 恢复前自动备份）；记账页币种符号改为解释「这一笔为什么是这个币种」 |
 | 3.29 | 43 | **CSV 按行带币种**：外币腿写原币金额 + `Currency` + 记账时的汇率快照，末尾追加 `Base amount`（本位币金额）；回导按行折回本位币并还原原币信息（只写本位币金额的话，导出的文件再导回来外币账就变人民币账）；`differs` 不再把分录顺序当成「变了」，重复导入 919 条全判「无变化」 |
@@ -301,8 +301,10 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 19100 行（45 个 Kotlin 文件）。`MainActivity.kt` 仍扛着首页/统计/设置与记账表单（4342 行），
-其余页面已经按文件拆开（`AccountsPage` / `ReportsPage` / `RecurringPage` / `VouchersPage`）；
+代码量约 19300 行（51 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1290 行（只留壳 / 导航 / 生命周期），
+首页 / 统计 / 设置 / 表单 / 右侧面板 / 对话框各住一个文件（`HomeView` / `StatsView` / `SettingsView` /
+`EditorView` / `RightPane` / `MainDialogs`）；其余页面也已经按文件拆开（`AccountsPage` / `ReportsPage` /
+`RecurringPage` / `VouchersPage`）；
 账务规则全在 `Ledger.kt` + `Vouchers.kt`，不依赖 Android，所以 `tools/test_ledger.ps1` 能直接跑断言。
 
 ## UI 规范（强制）

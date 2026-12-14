@@ -17,6 +17,18 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.41", "2026-12-14", listOf(
+            i(
+                "把 4300 多行的主界面拆成七个文件：首页、统计、设置、记账表单、对话框与导入导出各住一个文件，" +
+                    "主界面只留下壳、导航和页面切换。行为不变",
+                "The 4,300-line main screen is now split across seven files: home, stats, settings, the entry " +
+                    "form, and dialogs with import/export each live in their own file, while the activity keeps " +
+                    "only the shell, navigation and page switching. No behaviour changes",
+                "4300 行を超えていたメイン画面を 7 つのファイルに分割しました。ホーム、統計、設定、記帳フォーム、" +
+                    "ダイアログと入出力がそれぞれ別ファイルになり、アクティビティにはシェル・ナビゲーション・" +
+                    "画面切り替えだけが残ります。動作は変わりません"
+            )
+        )),
         Entry("3.40", "2026-12-14", listOf(
             i(
                 "平板上的二级页面也进右栏：在设置里点账户、周期、汇率或备份，设置页自动收窄留在左边，" +

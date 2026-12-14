@@ -1,4 +1,4 @@
-# 交接（v3.40 已发布 · HEAD 干净）
+# 交接（v3.41 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.40..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.41..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,16 +67,14 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.40 / versionCode 54`（tag `v3.40`）。本版内容：
+**版本**：`3.41 / versionCode 55`（tag `v3.41`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 右栏二级页 | ≥840dp 从设置点账户 / 周期 / 汇率 / 备份：设置按「窗口 − 面板」收窄留左，二级页贴右栏（自带返回箭头 + 标题） |
-| 减列 | 靠 `Adaptive.reserveWidthDp`：1706 设置 3 列 → 2 列；面板 576dp（560 + 边距） |
-| 面板刷新 | 账户改名 / 周期规则变化触发的 `showPage(4/6/8/9)` 只重建面板，左侧设置不动 |
-| 返回 / 切页 | 返回（箭头 / 系统返回 / Esc）只收面板、设置恢复原列宽；首页 / 统计 / 报表导航先收面板 |
-| 窗口变化 | 窄 <840dp → 二级页整页（`pageOrigin = 2`）；变宽 → 自动贴回右栏 |
-| 手机不变 | 仍然整页替换 |
+| 拆 MainActivity | 4342 → 1290 行；页面拆成 `HomeView` / `StatsView` / `SettingsView` / `RightPane` / `EditorView` / `MainDialogs` |
+| 实现方式 | 页面构建改为 `internal fun MainActivity.xxx()` 扩展函数（同一个类、同一个实例，只是换文件） |
+| 可见性 | 原 `private` 字段 / 方法改 `internal`；`PageAnim` 提到顶层 |
+| 行为 | 纯搬家，不改逻辑；真机自检 22/22、冒烟 11/11、262 断言、四语 353·310 |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -228,10 +226,11 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 
 ## 8. 下一步（按优先级）
 
-1. **拆 `MainActivity`**：**4400+ 行**，右栏面板 / 二级页面板又往里塞了 overlay / 宽度计算 / 配置变化分支；
-   下一个人动之前先拆（页面骨架 / 记账表单 / 导入导出 / 同步各自成文件）。
-2. **账户与科目页两列**（科目 / 账户各一列）；铺满之后这页的行很长。
-3. **报表 / 凭证也进右栏**（现在只有设置下的四个二级页进右栏；凭证流水还是整页）。
+1. **账户与科目页两列**（科目 / 账户各一列）；铺满之后这页的行很长。
+2. **报表 / 凭证也进右栏**（现在只有设置下的四个二级页进右栏；凭证流水还是整页）。
+3. **拆成真正的页面类**：现在 3.41 只是把成员函数拆到 7 个文件（扩展函数仍挂在同一个
+   `MainActivity` 实例上，字段改成了 `internal`）。下一步可以把首页 / 表单各自的草稿状态
+   收进页面类，减少对 Activity 的直接依赖。
 4. **54 处**一次性 `dp(<数字>)` 收尾 token 化；裸字号 **0**、裸时长 **0**。
 5. **老格式导入建账户时带币种**、**批量拉取加缓存**（见 §5 缺口）。
 6. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
@@ -363,6 +362,11 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 - **右栏二级页是 `host` 的第二个 child**：底页贴左（`pageParams` 在面板开着时用 `Gravity.START`），
   面板宽 = `homePaneWidthPx() + 16dp`，reserve 与面板宽必须用同一个 px 值，否则中间会漏一条缝。
   面板里的二级页用 `build(inPane = true)`（单列、小内边距）；面板刷新（改名/新增）只重建面板。
+- **拆到其它文件的页面函数是 `internal fun MainActivity.xxx()` 扩展函数**：不是成员，也不是
+  真正的类拆分——字段仍在 Activity 上、改成了 `internal`。搬函数时注意三点：
+  ① 原来 `this@MainActivity` 要改成外层接收者（lambda 里 `this` 已经变成 View，用 `val act = this`
+  存一份）；② 嵌套类型（`PageAnim`）要提到顶层，否则扩展函数里看不见；
+  ③ 新文件需要各自 import（直接复制主文件的 import 集即可）。
 - **物理键盘的方向键不要试图在 `dispatchKeyEvent` 里拦 DPAD_DOWN**：焦点系统会先吃掉 DOWN，
   Activity 只看得到 UP。做法是让列表行 `isFocusable`，**焦点变化 = 选中**；键盘输入
   （数字 / 回车 / 退格）仍然走 `dispatchKeyEvent`，但要先判断 `currentFocus` 不是 EditText。
@@ -391,7 +395,13 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 
 | 文件 | 职责 |
 | --- | --- |
-| `MainActivity.kt` | 页面骨架（0 首页 / 1 统计 / 2 设置 / 3 编辑 / 4 账户 / 5 报表 / 6 周期 / 7 凭证 / 8 汇率 / 9 备份）、底栏 / FAB、记账表单、导入导出入口、首页 list-detail 的选中模型、平板右栏编辑面板、右栏二级页面板、键盘分流；**4342 行**，**该拆** |
+| `MainActivity.kt` | **只留壳**：字段、生命周期、AppBar / 导航 / FAB、`showPage` 与页面过渡、键盘 / 返回、右栏面板挂载、`onConfigurationChanged`；**1290 行** |
+| `HomeView.kt` | 首页（月条 / 筛选 chip / 列表 / 本月概况）、`recordRow`、详情选中模型、悬停、`iconButton` / `sectionLabel` / `emptyCard` |
+| `StatsView.kt` | 统计页（口径、环形图、趋势、分类明细） |
+| `SettingsView.kt` | 设置页 + `cardBox` / `cardHeader` / `divider` / `settingRow` / `rateCountText` |
+| `RightPane.kt` | `openEditor` / `closeEditor`、`homePaneWidthPx` / `editorWidthPx`、编辑面板与二级页面板的挂载/收起 |
+| `EditorView.kt` | 记账表单、内置键盘、分类 / 账户 / 维度 / 折扣 / 退款 / 标签 / 日期 / 时刻 / 汇率 / 保存 |
+| `MainDialogs.kt` | 语言 / 币种 / 预算 / 账本 / WebDAV / 清理 / 更新日志等对话框 + CSV 导入导出 |
 | `HomeDetail.kt` | 首页右栏的凭证详情（金额 / 账户 / 商户 / 项目 / 标签 / 备注 / 折扣 + 编辑 / 删除 / 返回）；只读，编辑仍走全屏页 |
 | `Adaptive.kt` | 宽屏断点与尺寸：rail ≥600dp、矮窗口 <480dp、普通页铺满 / 表单 640 / 面板 640、页面留白；`reserveWidthDp` 给右栏面板开时的底页减宽 |
 | `Ledger.kt` | 纯逻辑：凭证构造与校验、复式不变量、退款/手续费、周期、筛选匹配、`convert` / `baseOf` / `origOf` / `relabelEntry`；`SCHEMA` 常量 |
@@ -433,6 +443,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12，3.32）
 右栏二级页                 1706dp 账户 / 汇率 / 备份：设置 3 列→2 列、面板刷新、返回恢复整列；
                            1000×800（667dp）退整页、变宽自动贴回；标题贴左
 键鼠                       手机模拟宽屏：方向键换选中 / 回车开编辑 / Esc 关面板 / 数字与退格进金额；WSA 验过回车求值
+拆分后回归                 首页详情 / 编辑面板 / 汇率面板 / 手机竖屏（只差状态栏）都重跑过
 导航轨                     rail 单项 80dp；中文标签 + 字体 1.3× 不裁切
 设备账本（2026-12-11）      entries 919 / 红字 0 / 账户 32 / 外币腿 8 / rates 2 / 历史 4
 自检输出                   all entries balanced · 净资产 −¥34,823.76（资产 −¥34,823.76 / 负债 0）
