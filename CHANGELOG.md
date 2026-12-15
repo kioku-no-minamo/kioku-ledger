@@ -2,6 +2,19 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.44] — 2026-12-16 · versionCode 58
+
+真页面类化第一步：统计页从 MainActivity 的扩展函数变成独立的 `StatsPage` 类。
+
+### 改了什么
+- `StatsPage(act)`：自己的 `build()` + 两个私有行渲染（statLine / catRow），不再挂在 MainActivity 上
+- 跨页状态（`statsPeriod` / `month` / `dimFilters`）仍由 Activity 持有；渲染 helper（`pageScroll` / `lpw` /
+  `monthSwitcher` / `emptyCard` / `sectionLabel` / `money`）还是调宿主——真正的解耦接口留到后面
+- 行为不变：月 / 周 / 年切换、环形图、分类明细、趋势图照旧（真机点过 Week / Month 切换）
+
+### 还没做
+- `SettingsView` / `HomeView` / `EditorView` 仍然是扩展函数，下一版继续一个一个搬
+
 ## [3.43] — 2026-12-15 · versionCode 57
 
 报表 / 凭证进右栏。

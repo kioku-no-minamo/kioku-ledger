@@ -17,6 +17,14 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.44", "2026-12-16", listOf(
+            i(
+                "统计页变成独立的页面类（StatsPage），不再挂在主界面上。行为和外观不变",
+                "The stats page is now its own page class instead of functions attached to the main screen. " +
+                    "Behaviour and appearance are unchanged",
+                "統計ページを独立したページクラス（StatsPage）にしました。動作と見た目は変わりません"
+            )
+        )),
         Entry("3.43", "2026-12-15", listOf(
             i(
                 "平板上的报表也进右栏：首页点结余卡片，报表贴在右侧，列表留在左边；报表里点全部凭证，" +
