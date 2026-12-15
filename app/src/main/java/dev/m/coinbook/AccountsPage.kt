@@ -32,7 +32,7 @@ class AccountsPage(
 
     private fun dp(v: Float): Int = ctx.dp(v)
 
-    fun build(inPane: Boolean = false): View {
+    fun build(inPane: Boolean = false, paneWidthPx: Int = 0): View {
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             // 顶部留出 AppBar 的高度（112dp = AB_COMPACT），否则首行会被标题栏压住
@@ -58,12 +58,33 @@ class AccountsPage(
 
         pendingFrom?.let { id -> accs.firstOrNull { it.id == id }?.let { banner(col, it) } }
 
-        section(col, ctx.txt(L.t("subjects"), TypeRole.BodyLarge.size, c.onSurface, true))
-        card(col, accs.filter { it.type == AccType.EXPENSE || it.type == AccType.INCOME },
-            listOf(AccType.EXPENSE, AccType.INCOME), balances)
-        section(col, ctx.txt(L.t("accounts"), TypeRole.BodyLarge.size, c.onSurface, true))
-        card(col, accs.filter { it.isBalanceSide },
-            listOf(AccType.ASSET, AccType.LIABILITY), balances)
+        // 科目 / 账户各占一列：按内容实际宽度判断（面板里用面板宽，
+        // 整页时用 contentWidthPx）。两列太窄（<520dp）就退回单列。
+        val available = if (inPane && paneWidthPx > 0) paneWidthPx else ctx.contentWidthPx()
+        val twoCol = available - 2 * dp(Space.page) >= dp(520f)
+        val subjectList = accs.filter { it.type == AccType.EXPENSE || it.type == AccType.INCOME }
+        val accountList = accs.filter { it.isBalanceSide }
+        if (twoCol) {
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            val left = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            val right = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            section(left, ctx.txt(L.t("subjects"), TypeRole.BodyLarge.size, c.onSurface, true))
+            card(left, subjectList, listOf(AccType.EXPENSE, AccType.INCOME), balances)
+            section(right, ctx.txt(L.t("accounts"), TypeRole.BodyLarge.size, c.onSurface, true))
+            card(right, accountList, listOf(AccType.ASSET, AccType.LIABILITY), balances)
+            row.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                rightMargin = dp(Space.l)
+            })
+            row.addView(right, LinearLayout.LayoutParams(0, WRAP, 1f))
+            col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = dp(if (col.childCount == 0) 0f else 20f)
+            })
+        } else {
+            section(col, ctx.txt(L.t("subjects"), TypeRole.BodyLarge.size, c.onSurface, true))
+            card(col, subjectList, listOf(AccType.EXPENSE, AccType.INCOME), balances)
+            section(col, ctx.txt(L.t("accounts"), TypeRole.BodyLarge.size, c.onSurface, true))
+            card(col, accountList, listOf(AccType.ASSET, AccType.LIABILITY), balances)
+        }
 
         // 维度：项目 / 商户。只在凭证的科目腿上引用，不参与余额
         section(col, ctx.txt(L.t("dimensions"), TypeRole.BodyLarge.size, c.onSurface, true))

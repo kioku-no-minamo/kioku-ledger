@@ -89,12 +89,12 @@ import kotlin.math.abs
     internal fun MainActivity.backupsPage(inPane: Boolean = false): View =
         BackupsPage(this, c, store) { showPage(9) }.build(inPane)
 
-    internal fun MainActivity.accountsPage(inPane: Boolean = false): View = AccountsPage(
+    internal fun MainActivity.accountsPage(inPane: Boolean = false, paneWidthPx: Int = 0): View = AccountsPage(
         this, c, store,
         onReload = { showPage(4) },
         pendingFrom = pendingTransferFrom,
         onPendingFrom = { pendingTransferFrom = it }
-    ).build(inPane)
+    ).build(inPane, paneWidthPx)
 
     internal fun MainActivity.closeEditor() {
         // 面板是独立 overlay，收页时必须一起收掉，否则会浮在首页上
@@ -186,7 +186,7 @@ import kotlin.math.abs
         Adaptive.reserveWidthDp = 0
         val content = try {
             when (p) {
-                4 -> accountsPage(inPane = true)
+                4 -> accountsPage(inPane = true, paneWidthPx = w)
                 6 -> RecurringPage(this, c, store) { showPage(6) }.build(inPane = true)
                 8 -> ratesPage(inPane = true)
                 9 -> backupsPage(inPane = true)
