@@ -17,6 +17,19 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.42", "2026-12-15", listOf(
+            i(
+                "账户与科目页在够宽的时候拆成两列：左边科目，右边账户（带余额），下面的维度和标签仍是整行。" +
+                    "右栏面板里放得下就两列，窄了自动回单列；手机上不变",
+                "The accounts and categories page now uses two columns when there is room: categories on the " +
+                    "left, accounts with their balances on the right, with dimensions and tags below as before. " +
+                    "Inside the side panel it splits when it fits and falls back to one column when narrow; " +
+                    "phones are unchanged",
+                "口座と科目のページは、幅が足りるときに 2 列になります。左に科目、右に口座（残高つき）、" +
+                    "下のディメンションとタグは従来どおり全幅です。右ペインでは幅が足りれば 2 列、狭ければ 1 列に戻り、" +
+                    "スマートフォンは変わりません"
+            )
+        )),
         Entry("3.41", "2026-12-14", listOf(
             i(
                 "把 4300 多行的主界面拆成七个文件：首页、统计、设置、记账表单、对话框与导入导出各住一个文件，" +

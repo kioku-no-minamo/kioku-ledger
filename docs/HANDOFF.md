@@ -1,4 +1,4 @@
-# 交接（v3.41 已发布 · HEAD 干净）
+# 交接（v3.42 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.41..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.42..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,14 +67,13 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.41 / versionCode 55`（tag `v3.41`）。本版内容：
+**版本**：`3.42 / versionCode 56`（tag `v3.42`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 拆 MainActivity | 4342 → 1290 行；页面拆成 `HomeView` / `StatsView` / `SettingsView` / `RightPane` / `EditorView` / `MainDialogs` |
-| 实现方式 | 页面构建改为 `internal fun MainActivity.xxx()` 扩展函数（同一个类、同一个实例，只是换文件） |
-| 可见性 | 原 `private` 字段 / 方法改 `internal`；`PageAnim` 提到顶层 |
-| 行为 | 纯搬家，不改逻辑；真机自检 22/22、冒烟 11/11、262 断言、四语 353·310 |
+| 账户与科目两列 | 内容可用宽度 ≥ 520dp：左「科目」右「账户」（带余额），维度 / 标签仍整行 |
+| 宽度判定 | 面板里传 `paneWidthPx`（1706 时 576dp → 两列；853 时 396dp → 单列）；整页用 `contentWidthPx()` |
+| 改动面 | `AccountsPage.build(inPane, paneWidthPx)` + `RightPane.showSecondaryPane` 传参；面板宽度/reserve 未动 |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -226,14 +225,13 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 
 ## 8. 下一步（按优先级）
 
-1. **账户与科目页两列**（科目 / 账户各一列）；铺满之后这页的行很长。
-2. **报表 / 凭证也进右栏**（现在只有设置下的四个二级页进右栏；凭证流水还是整页）。
-3. **拆成真正的页面类**：现在 3.41 只是把成员函数拆到 7 个文件（扩展函数仍挂在同一个
+1. **报表 / 凭证也进右栏**（现在只有设置下的四个二级页进右栏；凭证流水还是整页）。
+2. **拆成真正的页面类**：现在 3.41 只是把成员函数拆到 7 个文件（扩展函数仍挂在同一个
    `MainActivity` 实例上，字段改成了 `internal`）。下一步可以把首页 / 表单各自的草稿状态
    收进页面类，减少对 Activity 的直接依赖。
-4. **54 处**一次性 `dp(<数字>)` 收尾 token 化；裸字号 **0**、裸时长 **0**。
-5. **老格式导入建账户时带币种**、**批量拉取加缓存**（见 §5 缺口）。
-6. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
+3. **54 处**一次性 `dp(<数字>)` 收尾 token 化；裸字号 **0**、裸时长 **0**。
+4. **老格式导入建账户时带币种**、**批量拉取加缓存**（见 §5 缺口）。
+5. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
 
 ## 9. 这个仓库的坑（都踩过）
 
@@ -417,7 +415,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 | `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效 |
 | `RatesPage.kt` | 汇率表页（逐币种看 / 改 / 删 / 历史 / 批量拉取 / 缺汇率提示） |
 | `BackupsPage.kt` | 备份与恢复页（快照列表 / 预演 / 恢复 / 手动备份） |
-| `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面 |
+| `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面（`AccountsPage` 支持 `build(inPane, paneWidthPx)`：≥520dp 时科目 / 账户两列） |
 | `HomeCalendar.kt` | 首页只读月历（日号 + 当天净额，数据来自 `Store.dailyNet`） |
 | `Dialogs.kt` | `MdDialog`（28dp 圆角、24sp 标题、长列表自动滚、`fullscreen()`） |
 | `DatePicker.kt` / `TimePicker.kt` | 手搓的日历 / 时刻选择器（对话框内容，不是 Dialog 本身） |
@@ -442,6 +440,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12，3.32）
                            变窄 853×533 与 667dp 都退到全屏编辑，再变宽贴回右栏
 右栏二级页                 1706dp 账户 / 汇率 / 备份：设置 3 列→2 列、面板刷新、返回恢复整列；
                            1000×800（667dp）退整页、变宽自动贴回；标题贴左
+账户与科目两列             1706dp 面板（576dp）里左科目 / 右账户两列；853dp 面板 396dp 回单列；667dp 整页两列
 键鼠                       手机模拟宽屏：方向键换选中 / 回车开编辑 / Esc 关面板 / 数字与退格进金额；WSA 验过回车求值
 拆分后回归                 首页详情 / 编辑面板 / 汇率面板 / 手机竖屏（只差状态栏）都重跑过
 导航轨                     rail 单项 80dp；中文标签 + 字体 1.3× 不裁切

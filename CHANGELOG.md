@@ -2,6 +2,20 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.42] — 2026-12-15 · versionCode 56
+
+账户与科目页拆两列。
+
+### 两列（内容可用宽度 ≥ 520dp）
+- **科目和账户各占一列**：左「科目」、右「账户」（账户带余额）；下面的「维度 / 标签」仍然整行
+- 判定按**内容实际宽度**：在右栏面板里按面板宽算（1706dp 时面板 576dp → 两列）；
+  缩到 853dp（面板 396dp）自动回单列；整页打开时按整页宽度算（667dp 整页 → 两列）
+- 没改 3.40 的面板宽度和 reserve 机制，只是面板里的内容排版更紧凑
+
+### 实现
+- `AccountsPage.build(inPane, paneWidthPx)`：新增面板宽参数；两列时左右各一个 `LinearLayout`（权重 1，间隔 16dp）
+- `RightPane.showSecondaryPane` 把面板宽传进来
+
 ## [3.41] — 2026-12-14 · versionCode 55
 
 拆 `MainActivity`：4342 行 → 7 个文件，行为不变。
