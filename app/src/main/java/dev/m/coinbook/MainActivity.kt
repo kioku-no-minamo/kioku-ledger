@@ -176,11 +176,15 @@ class MainActivity : Activity() {
     /** 面板里表单列的宽度（px）。 */
     internal var editorPaneW = 0
     internal var editorPane: View? = null
-    /** 平板右栏的二级页（账户/周期/汇率/备份）；-1 = 没开。 */
+    /** 平板右栏的二级页（设置下的 4/6/8/9、首页的报表 5、报表里的凭证 7）；-1 = 没开。 */
     internal var secondaryPanePage = -1
     internal var secondaryPane: View? = null
     /** 二级页面板的宽度（px）；reserve 也按这个值算，两边必须一致 */
     internal var secondaryPaneW = 0
+    /** 右侧面板左边的「宿主页」：设置 2 / 首页 0 / 报表 5。首页是 overlay（不改列），其余靠 reserve 减列。 */
+    internal var secondaryPaneParent = 0
+    /** 面板内的下钻来路（报表 → 凭证）；返回时先弹这个栈。 */
+    internal val paneTrail = ArrayList<Int>()
     /** 物理键盘上能直接进金额的字符（`=` 也走 onKeypad，和点键盘一样）。 */
     internal val KEY_CHARS = "0123456789+-*/().="
 
@@ -261,12 +265,12 @@ class MainActivity : Activity() {
             if (isExpandedWindow()) {
                 openSecondaryPane(wasSecondary)
             } else {
-                // 变窄 → 整页；返回时还是回设置（面板模式没走过 showPage，pageOrigin 要补上）
-                pageOrigin = 2
+                // 变窄 → 整页；返回时回到它的宿主页（设置 / 首页 / 报表）
+                pageOrigin = paneParentOf(wasSecondary)
                 showPage(wasSecondary, PageAnim.NONE)
             }
-        } else if (page in SUBPAGES && pageOrigin == 2 && isExpandedWindow()) {
-            // 变宽：从设置开的二级页整页 → 重新贴回右栏
+        } else if (page in SUBPAGES && page != 5 && pageOrigin == paneParentOf(page) && isExpandedWindow()) {
+            // 变宽：从宿主页开的二级页整页 → 重新贴回右栏（报表整页是顶层目的地，不自动面板化）
             openSecondaryPane(page)
         } else {
             showPage(page, PageAnim.NONE)
@@ -845,8 +849,18 @@ class MainActivity : Activity() {
             if (secondaryPanePage >= 0 && p != 3) Gravity.START else Gravity.CENTER_HORIZONTAL
         )
 
-    /** 二级页（账户/周期/汇率/备份）在平板上可以从设置页开成右栏面板。 */
-    internal val SUBPAGES = intArrayOf(4, 6, 8, 9)
+    /** 能住进右栏的页：设置下的 4/6/8/9、首页的报表 5、报表里的凭证 7。 */
+    internal val SUBPAGES = intArrayOf(4, 5, 6, 7, 8, 9)
+
+    /** 这个二级页的宿主页：设置 2 ↔ 4/6/8/9；首页 0 ↔ 报表 5；报表 5 ↔ 凭证 7。 */
+    internal fun paneParentOf(p: Int): Int = when (p) {
+        5 -> 0
+        7 -> 5
+        else -> 2
+    }
+
+    /** 正在内部重建底页（openSecondaryPane 里调 showPage(parent)）：此时不要再次按「开面板」处理。 */
+    internal var paneOpening = false
 
     internal fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
         // 平板右栏编辑：表单里改账户/类型会重建编辑页 → 只重建右栏面板，首页不动
@@ -861,13 +875,22 @@ class MainActivity : Activity() {
             editId = -1L
             dismissEditorPane()
         }
-        // 平板：设置 → 账户/周期/汇率/备份 开在右栏，设置留在左边
-        if (p in SUBPAGES) {
+        // 平板右栏：设置 → 账户/周期/汇率/备份；首页 → 报表；报表 → 凭证
+        if (p in SUBPAGES && !paneOpening) {
             if (secondaryPanePage == p) {
                 showSecondaryPane()
                 return
             }
-            if (isExpandedWindow() && page == 2 && secondaryPane == null) {
+            // 已经在面板里：继续下钻（报表面板 → 凭证面板）
+            if (secondaryPane != null && secondaryPanePage == paneParentOf(p)) {
+                paneTrail.add(secondaryPanePage)
+                secondaryPanePage = p
+                showSecondaryPane()
+                return
+            }
+            // 从整页打开二级页；报表(5) 只能从首页的结余 tile 走 openReports() 开成面板，
+            // 导航轨上的「报表」仍然是整页顶层目的地，所以这里排除 5
+            if (p != 5 && secondaryPane == null && isExpandedWindow() && page == paneParentOf(p)) {
                 openSecondaryPane(p)
                 return
             }

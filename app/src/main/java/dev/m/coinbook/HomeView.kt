@@ -283,7 +283,7 @@ import kotlin.math.abs
         tiles.addView(
             statTile(
                 balanceLabel(), money(inc - exp), c.tertiaryContainer, c.onTertiaryContainer,
-                onClick = { showPage(5) },
+                onClick = { openReports() },
                 chevron = true
             ),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.s) }
@@ -396,6 +396,8 @@ import kotlin.math.abs
     /** 选中一条：右栏换成详情、行高亮；再点同一条取消。编辑面板开着时不响应。 */
     internal fun MainActivity.selectEntry(r: Record) {
         if (!splitMode || editingInPane) return
+        // 右栏开着报表面板时点了一条记录：先收面板回到首页，再选中这一条
+        if (secondaryPane != null) closeSecondaryPane(rebuild = false)
         if (selectedEntryId == r.id) {
             clearSelection()
             return
@@ -690,7 +692,7 @@ import kotlin.math.abs
             isFocusable = true
             defaultFocusHighlightEnabled = false
             setOnFocusChangeListener { _, hasFocus ->
-                if (hasFocus && splitMode && selectedEntryId != r.id) {
+                if (hasFocus && splitMode && selectedEntryId != r.id && secondaryPane == null) {
                     selectedEntryId = r.id
                     selectedRecord = r
                     refreshRowPaint()

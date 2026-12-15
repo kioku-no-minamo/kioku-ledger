@@ -32,11 +32,17 @@ class ReportsPage(
 
     private fun money(minor: Long): String = moneyText(minor, store.currency)
 
-    fun build(): View {
+    fun build(inPane: Boolean = false): View {
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            // 与账户页一致：顶部让出 112dp 的 AppBar，底部让出 FAB 与导航
-            setPadding(dp(Space.page), ctx.pageTopInsetPx(), dp(Space.page), ctx.pageBottomInsetPx())
+            // 与账户页一致：顶部让出 112dp 的 AppBar，底部让出 FAB 与导航；
+            // 在右栏面板里时不用让 AppBar，用面板自己的标题栏
+            setPadding(
+                dp(Space.page),
+                if (inPane) dp(Space.m) else ctx.pageTopInsetPx(),
+                dp(Space.page),
+                if (inPane) dp(96f) else ctx.pageBottomInsetPx()
+            )
         }
         val sv = ScrollView(ctx).apply {
             isFillViewport = true
@@ -117,7 +123,7 @@ class ReportsPage(
         row(eq, L.t("net_assets"), money(net), strong = true)
         status(eq, L.t(if (net == equity + surplus) "report_ok" else "report_bad"), net == equity + surplus)
 
-        if (ctx.isExpandedWindow()) {
+        if (!inPane && ctx.isExpandedWindow()) {
             val pair = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             pair.addView(trialCol, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
                 rightMargin = dp(Space.m)

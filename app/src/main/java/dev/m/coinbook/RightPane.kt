@@ -156,21 +156,44 @@ import kotlin.math.abs
     }
 
     /**
-     * 平板：从设置页打开二级页（账户 / 周期 / 汇率 / 备份）时，不整页替换——
-     * 设置页按「窗口 − 右栏」重排留在左边，二级页贴在右栏的面板里。
-     * 缩窄底页靠 [Adaptive.reserveWidthDp]，重建完立刻复位；面板自己的内容按单列建。
+     * 首页的「结余」tile：平板上开成右栏的报表面板（盖住首页右栏，列表留在左边）；
+     * 窄窗口 / 其它情况仍去整页报表。导航轨的「报表」不受影响，仍是整页顶层目的地。
+     */
+    internal fun MainActivity.openReports() {
+        if (isExpandedWindow() && page == 0 && secondaryPane == null) openSecondaryPane(5)
+        else showPage(5)
+    }
+
+    /**
+     * 平板：把二级页开在右栏。
+     *
+     * - 宿主是设置(2) / 报表(5)：宿主按「窗口 − 面板」用 [Adaptive.reserveWidthDp] 重排留在左边；
+     * - 宿主是首页(0)：首页本身就是 list-detail，不再减列——面板正好盖在首页右栏上（和编辑面板一样）。
      */
     internal fun MainActivity.openSecondaryPane(p: Int) {
+        val parent = paneParentOf(p)
         secondaryPanePage = p
+        secondaryPaneParent = parent
+        paneTrail.clear()
         // 先按「没有面板」算面板宽，再把它整个留给底页
         val paneW = homePaneWidthPx() + dp(Space.l)
         secondaryPaneW = paneW
-        val reserveDp = (paneW / resources.displayMetrics.density + 0.5f).toInt()
-        Adaptive.reserveWidthDp = reserveDp
+        paneOpening = true
         try {
-            showPage(2, PageAnim.NONE)
+            if (parent == 0) {
+                Adaptive.reserveWidthDp = 0
+                showPage(0, PageAnim.NONE)
+            } else {
+                val reserveDp = (paneW / resources.displayMetrics.density + 0.5f).toInt()
+                Adaptive.reserveWidthDp = reserveDp
+                try {
+                    showPage(parent, PageAnim.NONE)
+                } finally {
+                    Adaptive.reserveWidthDp = reserveDp
+                }
+            }
         } finally {
-            Adaptive.reserveWidthDp = reserveDp
+            paneOpening = false
         }
         showSecondaryPane()
     }
@@ -187,7 +210,9 @@ import kotlin.math.abs
         val content = try {
             when (p) {
                 4 -> accountsPage(inPane = true, paneWidthPx = w)
+                5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }, dimFilters).build(inPane = true)
                 6 -> RecurringPage(this, c, store) { showPage(6) }.build(inPane = true)
+                7 -> VouchersPage(this, c, store, dimFilters) { showPage(7) }.build(inPane = true)
                 8 -> ratesPage(inPane = true)
                 9 -> backupsPage(inPane = true)
                 else -> View(this)
@@ -231,7 +256,9 @@ import kotlin.math.abs
 
     internal fun MainActivity.secondaryTitle(p: Int): String = when (p) {
         4 -> L.t("accounts")
+        5 -> L.t("tab_report")
         6 -> L.t("recurring")
+        7 -> L.t("vouchers")
         8 -> L.t("rate_label")
         9 -> L.t("backups")
         else -> ""
@@ -239,11 +266,32 @@ import kotlin.math.abs
 
     internal fun MainActivity.closeSecondaryPane(rebuild: Boolean) {
         val v = secondaryPane
+        val parent = secondaryPaneParent
+        val w = secondaryPaneW
         secondaryPane = null
         secondaryPanePage = -1
         secondaryPaneW = 0
-        Adaptive.reserveWidthDp = 0
         if (v != null && v.parent === host) host.removeView(v)
         fab.visibility = View.VISIBLE
-        if (rebuild) showPage(2, PageAnim.NONE)
+        if (!rebuild) {
+            // 切去别的页：只摘面板，reserve 由调用方重建新页前清掉
+            paneTrail.clear()
+            Adaptive.reserveWidthDp = 0
+            return
+        }
+        if (paneTrail.isNotEmpty()) {
+            // 面板里下钻过：退回到上一层面板（凭证 → 报表）
+            secondaryPanePage = paneTrail.removeAt(paneTrail.size - 1)
+            secondaryPaneW = w
+            secondaryPaneParent = parent
+            if (parent != 0) {
+                Adaptive.reserveWidthDp = (w / resources.displayMetrics.density + 0.5f).toInt()
+            }
+            showSecondaryPane()
+            return
+        }
+        Adaptive.reserveWidthDp = 0
+        secondaryPaneParent = 0
+        // 首页（parent 0）是 overlay：首页本来就在，不用重建；设置 / 报表要恢复整列宽
+        if (parent != 0) showPage(parent, PageAnim.NONE)
     }

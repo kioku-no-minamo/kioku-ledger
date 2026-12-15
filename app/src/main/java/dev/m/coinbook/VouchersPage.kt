@@ -27,10 +27,15 @@ class VouchersPage(
 
     private fun money(minor: Long): String = moneyText(minor, store.currency)
 
-    fun build(): View {
+    fun build(inPane: Boolean = false): View {
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(Space.page), ctx.pageTopInsetPx(), dp(Space.page), ctx.pageBottomInsetPx())
+            setPadding(
+                dp(Space.page),
+                if (inPane) dp(Space.m) else ctx.pageTopInsetPx(),
+                dp(Space.page),
+                if (inPane) dp(96f) else ctx.pageBottomInsetPx()
+            )
         }
         val sv = ScrollView(ctx).apply {
             isFillViewport = true
