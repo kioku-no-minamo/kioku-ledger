@@ -1,4 +1,4 @@
-# 交接（v3.42 已发布 · HEAD 干净）
+# 交接（v3.43 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.42..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.43..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,13 +67,15 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.42 / versionCode 56`（tag `v3.42`）。本版内容：
+**版本**：`3.43 / versionCode 57`（tag `v3.43`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 账户与科目两列 | 内容可用宽度 ≥ 520dp：左「科目」右「账户」（带余额），维度 / 标签仍整行 |
-| 宽度判定 | 面板里传 `paneWidthPx`（1706 时 576dp → 两列；853 时 396dp → 单列）；整页用 `contentWidthPx()` |
-| 改动面 | `AccountsPage.build(inPane, paneWidthPx)` + `RightPane.showSecondaryPane` 传参；面板宽度/reserve 未动 |
+| 首页 → 报表 | ≥840dp 点首页「结余」tile：报表贴右栏（盖住概况/详情的位置），列表留左；面板内试算/等式单列 |
+| 报表 → 凭证 | 整页报表点「全部凭证」：报表按 reserve 减列留左，凭证贴右栏；`paneTrail` 记来路 |
+| 导航 | 导航轨「报表」仍是整页顶层目的地；窄窗口结余 tile 仍整页 |
+| 宿主两种 | 首页(0) 做宿主 = overlay 不减列；设置(2) / 报表(5) 做宿主 = reserve 减列 |
+| ⚠ 待查 | 报表面板里点「全部凭证」在 adb 注入下收不到点击（整页报表里同一行可用；面板里 rates 行可用） |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -225,13 +227,16 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 
 ## 8. 下一步（按优先级）
 
-1. **报表 / 凭证也进右栏**（现在只有设置下的四个二级页进右栏；凭证流水还是整页）。
-2. **拆成真正的页面类**：现在 3.41 只是把成员函数拆到 7 个文件（扩展函数仍挂在同一个
+0. **⚠ 先查 3.43 的遗留**：报表面板（首页结余 tile 打开）里点「全部凭证」——adb 注入的点击连
+   `OnTouchListener` 都收不到（同一控件在整页报表里正常、rates 面板里的行也正常）。可能是报表面板
+   的滚动内容在 `LinearLayout(weight)` 里的触摸命中问题，也可能是注入环境问题；需要真手或用别的输入方式确认。
+   目前凭证面板只能从**整页报表**（导航轨 → 报表 → 全部凭证）进入。
+1. **拆成真正的页面类**：现在 3.41 只是把成员函数拆到 7 个文件（扩展函数仍挂在同一个
    `MainActivity` 实例上，字段改成了 `internal`）。下一步可以把首页 / 表单各自的草稿状态
    收进页面类，减少对 Activity 的直接依赖。
-3. **54 处**一次性 `dp(<数字>)` 收尾 token 化；裸字号 **0**、裸时长 **0**。
-4. **老格式导入建账户时带币种**、**批量拉取加缓存**（见 §5 缺口）。
-5. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
+2. **54 处**一次性 `dp(<数字>)` 收尾 token 化；裸字号 **0**、裸时长 **0**。
+3. **老格式导入建账户时带币种**、**批量拉取加缓存**（见 §5 缺口）。
+4. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
 
 ## 9. 这个仓库的坑（都踩过）
 
@@ -365,6 +370,13 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
   ① 原来 `this@MainActivity` 要改成外层接收者（lambda 里 `this` 已经变成 View，用 `val act = this`
   存一份）；② 嵌套类型（`PageAnim`）要提到顶层，否则扩展函数里看不见；
   ③ 新文件需要各自 import（直接复制主文件的 import 集即可）。
+- **右栏面板的宿主分两种**：设置(2) / 报表(5) 做宿主时底页用 `reserveWidthDp` 减列；**首页(0) 做宿主时
+  不要减列**——首页自己就是 list-detail，面板直接盖住它的右栏（与编辑面板同一套几何）。
+  `openSecondaryPane` 内部会 `showPage(parent)`，必须用 `paneOpening` 包住，否则 `showPage(5)` 会
+  又命中「开面板」分支无限递归。`openReports()` 只给首页结余 tile 用；导航轨的报表避开面板分支（`p != 5`）。
+- **面板下钻用 `paneTrail`**：报表(5) 面板里再开凭证(7) 时把 5 压栈，返回先弹栈重画面板；
+  栈空才关面板并 `showPage(parent)`。`closeSecondaryPane(rebuild=false)`（切页时）清栈。
+- **面板内页面的底边距**用 96dp（`inPane`）；用 24dp 时最后一两行贴着屏幕底，不好点也不好读（报表面板）。
 - **物理键盘的方向键不要试图在 `dispatchKeyEvent` 里拦 DPAD_DOWN**：焦点系统会先吃掉 DOWN，
   Activity 只看得到 UP。做法是让列表行 `isFocusable`，**焦点变化 = 选中**；键盘输入
   （数字 / 回车 / 退格）仍然走 `dispatchKeyEvent`，但要先判断 `currentFocus` 不是 EditText。
@@ -415,7 +427,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 | `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效 |
 | `RatesPage.kt` | 汇率表页（逐币种看 / 改 / 删 / 历史 / 批量拉取 / 缺汇率提示） |
 | `BackupsPage.kt` | 备份与恢复页（快照列表 / 预演 / 恢复 / 手动备份） |
-| `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面（`AccountsPage` 支持 `build(inPane, paneWidthPx)`：≥520dp 时科目 / 账户两列） |
+| `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面（都支持 `build(inPane = true)` 进右栏：小内边距、底边距 96dp；`AccountsPage` 另有 `paneWidthPx` ≥520dp 时两列） |
 | `HomeCalendar.kt` | 首页只读月历（日号 + 当天净额，数据来自 `Store.dailyNet`） |
 | `Dialogs.kt` | `MdDialog`（28dp 圆角、24sp 标题、长列表自动滚、`fullscreen()`） |
 | `DatePicker.kt` / `TimePicker.kt` | 手搓的日历 / 时刻选择器（对话框内容，不是 Dialog 本身） |
@@ -441,6 +453,8 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12，3.32）
 右栏二级页                 1706dp 账户 / 汇率 / 备份：设置 3 列→2 列、面板刷新、返回恢复整列；
                            1000×800（667dp）退整页、变宽自动贴回；标题贴左
 账户与科目两列             1706dp 面板（576dp）里左科目 / 右账户两列；853dp 面板 396dp 回单列；667dp 整页两列
+报表面板                   1706dp 首页结余 tile → 报表面板（Net assets / 试算 / 等式单列，Recycle bin 也在）
+凭证面板                   1706dp 整页报表「全部凭证」→ 报表减列 + 凭证面板；返回回到报表整页
 键鼠                       手机模拟宽屏：方向键换选中 / 回车开编辑 / Esc 关面板 / 数字与退格进金额；WSA 验过回车求值
 拆分后回归                 首页详情 / 编辑面板 / 汇率面板 / 手机竖屏（只差状态栏）都重跑过
 导航轨                     rail 单项 80dp；中文标签 + 字体 1.3× 不裁切

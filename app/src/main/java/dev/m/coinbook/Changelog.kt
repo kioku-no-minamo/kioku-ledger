@@ -17,6 +17,19 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.43", "2026-12-15", listOf(
+            i(
+                "平板上的报表也进右栏：首页点结余卡片，报表贴在右侧，列表留在左边；报表里点全部凭证，" +
+                    "凭证也贴在右栏。返回箭头或 Esc 退回上一层。手机和窄窗口仍是整页",
+                "Reports now open in the right pane on tablets: tapping the balance tile on the home screen " +
+                    "shows reports on the right while the list stays on the left, and tapping all vouchers " +
+                    "inside the report docks the voucher list there too. Back or Esc steps back. Phones " +
+                    "and narrow windows still use full pages",
+                "タブレットではレポートも右ペインに表示されます。ホームの残高タイルをタップすると右にレポート、左に一覧が残り、" +
+                    "レポート内の「すべての伝票」で伝票一覧も右ペインに開きます。戻るボタンや Esc で一段戻ります。" +
+                    "スマートフォンと狭いウィンドウは従来どおり全画面です"
+            )
+        )),
         Entry("3.42", "2026-12-15", listOf(
             i(
                 "账户与科目页在够宽的时候拆成两列：左边科目，右边账户（带余额），下面的维度和标签仍是整行。" +

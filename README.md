@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.42-6750A4)
+![version](https://img.shields.io/badge/version-3.43-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,11 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.42**（versionCode 56）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.43**（versionCode 57）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 3.42 | 56 | **账户与科目页两列**：内容宽度 ≥520dp 时左科目 / 右账户，维度与标签仍整行；右栏面板里放得下就两列，窄了回单列 |
+| 3.43 | 57 | **报表 / 凭证进右栏**：首页结余 tile → 报表面板；整页报表 → 凭证面板；面板有来路栈；窄窗口仍整页 |
 | 3.31 | 45 | **币种符号补齐**：导出的 `Currency` 列认得全部 9 个币种（`JP¥ / HK$ / S$ / NT$` 不再兜底成 `CNY`）；**老格式 Sprouts 导入读 `Currency` / `Currency rate`**：外币行按行汇率折成本位币并保留原币金额与汇率快照，缺汇率的行整条跳过并在导入结果里说明；导入凭证显式打当前本位币 |
 | 3.30 | 44 | **本位币切换（P3）**：预演影响件数与净资产变化后切换，历史金额一个数不动、整张汇率表按新基准缩放，报表按 `base_currency` 两级折算；**CSV 加 `Base currency` 列**，跨本位币回导按当前汇率折算；**汇率历史（schema 14）+ 批量拉取**（ECB 参考价，留空即删、可回滚）；**备份与恢复页**（预演 + 替换式恢复 + 恢复前自动备份）；记账页币种符号改为解释「这一笔为什么是这个币种」 |
 | 3.29 | 43 | **CSV 按行带币种**：外币腿写原币金额 + `Currency` + 记账时的汇率快照，末尾追加 `Base amount`（本位币金额）；回导按行折回本位币并还原原币信息（只写本位币金额的话，导出的文件再导回来外币账就变人民币账）；`differs` 不再把分录顺序当成「变了」，重复导入 919 条全判「无变化」 |
@@ -301,7 +301,7 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 19300 行（51 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1290 行（只留壳 / 导航 / 生命周期），
+代码量约 19470 行（51 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1313 行（只留壳 / 导航 / 生命周期），
 首页 / 统计 / 设置 / 表单 / 右侧面板 / 对话框各住一个文件（`HomeView` / `StatsView` / `SettingsView` /
 `EditorView` / `RightPane` / `MainDialogs`）；其余页面也已经按文件拆开（`AccountsPage` / `ReportsPage` /
 `RecurringPage` / `VouchersPage`）；
@@ -357,6 +357,7 @@ coinbook/
 | 首页交互 | 点行 → 编辑页 | ≥840dp 点行 → **右栏详情**（选中态）；编辑是**右栏面板**（贴右边，列表仍可滚）；手机仍全屏 |
 | 键鼠 | 无 | 编辑页数字 / 运算符 / 退格 / 回车 / Esc 走物理键盘；宽屏方向键换选中、回车开编辑；行右键菜单 |
 | 二级页 | 整页替换 | ≥840dp 设置 → 账户 / 周期 / 汇率 / 备份 开在**右栏面板**，设置留在左侧并自动减列；窄窗口回整页 |
+| 报表 / 凭证 | 整页 | ≥840dp 首页「结余」→ **报表面板**（列表留左）；整页报表「全部凭证」→ **凭证面板**；返回逐层退回 |
 | 三列内容 | 无 | 设置页在 ≥1200dp 排三列（短行列表）；统计左栏限宽 ≤480dp |
 | 顶栏 | 120dp 大标题 | 矮窗口收成 64dp，不显示副标题 |
 
