@@ -185,6 +185,9 @@ class MainActivity : Activity() {
     internal var secondaryPaneParent = 0
     /** 面板内的下钻来路（报表 → 凭证）；返回时先弹这个栈。 */
     internal val paneTrail = ArrayList<Int>()
+
+    /** 右栏面板引擎：编辑面板 + 二级页面板（3.48 起收成独立的类；状态仍在上面这些字段里）。 */
+    internal val panes: RightPane by lazy { RightPane(this) }
     /** 物理键盘上能直接进金额的字符（`=` 也走 onKeypad，和点键盘一样）。 */
     internal val KEY_CHARS = "0123456789+-*/().="
 
@@ -255,7 +258,7 @@ class MainActivity : Activity() {
             showPage(0, PageAnim.NONE)
             editingInPane = true
             editorOpen = true
-            showEditorPane()
+            panes.showEditorPane()
         } else if (wasEditor) {
             // 窄了：回到全屏编辑页
             editingInPane = false
@@ -263,7 +266,7 @@ class MainActivity : Activity() {
         } else if (wasSecondary >= 0) {
             secondaryPanePage = -1
             if (isExpandedWindow()) {
-                openSecondaryPane(wasSecondary)
+                panes.openSecondaryPane(wasSecondary)
             } else {
                 // 变窄 → 整页；返回时回到它的宿主页（设置 / 首页 / 报表）
                 pageOrigin = paneParentOf(wasSecondary)
@@ -271,7 +274,7 @@ class MainActivity : Activity() {
             }
         } else if (page in SUBPAGES && page != 5 && pageOrigin == paneParentOf(page) && isExpandedWindow()) {
             // 变宽：从宿主页开的二级页整页 → 重新贴回右栏（报表整页是顶层目的地，不自动面板化）
-            openSecondaryPane(page)
+            panes.openSecondaryPane(page)
         } else {
             showPage(page, PageAnim.NONE)
         }
@@ -758,7 +761,7 @@ class MainActivity : Activity() {
         background = rippleBg(c.primaryContainer, Shape.L, withAlpha(c.onPrimaryContainer, StateLayer.PRESSED))
         elevation = dpf(3f)
         isClickable = true
-        setOnClickListener { openEditor(null) }
+        setOnClickListener { panes.openEditor(null) }
         // 长按 → 「更多」面板：转账 / 往来 / 报销 / 期初。
         // 不占底栏（保持 4 个 tab），也不改交易类型，只是把非常规记录收进一个入口。
         setOnLongClickListener {
@@ -814,12 +817,12 @@ class MainActivity : Activity() {
             0 -> homePage()
             1 -> StatsPage(this).build()
             2 -> SettingsPage(this).build()
-            4 -> accountsPage()
+            4 -> panes.accountsPage()
             5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }, dimFilters).build()
             6 -> RecurringPage(this, c, store) { showPage(6) }.build()
             7 -> VouchersPage(this, c, store, dimFilters) { showPage(7) }.build()
-            8 -> ratesPage()
-            9 -> backupsPage()
+            8 -> panes.ratesPage()
+            9 -> panes.backupsPage()
             else -> editorPage()
         }
     }
@@ -865,7 +868,7 @@ class MainActivity : Activity() {
     internal fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
         // 平板右栏编辑：表单里改账户/类型会重建编辑页 → 只重建右栏面板，首页不动
         if (p == 3 && editingInPane) {
-            showEditorPane()
+            panes.showEditorPane()
             return
         }
         // 面板开着的时候切到别的页：先收面板（等同返回），别把旧面板留在新页上
@@ -873,30 +876,30 @@ class MainActivity : Activity() {
             editingInPane = false
             editorOpen = false
             editId = -1L
-            dismissEditorPane()
+            panes.dismissEditorPane()
         }
         // 平板右栏：设置 → 账户/周期/汇率/备份；首页 → 报表；报表 → 凭证
         if (p in SUBPAGES && !paneOpening) {
             if (secondaryPanePage == p) {
-                showSecondaryPane()
+                panes.showSecondaryPane()
                 return
             }
             // 已经在面板里：继续下钻（报表面板 → 凭证面板）
             if (secondaryPane != null && secondaryPanePage == paneParentOf(p)) {
                 paneTrail.add(secondaryPanePage)
                 secondaryPanePage = p
-                showSecondaryPane()
+                panes.showSecondaryPane()
                 return
             }
             // 从整页打开二级页；报表(5) 只能从首页的结余 tile 走 openReports() 开成面板，
             // 导航轨上的「报表」仍然是整页顶层目的地，所以这里排除 5
             if (p != 5 && secondaryPane == null && isExpandedWindow() && page == paneParentOf(p)) {
-                openSecondaryPane(p)
+                panes.openSecondaryPane(p)
                 return
             }
         }
         // 右栏二级页面板开着时去别的页：先收面板
-        if (secondaryPane != null) closeSecondaryPane(rebuild = false)
+        if (secondaryPane != null) panes.closeSecondaryPane(rebuild = false)
         val old = if (host.childCount > 0) host.getChildAt(0) else null
         // 只记「顶层 → 二级」这一次跃迁；二级页内部重建（保存后 showPage(4)）不改来源
         if (p in SECONDARY_PAGES && page !in SECONDARY_PAGES) pageOrigin = page
@@ -1120,12 +1123,12 @@ class MainActivity : Activity() {
         // 过渡动画进行中不响应返回：否则编辑页正在展开时按返回会把 App 关掉
         if (transforming) return
         if (editorOpen || page == 3) {
-            closeEditor()
+            panes.closeEditor()
             return
         }
         // 平板右栏的二级页：返回先收它，再回到设置
         if (secondaryPane != null) {
-            closeSecondaryPane(rebuild = true)
+            panes.closeSecondaryPane(rebuild = true)
             return
         }
         // 宽屏首页：返回先取消选中、回到概况，再按才退出 App
@@ -1188,7 +1191,7 @@ class MainActivity : Activity() {
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                     val rec = rowRecords[selectedEntryId]
                     if (rec != null) {
-                        openEditor(rec, null)
+                        panes.openEditor(rec, null)
                         return true
                     }
                 }
@@ -1247,7 +1250,7 @@ class MainActivity : Activity() {
         MdDialog(this, c)
             .title(L.cat(r.category))
             .items(listOf(L.t("edit"), L.t("delete")), -1) { i ->
-                if (i == 0) openEditor(r, null) else confirmDelete(r)
+                if (i == 0) panes.openEditor(r, null) else confirmDelete(r)
             }
             .negative(L.t("close"))
             .show()
@@ -1272,7 +1275,7 @@ class MainActivity : Activity() {
                 addView(
                     col,
                     FrameLayout.LayoutParams(
-                        editorWidthPx(), WRAP, Gravity.CENTER_HORIZONTAL
+                        panes.editorWidthPx(), WRAP, Gravity.CENTER_HORIZONTAL
                     )
                 )
             }

@@ -37,7 +37,15 @@ import java.time.format.DateTimeFormatter
 import java.time.YearMonth
 import kotlin.math.abs
 
-    internal fun MainActivity.openEditor(r: Record?, origin: View? = fab) {
+/**
+ * 右栏面板引擎（3.48 起是独立的类）：编辑面板 + 二级页面板。
+ *
+ * 面板开没开、面板里是哪一页这些状态仍由 MainActivity 持有（切页 / 旋转 / 键盘都要用）；
+ * 这里只把“怎么开、开到哪、怎么收”收进一个类。方法体用 act.run 借用宿主的成员，与搬之前的扩展函数一致。
+ */
+internal class RightPane(private val act: MainActivity) {
+    fun openEditor(r: Record?, origin: View? = act.fab) {
+        act.run {
         editorOpen = true
         editId = r?.id ?: -1L
         draftIncome = r?.income ?: false
@@ -75,28 +83,28 @@ import kotlin.math.abs
             return
         }
         containerTransform(origin, closing = false) {}
+        }
     }
 
     /** 设置页「汇率」行右侧：`3 / 8` = 已登记币种数 / 外币总数。纯数字，不用翻译。 */
-    internal fun MainActivity.rateCountText(): String {
-        val foreign = Currencies.ALL.filter { it.iso != store.baseCurrency }
-        return "${foreign.count { store.rateOf(it.iso) != null }} / ${foreign.size}"
-    }
+    fun ratesPage(inPane: Boolean = false): View =
+        act.run { RatesPage(this, c, store) { showPage(8) }.build(inPane) }
 
-    internal fun MainActivity.ratesPage(inPane: Boolean = false): View =
-        RatesPage(this, c, store) { showPage(8) }.build(inPane)
+    fun backupsPage(inPane: Boolean = false): View =
+        act.run { BackupsPage(this, c, store) { showPage(9) }.build(inPane) }
 
-    internal fun MainActivity.backupsPage(inPane: Boolean = false): View =
-        BackupsPage(this, c, store) { showPage(9) }.build(inPane)
+    fun accountsPage(inPane: Boolean = false, paneWidthPx: Int = 0): View =
+        act.run {
+            AccountsPage(
+                this, c, store,
+                onReload = { showPage(4) },
+                pendingFrom = pendingTransferFrom,
+                onPendingFrom = { pendingTransferFrom = it }
+            ).build(inPane, paneWidthPx)
+        }
 
-    internal fun MainActivity.accountsPage(inPane: Boolean = false, paneWidthPx: Int = 0): View = AccountsPage(
-        this, c, store,
-        onReload = { showPage(4) },
-        pendingFrom = pendingTransferFrom,
-        onPendingFrom = { pendingTransferFrom = it }
-    ).build(inPane, paneWidthPx)
-
-    internal fun MainActivity.closeEditor() {
+    fun closeEditor() {
+        act.run {
         // 面板是独立 overlay，收页时必须一起收掉，否则会浮在首页上
         AmountPad.dismiss()
         editorOpen = false
@@ -108,21 +116,25 @@ import kotlin.math.abs
             return
         }
         containerTransform(fab, closing = true) { editId = -1L }
+        }
     }
 
     /** 首页右栏宽度：详情面板与编辑面板共用，编辑面板正好盖住右栏。 */
-    internal fun MainActivity.homePaneWidthPx(): Int =
+    fun homePaneWidthPx(): Int = act.run {
         minOf(dp(Size.paneMax), maxOf(dp(Size.paneMin), (contentWidthPx() * 0.42f).toInt()))
+    }
 
     /** 编辑表单列宽：面板里就是面板宽；手机/全屏时仍是 640dp 上限。 */
-    internal fun MainActivity.editorWidthPx(): Int =
+    fun editorWidthPx(): Int = act.run {
         if (editingInPane && editorPaneW > 0) editorPaneW else contentWidthPx(form = true)
+    }
 
     /**
      * 平板：把编辑页贴到右边缘，宽度 = 右栏 + 右侧页边距，顶到 AppBar 之下。
      * 背景用左圆角的卡片，右侧贴屏幕边；底下的首页不重建，也不加遮罩。
      */
-    internal fun MainActivity.showEditorPane() {
+    fun showEditorPane() {
+        act.run {
         dismissEditorPane()
         editorPaneW = homePaneWidthPx()
         val paneW = editorPaneW + dp(Space.l)
@@ -146,22 +158,27 @@ import kotlin.math.abs
         )
         editorPane = card
         fab.visibility = View.INVISIBLE
+        }
     }
 
-    internal fun MainActivity.dismissEditorPane() {
+    fun dismissEditorPane() {
+        act.run {
         val v = editorPane ?: return
         editorPane = null
         if (v.parent === host) host.removeView(v)
         fab.visibility = View.VISIBLE
+        }
     }
 
     /**
      * 首页的「结余」tile：平板上开成右栏的报表面板（盖住首页右栏，列表留在左边）；
      * 窄窗口 / 其它情况仍去整页报表。导航轨的「报表」不受影响，仍是整页顶层目的地。
      */
-    internal fun MainActivity.openReports() {
+    fun openReports() {
+        act.run {
         if (isExpandedWindow() && page == 0 && secondaryPane == null) openSecondaryPane(5)
         else showPage(5)
+        }
     }
 
     /**
@@ -170,7 +187,8 @@ import kotlin.math.abs
      * - 宿主是设置(2) / 报表(5)：宿主按「窗口 − 面板」用 [Adaptive.reserveWidthDp] 重排留在左边；
      * - 宿主是首页(0)：首页本身就是 list-detail，不再减列——面板正好盖在首页右栏上（和编辑面板一样）。
      */
-    internal fun MainActivity.openSecondaryPane(p: Int) {
+    fun openSecondaryPane(p: Int) {
+        act.run {
         val parent = paneParentOf(p)
         secondaryPanePage = p
         secondaryPaneParent = parent
@@ -196,9 +214,11 @@ import kotlin.math.abs
             paneOpening = false
         }
         showSecondaryPane()
+        }
     }
 
-    internal fun MainActivity.showSecondaryPane() {
+    fun showSecondaryPane() {
+        act.run {
         val p = secondaryPanePage
         if (p < 0) return
         val old = secondaryPane
@@ -252,19 +272,23 @@ import kotlin.math.abs
         )
         secondaryPane = card
         fab.visibility = View.INVISIBLE
+        }
     }
 
-    internal fun MainActivity.secondaryTitle(p: Int): String = when (p) {
-        4 -> L.t("accounts")
-        5 -> L.t("tab_report")
-        6 -> L.t("recurring")
-        7 -> L.t("vouchers")
-        8 -> L.t("rate_label")
-        9 -> L.t("backups")
-        else -> ""
+    fun secondaryTitle(p: Int): String = act.run {
+        when (p) {
+            4 -> L.t("accounts")
+            5 -> L.t("tab_report")
+            6 -> L.t("recurring")
+            7 -> L.t("vouchers")
+            8 -> L.t("rate_label")
+            9 -> L.t("backups")
+            else -> ""
+        }
     }
 
-    internal fun MainActivity.closeSecondaryPane(rebuild: Boolean) {
+    fun closeSecondaryPane(rebuild: Boolean) {
+        act.run {
         val v = secondaryPane
         val parent = secondaryPaneParent
         val w = secondaryPaneW
@@ -294,4 +318,6 @@ import kotlin.math.abs
         secondaryPaneParent = 0
         // 首页（parent 0）是 overlay：首页本来就在，不用重建；设置 / 报表要恢复整列宽
         if (parent != 0) showPage(parent, PageAnim.NONE)
+        }
     }
+}

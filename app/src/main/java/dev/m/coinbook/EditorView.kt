@@ -61,7 +61,7 @@ import kotlin.math.abs
             setPadding(p, p, p, p)
             background = rippleBg(c.surfaceContainer, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
-            setOnClickListener { closeEditor() }
+            setOnClickListener { panes.closeEditor() }
             with(Components) { pressScale() }
         }
         head.addView(back, LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)))
@@ -366,7 +366,7 @@ import kotlin.math.abs
         root.addView(sv, LinearLayout.LayoutParams(MATCH, 0, 1f))
         root.addView(
             pad.view,
-            LinearLayout.LayoutParams(editorWidthPx(), WRAP).apply {
+            LinearLayout.LayoutParams(panes.editorWidthPx(), WRAP).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
             }
         )
@@ -1180,7 +1180,7 @@ import kotlin.math.abs
         val wasPane = editingInPane
         if (wasPane) {
             editingInPane = false
-            dismissEditorPane()
+            panes.dismissEditorPane()
         }
         month = YearMonth.from(draftDate)
         showPage(0, if (wasPane) PageAnim.NONE else PageAnim.FADE_THROUGH)

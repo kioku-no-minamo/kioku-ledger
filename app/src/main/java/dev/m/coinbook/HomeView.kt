@@ -283,7 +283,7 @@ import kotlin.math.abs
         tiles.addView(
             statTile(
                 balanceLabel(), money(inc - exp), c.tertiaryContainer, c.onTertiaryContainer,
-                onClick = { openReports() },
+                onClick = { panes.openReports() },
                 chevron = true
             ),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.s) }
@@ -397,7 +397,7 @@ import kotlin.math.abs
     internal fun MainActivity.selectEntry(r: Record) {
         if (!splitMode || editingInPane) return
         // 右栏开着报表面板时点了一条记录：先收面板回到首页，再选中这一条
-        if (secondaryPane != null) closeSecondaryPane(rebuild = false)
+        if (secondaryPane != null) panes.closeSecondaryPane(rebuild = false)
         if (selectedEntryId == r.id) {
             clearSelection()
             return
@@ -427,7 +427,7 @@ import kotlin.math.abs
         host.addView(
             HomeDetail.build(
                 this, c, store, r,
-                onEdit = { openEditor(r, null) },
+                onEdit = { panes.openEditor(r, null) },
                 onDelete = { confirmDelete(r) },
                 onClose = { clearSelection() }
             ),
@@ -671,7 +671,7 @@ import kotlin.math.abs
             setPadding(0, dp(Size.listRowVertical), 0, dp(Size.listRowVertical))
             isClickable = true
             // 宽屏：点一行是「选中」，详情进右栏；手机上仍然直接进编辑页
-            setOnClickListener { if (splitMode) selectEntry(r) else openEditor(r, this) }
+            setOnClickListener { if (splitMode) selectEntry(r) else panes.openEditor(r, this) }
             setOnLongClickListener {
                 confirmDelete(r)
                 true

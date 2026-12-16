@@ -47,7 +47,7 @@ internal class SettingsPage(private val act: MainActivity) {
         g1.addView(divider(56f))
         // 汇率表：这一行只说「登记了几个币种」，真正的表在二级页里（逐币种可改可清）
         g1.addView(
-            settingRow(L.t("rate_label"), act.rateCountText(), iconRes = R.drawable.ui_rate) {
+            settingRow(L.t("rate_label"), rateCountText(), iconRes = R.drawable.ui_rate) {
                 act.showPage(8, PageAnim.SLIDE_FORWARD)
             }
         )
@@ -167,6 +167,12 @@ internal class SettingsPage(private val act: MainActivity) {
             }
         }
         return sv
+    }
+
+    /** 设置页「汇率」行右侧：`3 / 8` = 已登记币种数 / 外币总数。纯数字，不用翻译。 */
+    private fun rateCountText(): String {
+        val foreign = Currencies.ALL.filter { it.iso != store.baseCurrency }
+        return "${foreign.count { store.rateOf(it.iso) != null }} / ${foreign.size}"
     }
 
     private fun cardBox(): LinearLayout = LinearLayout(ctx).apply {
