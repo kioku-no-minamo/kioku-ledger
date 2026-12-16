@@ -17,6 +17,15 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.48", "2026-12-16", listOf(
+            i(
+                "右栏面板（编辑面板、二级页面板）的开关逻辑收进独立的 RightPane 类，不再挂在主界面上。行为和外观不变",
+                "The right-hand panel logic (editor pane and secondary panes) now lives in its own RightPane " +
+                    "class instead of being attached to the main screen. Behaviour and appearance are unchanged",
+                "右ペイン（編集ペインと二次ペイン）の開閉ロジックを独立した RightPane クラスにまとめました。" +
+                    "動作と見た目は変わりません"
+            )
+        )),
         Entry("3.47", "2026-12-16", listOf(
             i(
                 "三件收尾：界面里的零散尺寸统一成设计 token；旧格式导入外币记录时新建的账户会直接带该币种；" +

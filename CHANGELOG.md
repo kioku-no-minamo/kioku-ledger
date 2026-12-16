@@ -2,6 +2,17 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.48] — 2026-12-16 · versionCode 62
+
+真页面类化第三步：右栏面板引擎从 MainActivity 的扩展函数变成独立的 `RightPane` 类。
+
+- `RightPane(act)`：`openEditor` / `closeEditor`；编辑面板（`showEditorPane` / `dismissEditorPane` / `editorWidthPx` / `homePaneWidthPx`）；
+  二级页面板（`openReports` / `openSecondaryPane` / `showSecondaryPane` / `closeSecondaryPane` / `secondaryTitle`）；
+  页面工厂（`ratesPage` / `backupsPage` / `accountsPage`）
+- MainActivity 持有 `panes` 实例；方法体用 `act.run {}` 借用宿主成员，面板状态字段仍留在 Activity
+- `rateCountText()` 移到 `SettingsPage` 私有方法（它是设置页的文案，不属于右栏）
+- 行为不变：手机点行 → 全屏编辑；平板首页 → 编辑面板；设置 → 账户面板；Esc 关闭都真机验过
+
 ## [3.47] — 2026-12-16 · versionCode 61
 
 第 3 项三件事：token 收尾、老格式导入建账户带币种、批量拉取加缓存。
