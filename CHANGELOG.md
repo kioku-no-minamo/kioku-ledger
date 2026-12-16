@@ -2,6 +2,28 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.47] — 2026-12-16 · versionCode 61
+
+第 3 项三件事：token 收尾、老格式导入建账户带币种、批量拉取加缓存。
+
+### token 收尾
+- 全项目 `dp(<字面数字>)` 清零（原来 47 处）：分隔线 → `Size.hairline`、18dp 图标 → `Size.iconSmall`、
+  面板宽 → `Size.paneMin / paneMax`、对话框 → `Size.dialogMax / dialogEdge / dialogContentMin`、
+  图表 → `Size.donutChart / trendChart / statsChartsMax / legendDot`、面板底边距 → `Size.paneBottomInset` 等
+- 新增 `Size.checkbox` / `Size.dateNavPad` / `Size.fieldCompact`；账户页两列阈值 → `Adaptive.accountsTwoColMinDp`
+- 只剩一处 `dp(2 * Space.xl)`（由 token 算出来的，不是字面数字）
+
+### 老格式导入：新建账户带上行币种
+- `ensureAccount(name, type, currencyIso)` / `ensureAssetAccount(name, currencyIso)`：**只对新建的账户**生效
+- Sprouts 外币行（支出 / 收入）和**外币转账的转出账户**：新建账户直接是该行币种，不再建出「CNY 账户装 USD」
+- 已有的同名账户不动（它可能已经在用别的币种）；不认识的币种照旧按本位币
+
+### 批量拉取汇率：缓存 + 重试
+- 成功结果按本位币缓存到 prefs（时间戳 + iso→micro）；**6 小时内的缓存直接用**，不再打网络
+- 网络失败但有旧缓存 → 退回旧缓存，并提示缓存时间；没有缓存才弹错误对话框
+- 连接 / 超时异常最多重试 3 次（400ms / 800ms 间隔）；HTTP 错误不重试
+- 新文案 `rates_fetch_cached` 四语齐（zh / en / ja / la）
+
 ## [3.46] — 2026-12-16 · versionCode 60
 
 修复：设置 → 备份（以及设置 → 汇率）进入页面时，两页的文字叠在一起、像加载卡住。

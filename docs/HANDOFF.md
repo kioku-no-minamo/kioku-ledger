@@ -1,4 +1,4 @@
-# 交接（v3.46 已发布 · HEAD 干净）
+# 交接（v3.47 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.46..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.47..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,12 +67,13 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.46 / versionCode 60`（tag `v3.46`）。本版内容：
+**版本**：`3.47 / versionCode 61`（tag `v3.47`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 转场重影修复 | `SLIDE_FORWARD` / `SLIDE_BACK`：新页铺 `c.surface` 不透明底、只做 24dp 位移（不再 alpha 淡入）；旧页淡出 + 左移 16dp |
-| 现象 | 修复前 设置 → 备份 时两页文字叠在一起（中间帧 `shots/adapt/trans1.png`）；汇率同路径也一起修好 |
+| token 收尾 | `dp(<字面数字>)` 47 处清零（分隔线 / 图标 / 面板宽 / 对话框 / 图表 / 面板底边距…）；新增 `Size.checkbox` / `dateNavPad` / `fieldCompact` / `donutChart` / `trendChart` / `statsChartsMax` / `legendDot` / `paneMin` / `paneMax` / `paneBottomInset` / `dialogMax` / `dialogEdge` / `dialogContentMin`；`Adaptive.accountsTwoColMinDp` |
+| 导入带币种 | `ensureAccount(name, type, currencyIso)` **只对新建账户**生效；外币支出 / 收入 / 外币转账转出账户都传该行币种；已有同名账户不动 |
+| 拉汇率缓存 | `Store.cachedRates(base)` / `saveCachedRates(base, at, rates)`（prefs）；6 小时内直接复用；失败退回旧缓存；`RateFetch` 连接异常重试 3 次（400/800ms） |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -175,7 +176,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 
 | 缺口 | 现状 | 影响 |
 | --- | --- | --- |
-| 批量拉取没有缓存 / 失败重试 | 每次点都直接请求 | 弱网下体验一般，但失败会说清原因 |
+| 批量拉取缓存 | 3.47 起：6 小时内直接用上次成功结果；失败退回旧缓存并提示时间；`RateFetch` 连接异常重试 3 次 |
 | 老格式导入的账户仍按本位币建 | `ensureAssetAccount(name)` 不带币种 | 导入外币文件会建出「CNY 账户装 USD 分录」；P1c 重标可以事后纠正 |
 
 > **已知的数据事实**：用户把 `ICBC Visa Dollars`（id 25）按 6.6805 重标了 8 条分录，
@@ -233,9 +234,10 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
    迁移套路：把 `internal fun MainActivity.foo()` 挪进 `class XPage(private val act: MainActivity)`，
    方法里把裸引用的成员改成 `act.xxx`，`txt()/dp()/roundBg()` 等 Context 扩展改成 `ctx.xxx()`（`ctx = act`），
    `with(Components){ m3ListItem(...) }` 这类要写 `ctx.m3ListItem(...)`。行为不变、真机点一遍。
-2. **54 处**一次性 `dp(<数字>)` 收尾 token 化；裸字号 **0**、裸时长 **0**。
-3. **老格式导入建账户时带币种**、**批量拉取加缓存**（见 §5 缺口）。
-4. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
+2. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
+3. （3.47 已做完）token 收尾、老格式导入建账户带币种、批量拉取缓存 + 重试。
+   缓存实现在 `Store.cachedRates / saveCachedRates`（prefs，key `rates_cache_<base>`，`at|iso,..|micro,..`），
+   6 小时 TTL 在 `RatesPage.CACHE_TTL_MS`；`RateFetch.fetch` 对连接异常重试 3 次。
 
 ## 9. 这个仓库的坑（都踩过）
 

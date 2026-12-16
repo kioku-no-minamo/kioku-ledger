@@ -17,3 +17,6 @@ shots/
 
 # ---- Python 缓存（tools/*.py）----
 __pycache__/
+
+# ---- IDE ----
+.idea/

@@ -17,6 +17,18 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.47", "2026-12-16", listOf(
+            i(
+                "三件收尾：界面里的零散尺寸统一成设计 token；旧格式导入外币记录时新建的账户会直接带该币种；" +
+                    "批量拉取汇率加了 6 小时缓存和失败重试/退回缓存",
+                "Three clean-ups: scattered sizes now use design tokens; accounts newly created while importing " +
+                    "old-format foreign-currency rows now carry that currency; fetching exchange rates got a " +
+                    "six-hour cache plus retries and a fallback to cached rates",
+                "3 つの仕上げ：画面上の散らばった寸法をデザイントークンに統一。旧形式の外貨記録を取り込むときに" +
+                    "新しく作られる口座がその通貨を持つように。為替の一括取得に 6 時間のキャッシュと再試行・" +
+                    "キャッシュへのフォールバックを追加"
+            )
+        )),
         Entry("3.46", "2026-12-16", listOf(
             i(
                 "修掉设置页点备份（或汇率）进入时两页文字叠在一起的毛病：新页面现在带不透明底色，只做位移，不再一边淡入一边让旧页透出来",
