@@ -188,6 +188,9 @@ class MainActivity : Activity() {
 
     /** 右栏面板引擎：编辑面板 + 二级页面板（3.48 起收成独立的类；状态仍在上面这些字段里）。 */
     internal val panes: RightPane by lazy { RightPane(this) }
+
+    /** 首页（3.49 起是独立的页面类 HomePage）。 */
+    internal val home: HomePage by lazy { HomePage(this) }
     /** 物理键盘上能直接进金额的字符（`=` 也走 onKeypad，和点键盘一样）。 */
     internal val KEY_CHARS = "0123456789+-*/().="
 
@@ -814,7 +817,7 @@ class MainActivity : Activity() {
             else -> setAppBarVisible(false)
         }
         return when (p) {
-            0 -> homePage()
+            0 -> home.homePage()
             1 -> StatsPage(this).build()
             2 -> SettingsPage(this).build()
             4 -> panes.accountsPage()
@@ -1133,7 +1136,7 @@ class MainActivity : Activity() {
         }
         // 宽屏首页：返回先取消选中、回到概况，再按才退出 App
         if (page == 0 && selectedEntryId != -1L) {
-            clearSelection()
+            home.clearSelection()
             return
         }
         if (page != 0) {
@@ -1238,8 +1241,8 @@ class MainActivity : Activity() {
         val rec = rowRecords[rowOrder[next]] ?: return
         selectedEntryId = rec.id
         selectedRecord = rec
-        refreshRowPaint()
-        showDetailPane(rec)
+        home.refreshRowPaint()
+        home.showDetailPane(rec)
         rowViews[rec.id]?.let { v ->
             v.requestRectangleOnScreen(android.graphics.Rect(0, 0, v.width, v.height), true)
         }

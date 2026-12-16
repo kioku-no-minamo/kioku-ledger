@@ -37,7 +37,16 @@ import java.time.format.DateTimeFormatter
 import java.time.YearMonth
 import kotlin.math.abs
 
-    internal fun MainActivity.monthBar(): FrameLayout {
+/**
+ * 首页（3.49 起是真正的页面类）。
+ *
+ * 月份 / 筛选 / 选中 / 悬停这些状态仍由 MainActivity 持有（键盘、右栏、切页都要用）；
+ * 方法体用 act.run 借用宿主成员，与搬之前的扩展函数一致。
+ * 共用的小 helper（monthSwitcher / iconButton / sectionLabel / emptyCard）留在 HomeHelpers.kt。
+ */
+internal class HomePage(private val act: MainActivity) {
+    fun monthBar(): FrameLayout {
+        act.run {
         // 换月要丢掉「某一天」——日号只对当前这个月有意义，留着会变成「下个月 6 日」的隐身筛选
         fun go(delta: Long) {
             month = month.plusMonths(delta)
@@ -79,10 +88,12 @@ import kotlin.math.abs
             FrameLayout.LayoutParams(slot, slot, Gravity.END or Gravity.CENTER_VERTICAL)
         )
         return bar
+        }
     }
 
     /** 有筛选才出现的 chip 行：入口已经在月份条上，这里只负责「看得见、点得掉」。 */
-    internal fun MainActivity.filterChipsRow(): View {
+    fun filterChipsRow(): View {
+        act.run {
         val chips = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -116,66 +127,14 @@ import kotlin.math.abs
             isHorizontalScrollBarEnabled = false
             addView(chips)
         }
+        }
     }
 
-    internal fun MainActivity.monthSwitcher(): LinearLayout {
-        // M3 里月份切换不是一个自带底色的长胶囊：用 1dp 描边的 outlined 容器，
-        // 让它在页面上"退后"，视觉焦点留给金额。
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = roundBg(0x00000000, Shape.M, c.outlineVariant)
-            setPadding(dp(Space.xs), dp(Space.xs), dp(Space.xs), dp(Space.xs))
-        }
-        // 换月要丢掉「某一天」——日号只对当前这个月有意义，留着会变成「下个月 6 日」的隐身筛选
-        fun go(delta: Long) {
-            month = month.plusMonths(delta)
-            if (dimFilters.any { it.day != null }) dimFilters = dimFilters.filterNot { it.day != null }
-            showPage(page)
-        }
-        val prev = iconButton(R.drawable.ic_chevron_left) { go(-1) }
-        val next = iconButton(R.drawable.ic_chevron_right) { go(1) }
-        val label = txt(L.monthLabel(month), TypeRole.BodyMedium.size, c.onSurface, true).apply { gravity = Gravity.CENTER }
-        row.addView(prev, LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)))
-        row.addView(label, LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(next, LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)))
-        return row
-    }
-
-    internal fun MainActivity.iconButton(res: Int, tint: Int = c.onSurface, action: () -> Unit): ImageView =
-        ImageView(this).apply {
-            setImageResource(res)
-            setColorFilter(tint)
-            // M3 icon button：24dp 图标装在 40dp 容器里（padding = (40-24)/2 = 8）
-            val p = dp((Size.iconButton - Size.icon) / 2f)
-            setPadding(p, p, p, p)
-            background = rippleBg(0x00000000, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
-            isClickable = true
-            setOnClickListener { action() }
-        }
-
-    internal fun MainActivity.sectionLabel(s: String): TextView =
-        txt(s, TypeRole.LabelMedium.size, c.onSurfaceVariant, true)
-
-    internal fun MainActivity.emptyCard(msg: String): LinearLayout {
-        val v = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(Space.l), dp(Space.xxl), dp(Space.l), dp(Space.xxl))
-        }
-        v.addView(
-            txt(msg, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(Space.m), 0, 0)
-            }
-        )
-        return v
-    }
 
     // ---------------------------------------------------------------- home
 
-    internal fun MainActivity.homePage(): View {
+    fun homePage(): View {
+        act.run {
         refundMarks = store.refundMap()
         discountMarks = store.discountMap()
         rowViews.clear()
@@ -377,6 +336,7 @@ import kotlin.math.abs
             }
         }
         return sv
+        }
     }
 
     /**
@@ -394,7 +354,8 @@ import kotlin.math.abs
     // ---- 宽屏首页：列表 + 详情 ----
 
     /** 选中一条：右栏换成详情、行高亮；再点同一条取消。编辑面板开着时不响应。 */
-    internal fun MainActivity.selectEntry(r: Record) {
+    fun selectEntry(r: Record) {
+        act.run {
         if (!splitMode || editingInPane) return
         // 右栏开着报表面板时点了一条记录：先收面板回到首页，再选中这一条
         if (secondaryPane != null) panes.closeSecondaryPane(rebuild = false)
@@ -408,10 +369,12 @@ import kotlin.math.abs
         showDetailPane(r)
         // 让方向键从这里继续走（焦点 = 选中）
         rowViews[r.id]?.requestFocus()
+        }
     }
 
     /** 回到「本月概况」，并清掉选中态。 */
-    internal fun MainActivity.clearSelection() {
+    fun clearSelection() {
+        act.run {
         selectedEntryId = -1L
         selectedRecord = null
         refreshRowPaint()
@@ -419,9 +382,11 @@ import kotlin.math.abs
         val overview = overviewPane ?: return
         host.removeAllViews()
         host.addView(overview, FrameLayout.LayoutParams(MATCH, WRAP))
+        }
     }
 
-    internal fun MainActivity.showDetailPane(r: Record) {
+    fun showDetailPane(r: Record) {
+        act.run {
         val host = paneHost ?: return
         host.removeAllViews()
         host.addView(
@@ -433,10 +398,12 @@ import kotlin.math.abs
             ),
             FrameLayout.LayoutParams(MATCH, WRAP)
         )
+        }
     }
 
     /** 选中态用 secondaryContainer 圆角底；未选中的行保持水波纹。 */
-    internal fun MainActivity.refreshRowPaint() {
+    fun refreshRowPaint() {
+        act.run {
         for ((id, v) in rowViews) {
             v.background = if (id == selectedEntryId) {
                 roundBg(c.secondaryContainer, Shape.M)
@@ -444,10 +411,12 @@ import kotlin.math.abs
                 rippleBg(0x00000000, 0f, withAlpha(c.onSurface, StateLayer.PRESSED))
             }
         }
+        }
     }
 
     /** 鼠标悬停（WSA / 桌面）：只叠一层 6% 的 foreground，不抢选中态与按压反馈。 */
-    internal fun MainActivity.setRowHover(id: Long, hovered: Boolean) {
+    fun setRowHover(id: Long, hovered: Boolean) {
+        act.run {
         if (hovered) hoveredRows.add(id) else hoveredRows.remove(id)
         val v = rowViews[id] ?: return
         v.foreground = if (hovered && id != selectedEntryId) {
@@ -455,9 +424,10 @@ import kotlin.math.abs
         } else {
             null
         }
+        }
     }
 
-    internal fun MainActivity.statTile(
+    fun statTile(
         label: String,
         value: String,
         container: Int,
@@ -466,6 +436,7 @@ import kotlin.math.abs
         onClick: (() -> Unit)? = null,
         chevron: Boolean = false
     ): LinearLayout {
+        act.run {
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = when {
@@ -501,26 +472,32 @@ import kotlin.math.abs
             txt(value, TypeRole.TitleLarge.size, on, heavy = true).apply { setPadding(0, dp(Space.xs), 0, 0) }
         )
         return v
+        }
     }
 
     /** 选了某一天时，三个数字的抬头换成「那一天」，免得「本月支出」下面躺着一个日数字。 */
-    internal fun MainActivity.daySuffix(): String? =
+    fun daySuffix(): String? = act.run {
         chosenDay?.let { d -> L.dateShort(month.atDay(d)) }
+    }
 
-    internal fun MainActivity.expenseLabel(): String =
+    fun expenseLabel(): String = act.run {
         daySuffix()?.let { String.format(L.t("expense_on"), it) } ?: L.t("expense_month")
+    }
 
-    internal fun MainActivity.incomeLabel(): String =
+    fun incomeLabel(): String = act.run {
         daySuffix()?.let { String.format(L.t("income_on"), it) } ?: L.t("income_month")
+    }
 
-    internal fun MainActivity.balanceLabel(): String =
+    fun balanceLabel(): String = act.run {
         daySuffix()?.let { String.format(L.t("balance_on"), it) } ?: L.t("balance")
+    }
 
     /**
      * 日历点某天：同一天再点一次取消，换一天就是替换。
      * 日号只在当前月有意义，所以换月时会清掉（见 [monthSwitcher]）。
      */
-    internal fun MainActivity.toggleDay(dayOfMonth: Int) {
+    fun toggleDay(dayOfMonth: Int) {
+        act.run {
         val already = chosenDay == dayOfMonth
         dimFilters = dimFilters.filterNot { it.day != null } +
             if (already) {
@@ -536,10 +513,12 @@ import kotlin.math.abs
                 )
             }
         showPage(0)
+        }
     }
 
     /** 点顶部「支出 / 收入」：切换方向筛选（两者互斥），再点一次取消。 */
-    internal fun MainActivity.toggleKind(kind: FlowKind) {
+    fun toggleKind(kind: FlowKind) {
+        act.run {
         val already = chosenKind == kind
         dimFilters = dimFilters.filterNot { it.kind != null } +
             if (already) {
@@ -555,9 +534,11 @@ import kotlin.math.abs
                 )
             }
         showPage(0)
+        }
     }
 
-    internal fun MainActivity.budgetBlock(exp: Double, total: Double): View {
+    fun budgetBlock(exp: Double, total: Double): View {
+        act.run {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(Space.l), 0, 0)
@@ -589,13 +570,15 @@ import kotlin.math.abs
         }
         wrap.addView(bar, LinearLayout.LayoutParams(MATCH, dp(Space.s)).apply { topMargin = dp(Space.s) })
         return wrap
+        }
     }
 
     /**
      * 按科目的预算进度：只有设了科目预算才出现。
      * 每行 = 科目名 + 已花/额度 + 细进度条（超支整行转 error 色）。
      */
-    internal fun MainActivity.budgetCard(budgets: Map<Long, Long>, spend: Map<Long, Long>): View? {
+    fun budgetCard(budgets: Map<Long, Long>, spend: Map<Long, Long>): View? {
+        act.run {
         if (budgets.isEmpty()) return null
         val accs = store.accountMap()
 
@@ -635,9 +618,11 @@ import kotlin.math.abs
             box.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         return box
+        }
     }
 
-    internal fun MainActivity.dayHeader(dateKey: String, list: List<Record>): View {
+    fun dayHeader(dateKey: String, list: List<Record>): View {
+        act.run {
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -657,9 +642,11 @@ import kotlin.math.abs
         )
         v.addView(txt(txtRight, TypeRole.BodyMedium.size, c.onSurfaceVariant))
         return v
+        }
     }
 
-    internal fun MainActivity.recordRow(r: Record): LinearLayout {
+    fun recordRow(r: Record): LinearLayout {
+        act.run {
         val act = this
         // M3 列表项：**不**给每行套容器，平铺在 surface 上，靠 72dp 行高和留白分隔。
         // 之前每笔账都是一个圆角卡片，整页像一堆积木叠在一起，视觉上又碎又重。
@@ -782,8 +769,10 @@ import kotlin.math.abs
             )
         )
         return row
+        }
     }
 
     // ---------------------------------------------------------------- stats
 
     /** 统计页的区间说明：2026-11-30 至 2026-12-06（本周）。 */
+}
