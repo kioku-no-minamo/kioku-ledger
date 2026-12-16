@@ -2,6 +2,18 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.50] — 2026-12-16 · versionCode 64
+
+真页面类化第五步：记账表单从 MainActivity 的扩展函数变成独立的 `EditorPage` 类（最大的一块，34 个函数）。
+
+- `EditorPage(act)`：`editorPage()`、键盘 `onKeypad` / `setKeypadShown` / `appendKey` / `refreshAmount` / `segControl` /
+  `toAccountRow` / `accountRow`、分类 / 维度 / 标签 / 折扣 / 退款 / 手续费、`pickDate` / `pickTime` / `askRate`、
+  `saveEntry` / `saveButton`
+- MainActivity 持 `editor: EditorPage`；`buildPage(3)`、`dispatchKeyEvent` 的 `onKeypad` / `setKeypadShown` 改走 `editor.`
+- `RightPane` 里两处：`editor.editorPage()`、`editor.numText(...)`
+- 方法体 `act.run {}`；草稿字段（`amountText` / `draftXxx`）仍在 Activity——`openEditor` 填草稿、旋转重建、键盘都要用
+- 行为不变：手机点行 → 编辑页 → 物理键盘输入 → Esc 返回；宽屏编辑面板都真机验过
+
 ## [3.49] — 2026-12-16 · versionCode 63
 
 真页面类化第四步：首页从 MainActivity 的扩展函数变成独立的 `HomePage` 类。
