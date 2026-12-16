@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.45-6750A4)
+![version](https://img.shields.io/badge/version-3.46-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,11 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.45**（versionCode 59）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.46**（versionCode 60）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 3.45 | 59 | **真页面类化第二步**：设置页成为独立的 `SettingsPage` 类（行为不变） |
+| 3.46 | 60 | **修转场重影**：设置 → 备份 / 汇率 的 SLIDE_FORWARD 里旧页文字透在新页下面；新页改为不透明底 + 只位移 |
 | 3.31 | 45 | **币种符号补齐**：导出的 `Currency` 列认得全部 9 个币种（`JP¥ / HK$ / S$ / NT$` 不再兜底成 `CNY`）；**老格式 Sprouts 导入读 `Currency` / `Currency rate`**：外币行按行汇率折成本位币并保留原币金额与汇率快照，缺汇率的行整条跳过并在导入结果里说明；导入凭证显式打当前本位币 |
 | 3.30 | 44 | **本位币切换（P3）**：预演影响件数与净资产变化后切换，历史金额一个数不动、整张汇率表按新基准缩放，报表按 `base_currency` 两级折算；**CSV 加 `Base currency` 列**，跨本位币回导按当前汇率折算；**汇率历史（schema 14）+ 批量拉取**（ECB 参考价，留空即删、可回滚）；**备份与恢复页**（预演 + 替换式恢复 + 恢复前自动备份）；记账页币种符号改为解释「这一笔为什么是这个币种」 |
 | 3.29 | 43 | **CSV 按行带币种**：外币腿写原币金额 + `Currency` + 记账时的汇率快照，末尾追加 `Base amount`（本位币金额）；回导按行折回本位币并还原原币信息（只写本位币金额的话，导出的文件再导回来外币账就变人民币账）；`differs` 不再把分录顺序当成「变了」，重复导入 919 条全判「无变化」 |

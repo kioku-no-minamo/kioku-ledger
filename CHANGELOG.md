@@ -2,6 +2,16 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.46] — 2026-12-16 · versionCode 60
+
+修复：设置 → 备份（以及设置 → 汇率）进入页面时，两页的文字叠在一起、像加载卡住。
+
+- **原因**：`SLIDE_FORWARD` 同时做「旧页淡出 + 新页 alpha 0→1 淡入」，而页面根是透明底；
+  重叠的那约 150ms 里，旧设置页的文字透在新页下面，看起来一团重影
+- **改法**：新页铺不透明底色（`c.surface`），只做 24dp 位移，不再 alpha 淡入；旧页照旧淡出 + 左移
+- `SLIDE_BACK`（返回设置）是同一段代码，一起修好；`FADE_THROUGH` / 编辑页容器变换未动
+- 真机抓到了修复前的中间帧（`shots/adapt/trans1.png`：Backups 与 Settings 两页文字重叠）
+
 ## [3.45] — 2026-12-16 · versionCode 59
 
 真页面类化第二步：设置页从 MainActivity 的扩展函数变成独立的 `SettingsPage` 类。

@@ -1,4 +1,4 @@
-# 交接（v3.45 已发布 · HEAD 干净）
+# 交接（v3.46 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.45..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.46..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,13 +67,12 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.45 / versionCode 59`（tag `v3.45`）。本版内容：
+**版本**：`3.46 / versionCode 60`（tag `v3.46`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 真页面类化第二步 | `SettingsPage(act)` 独立类：`build()` + 私有 `cardBox` / `cardHeader` / `divider` / `settingRow` |
-| 仍共享 | `month`、各对话框动作（`act.askLanguage()` / `act.askBudget()` …）仍在 Activity / MainDialogs |
-| 行为 | 不变；真机验过竖屏设置页、语言对话框、宽屏三列设置 |
+| 转场重影修复 | `SLIDE_FORWARD` / `SLIDE_BACK`：新页铺 `c.surface` 不透明底、只做 24dp 位移（不再 alpha 淡入）；旧页淡出 + 左移 16dp |
+| 现象 | 修复前 设置 → 备份 时两页文字叠在一起（中间帧 `shots/adapt/trans1.png`）；汇率同路径也一起修好 |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -377,6 +376,10 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 - **面板下钻用 `paneTrail`**：报表(5) 面板里再开凭证(7) 时把 5 压栈，返回先弹栈重画面板；
   栈空才关面板并 `showPage(parent)`。`closeSecondaryPane(rebuild=false)`（切页时）清栈。
 - **面板内页面的底边距**用 96dp（`inPane`）；用 24dp 时最后一两行贴着屏幕底，不好点也不好读（报表面板）。
+- **`SLIDE_FORWARD` / `SLIDE_BACK` 的新页必须有不透明底色**：页面根（ScrollView / FrameLayout）本身是透明底，
+  之前新页 alpha 0→1 淡入 + 旧页同时淡出，两页重叠的那 ~150ms 里旧页文字会透出来（设置 → 备份 / 汇率 的「重影」）。
+  现在 `v.setBackgroundColor(c.surface)` + 只做 translationX 24dp→0（不再 alpha 动画）。
+  以后如果给页面根加背景色，注意别用透明色 / 带 alpha 的 surface 变体，否则重影会回来。
 - **物理键盘的方向键不要试图在 `dispatchKeyEvent` 里拦 DPAD_DOWN**：焦点系统会先吃掉 DOWN，
   Activity 只看得到 UP。做法是让列表行 `isFocusable`，**焦点变化 = 选中**；键盘输入
   （数字 / 回车 / 退格）仍然走 `dispatchKeyEvent`，但要先判断 `currentFocus` 不是 EditText。

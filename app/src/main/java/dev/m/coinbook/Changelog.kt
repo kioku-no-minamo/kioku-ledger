@@ -17,6 +17,17 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.46", "2026-12-16", listOf(
+            i(
+                "修掉设置页点备份（或汇率）进入时两页文字叠在一起的毛病：新页面现在带不透明底色，只做位移，不再一边淡入一边让旧页透出来",
+                "Fixed the overlapping text when opening backups (or rates) from settings: the incoming page " +
+                    "now has an opaque background and slides in without fading, so the old page no longer " +
+                    "shows through during the transition",
+                "設定からバックアップ（または為替）を開くときにページの文字が重なる不具合を修正しました。" +
+                    "新しいページが不透明な背景を持ち、フェードせずにスライドインするようになったため、" +
+                    "切り替え中に前のページが透けて見えなくなりました"
+            )
+        )),
         Entry("3.45", "2026-12-16", listOf(
             i(
                 "设置页也变成独立的页面类（SettingsPage）。行为和外观不变",
