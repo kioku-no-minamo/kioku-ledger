@@ -813,7 +813,7 @@ class MainActivity : Activity() {
         return when (p) {
             0 -> homePage()
             1 -> StatsPage(this).build()
-            2 -> settingsPage()
+            2 -> SettingsPage(this).build()
             4 -> accountsPage()
             5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }, dimFilters).build()
             6 -> RecurringPage(this, c, store) { showPage(6) }.build()
