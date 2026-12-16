@@ -2,6 +2,16 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.45] — 2026-12-16 · versionCode 59
+
+真页面类化第二步：设置页从 MainActivity 的扩展函数变成独立的 `SettingsPage` 类。
+
+### 改了什么
+- `SettingsPage(act)`：`build()` + 私有 `cardBox` / `cardHeader` / `divider` / `settingRow`
+- 行为不变：三列 / 两列 / 单列断点，语言 / 币种 / 预算 / 账本 / 备份 / 同步 / 关于入口照旧（真机验过窄屏与宽屏）
+- 仍共享：月份 `month`、各对话框动作（`act.askLanguage()` 等）仍在 Activity / MainDialogs
+- 统计页（3.44）、设置页（3.45）已类化；剩下 `HomeView` / `EditorView` / `RightPane` / `MainDialogs`
+
 ## [3.44] — 2026-12-16 · versionCode 58
 
 真页面类化第一步：统计页从 MainActivity 的扩展函数变成独立的 `StatsPage` 类。

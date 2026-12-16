@@ -1,4 +1,4 @@
-# 交接（v3.44 已发布 · HEAD 干净）
+# 交接（v3.45 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.44..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.45..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,13 +67,13 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.44 / versionCode 58`（tag `v3.44`）。本版内容：
+**版本**：`3.45 / versionCode 59`（tag `v3.45`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 真页面类化第一步 | `StatsPage(act)` 独立类：`build()` + 私有 `statLine` / `catRow`；不再挂在 MainActivity 上 |
-| 仍共享 | 跨页状态 `statsPeriod` / `month` / `dimFilters` 还在 Activity；渲染 helper 仍调宿主 |
-| 行为 | 不变；真机验过统计页渲染与 Month/Week 切换 |
+| 真页面类化第二步 | `SettingsPage(act)` 独立类：`build()` + 私有 `cardBox` / `cardHeader` / `divider` / `settingRow` |
+| 仍共享 | `month`、各对话框动作（`act.askLanguage()` / `act.askBudget()` …）仍在 Activity / MainDialogs |
+| 行为 | 不变；真机验过竖屏设置页、语言对话框、宽屏三列设置 |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -229,12 +229,11 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
    `OnTouchListener` 都收不到（同一控件在整页报表里正常、rates 面板里的行也正常）。可能是报表面板
    的滚动内容在 `LinearLayout(weight)` 里的触摸命中问题，也可能是注入环境问题；需要真手或用别的输入方式确认。
    目前凭证面板只能从**整页报表**（导航轨 → 报表 → 全部凭证）进入。
-1. **继续真页面类化**：3.44 只把统计页变成 `StatsPage(act)` 类（仍是「拿 Activity 当宿主」的过渡形态）。
-   剩下 `SettingsView` / `HomeView` / `EditorView` / `RightPane` / `MainDialogs` 还是扩展函数；
-   建议下一个搬设置页（结构类似统计页），首页 / 表单最后搬（状态最多）。
+1. **继续真页面类化**：3.44 统计页、3.45 设置页已变成独立类（仍是「拿 Activity 当宿主」的过渡形态）。
+   还剩 `HomeView` / `EditorView` / `RightPane` / `MainDialogs` 是扩展函数——首页 / 表单状态最多，建议最后搬。
    迁移套路：把 `internal fun MainActivity.foo()` 挪进 `class XPage(private val act: MainActivity)`，
    方法里把裸引用的成员改成 `act.xxx`，`txt()/dp()/roundBg()` 等 Context 扩展改成 `ctx.xxx()`（`ctx = act`），
-   `with(Components){ m3SegmentedButton(...) }` 这种要写 `ctx.m3SegmentedButton(...)`。行为不变、真机点一遍。
+   `with(Components){ m3ListItem(...) }` 这类要写 `ctx.m3ListItem(...)`。行为不变、真机点一遍。
 2. **54 处**一次性 `dp(<数字>)` 收尾 token 化；裸字号 **0**、裸时长 **0**。
 3. **老格式导入建账户时带币种**、**批量拉取加缓存**（见 §5 缺口）。
 4. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
@@ -409,7 +408,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 | `MainActivity.kt` | **只留壳**：字段、生命周期、AppBar / 导航 / FAB、`showPage` 与页面过渡、键盘 / 返回、右栏面板挂载、`onConfigurationChanged`；**1290 行** |
 | `HomeView.kt` | 首页（月条 / 筛选 chip / 列表 / 本月概况）、`recordRow`、详情选中模型、悬停、`iconButton` / `sectionLabel` / `emptyCard` |
 | `StatsView.kt` | `StatsPage(act)`：统计页（口径、环形图、趋势、分类明细）——3.44 起是独立页面类，不再是扩展函数 |
-| `SettingsView.kt` | 设置页 + `cardBox` / `cardHeader` / `divider` / `settingRow` / `rateCountText` |
+| `SettingsView.kt` | `SettingsPage(act)`：设置页 + `cardBox` / `cardHeader` / `divider` / `settingRow`（3.45 起独立页面类） |
 | `RightPane.kt` | `openEditor` / `closeEditor`、`homePaneWidthPx` / `editorWidthPx`、编辑面板与二级页面板的挂载/收起 |
 | `EditorView.kt` | 记账表单、内置键盘、分类 / 账户 / 维度 / 折扣 / 退款 / 标签 / 日期 / 时刻 / 汇率 / 保存 |
 | `MainDialogs.kt` | 语言 / 币种 / 预算 / 账本 / WebDAV / 清理 / 更新日志等对话框 + CSV 导入导出 |
