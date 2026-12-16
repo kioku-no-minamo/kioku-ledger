@@ -50,7 +50,7 @@ internal class RightPane(private val act: MainActivity) {
         editId = r?.id ?: -1L
         draftIncome = r?.income ?: false
         draftDate = r?.day() ?: LocalDate.now()
-        amountText = r?.let { numText(it.amount) } ?: ""
+        amountText = r?.let { editor.numText(it.amount) } ?: ""
         draftNote = r?.note ?: ""
         // 维度不在 Record（旧口径投影）里，编辑时从凭证的分录读回
         val dims: Pair<Long?, Long?> = if (r != null) store.dimensionsOf(r.id) else (null to null)
@@ -140,7 +140,7 @@ internal class RightPane(private val act: MainActivity) {
         val paneW = editorPaneW + dp(Space.l)
         val savedBuilding = buildingPage
         buildingPage = 3
-        val ed = editorPage()
+        val ed = editor.editorPage()
         buildingPage = savedBuilding
         val card = FrameLayout(this).apply {
             background = roundBgCorners(

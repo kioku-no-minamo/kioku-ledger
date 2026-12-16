@@ -191,6 +191,9 @@ class MainActivity : Activity() {
 
     /** 首页（3.49 起是独立的页面类 HomePage）。 */
     internal val home: HomePage by lazy { HomePage(this) }
+
+    /** 记账表单（3.50 起是独立的页面类 EditorPage）。 */
+    internal val editor: EditorPage by lazy { EditorPage(this) }
     /** 物理键盘上能直接进金额的字符（`=` 也走 onKeypad，和点键盘一样）。 */
     internal val KEY_CHARS = "0123456789+-*/().="
 
@@ -826,7 +829,7 @@ class MainActivity : Activity() {
             7 -> VouchersPage(this, c, store, dimFilters) { showPage(7) }.build()
             8 -> panes.ratesPage()
             9 -> panes.backupsPage()
-            else -> editorPage()
+            else -> editor.editorPage()
         }
     }
 
@@ -1166,17 +1169,17 @@ class MainActivity : Activity() {
         if (editorOpen && !typing) {
             val ch = keyChar(event)
             if (ch != null) {
-                onKeypad(ch)
-                setKeypadShown(true)
+                editor.onKeypad(ch)
+                editor.setKeypadShown(true)
                 return true
             }
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DEL -> {
-                    onKeypad(Keypad.BACKSPACE)
+                    editor.onKeypad(Keypad.BACKSPACE)
                     return true
                 }
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                    onKeypad(Keypad.EQUALS)
+                    editor.onKeypad(Keypad.EQUALS)
                     return true
                 }
             }
