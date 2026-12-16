@@ -2,6 +2,19 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.49] — 2026-12-16 · versionCode 63
+
+真页面类化第四步：首页从 MainActivity 的扩展函数变成独立的 `HomePage` 类。
+
+- `HomePage(act)`：`homePage()`、月份条 / 筛选 chip / 列表行 / 日头、选中与详情（`selectEntry` / `clearSelection` /
+  `showDetailPane` / `refreshRowPaint` / `setRowHover`）、概况卡片（`statTile` / `budgetCard` / `budgetBlock`）、
+  `toggleDay` / `toggleKind`
+- 共用小 helper（`monthSwitcher` / `iconButton` / `sectionLabel` / `emptyCard`）留在新文件 `HomeHelpers.kt`，
+  继续是 `MainActivity` 的扩展函数（统计页、右栏面板也要用）
+- MainActivity 持 `home: HomePage` 实例；4 个调用点改 `home.xxx()`
+- 方法体用 `act.run {}` 借用宿主；首页状态字段（月份、筛选、选中、视图缓存）仍在 Activity
+- 行为不变：手机点行 → 编辑 → Esc；宽屏点行 → 详情；点结余 tile → 报表面板 都真机验过
+
 ## [3.48] — 2026-12-16 · versionCode 62
 
 真页面类化第三步：右栏面板引擎从 MainActivity 的扩展函数变成独立的 `RightPane` 类。

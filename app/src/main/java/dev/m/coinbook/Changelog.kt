@@ -17,6 +17,14 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.49", "2026-12-16", listOf(
+            i(
+                "首页也变成独立的页面类（HomePage），不再挂在主界面上。行为和外观不变",
+                "The home screen is now its own page class as well instead of being attached to the main " +
+                    "screen. Behaviour and appearance are unchanged",
+                "ホーム画面も独立したページクラス（HomePage）になりました。動作と見た目は変わりません"
+            )
+        )),
         Entry("3.48", "2026-12-16", listOf(
             i(
                 "右栏面板（编辑面板、二级页面板）的开关逻辑收进独立的 RightPane 类，不再挂在主界面上。行为和外观不变",

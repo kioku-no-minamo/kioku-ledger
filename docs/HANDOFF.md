@@ -1,4 +1,4 @@
-# 交接（v3.48 已发布 · HEAD 干净）
+# 交接（v3.49 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.48..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.49..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,14 +67,14 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.48 / versionCode 62`（tag `v3.48`）。本版内容：
+**版本**：`3.49 / versionCode 63`（tag `v3.49`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 真页面类化第三步 | `RightPane(act)` 独立类：编辑面板 + 二级页面板 + 页面工厂；MainActivity 持 `panes` 实例 |
-| 写法 | 方法体用 `act.run { … }` 借用宿主成员（隐式接收者仍是 MainActivity），面板状态字段仍留在 Activity |
-| 小移动 | `rateCountText()` 从 RightPane 挪进 `SettingsPage`（设置页私有） |
-| 行为 | 不变；真机验过手机点行 → 全屏编辑 → Esc 回首页；宽屏编辑面板、设置 → 账户面板 |
+| 真页面类化第四步 | `HomePage(act)` 独立类：首页、月条 / 筛选、行 / 日头、选中详情、概况卡片、toggleDay / toggleKind |
+| helper 外移 | `monthSwitcher` / `iconButton` / `sectionLabel` / `emptyCard` → `HomeHelpers.kt`，仍是 MainActivity 扩展（统计页、右栏要用） |
+| 接线 | MainActivity 持 `home: HomePage`；4 个调用点改 `home.xxx()`；方法体 `act.run {}`；状态字段仍在 Activity |
+| 行为 | 不变；真机验过手机点行 → 编辑 → Esc、宽屏点行 → 详情、点结余 tile → 报表面板 |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -230,8 +230,8 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
    `OnTouchListener` 都收不到（同一控件在整页报表里正常、rates 面板里的行也正常）。可能是报表面板
    的滚动内容在 `LinearLayout(weight)` 里的触摸命中问题，也可能是注入环境问题；需要真手或用别的输入方式确认。
    目前凭证面板只能从**整页报表**（导航轨 → 报表 → 全部凭证）进入。
-1. **继续真页面类化**：3.44 统计页、3.45 设置页、3.48 右栏面板已变成独立类（`RightPane` 用 `act.run {}` 借宿主成员，状态仍在 Activity）。
-   还剩 `HomeView` / `EditorView` / `MainDialogs` 是扩展函数——首页 / 表单状态最多，建议最后搬。
+1. **继续真页面类化**：3.44 统计页、3.45 设置页、3.48 右栏面板、3.49 首页已变成独立类（`act.run {}` 借宿主成员，状态仍在 Activity）。
+   还剩 `EditorView` / `MainDialogs` 是扩展函数——表单状态最多，放最后搬。
    迁移套路：把 `internal fun MainActivity.foo()` 挪进 `class XPage(private val act: MainActivity)`，
    - 搬出来同类：方法体整体包 `act.run { … }`（隐式接收者还是 MainActivity，`return` 靠内联非局部返回）；
      调用点改成 `panes.foo()`（MainActivity 里持 `val panes by lazy { RightPane(this) }`）
@@ -414,7 +414,8 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 | 文件 | 职责 |
 | --- | --- |
 | `MainActivity.kt` | **只留壳**：字段、生命周期、AppBar / 导航 / FAB、`showPage` 与页面过渡、键盘 / 返回、右栏面板挂载、`onConfigurationChanged`；**1290 行** |
-| `HomeView.kt` | 首页（月条 / 筛选 chip / 列表 / 本月概况）、`recordRow`、详情选中模型、悬停、`iconButton` / `sectionLabel` / `emptyCard` |
+| `HomeView.kt` | `HomePage(act)`：首页（月条 / 筛选 chip / 列表 / 本月概况）、`recordRow`、详情选中模型、悬停、toggleDay / toggleKind（3.49 起独立页面类） |
+| `HomeHelpers.kt` | 首页与统计页共用的小 helper：`monthSwitcher` / `iconButton` / `sectionLabel` / `emptyCard`（MainActivity 扩展） |
 | `StatsView.kt` | `StatsPage(act)`：统计页（口径、环形图、趋势、分类明细）——3.44 起是独立页面类，不再是扩展函数 |
 | `SettingsView.kt` | `SettingsPage(act)`：设置页 + `cardBox` / `cardHeader` / `divider` / `settingRow` / `rateCountText`（3.45 起独立页面类） |
 | `RightPane.kt` | `RightPane(act)`：编辑面板与二级页面板的挂载 / 收起 / 宽度、页面工厂（rates / backups / accounts）；3.48 起独立类，MainActivity 里是 `panes` |
