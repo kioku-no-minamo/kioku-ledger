@@ -957,11 +957,13 @@ class MainActivity : Activity() {
                     .translationX(-dir * dpf(16f))
                     .setDuration(Motion.scaled(this, Motion.MEDIUM1))
                     .setInterpolator(Motion.emphasizedAccelerate).start()
-                v.alpha = 0f
+                // 两页在滑动过程中会重叠：新页必须有**不透明底**，否则旧页的文字会透过来
+                // （设置 → 备份 / 汇率 时就是两页的字叠成一团，像加载卡住）。
+                // 所以新页只做位移、不再淡入；底色铺 surface，盖住旧页。
+                v.setBackgroundColor(c.surface)
                 v.translationX = dir * dpf(24f)
                 host.addView(v, pageParams(p))
                 v.animate()
-                    .alpha(1f)
                     .translationX(0f)
                     .setDuration(Motion.scaled(this, Motion.MEDIUM2))
                     .setInterpolator(Motion.emphasizedDecelerate).start()
