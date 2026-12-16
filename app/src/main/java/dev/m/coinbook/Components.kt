@@ -420,7 +420,7 @@ fun Context.m3CheckRow(
             FrameLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon), Gravity.CENTER)
         )
     }
-    row.addView(box, LinearLayout.LayoutParams(dp(20f), dp(20f)).apply {
+    row.addView(box, LinearLayout.LayoutParams(dp(Size.checkbox), dp(Size.checkbox)).apply {
         leftMargin = dp(Space.m)
     })
     return row

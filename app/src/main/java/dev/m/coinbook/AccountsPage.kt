@@ -61,7 +61,7 @@ class AccountsPage(
         // 科目 / 账户各占一列：按内容实际宽度判断（面板里用面板宽，
         // 整页时用 contentWidthPx）。两列太窄（<520dp）就退回单列。
         val available = if (inPane && paneWidthPx > 0) paneWidthPx else ctx.contentWidthPx()
-        val twoCol = available - 2 * dp(Space.page) >= dp(520f)
+        val twoCol = available - 2 * dp(Space.page) >= dp(Adaptive.accountsTwoColMinDp)
         val subjectList = accs.filter { it.type == AccType.EXPENSE || it.type == AccType.INCOME }
         val accountList = accs.filter { it.isBalanceSide }
         if (twoCol) {

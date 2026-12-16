@@ -25,15 +25,26 @@ object RateFetch {
 
     private const val BASE_URL = "https://api.frankfurter.app/latest?from="
 
-    /** 在后台线程拉，回来后切到主线程回调。 */
+    /**
+     * 在后台线程拉，回来后切到主线程回调。
+     *
+     * 弱网：连接 / 读超时这类异常最多重试 3 次（间隔 0.4s、0.8s）；HTTP 错误（4xx/5xx）不重试。
+     */
     fun fetch(base: String, wanted: List<String>, onDone: (Result) -> Unit) {
         Thread {
-            val res = try {
-                blocking(base, wanted)
-            } catch (e: Exception) {
-                Result.Err(e.message ?: e.javaClass.simpleName)
+            var res: Result? = null
+            var last = ""
+            for (attempt in 0 until 3) {
+                try {
+                    res = blocking(base, wanted)
+                    break
+                } catch (e: Exception) {
+                    last = e.message ?: e.javaClass.simpleName
+                }
+                if (attempt < 2) Thread.sleep(400L * (attempt + 1))
             }
-            Handler(Looper.getMainLooper()).post { onDone(res) }
+            val out = res ?: Result.Err(last.ifEmpty { "network" })
+            Handler(Looper.getMainLooper()).post { onDone(out) }
         }.apply { isDaemon = true }.start()
     }
 

@@ -197,7 +197,7 @@ import kotlin.math.abs
         if (draftTransfer) {
             payCard.addView(
                 View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-                LinearLayout.LayoutParams(MATCH, dp(1f)).apply { topMargin = dp(Space.s) }
+                LinearLayout.LayoutParams(MATCH, dp(Size.hairline)).apply { topMargin = dp(Space.s) }
             )
             payCard.addView(
                 txt(L.t("transfer_to_short"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
@@ -241,12 +241,12 @@ import kotlin.math.abs
             dimCard.addView(dimensionRow(L.t("project"), dimensionName(true)) { askDimension(true) })
             dimCard.addView(
                 View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-                LinearLayout.LayoutParams(MATCH, dp(1f))
+                LinearLayout.LayoutParams(MATCH, dp(Size.hairline))
             )
             dimCard.addView(dimensionRow(L.t("merchant"), dimensionName(false)) { askDimension(false) })
             dimCard.addView(
                 View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-                LinearLayout.LayoutParams(MATCH, dp(1f))
+                LinearLayout.LayoutParams(MATCH, dp(Size.hairline))
             )
         }
         dimCard.addView(dimensionRow(L.t("tags"), tagDraftLabel()) { askTags() })
@@ -270,7 +270,7 @@ import kotlin.math.abs
         dateRow.addView(dateValue)
         metaCard.addView(dateRow)
         metaCard.addView(View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-            LinearLayout.LayoutParams(MATCH, dp(1f)))
+            LinearLayout.LayoutParams(MATCH, dp(Size.hairline)))
 
         // 时刻：可选。没设时显示「不记时刻」，点进去默认落在当前时间（不是零点）
         val timeRow = LinearLayout(this).apply {
@@ -293,7 +293,7 @@ import kotlin.math.abs
         )
         metaCard.addView(timeRow)
         metaCard.addView(View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-            LinearLayout.LayoutParams(MATCH, dp(1f)))
+            LinearLayout.LayoutParams(MATCH, dp(Size.hairline)))
 
         val note = EditText(this).apply {
             setText(draftNote)
@@ -812,7 +812,7 @@ import kotlin.math.abs
                 setImageResource(R.drawable.ic_chevron_right)
                 setColorFilter(c.onSurfaceVariant)
             },
-            LinearLayout.LayoutParams(dp(18f), dp(Space.l)).apply { leftMargin = dp(Space.s) }
+            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Space.l)).apply { leftMargin = dp(Space.s) }
         )
         return row
     }
@@ -923,13 +923,13 @@ import kotlin.math.abs
             for (a in chunk) {
                 row.addView(
                     catChip(a),
-                    LinearLayout.LayoutParams(0, dp(32f), 1f).apply {
+                    LinearLayout.LayoutParams(0, dp(Size.chip), 1f).apply {
                         setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
                     }
                 )
             }
             for (k in chunk.size until 3) {
-                row.addView(View(this), LinearLayout.LayoutParams(0, dp(1f), 1f))
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(Size.hairline), 1f))
             }
             grid.addView(row)
         }
@@ -965,7 +965,7 @@ import kotlin.math.abs
             setImageResource(categoryIconRes(key))
             setColorFilter(tint)
         }
-        v.addView(ic, LinearLayout.LayoutParams(dp(18f), dp(18f)))
+        v.addView(ic, LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)))
         v.addView(
             txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on).apply {
                 setPadding(dp(Space.s), 0, 0, 0)

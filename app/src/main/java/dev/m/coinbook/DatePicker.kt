@@ -72,7 +72,7 @@ class MiniDatePicker(
         android.widget.ImageView(act).apply {
             setImageResource(res)
             setColorFilter(c.onSurface)
-            val p = act.dp(7f)
+            val p = act.dp(Size.dateNavPad)
             setPadding(p, p, p, p)
             background = act.rippleBg(0x00000000, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true

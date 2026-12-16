@@ -727,7 +727,7 @@ class MainActivity : Activity() {
         if (fabHiddenByScroll == hidden) return
         fabHiddenByScroll = hidden
         if (fab.visibility != View.VISIBLE) return
-        val dy = fab.height.toFloat() + dp(24f)
+        val dy = fab.height.toFloat() + dp(Space.xl)
         fab.animate().cancel()
         fab.animate()
             .translationY(if (hidden) dy else 0f)
@@ -753,7 +753,7 @@ class MainActivity : Activity() {
     internal fun buildFab(): ImageView = ImageView(this).apply {
         setImageResource(R.drawable.ic_add)
         setColorFilter(c.onPrimaryContainer)
-        val p = dp(16f)
+        val p = dp(Space.l)
         setPadding(p, p, p, p)
         background = rippleBg(c.primaryContainer, Shape.L, withAlpha(c.onPrimaryContainer, StateLayer.PRESSED))
         elevation = dpf(3f)

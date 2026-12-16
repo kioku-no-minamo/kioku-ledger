@@ -319,6 +319,29 @@ class Store(ctx: Context) {
     }
 
     /**
+     * 「批量拉取」最后一次成功的结果缓存（按本位币分开存）。value = 时间戳 + iso→micro。
+     * 存在 SharedPreferences 里（同 prefs，重启还在）；格式坏了一律当没有。
+     */
+    fun cachedRates(base: String): Pair<Long, Map<String, Long>>? {
+        val raw = prefs.getString("rates_cache_$base", null) ?: return null
+        val parts = raw.split('|')
+        if (parts.size != 3) return null
+        val at = parts[0].toLongOrNull() ?: return null
+        val isos = parts[1].split(',').filter { it.isNotEmpty() }
+        val vals = parts[2].split(',').mapNotNull { it.toLongOrNull() }
+        if (isos.isEmpty() || isos.size != vals.size) return null
+        return at to isos.zip(vals).toMap()
+    }
+
+    /** 记下批量拉取的结果：时间戳 + 各币种 micro。 */
+    fun saveCachedRates(base: String, at: Long, rates: Map<String, Long>) {
+        prefs.edit().putString(
+            "rates_cache_$base",
+            "$at|${rates.keys.joinToString(",")}|${rates.values.joinToString(",")}"
+        ).apply()
+    }
+
+    /**
      * 各账户的**原币**余额：外币账户累加 `origMinor`，本币账户与 [balances] 完全相同
      * （本币腿的 orig 恒等于 amount）。账户页显示用它。
      */
@@ -1489,7 +1512,8 @@ class Store(ctx: Context) {
             if ((if (fx) origMinor else minor) <= 0L) continue
             // 账户：按 Sprouts 的 Account 列映射到本库账户；认不出来就落到默认账户并记下来
             val bookName = Vouchers.mapSproutsAccount(r.account)
-            val payAcc = bookName?.let { ensureAssetAccount(it) }
+            // 外币行新建的账户直接带上行币种（原来会建出“CNY 账户装 USD 分录”）
+            val payAcc = bookName?.let { ensureAssetAccount(it, if (fx) r.currency else null) }
             if (bookName != null && payAcc == null) unmapped.add(r.account.trim())
             if (bookName == null && r.account.isNotBlank()) unmapped.add(r.account.trim())
             val payId = payAcc?.id ?: cash.id
@@ -1530,9 +1554,10 @@ class Store(ctx: Context) {
         for (tr in transfers) {
             val fromName = Vouchers.mapSproutsAccount(tr.from)
             val toName = Vouchers.mapSproutsAccount(tr.to)
-            // 来源为空（Sprouts 记「借出」时常留空）按现金处理，与支出认不出账户时的兜底一致；
-            // 转入方为空或认不出就没法构成平衡的转账，仍然只计数
-            val fromAcc = fromName?.let { ensureAssetAccount(it) }
+            // 外币转账：行金额是**转出账户**的原币。先判币种，新建的转出账户要带上它
+            val isFxTransfer = tr.currency.isNotBlank() &&
+                !tr.currency.equals(base, ignoreCase = true) && tr.rateMicro > 0L
+            val fromAcc = fromName?.let { ensureAssetAccount(it, if (isFxTransfer) tr.currency else null) }
                 ?: if (tr.from.isBlank()) cash else null
             val toAcc = toName?.let { ensureAssetAccount(it) }
             // 两侧映射到同一个账户（如 ICBC 与 CCB 都落到「银行卡」）时，
@@ -1543,9 +1568,7 @@ class Store(ctx: Context) {
                 if (toName == null && tr.to.isNotBlank()) unmapped.add(tr.to.trim())
                 continue
             }
-            // 外币转账：行金额是**转出账户**的原币，走 transferFx 让转入侧按汇率折成本位币
-            val isFxTransfer = tr.currency.isNotBlank() &&
-                !tr.currency.equals(base, ignoreCase = true) && tr.rateMicro > 0L
+            // 外币转账：走 transferFx 让转入侧按汇率折成本位币
             val e = if (isFxTransfer) {
                 Ledger.transferFx(tr.date, tr.amountMinor, tr.currency, tr.rateMicro, fromAcc, toAcc, tr.note.trim())
             } else {
@@ -1629,8 +1652,11 @@ class Store(ctx: Context) {
     /**
      * 按名字找某类型的叶子账户，没有就建一个（父节点挂在同类型的组下）。
      * 导入银行卡、以及「往来」里建借入款/借出款都走这里。
+     *
+     * [currencyIso]：只在**新建**账户时生效——老格式导入的外币行，新建的账户直接记成该币种
+     * （以前会建出“CNY 账户装 USD 分录”）。已有的同名账户不动：它可能已经在用别的币种。
      */
-    fun ensureAccount(name: String, type: AccType): Account? {
+    fun ensureAccount(name: String, type: AccType, currencyIso: String? = null): Account? {
         val n = name.trim()
         if (n.isEmpty()) return null
         accounts().firstOrNull { it.leaf && !it.archived && it.name == n && it.type == type }
@@ -1646,6 +1672,9 @@ class Store(ctx: Context) {
             else -> Ledger.CH_BANK
         }
         if (channel.isNotEmpty()) db.setChannel(id, channel)
+        val iso = currencyIso?.trim()?.uppercase(Locale.ROOT)
+            ?.takeIf { it.isNotEmpty() && it != baseCurrency && Currencies.ALL.any { c -> c.iso == it } }
+        if (iso != null) setAccountCurrency(id, iso)
         return accounts().firstOrNull { it.id == id }
     }
 
@@ -1653,7 +1682,8 @@ class Store(ctx: Context) {
      * 按名字找资产账户，没有就建一个（导入银行卡时用：ICBC / CCB / 各币种 Visa 各一张卡）。
      * 渠道按名字推断，保证提现手续费判定（微信/支付宝 → 银行卡 0.1%）仍然成立。
      */
-    fun ensureAssetAccount(name: String): Account? = ensureAccount(name, AccType.ASSET)
+    fun ensureAssetAccount(name: String, currencyIso: String? = null): Account? =
+        ensureAccount(name, AccType.ASSET, currencyIso)
 
     /** 商户名 → id：已有就用，没有就建（导入时用，避免同一家店重复建）。 */
     /** 项目名 → id：已有就用，没有就建。 */

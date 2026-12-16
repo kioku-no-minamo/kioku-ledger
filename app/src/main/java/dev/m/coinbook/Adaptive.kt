@@ -27,6 +27,9 @@ object Adaptive {
     /** M3：height 的 compact 上限。手机横屏大约 400dp，落在这里。 */
     const val shortMaxHeightDp = 480
 
+    /** 账户与科目页：内容可用宽度（扣掉页边距前）到这个值以上，科目 / 账户排两列。 */
+    const val accountsTwoColMinDp = 520f
+
     fun useRail(widthDp: Int): Boolean = widthDp >= railMinWidthDp
 
     fun isExpanded(widthDp: Int): Boolean = widthDp >= expandedMinWidthDp

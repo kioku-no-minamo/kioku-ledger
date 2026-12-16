@@ -196,7 +196,7 @@ class RecurringPage(
         val weekdayBox = labeled(L.t("recurring_weekday"), weekdayField)
         val freqLabel = ctx.txt("", TypeRole.BodyMedium.size, c.onSurface)
         val workdayHint = ctx.txt(L.t("recurring_workday_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-            setPadding(dp(2f), dp(2f), dp(2f), dp(Space.xs))
+            setPadding(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xs))
             visibility = View.GONE
         }
 
@@ -219,9 +219,9 @@ class RecurringPage(
             workdayHint.visibility = if (freq == Recurring.WEEKDAY) View.VISIBLE else View.GONE
         }
 
-        inputs.addView(name, LinearLayout.LayoutParams(MATCH, dp(52f)))
+        inputs.addView(name, LinearLayout.LayoutParams(MATCH, dp(Size.fieldCompact)))
         inputs.addView(workdayHint, LinearLayout.LayoutParams(MATCH, WRAP))
-        inputs.addView(amount, LinearLayout.LayoutParams(MATCH, dp(52f)))
+        inputs.addView(amount, LinearLayout.LayoutParams(MATCH, dp(Size.fieldCompact)))
         inputs.addView(
             pickerRow(
                 L.t("recurring_freq"), freqLabel,
@@ -355,8 +355,8 @@ class RecurringPage(
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(Space.s), 0, 0)
         }
-        box.addView(labelView.apply { setPadding(dp(2f), 0, 0, dp(2f)) })
-        box.addView(fieldView, LinearLayout.LayoutParams(MATCH, dp(48f)))
+        box.addView(labelView.apply { setPadding(dp(Space.xxs), 0, 0, dp(Space.xxs)) })
+        box.addView(fieldView, LinearLayout.LayoutParams(MATCH, dp(Size.touchMin)))
         return box
     }
 

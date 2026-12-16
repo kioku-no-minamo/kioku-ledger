@@ -134,7 +134,7 @@ fun Context.roundBg(color: Int, radius: Float, strokeColor: Int? = null): Gradie
     g.shape = GradientDrawable.RECTANGLE
     g.setColor(color)
     g.cornerRadius = dpf(radius)
-    if (strokeColor != null) g.setStroke(dp(1f).coerceAtLeast(1), strokeColor)
+    if (strokeColor != null) g.setStroke(dp(Size.hairline).coerceAtLeast(1), strokeColor)
     return g
 }
 
@@ -154,7 +154,7 @@ fun Context.roundBgCorners(color: Int, radii: FloatArray, strokeColor: Int? = nu
     g.shape = GradientDrawable.RECTANGLE
     g.setColor(color)
     g.cornerRadii = FloatArray(8) { dpf(radii.getOrElse(it / 2) { 0f }) }
-    if (strokeColor != null) g.setStroke(dp(1f).coerceAtLeast(1), strokeColor)
+    if (strokeColor != null) g.setStroke(dp(Size.hairline).coerceAtLeast(1), strokeColor)
     return g
 }
 

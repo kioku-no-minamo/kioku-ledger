@@ -91,7 +91,7 @@ internal class StatsPage(private val act: MainActivity) {
             centerSub = L.t("total")
         }
         donut.setData(byCat.map { it.second.toFloat() to categoryColorChart(ctx, it.first, c) })
-        donutCard.addView(donut, LinearLayout.LayoutParams(MATCH, ctx.dp(210f)))
+        donutCard.addView(donut, LinearLayout.LayoutParams(MATCH, ctx.dp(Size.donutChart)))
 
         val avgRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -171,11 +171,11 @@ internal class StatsPage(private val act: MainActivity) {
                 trend.values.add(store.expenseOf(m).toFloat())
             }
         }
-        trendCard.addView(trend, LinearLayout.LayoutParams(MATCH, ctx.dp(150f)).apply { topMargin = ctx.dp(Space.m) })
+        trendCard.addView(trend, LinearLayout.LayoutParams(MATCH, ctx.dp(Size.trendChart)).apply { topMargin = ctx.dp(Space.m) })
         charts.addView(trendCard, act.lpw(top = 12f))
         if (wide) {
             // 左栏限宽：环形图与趋势都是 210/150dp 高的自绘图，给 800dp 宽只会中间一个小圆。
-            val chartsW = minOf(ctx.dp(480f), ((ctx.contentWidthPx() - ctx.dp(Space.l)) * 0.45f).toInt())
+            val chartsW = minOf(ctx.dp(Size.statsChartsMax), ((ctx.contentWidthPx() - ctx.dp(Space.l)) * 0.45f).toInt())
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(charts, LinearLayout.LayoutParams(chartsW, WRAP))
             row.addView(list, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
@@ -204,7 +204,7 @@ internal class StatsPage(private val act: MainActivity) {
         }
         val cc = categoryColorChart(ctx, key, c)
         val dot = View(ctx).apply { background = ctx.roundBg(cc, Shape.FULL) }
-        top.addView(dot, LinearLayout.LayoutParams(ctx.dp(9f), ctx.dp(9f)))
+        top.addView(dot, LinearLayout.LayoutParams(ctx.dp(Size.legendDot), ctx.dp(Size.legendDot)))
         top.addView(
             ctx.txt(L.cat(key), TypeRole.BodyMedium.size, c.onSurface).apply { setPadding(ctx.dp(Space.s), 0, 0, 0) },
             LinearLayout.LayoutParams(0, WRAP, 1f)

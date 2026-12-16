@@ -136,9 +136,9 @@ import kotlin.math.abs
         val prev = iconButton(R.drawable.ic_chevron_left) { go(-1) }
         val next = iconButton(R.drawable.ic_chevron_right) { go(1) }
         val label = txt(L.monthLabel(month), TypeRole.BodyMedium.size, c.onSurface, true).apply { gravity = Gravity.CENTER }
-        row.addView(prev, LinearLayout.LayoutParams(dp(40f), dp(40f)))
+        row.addView(prev, LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)))
         row.addView(label, LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(next, LinearLayout.LayoutParams(dp(40f), dp(40f)))
+        row.addView(next, LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)))
         return row
     }
 
@@ -187,9 +187,9 @@ import kotlin.math.abs
         var lastScroll = 0
         sv.setOnScrollChangeListener { _, _, y, _, _ ->
             val dy = y - lastScroll
-            if (dy > dp(12f) && y > dp(64f)) {
+            if (dy > dp(Space.m) && y > dp(Size.topBarCollapsed)) {
                 setFabScrolled(true)
-            } else if (dy < -dp(12f) || y <= dp(8f)) {
+            } else if (dy < -dp(Space.m) || y <= dp(Space.s)) {
                 setFabScrolled(false)
             }
             lastScroll = y
@@ -337,7 +337,7 @@ import kotlin.math.abs
         splitMode = wide
         if (wide) {
             // 右栏：默认「本月概况」，选中一条后换成详情。宽度 380–560dp（内容的 42%）。
-            val paneW = minOf(dp(560f), maxOf(dp(380f), (contentWidthPx() * 0.42f).toInt()))
+            val paneW = minOf(dp(Size.paneMax), maxOf(dp(Size.paneMin), (contentWidthPx() * 0.42f).toInt()))
             val host = FrameLayout(this)
             host.addView(overview, FrameLayout.LayoutParams(MATCH, WRAP))
             overviewPane = overview

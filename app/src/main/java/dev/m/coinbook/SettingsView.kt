@@ -215,7 +215,7 @@ internal class SettingsPage(private val act: MainActivity) {
     private fun divider(insetDp: Float = 0f): View = View(ctx).apply {
         setBackgroundColor(withAlpha(c.outlineVariant, 0.6f))
     }.also {
-        it.layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dp(1f)).apply {
+        it.layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dp(Size.hairline)).apply {
             topMargin = ctx.dp(Space.xxs)
             bottomMargin = ctx.dp(Space.xxs)
             marginStart = ctx.dp(insetDp)

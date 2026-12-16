@@ -136,7 +136,7 @@ import kotlin.math.abs
         setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
         background = outlinedFieldBg(0x00000000, c.outline)
         // M3 outlined text field：56dp 高、16dp 内边距
-        minHeight = dp(56f)
+        minHeight = dp(Size.textField)
         setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
         includeFontPadding = false
         setSingleLine(true)
@@ -290,7 +290,7 @@ import kotlin.math.abs
             setPadding(0, 0, dp(Space.s), 0)
         }
         Changelog.entries.forEachIndexed { idx, e ->
-            if (idx > 0) col.addView(View(this), LinearLayout.LayoutParams(MATCH, dp(16f)))
+            if (idx > 0) col.addView(View(this), LinearLayout.LayoutParams(MATCH, dp(Space.l)))
             val head = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -300,7 +300,7 @@ import kotlin.math.abs
             if (idx == 0) {
                 head.addView(
                     txt("NEW", TypeRole.LabelSmall.size, c.onPrimary, true).apply {
-                        setPadding(dp(Space.s), dp(2f), dp(Space.s), dp(2f))
+                        setPadding(dp(Space.s), dp(Space.xxs), dp(Space.s), dp(Space.xxs))
                         background = roundBg(c.primary, 9f)
                     },
                     LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(Space.s) }
@@ -315,7 +315,7 @@ import kotlin.math.abs
                 }
                 row.addView(
                     txt("·", TypeRole.BodySmall.size, c.onSurfaceVariant).apply { gravity = Gravity.TOP },
-                    LinearLayout.LayoutParams(dp(12f), WRAP)
+                    LinearLayout.LayoutParams(dp(Space.m), WRAP)
                 )
                 row.addView(
                     txt(item.text(), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {

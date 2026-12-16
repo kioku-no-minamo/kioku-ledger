@@ -112,7 +112,7 @@ import kotlin.math.abs
 
     /** 首页右栏宽度：详情面板与编辑面板共用，编辑面板正好盖住右栏。 */
     internal fun MainActivity.homePaneWidthPx(): Int =
-        minOf(dp(560f), maxOf(dp(380f), (contentWidthPx() * 0.42f).toInt()))
+        minOf(dp(Size.paneMax), maxOf(dp(Size.paneMin), (contentWidthPx() * 0.42f).toInt()))
 
     /** 编辑表单列宽：面板里就是面板宽；手机/全屏时仍是 640dp 上限。 */
     internal fun MainActivity.editorWidthPx(): Int =

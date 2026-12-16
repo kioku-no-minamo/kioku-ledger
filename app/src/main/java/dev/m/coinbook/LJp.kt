@@ -107,6 +107,7 @@ internal val JP: Map<String, String> = mapOf(
     "rates_fetch_ok" to "%1\$d 通貨を更新しました",
     "rates_fetch_fail" to "取得に失敗しました：%1\$s",
     "rates_fetch_hint" to "frankfurter.app から ECB 参考レートを取得します。ネットワークが必要で、手入力の値は上書きされます（旧値は履歴に残ります）。",
+    "rates_fetch_cached" to "%1\$s 取得のキャッシュのレートを使用",
     "cur_info_title" to "この仕訳の通貨",
     "cur_info_base" to "この仕訳は基軸通貨で記録され、支払口座「%1\$s」も基軸通貨の口座です。通貨は口座に従います。外貨で記録するには、口座ページでその口座の通貨を変更してください。",
     "cur_info_foreign" to "この仕訳は口座「%1\$s」の通貨 %2\$s で記録されます。%3\$s への換算レートは金額の下の行に入力します。",

@@ -158,6 +158,37 @@ object Size {
     const val pageBottomInsetRail = 96f
     /** 有导航轨时 FAB 距底部。 */
     const val fabBottomMarginRail = 24f
+
+    // ---- 图表 ----
+    /** 统计页环形图高度。 */
+    const val donutChart = 210f
+    /** 统计页趋势图高度。 */
+    const val trendChart = 150f
+    /** 统计页左栏（图表）最大宽度。 */
+    const val statsChartsMax = 480f
+    /** 图例圆点。 */
+    const val legendDot = 9f
+
+    // ---- 右侧面板 ----
+    /** 面板最小 / 最大宽度。 */
+    const val paneMin = 380f
+    const val paneMax = 560f
+    /** 面板内页面的底部留白。 */
+    const val paneBottomInset = 96f
+
+    // ---- 对话框 ----
+    /** 普通对话框最大宽度 / 距屏幕边的最小边距 / 内容最小宽度。 */
+    const val dialogMax = 400f
+    const val dialogEdge = 48f
+    const val dialogContentMin = 160f
+
+    // ---- 其它 ----
+    /** 复选框方框。 */
+    const val checkbox = 20f
+    /** 日期选择器箭头按钮的内边距。 */
+    const val dateNavPad = 7f
+    /** 周期规则表单里输入框的高度。 */
+    const val fieldCompact = 52f
 }
 
 /**

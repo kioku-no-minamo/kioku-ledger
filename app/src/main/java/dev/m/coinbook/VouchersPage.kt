@@ -34,7 +34,7 @@ class VouchersPage(
                 dp(Space.page),
                 if (inPane) dp(Space.m) else ctx.pageTopInsetPx(),
                 dp(Space.page),
-                if (inPane) dp(96f) else ctx.pageBottomInsetPx()
+                if (inPane) dp(Size.paneBottomInset) else ctx.pageBottomInsetPx()
             )
         }
         val sv = ScrollView(ctx).apply {

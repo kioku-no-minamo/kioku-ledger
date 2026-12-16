@@ -41,7 +41,7 @@ class ReportsPage(
                 dp(Space.page),
                 if (inPane) dp(Space.m) else ctx.pageTopInsetPx(),
                 dp(Space.page),
-                if (inPane) dp(96f) else ctx.pageBottomInsetPx()
+                if (inPane) dp(Size.paneBottomInset) else ctx.pageBottomInsetPx()
             )
         }
         val sv = ScrollView(ctx).apply {
@@ -334,7 +334,7 @@ class ReportsPage(
             View(ctx).apply {
                 setBackgroundColor(withAlpha(c.outlineVariant, if (strong) 1f else 0.45f))
             },
-            LinearLayout.LayoutParams(MATCH, dp(1f)).apply {
+            LinearLayout.LayoutParams(MATCH, dp(Size.hairline)).apply {
                 topMargin = dp(if (strong) Space.xs else Space.none)
                 bottomMargin = dp(if (strong) Space.xs else Space.none)
             }
@@ -366,7 +366,7 @@ class ReportsPage(
                 setImageResource(R.drawable.ic_chevron_right)
                 setColorFilter(c.onSurfaceVariant)
             },
-            LinearLayout.LayoutParams(dp(18f), dp(Space.l)).apply { leftMargin = dp(Space.s) }
+            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Space.l)).apply { leftMargin = dp(Space.s) }
         )
         parent.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
     }

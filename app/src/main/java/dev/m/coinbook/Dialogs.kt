@@ -168,8 +168,8 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                 // 量的宽度必须是**内容**的真实宽度：窗口宽（左右各 24dp 边距、最大 400dp）
                 // 再减掉对话框自己的左右内边距。原来拿 88% 屏宽去量，比实际宽了 100 多 px，
                 // 提示文字按更宽的行宽折行 → 量出来偏矮 → 最后一个输入框被切掉一半
-                val dialogW = minOf(dm.widthPixels - act.dp(48f), act.dp(400f))
-                val contentW = (dialogW - act.dp(2 * Space.xl)).coerceAtLeast(act.dp(160f))
+                val dialogW = minOf(dm.widthPixels - act.dp(Size.dialogEdge), act.dp(Size.dialogMax))
+                val contentW = (dialogW - act.dp(2 * Space.xl)).coerceAtLeast(act.dp(Size.dialogContentMin))
                 val wSpec = View.MeasureSpec.makeMeasureSpec(contentW, View.MeasureSpec.EXACTLY)
                 val hSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
                 it.measure(wSpec, hSpec)
@@ -259,8 +259,8 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         }
 
         // Material 3：左右各 24dp 边距，最大宽度 400dp
-        val avail = act.resources.displayMetrics.widthPixels - act.dp(48f)
-        w?.setLayout(minOf(avail, act.dp(400f)), WRAP)
+        val avail = act.resources.displayMetrics.widthPixels - act.dp(Size.dialogEdge)
+        w?.setLayout(minOf(avail, act.dp(Size.dialogMax)), WRAP)
         return d
     }
 

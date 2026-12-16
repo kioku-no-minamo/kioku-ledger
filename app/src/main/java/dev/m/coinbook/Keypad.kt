@@ -69,7 +69,7 @@ class Keypad(
         exprView = ctx.txt("", TypeRole.TitleLarge.size, c.onSurface, true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             maxLines = 1
-            setPadding(ctx.dp(2f), 0, ctx.dp(Space.s), 0)
+            setPadding(ctx.dp(Space.xxs), 0, ctx.dp(Space.s), 0)
             // 太长就从左边截：右边是「= 结果」，不能被挤掉
             ellipsize = android.text.TextUtils.TruncateAt.START
         }

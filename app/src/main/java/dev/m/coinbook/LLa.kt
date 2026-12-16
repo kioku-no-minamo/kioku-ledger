@@ -112,6 +112,7 @@ internal val LA: Map<String, String> = mapOf(
     "rates_fetch_ok" to "%1\$d monetas renovavi",
     "rates_fetch_fail" to "Arcessitio defecit: %1\$s",
     "rates_fetch_hint" to "Rates ECB ex frankfurter.app arcessit. Rete opus est; valores manuales mutantur (veteres in historia manent).",
+    "rates_fetch_cached" to "Cursus servatos adhibeo (%1\$s)",
     "cur_info_title" to "Moneta huius syngraphae",
     "cur_info_base" to "Haec syngrapha in moneta principali scripta est, et arca “%1\$s” quoque in ea est. Moneta arcam sequitur — ut rem alienam scribas, monetam arcae in pagina arcarium muta.",
     "cur_info_foreign" to "Haec syngrapha in %2\$s, moneta arcae “%1\$s”; ratem ad %3\$s in linea sub summa scribe.",

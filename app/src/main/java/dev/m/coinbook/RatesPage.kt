@@ -118,30 +118,48 @@ class RatesPage(
             setPadding(0, dp(Space.m), 0, 0)
         }
         var fetching = false
+        val applyFetched = { rates: Map<String, Long> ->
+            var n = 0
+            for ((iso, micro) in rates) {
+                if (iso == base) continue
+                store.setRate(iso, micro, "fetch")
+                n++
+            }
+            toast(String.format(L.t("rates_fetch_ok"), n))
+            onReload()
+        }
         val fetchBtn = with(Components) {
             ctx.m3Button(L.t("rates_fetch"), Components.ButtonStyle.TONAL, c) {
                 if (fetching) return@m3Button
+                val cached = store.cachedRates(base)
+                val now = System.currentTimeMillis()
+                // 6 小时内的缓存直接用，不再打网络
+                if (cached != null && now - cached.first in 0 until CACHE_TTL_MS) {
+                    applyFetched(cached.second)
+                    toast(String.format(L.t("rates_fetch_cached"), L.dateShort(dateOf(cached.first))))
+                    return@m3Button
+                }
                 fetching = true
                 toast(L.t("rates_fetching"))
                 RateFetch.fetch(base, Currencies.ALL.map { it.iso }) { res ->
                     fetching = false
                     when (res) {
                         is RateFetch.Result.Ok -> {
-                            var n = 0
-                            for ((iso, micro) in res.rates) {
-                                if (iso == base) continue
-                                store.setRate(iso, micro, "fetch")
-                                n++
-                            }
-                            toast(String.format(L.t("rates_fetch_ok"), n))
-                            onReload()
+                            store.saveCachedRates(base, System.currentTimeMillis(), res.rates)
+                            applyFetched(res.rates)
                         }
                         is RateFetch.Result.Err -> {
-                            MdDialog(act, c)
-                                .title(L.t("rates_fetch"))
-                                .body(String.format(L.t("rates_fetch_fail"), res.message))
-                                .negative(L.t("close"))
-                                .show()
+                            // 拉不到但有旧缓存：退回缓存，不让用户空手而归
+                            if (cached != null) {
+                                applyFetched(cached.second)
+                                toast(String.format(L.t("rates_fetch_cached"), L.dateShort(dateOf(cached.first))))
+                            } else {
+                                MdDialog(act, c)
+                                    .title(L.t("rates_fetch"))
+                                    .body(String.format(L.t("rates_fetch_fail"), res.message))
+                                    .negative(L.t("close"))
+                                    .show()
+                            }
                         }
                     }
                 }
@@ -290,7 +308,7 @@ class RatesPage(
             View(ctx).apply {
                 background = android.graphics.drawable.ColorDrawable(withAlpha(c.outlineVariant, 0.6f))
             },
-            LinearLayout.LayoutParams(MATCH, dp(1f)).apply { marginStart = dp(Space.l) }
+            LinearLayout.LayoutParams(MATCH, dp(Size.hairline)).apply { marginStart = dp(Space.l) }
         )
     }
 
@@ -323,4 +341,9 @@ class RatesPage(
     }
 
     private fun toast(s: String) = Toast.makeText(act, s, Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        /** 批量拉取缓存的保质期：6 小时内不再打网络（ECB 参考价一天只更新一次）。 */
+        const val CACHE_TTL_MS = 6L * 60 * 60 * 1000
+    }
 }
