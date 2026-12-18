@@ -1,4 +1,4 @@
-# 交接（v3.52 已发布 · HEAD 干净）
+# 交接（v3.53 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -7,9 +7,9 @@
 ## 0. 先花 30 秒确认这份文件没过期
 
 ```bash
-cd ~/workspace/coinbook
+cd ~/workspace/minamo-ledger
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.52..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.53..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -30,15 +30,15 @@ WebDAV 整包 JSON 同步，四语界面（中 / 英 / 日 / 拉丁语彩蛋）�
 
 ## 2. 一分钟上手
 
-手机 / Termux 里（仓库就在 `~/workspace/coinbook`）：
+手机 / Termux 里（仓库就在 `~/workspace/minamo-ledger`）：
 
 ```bash
-cd ~/workspace/coinbook
-./build.sh                       # 产物 Coinbook-<versionName>.apk（约 11 MB）
+cd ~/workspace/minamo-ledger
+./build.sh                       # 产物 MinamoLedger-<versionName>.apk（约 11 MB）
 
 # 纯逻辑断言（262 项）：编译器要的源文件清单必须写全，漏一个就编不过
 kotlinc -nowarn -include-runtime -d ~/tmp/lt.jar \
-  app/src/main/java/dev/m/coinbook/{Ledger,Vouchers,Calc,Money,Holidays,Currency}.kt \
+  app/src/main/java/com/kiokunominamo/ledger/{Ledger,Vouchers,Calc,Money,Holidays,Currency}.kt \
   tools/LedgerTest.kt && java -jar ~/tmp/lt.jar
 
 python tools/check_i18n.py       # 四语文案表齐平
@@ -49,13 +49,13 @@ python tools/check_i18n.py       # 四语文案表齐平
 ```bash
 export TMPDIR=/data/data/com.termux/files/usr/tmp     # /tmp 在 Termux 不可写
 adb connect 127.0.0.1:9999                            # 连不上见 §9「真机自动化」
-adb install -r Coinbook-<版本>.apk
-adb shell am start -n dev.m.coinbook/.MainActivity
+adb install -r MinamoLedger-<版本>.apk
+adb shell am start -n com.kiokunominamo.ledger/.MainActivity
 # 设置页 → **长按**「Version x.y」那一行 → 22 项自检写进 logcat
-adb logcat -d -s CoinbookSelfTest
+adb logcat -d -s MinamoLedgerSelfTest
 ```
 
-Windows 侧（工具链 `C:\ProgramData\coinbook-toolchain`：Kotlin 2.4.21 / android-37.0 /
+Windows 侧（工具链 `C:\ProgramData\minamo-ledger-toolchain`：Kotlin 2.4.21 / android-37.0 /
 build-tools 36）：
 
 ```powershell
@@ -67,13 +67,15 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.52 / versionCode 66`（tag `v3.52`）。本版内容：
+**版本**：`3.53 / versionCode 67`（tag `v3.53`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 3.43 遗留查明 | 不是 App 的 bug：`wm size 2560x1600` 模拟宽屏时，逻辑 y ≳ 1255 的触摸被 SystemUI 的 home 手势区吃掉（logcat `action_down is in interception region`） |
-| 实证 | 同一行滚到 y=1220..1292 后点**上沿 y=1235** → 立刻打开 Vouchers 面板；整页报表同一行 / 右下角 FAB 同样中招 |
-| 代码 | 应用侧零改动（临时 OnTouchListener 日志已删） |
+| 改名 Minamo Ledger | 包名 `com.kiokunominamo.ledger`；源码 `app/src/main/java/com/kiokunominamo/ledger/`；app_name `Minamo Ledger`；`Theme.MinamoLedger`；自检 tag `MinamoLedgerSelfTest`；CSV `MinamoLedger_*.csv`；User-Agent `MinamoLedger/...`；APK `MinamoLedger-*.apk`；数据文件 `minamo-ledger.db` / prefs `minamo-ledger`；工具链 `C:\ProgramData\minamo-ledger-toolchain`（`MINAMO_TOOLCHAIN`）；本地目录 / termux remote → `minamo-ledger` |
+| 手机数据迁移 | 旧包 `dev.m.coinbook` → 新包 `com.kiokunominamo.ledger`：root 复制 `coinbook.db`→`minamo-ledger.db`、`coinbook.xml`→`minamo-ledger.xml`、`records*.json` + `files/backup-*.json`，`books.json` 用新包自成的（file 名已是 minamo-ledger.db），chown 给新 uid u0_a508；自检 919/919 通过 |
+| Optional note 的 IME | Android 15+ 强制 edge-to-edge 后 `adjustResize` 不缩窗口；`OnApplyWindowInsetsListener` 现在把 `WindowInsets.Type.ime()` 的高度给 `host` 的底部内边距（API 35+），页面 ScrollView 变矮；IME 刚弹出（0→非 0）时 `editor.scrollToBottom()` 滚到底 → 备注 + Save 都在键盘上方 |
+| 关于页 GitHub | 新行「GitHub · github.com/kioku-no-minamo/minamo-ledger」+ `ui_link` 图标（fetch_material_icons.py 加了 link）；`ACTION_VIEW` 打系统浏览器，异常时 toast 地址 |
+| 文档 | README 已知限制清掉过时项；HANDOFF §5 缺口表清空成「3.47 已补」说明 |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -172,12 +174,8 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
   只覆盖拉得到的币种。
 - **记账页币种符号**：点它解释「这一笔为什么是这个币种」（点名付款账户、说明币种跟着账户走）。
 
-**还开着的缺口（别当成已做完）**：
-
-| 缺口 | 现状 | 影响 |
-| --- | --- | --- |
-| 批量拉取缓存 | 3.47 起：6 小时内直接用上次成功结果；失败退回旧缓存并提示时间；`RateFetch` 连接异常重试 3 次 |
-| 老格式导入的账户仍按本位币建 | `ensureAssetAccount(name)` 不带币种 | 导入外币文件会建出「CNY 账户装 USD 分录」；P1c 重标可以事后纠正 |
+**缺口**：3.47 起这张表清空了——批量拉取有缓存 + 重试；老格式导入新建的账户会带上行币种
+（`ensureAccount(name, type, currencyIso)`，只对**新建**的账户生效；已有同名账户不动）。
 
 > **已知的数据事实**：用户把 `ICBC Visa Dollars`（id 25）按 6.6805 重标了 8 条分录，
 > 净资产从 −¥34,126.28 变成 −¥34,823.76。这是**改账**，不是 bug。
@@ -243,6 +241,17 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
    6 小时 TTL 在 `RatesPage.CACHE_TTL_MS`；`RateFetch.fetch` 对连接异常重试 3 次。
 
 ## 9. 这个仓库的坑（都踩过）
+
+### 输入法 / edge-to-edge
+
+- **targetSdk 35+ 在 Android 15+ 上强制 edge-to-edge → `adjustResize` 不再缩窗口**：IME 只以 `WindowInsets` 来
+  （`WindowInsets.Type.ime().bottom`，实测 1089px）。3.53 起在 `OnApplyWindowInsetsListener` 里把它加进
+  `host` 的底部 padding（`Build.VERSION.SDK_INT >= 35` 才加，低版本系统自己会缩），页面的 ScrollView 才会变矮。
+  只把它写进 nav / FAB 的 padding 没用（之前就是这样：备注 + Save 被键盘盖住）。
+- 输入法刚弹出（IME bottom 0 → 非 0）时调 `editor.scrollToBottom()`（`sv.post { fullScroll(FOCUS_DOWN) }`），
+  备注和 Save 才会一起露出来；每次 insets 回调都滚会跟用户滚动打架，所以只在 0→非0 那一下滚。
+- 旧的 `insets.systemWindowInsetBottom` 在键盘弹出时也等于 IME 高度 → `navInset` 会临时变成 1089 这类大值
+  （只在键盘可见时）；页面底部留白用的是 `pageBottomInsetPx()`，不受它影响。
 
 ### 真机自动化
 

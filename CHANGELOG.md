@@ -2,6 +2,32 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.53] — 2026-12-19 · versionCode 67
+
+项目改名 **Minamo Ledger**（minamo-ledger，包名 `com.kiokunominamo.ledger`）；修了备注输入法遮住备注与 Save 的 bug；About 里加了 GitHub 链接。
+
+### 改名
+- 包名 `dev.m.coinbook` → `com.kiokunominamo.ledger`；源码目录 `app/src/main/java/com/kiokunominamo/ledger/`
+- App 名（`strings.xml` 与 `app_name`）→ **Minamo Ledger**；主题 `Theme.Coinbook` → `Theme.MinamoLedger`
+- 自检 log tag → `MinamoLedgerSelfTest`、迁移 log tag → `MinamoLedgerMigration`、CSV 文件名 → `MinamoLedger_*.csv`、User-Agent → `MinamoLedger/...`、APK → `MinamoLedger-*.apk`
+- 数据文件：`coinbook.db` → `minamo-ledger.db`、多账本 `minamo-ledger-<id>.db`、prefs 名 → `minamo-ledger`、WebDAV 示例 → `minamo-ledger.json`
+- 工具链目录 → `C:\ProgramData\minamo-ledger-toolchain`、环境变量 → `MINAMO_TOOLCHAIN`
+- 本地目录 / termux remote 路径 → `.../minamo-ledger`；GitHub 仓库 `kioku-no-minamo/minamo-ledger`
+- 手机上的旧包数据（919 条）用 root 复制到新包目录并按新文件名改好；自检 919/919 通过
+
+### 输入法不再盖住 Optional note 与 Save
+- Android 15+ 强制 edge-to-edge 后 `adjustResize` 不再缩窗口（targetSdk 36）；`host` 的底部内边距一直为 0，点备注弹出输入法后，备注和 Save 都压在键盘下面
+- 现在 `OnApplyWindowInsetsListener` 把 `WindowInsets.Type.ime()` 的高度让给 host 的底部内边距（API 35+）→ 页面的 ScrollView 真的变矮
+- 输入法刚弹出（0 → 非 0）时编辑页滚到底：备注和它下面的 Save 一起露在键盘之上（新记账 / 编辑同一个 editorPage）
+
+### 设置 → 关于：GitHub 链接
+- 新行「GitHub · github.com/kioku-no-minamo/minamo-ledger」，图标 `ui_link`（Material Symbols "link"），点击用系统浏览器打开；没有浏览器则 toast 地址
+- `tools/fetch_material_icons.py` 的 UI_ICONS 加了 `link`
+
+### 文档
+- README「已知限制」清掉已经过时的条目（备份/恢复、多账本、周期编辑、维度多选、CSV 时刻、自绘键盘）
+- HANDOFF §5 的「还开着的缺口」表（3.47 已补上）清空，改成已解决的说明
+
 ## [3.52] — 2026-12-18 · versionCode 66
 
 3.43 的遗留查清了：**不是 App 的 bug**，是 `wm size` 模拟宽屏时系统手势拦截区错位，把屏幕底部一条的触摸吃掉了。
@@ -595,7 +621,7 @@ P1c 重标历史时每次都会落一份 `files/backup-*.json`，但只有「写
 ### 拉丁语（Latina 彩蛋）补齐五处漏翻
 用户截图里两处露了英文，顺着查出来一共五处：
 
-- **应用名**：`app_name` 在 `LLa.kt` 里就是 `"Coinbook"`（等于没翻）。改成 **`Codex nummorum`**
+- **应用名**：`app_name` 在 `LLa.kt` 里就是 `"MinamoLedger"`（等于没翻）。改成 **`Codex nummorum`**
   （「钱币之书」，与副标题 `Codex privatus · singulae syngraphae` 同调）
 - **月份名**：原来用主格 `September / October / November / December` —— 这四个词在拉丁语里
   和英语**同形**，界面上看着像根本没翻。改成**属格**（`Septembris / Octobris / Novembris /
@@ -920,7 +946,7 @@ P1c 重标历史时每次都会落一份 `files/backup-*.json`，但只有「写
 
 ### 改进：设置页的 WebDAV 提示
 
-- 服务器地址对话框里说明「填到文件而非目录，例如 `https://host/dav/coinbook.json`」，
+- 服务器地址对话框里说明「填到文件而非目录，例如 `https://host/dav/minamo-ledger.json`」，
   填目录会得到 409
 
 ### 其它
@@ -1046,7 +1072,7 @@ SDK 的 android.jar），产物与 Windows 侧同一把调试密钥、可互相�
 
 ### 新增：多账本
 
-一本账 = 一套完整的账户、科目与凭证，各自独立成库（`coinbook-<id>.db`）。
+一本账 = 一套完整的账户、科目与凭证，各自独立成库（`minamo-ledger-<id>.db`）。
 设置页「账本」可切换、新建、重命名、删除：
 
 - 现有数据自动成为「默认账本」，新账本从空账开始（账户与科目按默认树重建）
@@ -1179,7 +1205,7 @@ SDK 的 android.jar），产物与 Windows 侧同一把调试密钥、可互相�
 ### 修复
 
 - **launcher 上的应用名不跟随系统语言**：`values/strings.xml` 里 `app_name` 直接写死
-  了「记账本」，系统语言是 en 时拿到的仍是中文。现在默认 `Coinbook`，
+  了「记账本」，系统语言是 en 时拿到的仍是中文。现在默认 `MinamoLedger`，
   `values-zh` 提供「记账本」
 - **分段按钮的圆角不对**：选中段的胶囊两端都做了圆角，还骑在 1dp 描边外面，看起来"糊了一层"。
   M3 的规矩是只在外侧跟随胶囊、靠分隔线一侧是直角，且整体内缩在描边里
@@ -1242,7 +1268,7 @@ SDK 的 android.jar），产物与 Windows 侧同一把调试密钥、可互相�
   ```
   java.lang.IllegalStateException: The specified child already has a parent.
   You must call removeView() on the child's parent first.
-      at dev.m.coinbook.MainActivity$containerTransform$2.onAnimationEnd(MainActivity.kt:439)
+      at com.kiokunominamo.ledger.MainActivity$containerTransform$2.onAnimationEnd(MainActivity.kt:439)
   ```
 
   原因：`containerTransform` 结束时先把 `MorphContainer` 从 `host` 摘下，但被裁切的页面
@@ -1257,7 +1283,7 @@ SDK 的 android.jar），产物与 Windows 侧同一把调试密钥、可互相�
 
 - **新增 Windows 侧构建链**（`build.ps1`）：与 `build.sh` 同一套 8 步（aapt2 → javac →
   kotlinc → d8 → zip → zipalign → apksigner），产物同为约 750 KB，单次约 19 秒；
-  工具链放在机器级目录 `C:\ProgramData\coinbook-toolchain`（无需管理员，所有用户可用），
+  工具链放在机器级目录 `C:\ProgramData\minamo-ledger-toolchain`（无需管理员，所有用户可用），
   详见 README「Windows 构建」
 
 ## [2.2] — 2026-11-26 · versionCode 6

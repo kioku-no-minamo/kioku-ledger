@@ -1,14 +1,16 @@
-# Coinbook · 记账本
+# Minamo Ledger · 记账本
 
 一个极简的**纯本地**记账 Android App，用 Kotlin 写成，**不需要 Gradle**，在 Termux 里几条命令就能编译出 APK。
 
 > A tiny offline ledger for Android, written in Kotlin — built with a hand-rolled
 > `aapt2 → kotlinc → d8 → apksigner` toolchain instead of Gradle.
 
+**GitHub**：<https://github.com/kioku-no-minamo/minamo-ledger>
+
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.52-6750A4)
+![version](https://img.shields.io/badge/version-3.53-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -25,17 +27,18 @@
 | 预算 | 每月一个预算额度，进度条 + 剩余/超支提示，填 0 即关闭 |
 | 数据 | 一键导出 CSV（走系统「保存到」文件选择器，**不需要存储权限**），一键清空 |
 | 导入 | 兼容 Sprouts 的 CSV 导入，自动识别编码/分隔符，按出现次数去重（重复导入幂等） |
-| 同步 | WebDAV 双向同步：按修改时间取新、两边都改过时弹「同步冲突」提示、删除用墓碑（90 天）防旧设备复活，目录缺失自动 MKCOL；服务器地址要填到 bundle 文件（如 `…/dav/coinbook.json`），填目录会 409 |
+| 同步 | WebDAV 双向同步：按修改时间取新、两边都改过时弹「同步冲突」提示、删除用墓碑（90 天）防旧设备复活，目录缺失自动 MKCOL；服务器地址要填到 bundle 文件（如 `…/dav/minamo-ledger.json`），填目录会 409 |
 | 界面 | Material You 风格：动态取色（Android 12+ 读系统主题色，低版本回退紫色）、圆角卡片、底部导航 + FAB、自动深色模式 |
 | 图标 | 自适应图标（adaptive icon）：渐变背景 + 硬币前景；另含 Android 13+ 单色主题图标（monochrome） |
 | 语言 | 中文 / English / 日本語 应用内实时切换（`recreate()` 生效）；另有 **Latina**（拉丁语）作为彩蛋 |
 
 ## 版本记录
 
-当前发布版本 **3.52**（versionCode 66）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.53**（versionCode 67）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.53 | 67 | **改名 Minamo Ledger**（包名 `com.kiokunominamo.ledger`）+ 修 Optional note 输入法遮住备注 / Save（IME insets 让位 + 自动滚到底）+ 关于页 GitHub 链接 |
 | 3.52 | 66 | **旧遗留查明**：宽屏模拟下点「全部凭证」没反应是 `wm size` 下系统手势区错位吃触摸，不是 App 的 bug（零代码改动） |
 | 3.51 | 65 | **真页面类化收官**：`MainDialogs` 变成独立类；MainActivity 上只剩 4 个共用小 helper（`HomeHelpers.kt`） |
 | 3.31 | 45 | **币种符号补齐**：导出的 `Currency` 列认得全部 9 个币种（`JP¥ / HK$ / S$ / NT$` 不再兜底成 `CNY`）；**老格式 Sprouts 导入读 `Currency` / `Currency rate`**：外币行按行汇率折成本位币并保留原币金额与汇率快照，缺汇率的行整条跳过并在导入结果里说明；导入凭证显式打当前本位币 |
@@ -81,7 +84,7 @@
 
 1. `AndroidManifest.xml` 改 `android:versionCode` 和 `android:versionName`
 2. 在 `CHANGELOG.md` 和 `Changelog.kt` 各加一条
-3. `./build.sh` → 产出 `Coinbook-<versionName>.apk`
+3. `./build.sh` → 产出 `MinamoLedger-<versionName>.apk`
 
 ## 环境要求
 
@@ -108,11 +111,11 @@ pkg install openjdk-21 kotlin aapt2 d8 zipalign zip unzip
 ## 构建
 
 ```bash
-cd ~/workspace/coinbook
+cd ~/workspace/minamo-ledger
 ./build.sh
 ```
 
-产物：`./Coinbook-<versionName>.apk`（文件名跟随 Manifest 里的 `versionName`，约 10.4 MB，debug 签名）。
+产物：`./MinamoLedger-<versionName>.apk`（文件名跟随 Manifest 里的 `versionName`，约 10.4 MB，debug 签名）。
 输出文件名和 `versionName` 都直接取自 `AndroidManifest.xml`，改一处即可。
 
 ## Windows 构建（不依赖设备）
@@ -120,8 +123,8 @@ cd ~/workspace/coinbook
 设备侧 `build.sh` 照旧可用；Windows 侧用 `build.ps1`，**链路完全相同**（同样 8 步，同样不吃 Gradle）：
 
 ```powershell
-cd coinbook
-.\build.ps1               # 产出 Coinbook-<versionName>.apk
+cd minamo-ledger
+.\build.ps1               # 产出 MinamoLedger-<versionName>.apk
 .\build.ps1 -KeepWork     # 保留 build/ 中间产物，便于排查
 ```
 
@@ -147,7 +150,7 @@ cd coinbook
 
 ### 工具链位置
 
-全部放在机器级目录 `C:\ProgramData\coinbook-toolchain`，**不需要管理员权限**、任何用户可读：
+全部放在机器级目录 `C:\ProgramData\minamo-ledger-toolchain`，**不需要管理员权限**、任何用户可读：
 
 | 路径 | 内容 | 来源 |
 | --- | --- | --- |
@@ -156,8 +159,8 @@ cd coinbook
 | `android-sdk\build-tools\36.0.0\` | `aapt2` / `d8` / `zipalign` / `apksigner` | Android SDK |
 | `keystore\debug.keystore` | 签名密钥 | 从设备 `~/.android/debug.keystore` 复制 |
 
-查找顺序：工具链根目录可被 `COINBOOK_TOOLCHAIN` 覆盖；SDK 依次找
-`ANDROID_SDK_ROOT` → `ANDROID_HOME` → `C:\ProgramData\coinbook-toolchain\android-sdk`
+查找顺序：工具链根目录可被 `MINAMO_TOOLCHAIN` 覆盖；SDK 依次找
+`ANDROID_SDK_ROOT` → `ANDROID_HOME` → `C:\ProgramData\minamo-ledger-toolchain\android-sdk`
 → `%LOCALAPPDATA%\Android\Sdk`。platform 与 build-tools 版本可分别用
 `ANDROID_PLATFORM` / `ANDROID_BUILD_TOOLS` 覆盖。
 
@@ -186,15 +189,15 @@ cd coinbook
 ## 安装 / 调试
 
 ```bash
-adb install -r Coinbook-1.0.apk
-adb shell am start -n dev.m.coinbook/.MainActivity
-adb logcat -s AndroidRuntime | grep coinbook     # 看崩溃
+adb install -r MinamoLedger-1.0.apk
+adb shell am start -n com.kiokunominamo.ledger/.MainActivity
+adb logcat -s AndroidRuntime | grep minamo-ledger     # 看崩溃
 ```
 
 有 root 的话也可以：
 
 ```bash
-su -c "pm install -r $(pwd)/Coinbook-1.0.apk"
+su -c "pm install -r $(pwd)/MinamoLedger-1.0.apk"
 ```
 
 ## 为什么不用 Gradle
@@ -234,20 +237,20 @@ su -c "pm install -r $(pwd)/Coinbook-1.0.apk"
 ## 项目结构
 
 ```
-coinbook/
+minamo-ledger/
 ├── build.sh                        # 构建脚本（80 行，无 Gradle）
 ├── build.ps1                       # 同一套链路的 Windows 版（PowerShell）
 ├── deploy.ps1                      # Windows 一键装机：构建 → scp → adb install → 截图
 ├── .gitignore                      # 忽略 build/、*.apk、preview/*.png
 ├── .gitattributes                  # 统一换行符（LF）
 ├── README.md
-├── Coinbook-3.0.apk                # 构建产物（文件名跟随 versionName）
+├── MinamoLedger-3.0.apk                # 构建产物（文件名跟随 versionName）
 ├── CHANGELOG.md                    # 更新日志（应用内也会显示）
 ├── docs/COPY_STYLE.md              # 文案风格约定（所有用户可见文本）
 ├── preview/                        # 图标预览渲染（SVG/PNG，不打进 APK）
 └── app/src/main/
     ├── AndroidManifest.xml
-    ├── java/dev/m/coinbook/
+    ├── java/com/kiokunominamo/ledger/
     │   │   ── 纯逻辑（不依赖 Android，`tools/LedgerTest.kt` 直接跑）
     │   ├── Ledger.kt               # 凭证/分录、平衡校验、转账、期初、退款、试算平衡、周期、筛选匹配
     │   ├── Vouchers.kt             # 凭证 CSV：导出/回导、RFC4180 切分、账户名→账户索引
@@ -266,7 +269,7 @@ coinbook/
     │   ├── Components.kt           # M3 组件工厂（chip / 按钮 / card / listItem / segmented…）
     │   ├── Ui.kt                   # 通用视图工具 + 字体入口 + 自绘 BarView/DonutView/TrendView
     │   │   ── 页面与外壳
-    │   ├── MainActivity.kt         # 页面壳：导航骨架、底栏 / FAB、顶栏与转场（1327 行）
+    │   ├── MainActivity.kt         # 页面壳：导航骨架、底栏 / FAB、顶栏与转场（1342 行）
     │   ├── HomeCalendar.kt         # 首页的只读月历（日号 + 当天净额，周日开头）
     │   ├── AccountsPage.kt         # 账户与科目管理（含维度管理）
     │   ├── ReportsPage.kt          # 报表：净资产 / 试算平衡 / 会计等式 / 账户余额 / 回收站
@@ -302,7 +305,7 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 19860 行（52 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1327 行（只留壳 / 导航 / 生命周期），
+代码量约 19930 行（52 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1342 行（只留壳 / 导航 / 生命周期），
 首页 / 统计 / 设置 / 表单 / 右侧面板 / 对话框各住一个文件（`HomeView` / `StatsView` / `SettingsView` /
 `EditorView` / `RightPane` / `MainDialogs`）；其余页面也已经按文件拆开（`AccountsPage` / `ReportsPage` /
 `RecurringPage` / `VouchersPage`）；
@@ -376,13 +379,13 @@ coinbook/
 
 ```powershell
 # 1) 裸尺寸（应为 0 或仅剩已注释的一次性值）
-Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern 'dp\([0-9.]+f\)'
+Select-String -Path app/src/main/java/com/kiokunominamo/ledger/*.kt -Pattern 'dp\([0-9.]+f\)'
 # 2) 裸字号
-Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern '\btxt\([^,]+, *[0-9.]+f'
+Select-String -Path app/src/main/java/com/kiokunominamo/ledger/*.kt -Pattern '\btxt\([^,]+, *[0-9.]+f'
 # 3) 硬编码颜色（允许：Palette 的兜底种子色、遮罩 0x66000000、透明 0x00000000）
-Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern '0x[0-9A-Fa-f]{8}'
+Select-String -Path app/src/main/java/com/kiokunominamo/ledger/*.kt -Pattern '0x[0-9A-Fa-f]{8}'
 # 4) 裸时长/插值器
-Select-String -Path app/src/main/java/dev/m/coinbook/*.kt -Pattern 'setDuration\([0-9]+'
+Select-String -Path app/src/main/java/com/kiokunominamo/ledger/*.kt -Pattern 'setDuration\([0-9]+'
 # 5) 文案三语齐平（漏 key 会直接把 key 显示到界面上）
 python tools/check_i18n.py
 ```
@@ -491,10 +494,10 @@ t=1.00 rect=[0,0→1216,2384]      r=0.0         content=1.00   ← 全屏、圆
 
 ## 数据与隐私
 
-- 账本存在**应用私有目录**的 SQLite 库 `files/coinbook.db`：`accounts` / `entries`（凭证）/
+- 账本存在**应用私有目录**的 SQLite 库 `files/minamo-ledger.db`：`accounts` / `entries`（凭证）/
   `postings`（分录）/ `projects` / `merchants` / `budgets` / `recurring_rules` 等表；
   旧版的 `records.json` 在首次启动时迁移成凭证，并留一份 `records.v1.json` 快照
-- 设置（语言、货币、旧版单一预算、WebDAV）在 `SharedPreferences("coinbook")`
+- 设置（语言、货币、旧版单一预算、WebDAV）在 `SharedPreferences("minamo-ledger")`
 - 权限只有 `INTERNET`（仅用于你主动配置的 WebDAV 同步）；没有存储权限、没有统计 SDK
 - 默认完全离线：不配置 WebDAV 就永远不会发任何网络请求
 - 卸载 App 数据即消失；换机前建议先配置 WebDAV 同步或导出 CSV
@@ -526,7 +529,7 @@ t=1.00 rect=[0,0→1216,2384]      r=0.0         content=1.00   ← 全屏、圆
 
 ### WebDAV 同步
 
-`设置 → WebDAV 同步` 填地址（如 `https://dav.example.com/coinbook.json`）、账号、密码，点「立即同步」。
+`设置 → WebDAV 同步` 填地址（如 `https://dav.example.com/minamo-ledger.json`）、账号、密码，点「立即同步」。
 
 - 单文件同步：整包 JSON（含墓碑），不是增量协议 —— 数据量在万级以内足够
 - 合并：同一 `id` 取 `updatedAt` 较新者；时间相同时墓碑优先
@@ -538,7 +541,7 @@ t=1.00 rect=[0,0→1216,2384]      r=0.0         content=1.00   ← 全屏、圆
 
 ```bash
 python3 tools/davserver.py 8765      # 账号 u / p，根目录 ~/davroot
-# App 里填 http://127.0.0.1:8765/dav/coinbook.json
+# App 里填 http://127.0.0.1:8765/dav/minamo-ledger.json
 ```
 
 ## 自定义
@@ -561,7 +564,7 @@ rsvg-convert -w 432 -h 432 preview/icon_safezone.svg -o preview/icon_safezone.pn
 
 安全区参考图里青色虚线是 66dp 安全区（r=33），红色是启动器最大裁切（r=36）。
 
-**改包名**：`AndroidManifest.xml` 的 `package`、源码的 `package dev.m.coinbook`、`build.sh` 里检查的 `classes/dev/m/coinbook/` 路径，三处要一起改。
+**改包名**：`AndroidManifest.xml` 的 `package`、源码的 `package com.kiokunominamo.ledger`、`build.sh` 里检查的 `classes/com/kiokunominamo/ledger/` 路径，三处要一起改。
 
 ## 版本控制
 
@@ -569,9 +572,9 @@ rsvg-convert -w 432 -h 432 preview/icon_safezone.svg -o preview/icon_safezone.pn
 
 | 名称 | 地址 | 角色 |
 | --- | --- | --- |
-| `origin` | `git@8.133.191.135:/home/git/repositories/coinbook.git` | VPS，主远端 |
-| `backup` | `../remotes/coinbook.git` | 本机裸仓库，离线备份（仅设备侧） |
-| `termux` | `ssh://u0_a484@192.168.1.1:8022/data/data/com.termux/files/home/workspace/coinbook` | 设备侧仓库，仅 Windows 工作区有，用来把改动同步给设备 |
+| `origin` | `git@8.133.191.135:/home/git/repositories/minamo-ledger.git` | VPS，主远端 |
+| `backup` | `../remotes/minamo-ledger.git` | 本机裸仓库，离线备份（仅设备侧） |
+| `termux` | `ssh://u0_a484@192.168.1.1:8022/data/data/com.termux/files/home/workspace/minamo-ledger` | 设备侧仓库，仅 Windows 工作区有，用来把改动同步给设备 |
 
 ```bash
 git push              # 推 VPS（origin）
@@ -581,11 +584,11 @@ git push termux main  # Windows 上把改动同步到设备仓库
 ```
 
 **两个工作副本的分工**：Windows 工作区（本仓库）负责改代码、构建、装机验证；
-设备上的 `~/workspace/coinbook` 是同一仓库的另一份 working copy，用于在手机上构建、
+设备上的 `~/workspace/minamo-ledger` 是同一仓库的另一份 working copy，用于在手机上构建、
 装机和抓日志。设备侧开了 `receive.denyCurrentBranch=updateInstead`，
 所以从 Windows `git push termux` 会直接更新设备的工作树，不用手动 checkout。
 
-服务器侧仓库由 `git` 用户持有（`/home/git/repositories/coinbook.git`，属主 `git:git`），
+服务器侧仓库由 `git` 用户持有（`/home/git/repositories/minamo-ledger.git`，属主 `git:git`），
 本机 `admin` 对该目录没有权限，所以推送只能走 `git@` 账号。
 
 **密钥坑**：默认密钥 `id_ed25519` 没登记在服务器上，实际可用的两台机器不一样——
@@ -639,16 +642,12 @@ git push termux main --tags                  # 7. Windows 上再同步给设备�
 ## 已知限制
 
 - 用的是 `~/.android/debug.keystore` 签名，**只能自己装**；要分发需自建 keystore 并妥善保管
-- 没有备份/恢复、没有多账本；周期规则只支持「每月同一日」，不能编辑（只能删了重建）
-- 维度同时只能筛一个值；统计页与报表还没跟维度筛选联动
-- 数字键盘是系统输入法，没有自绘九宫格；科目表可在 App 内增删，但还没有自定义排序与图标
+- 科目表可在 App 内增删改名，但还没有自定义排序与图标（分类图标是内置的）
 - 对话框与日历是手写组件，行为正确但没有 Material Components 那套完整无障碍语义
 - 手机横屏（高度 <480dp）顶栏收成 64dp；记账页的内置键盘会占满内容区，输完金额按 `=` 收起才看得到表单
   （平板高度够，不受影响）
 - `Changelog.kt` 与 `CHANGELOG.md` 是两份独立文案，发版时需要手动同步
-
 - WebDAV 密码明文存 `SharedPreferences`（仅本机私有目录）；同步仅支持整包，无增量协议
-- CSV 导出的 `Date time` 一律写 `00:00`：导入时保留到分钟的时刻（`entries.time_min`）还不回导
 - 同步冲突是「时间新者胜」，没有逐字段合并或冲突提示界面
 - container transform 是自绘实现（路径裁切），已无非等比失真；但仍不等同 Compose 的完整实现：
   没有跨 Activity 共享元素、没有 elevation 动画；过渡期间的点击会被忽略（未实现可反向打断）
