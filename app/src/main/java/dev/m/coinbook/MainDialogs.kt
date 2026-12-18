@@ -37,7 +37,15 @@ import java.time.format.DateTimeFormatter
 import java.time.YearMonth
 import kotlin.math.abs
 
-    internal fun MainActivity.askLanguage() {
+/**
+ * 对话框与小流程（3.51 起是独立的类）：语言 / 本位币 / 预算 / 账本 / 删除确认 / 更新日志 / WebDAV / CSV 导入导出。
+ *
+ * 这些流程都在操作宿主 MainActivity 的状态（store、month、file chooser 回调…），
+ * 方法体用 act.run 借用宿主成员，与搬之前的扩展函数一致。
+ */
+internal class MainDialogs(private val act: MainActivity) {
+    fun askLanguage() {
+        act.run {
         MdDialog(this, c)
             .title(L.t("language"))
             .items(
@@ -51,6 +59,7 @@ import kotlin.math.abs
             }
             .negative(L.t("cancel"))
             .show()
+        }
     }
 
     /**
@@ -58,7 +67,8 @@ import kotlin.math.abs
      *
      * 切换**不改历史金额**：每张凭证都记着记账那一刻的本位币，报表按 `rates` 两级折算。
      */
-    internal fun MainActivity.askBaseCurrency() {
+    fun askBaseCurrency() {
+        act.run {
         val cur = store.baseCurrency
         val items = Currencies.ALL.map { "${it.iso}  ${it.symbol}" }
         val selected = Currencies.ALL.indexOfFirst { it.iso == cur }
@@ -70,9 +80,11 @@ import kotlin.math.abs
             }
             .negative(L.t("cancel"))
             .show()
+        }
     }
 
-    internal fun MainActivity.confirmBaseSwitch(to: String) {
+    fun confirmBaseSwitch(to: String) {
+        act.run {
         val p = store.planBaseSwitch(to)
         val body = StringBuilder()
         body.append(String.format(L.t("base_switch_what"), Currencies.symbol(p.from), Currencies.symbol(p.to)))
@@ -114,15 +126,17 @@ import kotlin.math.abs
                 if (ok) showPage(2)
             }
             .show()
+        }
     }
 
     /** 对话框里的输入框：填充式（filled）圆角，不要系统那条下划线。 */
-    internal fun MainActivity.fieldInput(
+    fun fieldInput(
         initial: String,
         numeric: Boolean = true,
         password: Boolean = false,
         hint: String = ""
-    ): EditText = EditText(this).apply {
+    ): EditText = act.run {
+        EditText(this).apply {
         setText(initial)
         inputType = when {
             password -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -141,13 +155,15 @@ import kotlin.math.abs
         includeFontPadding = false
         setSingleLine(true)
         setSelection(text.length)
+        }
     }
 
     /**
      * 预算设置：先选科目，再填当月额度。
      * 列表里带上当前额度（没设为「—」），合计放在标题下；填 0 即清掉该科目的预算。
      */
-    internal fun MainActivity.askBudget() {
+    fun askBudget() {
+        act.run {
         val budgets = store.budgetsOf(month)
         val subjects = store.accounts().filter { it.leaf && it.type == AccType.EXPENSE }
         if (subjects.isEmpty()) return
@@ -173,13 +189,15 @@ import kotlin.math.abs
             }
             .negative(L.t("cancel"))
             .show()
+        }
     }
 
     /**
      * 账本：列表里点一本就切过去（当前的打勾），末尾挂「新建 / 重命名 / 删除」三个动作。
      * 切账本等于换库文件，所以动作之后都 [recreate]，让 Store 重新指向新库。
      */
-    internal fun MainActivity.askBooks() {
+    fun askBooks() {
+        act.run {
         val books = Books.load(this)
         val currentId = Books.currentId(this)
         val labels = books.map { if (it.id == currentId) "✓ " else "   " }.zip(books) { mark, b ->
@@ -212,9 +230,11 @@ import kotlin.math.abs
             }
             .negative(L.t("cancel"))
             .show()
+        }
     }
 
-    internal fun MainActivity.askBookName(initial: String, create: Boolean) {
+    fun askBookName(initial: String, create: Boolean) {
+        act.run {
         val input = fieldInput(initial, numeric = false)
         MdDialog(this, c)
             .title(if (create) L.t("book_new") else L.t("book_rename"))
@@ -232,9 +252,11 @@ import kotlin.math.abs
             input.requestFocus()
             input.setSelection(input.text.length)
         }
+        }
     }
 
-    internal fun MainActivity.askSubjectBudget(a: Account) {
+    fun askSubjectBudget(a: Account) {
+        act.run {
         val current = store.budgetsOf(month)[a.id] ?: 0L
         // 预算用内置键盘；0 = 清除该科目的额度，所以允许 0
         AmountPad.show(
@@ -244,9 +266,11 @@ import kotlin.math.abs
             store.setBudget(month, a.id, minor)
             showPage(page)
         }
+        }
     }
 
-    internal fun MainActivity.confirmDelete(r: Record) {
+    fun confirmDelete(r: Record) {
+        act.run {
         MdDialog(this, c)
             .title(L.t("delete_q"))
             .negative(L.t("cancel"))
@@ -256,9 +280,11 @@ import kotlin.math.abs
                 showPage(page)
             }
             .show()
+        }
     }
 
-    internal fun MainActivity.confirmDeleteById(id: Long) {
+    fun confirmDeleteById(id: Long) {
+        act.run {
         MdDialog(this, c)
             .title(L.t("delete_q"))
             .negative(L.t("cancel"))
@@ -269,9 +295,11 @@ import kotlin.math.abs
                 showPage(0)
             }
             .show()
+        }
     }
 
-    internal fun MainActivity.confirmClear() {
+    fun confirmClear() {
+        act.run {
         MdDialog(this, c)
             .title(L.t("clear"))
             .body(L.t("clear_q"))
@@ -282,9 +310,11 @@ import kotlin.math.abs
                 showPage(page)
             }
             .show()
+        }
     }
 
-    internal fun MainActivity.showChangelog() {
+    fun showChangelog() {
+        act.run {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, dp(Space.s), 0)
@@ -334,13 +364,15 @@ import kotlin.math.abs
             .content(scroller, 330f)
             .positive(L.t("close")) { }
             .show()
+        }
     }
 
     // ---------------------------------------------------------------- csv
 
     // ---------------------------------------------------------------- webdav
 
-    internal fun MainActivity.askDav() {
+    fun askDav() {
+        act.run {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val urlField = fieldInput(store.davUrl, numeric = false, hint = "https://host/dav/coinbook.json")
         val userField = fieldInput(store.davUser, numeric = false, hint = L.t("dav_user"))
@@ -366,9 +398,11 @@ import kotlin.math.abs
                 showPage(page)
             }
             .show()
+        }
     }
 
-    internal fun MainActivity.runSync() {
+    fun runSync() {
+        act.run {
         if (store.davUrl.isBlank()) {
             toast(L.t("no_url"))
             askDav()
@@ -401,27 +435,33 @@ import kotlin.math.abs
                 showPage(page)
             }
         }.start()
+        }
     }
 
-    internal fun MainActivity.lastSyncText(): String =
+    fun lastSyncText(): String = act.run {
         if (store.lastSync == 0L) L.t("never") else fmtDateTime(store.lastSync)
+    }
 
-    internal fun MainActivity.fmtDateTime(ms: Long): String = try {
+    fun fmtDateTime(ms: Long): String = act.run {
+        try {
         Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
-    } catch (e: Exception) {
+        } catch (e: Exception) {
         "—"
+        }
     }
-
-    internal fun MainActivity.davLabel(): String {
+    fun davLabel(): String {
+        act.run {
         val u = store.davUrl
         if (u.isBlank()) return L.t("not_set")
         val trimmed = u.substringAfter("://").removeSuffix("/")
         return if (trimmed.length > 26) "…" + trimmed.takeLast(25) else trimmed
+        }
     }
 
 
-    internal fun MainActivity.exportCsv() {
+    fun exportCsv() {
+        act.run {
         val name = "Coinbook_" + LocalDate.now().toString() + ".csv"
         val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -433,9 +473,11 @@ import kotlin.math.abs
         } catch (e: Exception) {
             toast(L.t("export_fail"))
         }
+        }
     }
 
-    internal fun MainActivity.importCsv() {
+    fun importCsv() {
+        act.run {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -445,9 +487,11 @@ import kotlin.math.abs
         } catch (e: Exception) {
             toast(L.t("import_fail"))
         }
+        }
     }
 
-    internal fun MainActivity.writeCsv(uri: Uri) {
+    fun writeCsv(uri: Uri) {
+        act.run {
         try {
             // 按凭证导出：带 Entry ID，转账/期初也在里面，重复导入幂等
             val rows = store.exportVouchers()
@@ -460,9 +504,11 @@ import kotlin.math.abs
         } catch (e: Exception) {
             toast(L.t("export_fail"))
         }
+        }
     }
 
-    internal fun MainActivity.readCsv(uri: Uri) {
+    fun readCsv(uri: Uri) {
+        act.run {
         try {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes == null) {
@@ -550,4 +596,6 @@ import kotlin.math.abs
         } catch (e: Exception) {
             toast(L.t("import_fail"))
         }
+        }
     }
+}

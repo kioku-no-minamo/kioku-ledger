@@ -348,7 +348,7 @@ internal class EditorPage(private val act: MainActivity) {
                     gravity = Gravity.CENTER
                     isClickable = true
                     setPadding(0, dp(Space.l), 0, dp(Space.s))
-                    setOnClickListener { confirmDeleteById(editId) }
+                    setOnClickListener { dialogs.confirmDeleteById(editId) }
                 }
             )
         }
@@ -922,7 +922,7 @@ internal class EditorPage(private val act: MainActivity) {
                         showPage(3, PageAnim.NONE)
                         open()
                     } else {
-                        val input = fieldInput("", numeric = false)
+                        val input = dialogs.fieldInput("", numeric = false)
                         MdDialog(this, c)
                             .title(L.t("tag_new"))
                             .content(input)
@@ -947,7 +947,7 @@ internal class EditorPage(private val act: MainActivity) {
 
     fun askDimensionName(isProject: Boolean) {
         act.run {
-        val input = fieldInput("", numeric = false)
+        val input = dialogs.fieldInput("", numeric = false)
         MdDialog(this, c)
             .title(if (isProject) L.t("project") else L.t("merchant"))
             .content(input)
@@ -1102,7 +1102,7 @@ internal class EditorPage(private val act: MainActivity) {
         } else {
             ""
         }
-        val input = fieldInput(initial, numeric = false, hint = "7.1000")
+        val input = dialogs.fieldInput(initial, numeric = false, hint = "7.1000")
         input.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
             android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
         MdDialog(this, c)

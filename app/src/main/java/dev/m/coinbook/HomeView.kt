@@ -211,7 +211,7 @@ internal class HomePage(private val act: MainActivity) {
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         amountRow.addView(
-            iconButton(R.drawable.ui_budget, tint = c.onPrimaryContainer) { askBudget() }.apply {
+            iconButton(R.drawable.ui_budget, tint = c.onPrimaryContainer) { dialogs.askBudget() }.apply {
                 contentDescription = L.t(if (budgetTotalMinor > 0) "set_budget" else "budget_hint")
             },
             LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)).apply {
@@ -393,7 +393,7 @@ internal class HomePage(private val act: MainActivity) {
             HomeDetail.build(
                 this, c, store, r,
                 onEdit = { panes.openEditor(r, null) },
-                onDelete = { confirmDelete(r) },
+                onDelete = { dialogs.confirmDelete(r) },
                 onClose = { clearSelection() }
             ),
             FrameLayout.LayoutParams(MATCH, WRAP)
@@ -543,7 +543,7 @@ internal class HomePage(private val act: MainActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(Space.l), 0, 0)
             isClickable = true
-            setOnClickListener { askBudget() }
+            setOnClickListener { dialogs.askBudget() }
         }
         val over = exp > total
         val left = total - exp
@@ -660,7 +660,7 @@ internal class HomePage(private val act: MainActivity) {
             // 宽屏：点一行是「选中」，详情进右栏；手机上仍然直接进编辑页
             setOnClickListener { if (splitMode) selectEntry(r) else panes.openEditor(r, this) }
             setOnLongClickListener {
-                confirmDelete(r)
+                dialogs.confirmDelete(r)
                 true
             }
             setOnHoverListener { _, ev ->

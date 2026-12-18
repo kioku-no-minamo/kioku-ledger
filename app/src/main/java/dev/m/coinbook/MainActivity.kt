@@ -194,6 +194,9 @@ class MainActivity : Activity() {
 
     /** 记账表单（3.50 起是独立的页面类 EditorPage）。 */
     internal val editor: EditorPage by lazy { EditorPage(this) }
+
+    /** 对话框与小流程（3.51 起是独立的类 MainDialogs）。 */
+    internal val dialogs: MainDialogs by lazy { MainDialogs(this) }
     /** 物理键盘上能直接进金额的字符（`=` 也走 onKeypad，和点键盘一样）。 */
     internal val KEY_CHARS = "0123456789+-*/().="
 
@@ -1256,7 +1259,7 @@ class MainActivity : Activity() {
         MdDialog(this, c)
             .title(L.cat(r.category))
             .items(listOf(L.t("edit"), L.t("delete")), -1) { i ->
-                if (i == 0) panes.openEditor(r, null) else confirmDelete(r)
+                if (i == 0) panes.openEditor(r, null) else dialogs.confirmDelete(r)
             }
             .negative(L.t("close"))
             .show()
@@ -1317,8 +1320,8 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         when (requestCode) {
-            REQ_CSV -> writeCsv(uri)
-            REQ_IMPORT -> readCsv(uri)
+            REQ_CSV -> dialogs.writeCsv(uri)
+            REQ_IMPORT -> dialogs.readCsv(uri)
         }
     }
 }

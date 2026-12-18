@@ -32,7 +32,7 @@ internal class SettingsPage(private val act: MainActivity) {
                     else -> "中文"
                 },
                 iconRes = R.drawable.ui_language
-            ) { act.askLanguage() }
+            ) { act.dialogs.askLanguage() }
         )
         g1.addView(divider(56f))
         // 本位币：v13 起它是 meta 里的一行，不再是「换个符号」的开关。
@@ -42,7 +42,7 @@ internal class SettingsPage(private val act: MainActivity) {
                 L.t("currency"),
                 "${store.baseCurrency} · ${store.currency}",
                 iconRes = R.drawable.ui_currency
-            ) { act.askBaseCurrency() }
+            ) { act.dialogs.askBaseCurrency() }
         )
         g1.addView(divider(56f))
         // 汇率表：这一行只说「登记了几个币种」，真正的表在二级页里（逐币种可改可清）
@@ -57,7 +57,7 @@ internal class SettingsPage(private val act: MainActivity) {
                 L.t("set_budget"),
                 store.budgetTotalOf(act.month).let { if (it > 0) act.money(it / 100.0) else "—" },
                 iconRes = R.drawable.ui_budget
-            ) { act.askBudget() }
+            ) { act.dialogs.askBudget() }
         )
 
         val g0 = cardBox()
@@ -71,12 +71,12 @@ internal class SettingsPage(private val act: MainActivity) {
             ) { act.showPage(6) }
         )
         g0.addView(divider(56f))
-        g0.addView(settingRow(L.t("books"), store.book.displayName(), iconRes = R.drawable.ui_info) { act.askBooks() })
+        g0.addView(settingRow(L.t("books"), store.book.displayName(), iconRes = R.drawable.ui_info) { act.dialogs.askBooks() })
 
         val g2 = cardBox()
-        g2.addView(settingRow(L.t("export"), "${store.live().size}", iconRes = R.drawable.ui_export) { act.exportCsv() })
+        g2.addView(settingRow(L.t("export"), "${store.live().size}", iconRes = R.drawable.ui_export) { act.dialogs.exportCsv() })
         g2.addView(divider(56f))
-        g2.addView(settingRow(L.t("import_csv"), "", iconRes = R.drawable.ui_import) { act.importCsv() })
+        g2.addView(settingRow(L.t("import_csv"), "", iconRes = R.drawable.ui_import) { act.dialogs.importCsv() })
         g2.addView(divider(56f))
         // 备份与恢复：快照只在本机，跟导出/导入不是一回事（那是搬数据，这是回滚）
         g2.addView(
@@ -84,13 +84,13 @@ internal class SettingsPage(private val act: MainActivity) {
                 iconRes = R.drawable.ui_history) { act.showPage(9, PageAnim.SLIDE_FORWARD) }
         )
         g2.addView(divider(56f))
-        g2.addView(settingRow(L.t("clear"), "", c.error, iconRes = R.drawable.ui_delete) { act.confirmClear() })
+        g2.addView(settingRow(L.t("clear"), "", c.error, iconRes = R.drawable.ui_delete) { act.dialogs.confirmClear() })
 
         val g4 = cardBox()
         g4.addView(cardHeader(L.t("dav_section")))
-        g4.addView(settingRow(L.t("dav_url"), act.davLabel(), iconRes = R.drawable.ui_cloud) { act.askDav() })
+        g4.addView(settingRow(L.t("dav_url"), act.dialogs.davLabel(), iconRes = R.drawable.ui_cloud) { act.dialogs.askDav() })
         g4.addView(divider(56f))
-        g4.addView(settingRow(L.t("dav_sync_now"), act.lastSyncText(), iconRes = R.drawable.ui_sync) { act.runSync() })
+        g4.addView(settingRow(L.t("dav_sync_now"), act.dialogs.lastSyncText(), iconRes = R.drawable.ui_sync) { act.dialogs.runSync() })
 
         val g3 = cardBox()
         // 版本号挪到标题行右侧：原来卡在卡片底部，孤零零一行、跟谁都不成组。
@@ -116,7 +116,7 @@ internal class SettingsPage(private val act: MainActivity) {
         // 段落与下面这行之间不再画线：这里的线是「区块分隔」，而上下的行长着行间分隔线，
         // 同一张卡里两种线并存才显得杂。靠留白分组。
         g3.addView(
-            settingRow(L.t("changelog"), "", iconRes = R.drawable.ui_history) { act.showChangelog() },
+            settingRow(L.t("changelog"), "", iconRes = R.drawable.ui_history) { act.dialogs.showChangelog() },
             act.lpw(top = Space.s)
         )
 
