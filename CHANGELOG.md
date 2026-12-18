@@ -2,6 +2,20 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.51] — 2026-12-18 · versionCode 65
+
+真页面类化最后一块：`MainDialogs.kt` 的 21 个扩展函数变成独立的 `MainDialogs` 类。
+
+- `MainDialogs(act)`：语言 / 本位币切换（`askLanguage` / `askBaseCurrency` / `confirmBaseSwitch`）、
+  预算 / 账本（`askBudget` / `askBooks` / `askBookName` / `askSubjectBudget`）、`fieldInput`、
+  删除与清空确认（`confirmDelete` / `confirmDeleteById` / `confirmClear`）、`showChangelog`、
+  WebDAV（`askDav` / `runSync` / `lastSyncText` / `fmtDateTime` / `davLabel`）、CSV（`exportCsv` / `importCsv` / `writeCsv` / `readCsv`）
+- MainActivity 持 `dialogs: MainDialogs`；`confirmDelete` / `writeCsv` / `readCsv` 三个调用点改 `dialogs.`
+- 设置页 12 处 `act.xxx()` → `act.dialogs.xxx()`；`EditorPage` / `HomePage` 方法体里裸调用 → `dialogs.xxx()`
+- 方法体 `act.run {}`；`fieldInput` / `lastSyncText` / `fmtDateTime` 三个表达式体单独包成 `act.run { … }`
+- 至此 **MainActivity 上不再有 `internal fun MainActivity.xxx` 的页面扩展**（除 `HomeHelpers.kt` 的 4 个共用小 helper）
+- 真机验过：设置 → 语言对话框、设置 → 更新日志对话框、汇率页 USD 汇率对话框（EditText）、自检 22/22
+
 ## [3.50] — 2026-12-16 · versionCode 64
 
 真页面类化第五步：记账表单从 MainActivity 的扩展函数变成独立的 `EditorPage` 类（最大的一块，34 个函数）。

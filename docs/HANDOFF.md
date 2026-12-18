@@ -1,4 +1,4 @@
-# 交接（v3.50 已发布 · HEAD 干净）
+# 交接（v3.51 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.50..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.51..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,14 +67,15 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.50 / versionCode 64`（tag `v3.50`）。本版内容：
+**版本**：`3.51 / versionCode 65`（tag `v3.51`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 真页面类化第五步 | `EditorPage(act)` 独立类：表单、键盘、维度 / 折扣 / 退款 / 标签 / 日期 / 时刻 / 汇率 / 保存（34 个函数） |
-| 接线 | MainActivity 持 `editor: EditorPage`；buildPage(3)、dispatchKeyEvent 的 onKeypad / setKeypadShown 改 `editor.`；RightPane 两处 `editor.editorPage()` / `editor.numText(...)` |
-| 写法 | 方法体 `act.run {}`；草稿字段仍在 Activity |
-| 行为 | 不变；真机验过手机点行 → 编辑页 → 物理键盘输入 → Esc；宽屏编辑面板 |
+| 真页面类化收官 | `MainDialogs(act)` 独立类：语言 / 本位币 / 预算 / 账本 / 字段输入 / 删除确认 / 更新日志 / WebDAV / CSV（21 个函数） |
+| 接线 | MainActivity 持 `dialogs: MainDialogs`；3 个调用点改 `dialogs.`；设置页 12 处 `act.dialogs.xxx()`；EditorPage / HomePage 里裸调用 → `dialogs.xxx()` |
+| 写法 | 方法体 `act.run {}`；`fieldInput` / `lastSyncText` / `fmtDateTime` 三个表达式体单独包 `act.run { … }` |
+| 现状 | MainActivity 上不再有 `internal fun MainActivity.xxx` 页面扩展；只剩 `HomeHelpers.kt` 的 4 个共用小 helper（monthSwitcher / iconButton / sectionLabel / emptyCard） |
+| 行为 | 不变；真机验过设置 → 语言对话框、更新日志对话框、汇率页 USD 对话框（EditText）、自检 22/22 |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -230,13 +231,11 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
    `OnTouchListener` 都收不到（同一控件在整页报表里正常、rates 面板里的行也正常）。可能是报表面板
    的滚动内容在 `LinearLayout(weight)` 里的触摸命中问题，也可能是注入环境问题；需要真手或用别的输入方式确认。
    目前凭证面板只能从**整页报表**（导航轨 → 报表 → 全部凭证）进入。
-1. **继续真页面类化**：3.44 统计页、3.45 设置页、3.48 右栏面板、3.49 首页、3.50 记账表单已变成独立类（`act.run {}` 借宿主成员，状态仍在 Activity）。
-   只剩 `MainDialogs` 是扩展函数（语言 / 币种 / 预算 / 账本 / 记录选择器 / WebDAV / CSV 导出导入 / 提示框……）。
-   迁移套路：把 `internal fun MainActivity.foo()` 挪进 `class XPage(private val act: MainActivity)`，
-   - 搬出来同类：方法体整体包 `act.run { … }`（隐式接收者还是 MainActivity，`return` 靠内联非局部返回）；
-     调用点改成 `panes.foo()`（MainActivity 里持 `val panes by lazy { RightPane(this) }`）
-   - 另两种写法（StatsPage / SettingsPage）：显式 `act.xxx`、`ctx.xxx` 前缀
-   行为不变、真机点一遍。
+1. **真页面类化已完成（3.44 → 3.51）**：统计 `StatsPage`、设置 `SettingsPage`、右栏 `RightPane`、首页 `HomePage`、
+   记账表单 `EditorPage`、对话框 `MainDialogs` 都是独立类；MainActivity 只持实例（`home` / `editor` / `panes` / `dialogs`）。
+   只剩 `HomeHelpers.kt` 4 个共用小 helper 还是扩展函数（monthSwitcher / iconButton / sectionLabel / emptyCard）。
+   以后新页面照这个写法：`class XPage(private val act: MainActivity)`，方法体 `act.run {}` 借宿主成员，
+   调用点 `home.foo()` / `editor.foo()` …；状态字段仍留在 Activity。
 2. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
 3. （3.47 已做完）token 收尾、老格式导入建账户带币种、批量拉取缓存 + 重试。
    缓存实现在 `Store.cachedRates / saveCachedRates`（prefs，key `rates_cache_<base>`，`at|iso,..|micro,..`），
@@ -420,7 +419,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 | `SettingsView.kt` | `SettingsPage(act)`：设置页 + `cardBox` / `cardHeader` / `divider` / `settingRow` / `rateCountText`（3.45 起独立页面类） |
 | `RightPane.kt` | `RightPane(act)`：编辑面板与二级页面板的挂载 / 收起 / 宽度、页面工厂（rates / backups / accounts）；3.48 起独立类，MainActivity 里是 `panes` |
 | `EditorView.kt` | `EditorPage(act)`：记账表单、内置键盘、分类 / 账户 / 维度 / 折扣 / 退款 / 标签 / 日期 / 时刻 / 汇率 / 保存（3.50 起独立页面类） |
-| `MainDialogs.kt` | 语言 / 币种 / 预算 / 账本 / WebDAV / 清理 / 更新日志等对话框 + CSV 导入导出 |
+| `MainDialogs.kt` | `MainDialogs(act)`：语言 / 本位币 / 预算 / 账本 / fieldInput / 删除确认 / 更新日志 / WebDAV / CSV 导入导出（3.51 起独立类） |
 | `HomeDetail.kt` | 首页右栏的凭证详情（金额 / 账户 / 商户 / 项目 / 标签 / 备注 / 折扣 + 编辑 / 删除 / 返回）；只读，编辑仍走全屏页 |
 | `Adaptive.kt` | 宽屏断点与尺寸：rail ≥600dp、矮窗口 <480dp、普通页铺满 / 表单 640 / 面板 640、页面留白；`reserveWidthDp` 给右栏面板开时的底页减宽 |
 | `Ledger.kt` | 纯逻辑：凭证构造与校验、复式不变量、退款/手续费、周期、筛选匹配、`convert` / `baseOf` / `origOf` / `relabelEntry`；`SCHEMA` 常量 |

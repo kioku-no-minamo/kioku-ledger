@@ -8,7 +8,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.50-6750A4)
+![version](https://img.shields.io/badge/version-3.51-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -32,11 +32,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.50**（versionCode 64）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.51**（versionCode 65）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
-| 3.50 | 64 | **真页面类化第五步**：记账表单成为独立的 `EditorPage` 类；只剩 `MainDialogs` |
+| 3.51 | 65 | **真页面类化收官**：`MainDialogs` 变成独立类；MainActivity 上只剩 4 个共用小 helper（`HomeHelpers.kt`） |
 | 3.31 | 45 | **币种符号补齐**：导出的 `Currency` 列认得全部 9 个币种（`JP¥ / HK$ / S$ / NT$` 不再兜底成 `CNY`）；**老格式 Sprouts 导入读 `Currency` / `Currency rate`**：外币行按行汇率折成本位币并保留原币金额与汇率快照，缺汇率的行整条跳过并在导入结果里说明；导入凭证显式打当前本位币 |
 | 3.30 | 44 | **本位币切换（P3）**：预演影响件数与净资产变化后切换，历史金额一个数不动、整张汇率表按新基准缩放，报表按 `base_currency` 两级折算；**CSV 加 `Base currency` 列**，跨本位币回导按当前汇率折算；**汇率历史（schema 14）+ 批量拉取**（ECB 参考价，留空即删、可回滚）；**备份与恢复页**（预演 + 替换式恢复 + 恢复前自动备份）；记账页币种符号改为解释「这一笔为什么是这个币种」 |
 | 3.29 | 43 | **CSV 按行带币种**：外币腿写原币金额 + `Currency` + 记账时的汇率快照，末尾追加 `Base amount`（本位币金额）；回导按行折回本位币并还原原币信息（只写本位币金额的话，导出的文件再导回来外币账就变人民币账）；`differs` 不再把分录顺序当成「变了」，重复导入 919 条全判「无变化」 |
@@ -265,7 +265,7 @@ coinbook/
     │   ├── Components.kt           # M3 组件工厂（chip / 按钮 / card / listItem / segmented…）
     │   ├── Ui.kt                   # 通用视图工具 + 字体入口 + 自绘 BarView/DonutView/TrendView
     │   │   ── 页面与外壳
-    │   ├── MainActivity.kt         # 页面壳：导航骨架、底栏 / FAB、顶栏与转场（1324 行）
+    │   ├── MainActivity.kt         # 页面壳：导航骨架、底栏 / FAB、顶栏与转场（1327 行）
     │   ├── HomeCalendar.kt         # 首页的只读月历（日号 + 当天净额，周日开头）
     │   ├── AccountsPage.kt         # 账户与科目管理（含维度管理）
     │   ├── ReportsPage.kt          # 报表：净资产 / 试算平衡 / 会计等式 / 账户余额 / 回收站
@@ -301,7 +301,7 @@ coinbook/
         └── values-night/           # 深色主题
 ```
 
-代码量约 19800 行（52 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1324 行（只留壳 / 导航 / 生命周期），
+代码量约 19860 行（52 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1327 行（只留壳 / 导航 / 生命周期），
 首页 / 统计 / 设置 / 表单 / 右侧面板 / 对话框各住一个文件（`HomeView` / `StatsView` / `SettingsView` /
 `EditorView` / `RightPane` / `MainDialogs`）；其余页面也已经按文件拆开（`AccountsPage` / `ReportsPage` /
 `RecurringPage` / `VouchersPage`）；

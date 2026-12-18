@@ -17,6 +17,17 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.51", "2026-12-18", listOf(
+            i(
+                "对话框与小流程（语言、预算、账本、删除确认、更新日志、WebDAV、CSV 导入导出）收进独立的 MainDialogs 类，" +
+                    "页面类化到此完成。行为和外观不变",
+                "The dialogs and small flows (language, budget, books, delete confirms, changelog, WebDAV, CSV " +
+                    "import/export) now live in their own MainDialogs class, completing the page-class split. " +
+                    "Behaviour and appearance are unchanged",
+                "ダイアログと小さな処理（言語・予算・帳簿・削除確認・変更履歴・WebDAV・CSV の入出力）を独立した " +
+                    "MainDialogs クラスにまとめ、ページクラス化が完了しました。動作と見た目は変わりません"
+            )
+        )),
         Entry("3.50", "2026-12-16", listOf(
             i(
                 "记账表单也变成独立的页面类（EditorPage），不再挂在主界面上。行为和外观不变",
