@@ -1,4 +1,4 @@
-﻿# Coinbook - 真机验证转账（Windows 侧，经 SSH 驱动 adb）。
+﻿# MinamoLedger - 真机验证转账（Windows 侧，经 SSH 驱动 adb）。
 #
 #   .\tools\verify_transfer.ps1                                  # 银行卡 → 支付宝 500，验完反向转回
 #   .\tools\verify_transfer.ps1 -From 现金 -To 微信 -Amount 100 -NoRevert
@@ -32,13 +32,13 @@ param(
     [int]$SshPort = 8022,
     [string]$SshKey = "$env:USERPROFILE\.ssh\id_ed25519_agent",
     [string]$RemoteDir = "/data/data/com.termux/files/home",
-    [string]$Package = "dev.m.coinbook",
-    [string]$Activity = "dev.m.coinbook/.MainActivity"
+    [string]$Package = "com.kiokunominamo.ledger",
+    [string]$Activity = "com.kiokunominamo.ledger/.MainActivity"
 )
 
 $ErrorActionPreference = "Stop"
 $script:RemoteUi = "$RemoteDir/ui.xml"
-$script:LocalUi = Join-Path $env:TEMP "coinbook-ui.xml"
+$script:LocalUi = Join-Path $env:TEMP "minamo-ledger-ui.xml"
 $script:Checks = New-Object System.Collections.ArrayList
 
 # ------------------------------------------------------------------ 外部命令
@@ -325,7 +325,7 @@ function Get-SelfTest {
     Adb "logcat -c" | Out-Null
     Adb "shell input swipe $($v.X) $($v.Y) $($v.X) $($v.Y) 900" | Out-Null
     Start-Sleep -Seconds 2
-    $lines = Adb "logcat -d -s CoinbookSelfTest"
+    $lines = Adb "logcat -d -s MinamoLedgerSelfTest"
 
     $r = [pscustomobject]@{
         Accounts = $null; Net = $null; Entries = $null; Visible = $null
@@ -339,8 +339,8 @@ function Get-SelfTest {
             $r.Visible = [int]$Matches[1]
             $r.Failures = [int]$Matches[3]
         }
-        if ($l -match 'CoinbookSelfTest: OK') { $r.Ok = $true }
-        if ($l -match 'CoinbookSelfTest: FAIL ') { $r.FailLines += $l }
+        if ($l -match 'MinamoLedgerSelfTest: OK') { $r.Ok = $true }
+        if ($l -match 'MinamoLedgerSelfTest: FAIL ') { $r.FailLines += $l }
     }
     return $r
 }
@@ -355,7 +355,7 @@ function Invoke-Round([string]$from, [string]$to, [string]$fromType, [string]$to
     if ($null -eq $expBefore) { throw "首页读不到「本月支出」" }
 
     $stBefore = Get-SelfTest
-    if ($null -eq $stBefore.Net) { throw "自检没有输出净资产（查看 adb logcat -s CoinbookSelfTest）" }
+    if ($null -eq $stBefore.Net) { throw "自检没有输出净资产（查看 adb logcat -s MinamoLedgerSelfTest）" }
     Write-Host ("   基线：净资产 " + $stBefore.Net + "，凭证 " + $stBefore.Entries + "，本月支出 " + (Money $expBefore))
 
     Open-Accounts

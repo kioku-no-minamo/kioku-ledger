@@ -55,6 +55,7 @@ UI_ICONS = {
     "sync": ("sync", "refresh"),
     "history": ("history", "update"),
     "info": ("info", "help"),
+    "link": ("link", "link"),
 }
 
 TEMPLATE = """<?xml version="1.0" encoding="utf-8"?>

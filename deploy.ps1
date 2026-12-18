@@ -1,4 +1,4 @@
-# Coinbook - build, install on the phone, and grab a screenshot (Windows side).
+# Minamo Ledger - build, install on the phone, and grab a screenshot (Windows side).
 #
 #   .\deploy.ps1                     # build, install, launch, pull a screenshot
 #   .\deploy.ps1 -SkipBuild          # install the existing APK and screenshot
@@ -15,8 +15,8 @@ param(
     [switch]$NoShot,
     [string]$Tap = "",
     [string]$RemoteDir = "/data/data/com.termux/files/home",
-    [string]$Package = "dev.m.coinbook",
-    [string]$Activity = "dev.m.coinbook/.MainActivity",
+    [string]$Package = "com.kiokunominamo.ledger",
+    [string]$Activity = "com.kiokunominamo.ledger/.MainActivity",
     [string]$SshHost = "u0_a484@192.168.1.1",
     [int]$SshPort = 8022,
     [string]$SshKey = "$env:USERPROFILE\.ssh\id_ed25519_agent"
@@ -24,7 +24,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Proj = $PSScriptRoot
-$ApkName = "Coinbook-deploy.apk"
+$ApkName = "MinamoLedger-deploy.apk"
 $LocalShot = Join-Path $Proj "shots\deploy.png"
 
 # Native commands write progress to stderr; PowerShell 5.1 turns that into a
@@ -81,9 +81,9 @@ function Invoke-Scp([string]$from, [string]$to) {
 if (-not $SkipBuild) {
     Write-Host "==> build" -ForegroundColor Cyan
     & "$Proj\build.ps1" | Out-Host
-    $apk = Get-ChildItem "$Proj\Coinbook-*.apk" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $apk = Get-ChildItem "$Proj\MinamoLedger-*.apk" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 } else {
-    $apk = Get-ChildItem "$Proj\Coinbook-*.apk" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $apk = Get-ChildItem "$Proj\MinamoLedger-*.apk" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 if (-not $apk) { throw "no APK found - run .\build.ps1 first" }
 Write-Host "==> apk: $($apk.Name) ($([math]::Round($apk.Length/1KB)) KB)" -ForegroundColor Cyan

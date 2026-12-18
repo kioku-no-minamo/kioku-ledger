@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Coinbook — 手动构建链（无需 Gradle/网络）
+# Minamo Ledger — 手动构建链（无需 Gradle/网络）
 set -euo pipefail
 
 PROJ="$(cd "$(dirname "$0")" && pwd)"
@@ -55,7 +55,7 @@ else
 fi
 grep -Ev "$FILTER" "$OUT/kotlinc.log" || true
 
-if [ ! -f "$OUT/classes/dev/m/coinbook/MainActivity.class" ]; then
+if [ ! -f "$OUT/classes/com/kiokunominamo/ledger/MainActivity.class" ]; then
   echo "!! 缺少 MainActivity.class，编译未完成"
   exit 1
 fi
@@ -77,7 +77,7 @@ cp "$OUT/base.apk" "$OUT/app-unsigned.apk"
 zipalign -f -p 4 "$OUT/app-unsigned.apk" "$OUT/app-aligned.apk"
 
 echo "==> sign"
-APK="$PROJ/Coinbook-$VERSION_NAME.apk"
+APK="$PROJ/MinamoLedger-$VERSION_NAME.apk"
 rm -f "$APK"
 "$BT/apksigner" sign \
   --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \

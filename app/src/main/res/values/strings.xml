@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Launcher label follows the system language: English by default, 中文 in values-zh. -->
-    <string name="app_name">Coinbook</string>
+    <string name="app_name">Minamo Ledger</string>
 </resources>

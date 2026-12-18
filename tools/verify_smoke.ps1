@@ -1,4 +1,4 @@
-﻿# Coinbook - 真机冒烟验证（Windows 侧，经 SSH 驱动 adb）。
+﻿# MinamoLedger - 真机冒烟验证（Windows 侧，经 SSH 驱动 adb）。
 #
 #   .\tools\verify_smoke.ps1              # 跑全部检查
 #   .\tools\verify_smoke.ps1 -SkipBooks   # 跳过会切账本的那一项
@@ -19,13 +19,13 @@ param(
     [int]$SshPort = 8022,
     [string]$SshKey = "$env:USERPROFILE\.ssh\id_ed25519_agent",
     [string]$RemoteDir = "/data/data/com.termux/files/home",
-    [string]$Package = "dev.m.coinbook",
-    [string]$Activity = "dev.m.coinbook/.MainActivity"
+    [string]$Package = "com.kiokunominamo.ledger",
+    [string]$Activity = "com.kiokunominamo.ledger/.MainActivity"
 )
 
 $ErrorActionPreference = "Stop"
 $script:RemoteUi = "$RemoteDir/ui.xml"
-$script:LocalUi = Join-Path $env:TEMP "coinbook-smoke-ui.xml"
+$script:LocalUi = Join-Path $env:TEMP "minamo-ledger-smoke-ui.xml"
 $script:Results = New-Object System.Collections.ArrayList
 
 # ------------------------------------------------------------------ 外部命令
@@ -311,7 +311,7 @@ function Self-Test {
     if (-not $ver) { throw "设置页找不到版本号" }
     Adb "shell input swipe $($ver.X) $($ver.Y) $($ver.X) $($ver.Y) 900" | Out-Null
     Start-Sleep -Seconds 2
-    $log = (Adb "logcat -d -s CoinbookSelfTest") -join "`n"
+    $log = (Adb "logcat -d -s MinamoLedgerSelfTest") -join "`n"
     $fails = ([regex]::Matches($log, "FAIL ")).Count
     $pass = ([regex]::Matches($log, "PASS ")).Count
     $summary = ($log -split "`n" | Where-Object { $_ -match "schema=" }) | Select-Object -Last 1

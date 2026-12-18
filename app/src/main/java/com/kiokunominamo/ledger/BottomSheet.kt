@@ -1,0 +1,172 @@
+package com.kiokunominamo.ledger
+
+import android.app.Activity
+import android.content.Context
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+
+/**
+ * M3 modal bottom sheet 的公共骨架：**遮罩 + 面板 + 滑入滑出 + 下拉关闭**。
+ *
+ * 三个面板（金额 [AmountPad] / 维度筛选 [FilterSheet] / 更多 [MoreSheet]）都走这里，
+ * 各自只负责拼「面板内容」（背景、圆角、内边距、控件），公共部分统一在下面几条：
+ *
+ * - 叠在 Activity content 上；全屏对话框在显示时挂到对话框自己的窗口里（[MdDialog.hostFor]）
+ * - **先测量、先放到屏幕下方再入栈**：第一帧就在屏幕外，不会「先闪在最终位置、再跳下去重滑」
+ * - **跟手下拉**：竖向滑动超过 touchSlop 才接管（单击仍交给面板里的子项），
+ *   拖到 30% 以上松手就收，否则弹回；遮罩随位移变淡
+ * - 返回键先收面板：调用方查 [isShowing] / [dismiss] 即可
+ *
+ * 同一时刻只会有一个面板：再次 [show] 会先收起上一个。
+ */
+object BottomSheet {
+
+    private var current: View? = null
+
+    fun isShowing(): Boolean = current != null
+
+    /** 收起并移除（幂等）。从当前位移滑出，所以拖到一半时也不会「跳回原位再滑走」。 */
+    fun dismiss() {
+        val v = current ?: return
+        current = null
+        val parent = v.parent as? ViewGroup ?: return
+        val holder = (v as ViewGroup).getChildAt(1)
+        val scrim = (v as ViewGroup).getChildAt(0)
+        if (holder == null) {
+            parent.removeView(v)
+            return
+        }
+        val h = if (holder.height > 0) holder.height else holder.measuredHeight
+        holder.animate().translationY(h.toFloat())
+            .setDuration(MotionSpec.stateMs(holder.context))
+            .setInterpolator(MotionSpec.exit)
+            .withEndAction { parent.removeView(v) }
+            .start()
+        scrim.animate().alpha(0f).setDuration(MotionSpec.stateMs(holder.context)).start()
+    }
+
+    /**
+     * 显示面板。[panel] 是内容视图（背景与圆角自理）。
+     *
+     * 面板高度按内容测量；宽度在手机上铺满，宽屏上最多 [Size.sheetMax] 并居中
+     * （M3 大屏的 modal sheet 是 640dp 的居中容器，不是横贯整屏）。
+     */
+    fun show(act: Activity, c: Colors, panel: View) {
+        dismiss()
+        val ctx: Context = act
+
+        val overlay = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
+        }
+        val scrim = View(ctx).apply {
+            setBackgroundColor(SCRIM)
+            isClickable = true
+            setOnClickListener { dismiss() }
+        }
+        overlay.addView(scrim, LinearLayout.LayoutParams(MATCH, 0, 1f))
+
+        val panelW = minOf(act.resources.displayMetrics.widthPixels, act.dp(Size.sheetMax))
+        val holder = DragHolder(ctx).apply {
+            addView(panel, FrameLayout.LayoutParams(MATCH, WRAP))
+        }
+        overlay.addView(
+            holder,
+            LinearLayout.LayoutParams(panelW, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        )
+
+        // 先量一遍：入栈前把面板挪到屏幕下方，第一帧就在屏幕外
+        holder.measure(
+            View.MeasureSpec.makeMeasureSpec(panelW, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val h = holder.measuredHeight.coerceAtLeast(1)
+        holder.translationY = h.toFloat()
+        scrim.alpha = 0f
+
+        holder.onDrag = { dy -> scrim.alpha = (1f - dy / h).coerceIn(0f, 1f) }
+        holder.onRelease = { dy, vy ->
+            // 距离过 25% 或者甩得够快（>1000px/s）都收；半屏高的面板单靠比例很难拖到
+            if (dy > h * 0.25f || vy > 1000f) {
+                dismiss()
+            } else {
+                holder.animate().translationY(0f)
+                    .setDuration(MotionSpec.stateMs(act))
+                    .setInterpolator(MotionSpec.enter).start()
+                scrim.animate().alpha(1f).setDuration(MotionSpec.stateMs(act)).start()
+            }
+        }
+
+        val root = MdDialog.hostFor(act) ?: act.findViewById<ViewGroup>(android.R.id.content)
+        root.addView(overlay)
+        current = overlay
+
+        holder.animate().translationY(0f)
+            .setDuration(MotionSpec.pageInMs(act))
+            .setInterpolator(MotionSpec.enter).start()
+        scrim.animate().alpha(1f).setDuration(MotionSpec.stateMs(act)).start()
+    }
+
+    /**
+     * 包一层以接管竖向手势。**只在超过 touchSlop 时拦截**：
+     * 单击仍然落到面板里的行/按钮上，不会因为加了拖拽就点不动。
+     */
+    private class DragHolder(ctx: Context) : FrameLayout(ctx) {
+
+        var onDrag: ((Float) -> Unit)? = null
+        /** (位移, 竖向速度 px/s) */
+        var onRelease: ((Float, Float) -> Unit)? = null
+
+        private var downY = 0f
+        private var dragging = false
+        private var tracker: VelocityTracker? = null
+        private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downY = ev.rawY
+                    dragging = false
+                    tracker?.recycle()
+                    tracker = VelocityTracker.obtain().apply { addMovement(ev) }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    tracker?.addMovement(ev)
+                    if (!dragging && ev.rawY - downY > slop) dragging = true
+                }
+            }
+            return dragging
+        }
+
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            tracker?.addMovement(ev)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = (ev.rawY - downY).coerceAtLeast(0f)
+                    translationY = dy
+                    onDrag?.invoke(dy)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    dragging = false
+                    tracker?.computeCurrentVelocity(1000)
+                    val vy = tracker?.yVelocity ?: 0f
+                    tracker?.recycle()
+                    tracker = null
+                    onRelease?.invoke(translationY, vy)
+                }
+            }
+            return true
+        }
+    }
+
+    /** 遮罩：M3 的 scrim 40% 黑。 */
+    private const val SCRIM = 0x66000000
+    private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+    private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+}

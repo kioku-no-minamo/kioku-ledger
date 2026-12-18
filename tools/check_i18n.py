@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "app" / "src" / "main" / "java" / "dev" / "m" / "coinbook"
+SRC = ROOT / "app" / "src" / "main" / "java" / "com" / "kiokunominamo" / "ledger"
 
 KEY_PAT = r'"([A-Za-z0-9_]+)"\s+to\s+'
 USE_PAT = r'L\.t\(\s*"([A-Za-z0-9_]+)"'

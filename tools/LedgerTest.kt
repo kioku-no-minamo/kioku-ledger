@@ -1,4 +1,4 @@
-package dev.m.coinbook
+package com.kiokunominamo.ledger
 
 /**
  * 纯逻辑断言：不依赖 Android，由 `tools/test_ledger.ps1` 用 kotlinc 编译后执行。

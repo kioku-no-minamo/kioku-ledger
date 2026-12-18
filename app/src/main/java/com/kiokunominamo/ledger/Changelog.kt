@@ -1,0 +1,1259 @@
+package com.kiokunominamo.ledger
+
+/** 应用内更新日志：每条带中英双语文案，跟随界面语言切换。 */
+object Changelog {
+
+    class Item(private val zh: String, private val en: String, private val ja: String = en) {
+        // 日本語は 3.5 / 3.4 のみ用意し、それ以前は英語にフォールバックする
+        fun text(): String = when (L.lang) {
+            "zh" -> zh
+            "ja" -> ja
+            else -> en
+        }
+    }
+
+    class Entry(val version: String, val date: String, val items: List<Item>)
+
+    private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
+
+    val entries: List<Entry> = listOf(
+        Entry("3.53", "2026-12-19", listOf(
+            i(
+                "项目改名为 Minamo Ledger（包名 com.kiokunominamo.ledger）；修好点 Optional note 时输入法盖住备注和 Save 的毛病；" +
+                    "设置 → 关于里加了 GitHub 链接",
+                "The project is now Minamo Ledger (package com.kiokunominamo.ledger); fixed the keyboard " +
+                    "covering the note field and Save button when Optional note is tapped; added a GitHub " +
+                    "link under Settings → About",
+                "プロジェクト名を Minamo Ledger（パッケージ com.kiokunominamo.ledger）に変更しました。" +
+                    "「Optional note」をタップしたときにキーボードがメモ欄と Save ボタンを隠す不具合を修正し、" +
+                    "設定 → このアプリ に GitHub リンクを追加しました"
+            )
+        )),
+        Entry("3.52", "2026-12-18", listOf(
+            i(
+                "查清一个旧遗留：宽屏模拟下点「全部凭证」没反应不是 App 的问题，是模拟宽屏时系统手势区错位吃掉了底部触摸。没有功能改动",
+                "Cleared up an old loose end: tapping All vouchers under the simulated wide screen was not " +
+                    "an app bug — the system gesture area is misaligned when the display size is overridden " +
+                    "and swallows touches near the bottom. No functional change",
+                "以前からの宿題をひとつ解決：画面サイズを上書きして広く表示したときに「すべての仕訳」が反応しなかったのは " +
+                    "アプリの不具合ではなく、そのときシステムのジェスチャー領域がずれて下端のタッチを吸ってしまうためでした。" +
+                    "機能の変更はありません"
+            )
+        )),
+        Entry("3.51", "2026-12-18", listOf(
+            i(
+                "对话框与小流程（语言、预算、账本、删除确认、更新日志、WebDAV、CSV 导入导出）收进独立的 MainDialogs 类，" +
+                    "页面类化到此完成。行为和外观不变",
+                "The dialogs and small flows (language, budget, books, delete confirms, changelog, WebDAV, CSV " +
+                    "import/export) now live in their own MainDialogs class, completing the page-class split. " +
+                    "Behaviour and appearance are unchanged",
+                "ダイアログと小さな処理（言語・予算・帳簿・削除確認・変更履歴・WebDAV・CSV の入出力）を独立した " +
+                    "MainDialogs クラスにまとめ、ページクラス化が完了しました。動作と見た目は変わりません"
+            )
+        )),
+        Entry("3.50", "2026-12-16", listOf(
+            i(
+                "记账表单也变成独立的页面类（EditorPage），不再挂在主界面上。行为和外观不变",
+                "The entry form is now its own page class (EditorPage) as well instead of being attached to " +
+                    "the main screen. Behaviour and appearance are unchanged",
+                "記帳フォームも独立したページクラス（EditorPage）になりました。動作と見た目は変わりません"
+            )
+        )),
+        Entry("3.49", "2026-12-16", listOf(
+            i(
+                "首页也变成独立的页面类（HomePage），不再挂在主界面上。行为和外观不变",
+                "The home screen is now its own page class as well instead of being attached to the main " +
+                    "screen. Behaviour and appearance are unchanged",
+                "ホーム画面も独立したページクラス（HomePage）になりました。動作と見た目は変わりません"
+            )
+        )),
+        Entry("3.48", "2026-12-16", listOf(
+            i(
+                "右栏面板（编辑面板、二级页面板）的开关逻辑收进独立的 RightPane 类，不再挂在主界面上。行为和外观不变",
+                "The right-hand panel logic (editor pane and secondary panes) now lives in its own RightPane " +
+                    "class instead of being attached to the main screen. Behaviour and appearance are unchanged",
+                "右ペイン（編集ペインと二次ペイン）の開閉ロジックを独立した RightPane クラスにまとめました。" +
+                    "動作と見た目は変わりません"
+            )
+        )),
+        Entry("3.47", "2026-12-16", listOf(
+            i(
+                "三件收尾：界面里的零散尺寸统一成设计 token；旧格式导入外币记录时新建的账户会直接带该币种；" +
+                    "批量拉取汇率加了 6 小时缓存和失败重试/退回缓存",
+                "Three clean-ups: scattered sizes now use design tokens; accounts newly created while importing " +
+                    "old-format foreign-currency rows now carry that currency; fetching exchange rates got a " +
+                    "six-hour cache plus retries and a fallback to cached rates",
+                "3 つの仕上げ：画面上の散らばった寸法をデザイントークンに統一。旧形式の外貨記録を取り込むときに" +
+                    "新しく作られる口座がその通貨を持つように。為替の一括取得に 6 時間のキャッシュと再試行・" +
+                    "キャッシュへのフォールバックを追加"
+            )
+        )),
+        Entry("3.46", "2026-12-16", listOf(
+            i(
+                "修掉设置页点备份（或汇率）进入时两页文字叠在一起的毛病：新页面现在带不透明底色，只做位移，不再一边淡入一边让旧页透出来",
+                "Fixed the overlapping text when opening backups (or rates) from settings: the incoming page " +
+                    "now has an opaque background and slides in without fading, so the old page no longer " +
+                    "shows through during the transition",
+                "設定からバックアップ（または為替）を開くときにページの文字が重なる不具合を修正しました。" +
+                    "新しいページが不透明な背景を持ち、フェードせずにスライドインするようになったため、" +
+                    "切り替え中に前のページが透けて見えなくなりました"
+            )
+        )),
+        Entry("3.45", "2026-12-16", listOf(
+            i(
+                "设置页也变成独立的页面类（SettingsPage）。行为和外观不变",
+                "The settings page is now its own page class as well. Behaviour and appearance are unchanged",
+                "設定ページも独立したページクラス（SettingsPage）になりました。動作と見た目は変わりません"
+            )
+        )),
+        Entry("3.44", "2026-12-16", listOf(
+            i(
+                "统计页变成独立的页面类（StatsPage），不再挂在主界面上。行为和外观不变",
+                "The stats page is now its own page class instead of functions attached to the main screen. " +
+                    "Behaviour and appearance are unchanged",
+                "統計ページを独立したページクラス（StatsPage）にしました。動作と見た目は変わりません"
+            )
+        )),
+        Entry("3.43", "2026-12-15", listOf(
+            i(
+                "平板上的报表也进右栏：首页点结余卡片，报表贴在右侧，列表留在左边；报表里点全部凭证，" +
+                    "凭证也贴在右栏。返回箭头或 Esc 退回上一层。手机和窄窗口仍是整页",
+                "Reports now open in the right pane on tablets: tapping the balance tile on the home screen " +
+                    "shows reports on the right while the list stays on the left, and tapping all vouchers " +
+                    "inside the report docks the voucher list there too. Back or Esc steps back. Phones " +
+                    "and narrow windows still use full pages",
+                "タブレットではレポートも右ペインに表示されます。ホームの残高タイルをタップすると右にレポート、左に一覧が残り、" +
+                    "レポート内の「すべての伝票」で伝票一覧も右ペインに開きます。戻るボタンや Esc で一段戻ります。" +
+                    "スマートフォンと狭いウィンドウは従来どおり全画面です"
+            )
+        )),
+        Entry("3.42", "2026-12-15", listOf(
+            i(
+                "账户与科目页在够宽的时候拆成两列：左边科目，右边账户（带余额），下面的维度和标签仍是整行。" +
+                    "右栏面板里放得下就两列，窄了自动回单列；手机上不变",
+                "The accounts and categories page now uses two columns when there is room: categories on the " +
+                    "left, accounts with their balances on the right, with dimensions and tags below as before. " +
+                    "Inside the side panel it splits when it fits and falls back to one column when narrow; " +
+                    "phones are unchanged",
+                "口座と科目のページは、幅が足りるときに 2 列になります。左に科目、右に口座（残高つき）、" +
+                    "下のディメンションとタグは従来どおり全幅です。右ペインでは幅が足りれば 2 列、狭ければ 1 列に戻り、" +
+                    "スマートフォンは変わりません"
+            )
+        )),
+        Entry("3.41", "2026-12-14", listOf(
+            i(
+                "把 4300 多行的主界面拆成七个文件：首页、统计、设置、记账表单、对话框与导入导出各住一个文件，" +
+                    "主界面只留下壳、导航和页面切换。行为不变",
+                "The 4,300-line main screen is now split across seven files: home, stats, settings, the entry " +
+                    "form, and dialogs with import/export each live in their own file, while the activity keeps " +
+                    "only the shell, navigation and page switching. No behaviour changes",
+                "4300 行を超えていたメイン画面を 7 つのファイルに分割しました。ホーム、統計、設定、記帳フォーム、" +
+                    "ダイアログと入出力がそれぞれ別ファイルになり、アクティビティにはシェル・ナビゲーション・" +
+                    "画面切り替えだけが残ります。動作は変わりません"
+            )
+        )),
+        Entry("3.40", "2026-12-14", listOf(
+            i(
+                "平板上的二级页面也进右栏：在设置里点账户、周期、汇率或备份，设置页自动收窄留在左边，" +
+                    "第二个页面贴在右栏里，自带返回按钮；窗口变窄时会切成整页，变宽再贴回来。手机上不变",
+                "Secondary pages now open in the right pane on tablets: tapping accounts, recurring, rates " +
+                    "or backups in Settings narrows Settings on the left and opens the page in a right-hand " +
+                    "panel with its own back button. Narrowing the window switches to a full page and widening " +
+                    "docks it again. Phones are unchanged",
+                "タブレットでは二次ページも右ペインに開くようになりました。設定で口座・定期・為替・バックアップを" +
+                    "タップすると、設定は左に縮んで残り、ページは右のペインに独自の戻るボタン付きで開きます。" +
+                    "ウィンドウが狭くなると全画面ページに切り替わり、広げると再び右にドッキングします。" +
+                    "スマートフォンは変わりません"
+            )
+        )),
+        Entry("3.39", "2026-12-12", listOf(
+            i(
+                "平板编辑搬进右栏：表单贴着屏幕右边出现，正好占住详情/概况的位置，列表完整留在左边还能滚动；" +
+                    "改账户或类型只重画面板；返回或 Esc 回到原来的详情与选中，滚动位置不丢；保存后刷新首页。" +
+                    "窗口变窄会自动换成全屏编辑。手机不变",
+                "Editing on tablets now lives in the right pane: the form docks to the right edge where the " +
+                    "detail pane used to be, while the list stays fully visible and scrollable on the left. " +
+                    "Changing the account or type rebuilds only the pane, and returning or pressing Esc brings " +
+                    "back the same detail and selection without losing scroll position. Saving refreshes the " +
+                    "list. Narrowing the window falls back to the full-screen editor. Phones are unchanged",
+                "タブレットの編集を右ペインに移しました。フォームは画面の右端（詳細パネルの位置）に表示され、" +
+                    "一覧は左に残ったままスクロールできます。口座や種別を変えても再描画されるのはペインだけ。" +
+                    "戻る・Esc で元の詳細と選択に戻り、スクロール位置も失いません。保存後は一覧を更新します。" +
+                    "ウィンドウが狭くなると全画面編集に切り替わります。スマートフォンは変わりません"
+            )
+        )),
+        Entry("3.38", "2026-12-12", listOf(
+            i(
+                "键盘与鼠标：编辑页里数字和运算符直接用键盘输，回车等于键盘上的「=」，Esc 关面板/取消选中/关弹窗；" +
+                    "宽屏首页方向键换选中、回车打开编辑；鼠标右键行有编辑/删除菜单。手机上不受影响",
+                "Keyboard and mouse: type amounts with the physical keyboard (digits and operators), Enter acts " +
+                    "like the keypad's equals, and Esc closes sheets, clears the selection or dismisses dialogs. " +
+                    "On wide screens the arrow keys move the selection and Enter opens the editor; right-clicking " +
+                    "a row offers edit and delete. Phones are unaffected",
+                "キーボードとマウス：編集画面では数字と演算子をキーボードから直接入力でき、Enter はキーパッドの「=」、" +
+                    "Esc はシートを閉じる・選択解除・ダイアログを閉じる。広い画面では矢印キーで選択を移動し、" +
+                    "Enter で編集を開きます。行の右クリックで編集・削除メニュー。スマートフォンは変わりません"
+            )
+        )),
+        Entry("3.37", "2026-12-12", listOf(
+            i(
+                "平板上的编辑改成居中弹窗：640dp 宽的卡片浮在列表上，列表在后面变暗但仍可见；" +
+                    "改账户/类型只换卡片、不动列表；返回或保存后回到原来的列表和选中，滚动位置不丢。手机不变",
+                "Editing on tablets is now a centred modal: a 640dp card floats over the list, which stays " +
+                    "visible behind a scrim. Changing the account or type swaps only the card, the list stays " +
+                    "put, and returning or saving restores the same list and selection without losing your " +
+                    "scroll position. Phones are unchanged",
+                "タブレットの編集を中央のモーダルにしました。640dp のカードが一覧の上に浮かび、一覧は暗く" +
+                    "なりつつ見えたままです。口座や種別を変えてもカードだけが差し替わり、一覧はそのまま。" +
+                    "戻る・保存後は元の一覧と選択に戻り、スクロール位置も失いません。スマートフォンは従来どおりです"
+            )
+        )),
+        Entry("3.36", "2026-12-12", listOf(
+            i(
+                "平板首页改成「列表 + 详情」：左边是记录列表，右边默认显示本月概况；" +
+                    "点一行，右栏就换成这条的详情（金额 / 账户 / 商户 / 备注 / 折扣），" +
+                    "带编辑、删除、返回概况。再点同一行或按返回回到概况。手机上点一行仍然直接进编辑",
+                "Home is now a list-plus-detail layout on tablets: the record list on the left, this " +
+                    "month's summary on the right by default, and tapping a row swaps the right pane to " +
+                    "that entry's details (amount, account, merchant, note, discount) with edit, delete " +
+                    "and back-to-summary. Tapping the row again or pressing back returns to the summary. " +
+                    "On phones a tap still opens the editor directly",
+                "タブレットのホームを「一覧 + 詳細」にしました。左が記録一覧、右は既定で今月の概要、" +
+                    "行をタップすると右側がその記録の詳細（金額・口座・店舗・メモ・割引）に変わり、" +
+                    "編集・削除・概要へ戻るボタンがあります。同じ行をもう一度タップするか戻るキーで概要に戻ります。" +
+                    "スマートフォンでは従来どおりタップで編集画面が開きます"
+            )
+        )),
+        Entry("3.35", "2026-12-12", listOf(
+            i(
+                "大屏不再留白：页面铺满可用宽度（只留 16dp 页边距，表单仍 640dp）。" +
+                    "首页两栏随宽度伸缩、月份条收进左栏；统计改成「左图表 / 右明细」；" +
+                    "设置在超宽屏排三列",
+                "Large screens now use the full width instead of a centred 840dp column: pages run " +
+                    "edge to edge (16dp page margin) while forms stay at 640dp. Home's two columns stretch, " +
+                    "the month bar moves into the left column, stats becomes charts on the left and the " +
+                    "category list on the right, and settings uses three columns on very wide windows",
+                "大画面で余白を残さないようにしました。ページは利用可能な幅いっぱい（左右 16dp のみ、" +
+                    "フォームは 640dp のまま）に広がります。ホームの 2 列は幅に追従し、月バーは左列へ、" +
+                    "統計は左にグラフ・右に内訳、設定は超ワイドで 3 列になります"
+            )
+        )),
+        Entry("3.34", "2026-12-12", listOf(
+            i(
+                "宽屏首页改成两栏：左边本月概况（支出 / 预算 / 收入结余 / 日历），右边最近记录；" +
+                    "月份条横跨两栏。另外修掉导航轨标签被切掉下半截的问题（单项高度 72→80dp）",
+                "The home screen now uses two columns on wide screens: this month's summary (expense, " +
+                    "budget, income and balance, calendar) on the left and recent entries on the right, with " +
+                    "the month bar spanning both. Also fixed the navigation rail clipping the bottom half of " +
+                    "its labels (item height 72→80dp)",
+                "大画面のホームを 2 列にしました。左が今月の概要（支出・予算・収入と残高・カレンダー）、" +
+                    "右が最近の記録で、月バーは 2 列にまたがります。ナビゲーションレールのラベルの下半分が" +
+                    "切れる問題も修正しました（項目の高さ 72→80dp）"
+            )
+        )),
+        Entry("3.33", "2026-12-12", listOf(
+            i(
+                "宽屏内容布局：设置页排两列（语言/币种/汇率/预算 与 管理/WebDAV/关于），" +
+                    "报表页的「试算平衡」「会计等式」并排，统计页的环形图与分类明细并排。" +
+                    "只在 ≥840dp 出现，窄屏顺序不变",
+                "Wide-screen content: settings now uses two columns (language/currency/rate/budget on the " +
+                    "left, management/WebDAV/about on the right), the report puts trial balance and the " +
+                    "accounting equation side by side, and stats pairs the donut with the category list. " +
+                    "Only at 840dp and up; narrow layouts keep their order",
+                "大画面の内容レイアウト：設定は 2 列（左：言語・通貨・レート・予算、右：管理・WebDAV・" +
+                    "アプリ情報）、レポートは試算表と会計等式を並べ、統計はドーナツとカテゴリ内訳を並べます。" +
+                    "840dp 以上のみで、狭い画面の順序は変わりません"
+            )
+        )),
+        Entry("3.32", "2026-12-12", listOf(
+            i(
+                "宽屏适配：宽度 ≥600dp 时底栏换成左侧导航轨，内容列最多 840dp（记账表单 640dp）居中，" +
+                    "面板也不再横贯整屏；手机横屏顶栏收成 64dp。手机竖屏布局一个像素都不变。" +
+                    "旋转、分屏、拖动窗口会重算布局，但保留正在记的账",
+                "Large-screen support: at 600dp wide and up the bottom bar becomes a navigation rail, " +
+                    "content columns cap at 840dp (640dp for the entry form) and centre, and sheets no " +
+                    "longer span the whole window; phone landscape collapses the top bar to 64dp. The " +
+                    "phone layout is unchanged pixel for pixel. Rotation, split-screen and window " +
+                    "resizing recompute the layout but keep the entry you were making",
+                "大画面対応：幅 600dp 以上では下部バーを左のナビゲーションレールに置き換え、本文は最大 " +
+                    "840dp（記帳フォームは 640dp）で中央寄せ、シートも全幅ではなくなります。スマートフォンの" +
+                    "横向きでは上部バーを 64dp に縮めます。縦向きのレイアウトは 1 ピクセルも変わりません。" +
+                    "回転・分割画面・ウィンドウ変更時は再計算しますが、入力中の内容は保持します"
+            )
+        )),
+        Entry("3.31", "2026-12-11", listOf(
+            i(
+                "导出的 Currency 列补齐 9 个币种：以前只认 5 个符号，本位币是 JPY / HKD / SGD / TWD 时，" +
+                    "本币行会被写成 CNY——金额对、币种错，回导之后账就串了",
+                "The exported Currency column now knows all nine currencies. It used to recognise only five " +
+                    "symbols, so a JPY / HKD / SGD / TWD base was written as CNY: the amount was right, the " +
+                    "currency was not, and re-importing mixed the books up",
+                "書き出しの通貨列が 9 通貨すべてを認識するようになりました。以前は 5 つの記号しか" +
+                    "認識せず、基軸通貨が JPY / HKD / SGD / TWD だと CNY として書かれていました。" +
+                    "金額は正しいまま通貨だけ違うため、読み込み直すと帳簿が混ざります"
+            ),
+            i(
+                "老格式（第三方 Sprouts）导入开始读 Currency / Currency rate：外币行按行汇率折成本位币，" +
+                    "原币金额与汇率留在分录上；缺汇率的行整条跳过，并在导入结果里说明",
+                "Old-format (third-party Sprouts) imports now read the Currency and Currency rate columns: " +
+                    "foreign rows are converted at the row's rate and keep their original amount and rate on " +
+                    "the posting. Rows without a usable rate are skipped and reported in the import result",
+                "旧形式（第三者の Sprouts）の取り込みが Currency / Currency rate 列を読むようになりました。" +
+                    "外貨の行は行ごとのレートで基軸通貨に換算し、現地通貨の金額とレートを明細に残します。" +
+                    "使えるレートがない行はスキップし、取り込み結果に表示します"
+            )
+        )),
+        Entry("3.30", "2026-12-11", listOf(
+            i(
+                "新增「设置 → 备份与恢复」：列出本机所有快照，点开先预演会加回几条、删除几条、" +
+                    "净资产怎么变；恢复是整本替换，动手前自动再把当前状态存一份",
+                "New Settings → Backups: every local snapshot is listed, and opening one previews how many " +
+                    "entries it would add back, delete and change the net assets. Restoring replaces the " +
+                    "whole book, and the current state is snapshotted first",
+                "「設定 → バックアップと復元」を追加しました。端末内のスナップショットを一覧し、開くと何件戻るか・" +
+                    "何件消えるか・純資産がどう変わるかを事前に表示します。復元は帳簿全体の置き換えで、" +
+                    "実行前に現在の状態を自動で保存します"
+            ),
+            i(
+                "本位币可以切换了：先预演要折算多少条、净资产从多少变多少、缺哪些汇率，确认后切换。" +
+                    "历史金额一个数都不动，变的是折算目标——整张汇率表按新基准缩放。" +
+                    "CSV 也跟着多写一列 Base currency",
+                "The base currency can now be switched: preview how many entries are converted, how net " +
+                    "assets change and which rates are missing, then confirm. No historical amount changes; " +
+                    "the conversion target does, and the whole rate table is rescaled to the new base. " +
+                    "Exported CSV gains a Base currency column",
+                "基軸通貨を切り替えられるようになりました。換算対象の件数、純資産の変化、不足しているレートを" +
+                    "先に表示し、確認後に切り替えます。過去の金額は一切変わりません（変わるのは換算の基準で、" +
+                    "為替表全体を新しい基準に合わせて再計算します）。CSV にも Base currency 列を追加しました"
+            ),
+            i(
+                "汇率表开始留历史：每次改动记一条（手工改、批量拉取、迁移都留），对话框里能看最近 5 条、" +
+                    "点一条填回输入框；新增批量拉取（ECB 参考价，只覆盖拿得到的币种）。" +
+                    "顺手修掉「打开对话框不做修改、直接保存会把 JPY 汇率截短」的精度问题",
+                "The rate table now keeps history: every change is recorded (manual edits, bulk fetch and " +
+                    "migration), the dialog lists the latest five and fills one back on tap. New bulk fetch " +
+                    "pulls ECB reference rates and only overwrites the currencies it gets. Also fixed: " +
+                    "opening the dialog and saving without edits used to truncate the JPY rate",
+                "為替表に履歴が付きました。変更のたびに 1 件記録し（手入力・一括取得・移行のいずれも）、" +
+                    "ダイアログには直近 5 件を表示してタップで入力欄に戻せます。ECB 参考レートの一括取得も" +
+                    "追加し、取得できた通貨だけを上書きします。あわせて、開いてそのまま保存すると JPY の" +
+                    "レートが切り捨てられる精度の問題を修正しました"
+            ),
+            i(
+                "记账页点金额栏的币种符号，现在解释「这一笔为什么是这个币种」——点名付款账户、" +
+                    "说明币种跟着账户走，不再是一句「稍后支持」",
+                "Tapping the currency symbol on the entry screen now explains why this entry is in that " +
+                    "currency, naming the paying account and the rule that currency follows the account, " +
+                    "instead of the old placeholder text",
+                "記帳画面の金額欄の通貨記号をタップすると、「この仕訳がなぜその通貨なのか」を説明するように" +
+                    "なりました。支払口座を明示し、通貨は口座に従うことを示します。以前の「後で対応」という" +
+                    "固定文言はなくなりました"
+            )
+        )),
+        Entry("3.29", "2026-12-07", listOf(
+            i(
+                "导出的 CSV 现在按行带币种：外币腿写原币金额 + 币种 + 记账那一刻的汇率，" +
+                    "末尾追加一列本位币金额。以前只写本位币金额，导出的文件再导回来外币账就变成人民币账了",
+                "Exported CSV now carries the currency per row: a foreign leg is written with its original " +
+                    "amount, its currency code and the rate used at the time, plus a trailing base-amount " +
+                    "column. It used to hold only the base amounts, so re-importing turned foreign entries " +
+                    "into base-currency ones",
+                "書き出した CSV は行ごとに通貨を持つようになりました。外貨の行は現地通貨の金額・通貨コード・" +
+                    "記帳時のレートを書き、末尾に基軸通貨換算額の列を足します。以前は基軸通貨の金額しか" +
+                    "書いておらず、読み込み直すと外貨の仕訳が基軸通貨の仕訳になっていました"
+            )
+        )),
+        Entry("3.28", "2026-12-07", listOf(
+            i(
+                "新增「设置 → 汇率」：9 个币种里除本位币外逐个列出当前汇率和上次填写时间，" +
+                    "留空保存即删除这条汇率；设置页那一行右侧显示已登记几个币种",
+                "New Settings → Rate page: every currency except the base one is listed with its current rate " +
+                    "and when it was last edited, and saving an empty field removes that rate. The settings row " +
+                    "shows how many currencies already have a rate",
+                "「設定 → 為替レート」を追加しました。基軸通貨を除く通貨ごとに現在のレートと最終入力を表示し、" +
+                    "空欄で保存するとそのレートを削除します。設定の行には登録済みの通貨数を表示します"
+            ),
+            i(
+                "二级页面（账户 / 定期 / 凭证 / 汇率）返回时回到进来的那一页，不再一律掉回首页",
+                "Secondary pages (accounts, recurring, vouchers, rates) now return to the page you came from " +
+                    "instead of always dropping back to home",
+                "副次画面（口座・定期・伝票・為替レート）から戻ると、開いた元の画面に戻るようになりました"
+            )
+        )),
+        Entry("3.27", "2026-12-07", listOf(
+            i(
+                "报表页分开口径：账户余额按账户自己的币种显示，有外币的组会在小计后标明「本位币折算」；" +
+                    "新增「按币种」汇总卡，跨币种的余额按币种分别列出",
+                "The report page separates the two viewpoints: account balances show each account's own currency, " +
+                    "groups containing foreign accounts mark their subtotal as a base-currency equivalent, and a new " +
+                    "By currency card lists balances per currency",
+                "レポート画面で基準を分けました：口座残高は口座ごとの通貨で表示し、外貨口座を含むグループの小計には" +
+                    "「基軸通貨換算」と明記します。通貨別の合計カードも追加し、通貨ごとに残高を並べます"
+            )
+        )),
+        Entry("3.26", "2026-12-07", listOf(
+            i(
+                "有历史的账户现在也能改币种了：填一次当时的汇率，把历史按它折算过去。" +
+                    "会先告诉你影响几条、净资产怎么变，并自动备份一份快照——这是改账，数字会变",
+                "Accounts with history can change currency now: enter the rate you used and the history " +
+                    "gets converted at it. You are told how many entries are affected and how net assets " +
+                    "change, and a snapshot is saved first. This does rewrite the books",
+                "履歴のある口座も通貨を変更できるようになりました。当時のレートを一度入力すると、履歴がそれで換算されます。" +
+                    "対象件数と純資産の変化を先に表示し、スナップショットも自動保存します（帳簿を書き換える操作です）"
+            )
+        )),
+        Entry("3.25", "2026-12-07", listOf(
+            i(
+                "外币账户可以按原币记账了：金额按该币种输入，表单里填一次汇率（会记住），" +
+                    "下面实时显示折成人民币的参考值；列表显示原币，详情页显示 ≈ 本位币",
+                "Foreign accounts can now be booked in their own currency: enter the amount in that currency, " +
+                    "fill the rate once (it is remembered), and the form shows the equivalent as you type. " +
+                    "Lists show the original amount and the detail shows the ≈ base value",
+                "外貨口座を現地通貨で記帳できるようになりました。金額はその通貨で入力し、レートは一度入力すれば記憶されます。" +
+                    "入力中は基軸通貨換算の参考値を表示し、一覧は現地通貨、詳細は ≈ 基軸通貨を表示します"
+            )
+        )),
+        Entry("3.24", "2026-12-07", listOf(
+            i(
+                "账户可以设币种了（9 个币种，JPY / KRW 不带小数）。已经有记账的账户暂不允许改币种——" +
+                    "历史金额是按旧币种记的；把历史按汇率重标会作为单独的操作在后续提供。记账侧还没变",
+                "Accounts can now carry a currency (nine of them; JPY and KRW have no decimals). " +
+                    "An account that already has entries cannot change currency yet, because its history was " +
+                    "booked in the old one; relabelling it at a rate will come separately. Booking is unchanged",
+                "口座に通貨を設定できるようになりました（9 通貨、JPY と KRW は小数なし）。" +
+                    "すでに仕訳がある口座は通貨を変更できません（履歴は旧通貨で記録されているため）。" +
+                    "履歴を為替で付け替える操作は別途提供します。記帳側はまだ変わりません"
+            )
+        )),
+        Entry("3.23", "2026-12-07", listOf(
+            i(
+                "多币种的第一步（数据地基），界面和数字都不变：账户可以带币种，" +
+                    "每张凭证记住记账时的本位币，每条分录同时存原币与本位币金额",
+                "First step towards multiple currencies, with no visible change: accounts can carry a " +
+                    "currency, each entry remembers the base currency it was booked in, and every posting " +
+                    "stores both the original and the base amount",
+                "多通貨対応の第一歩（データ基盤）。画面も数字も変わりません：口座に通貨を持てるようになり、" +
+                    "各仕訳は記帳時の基軸通貨を覚え、各明細は現地通貨と基軸通貨の両方の金額を保持します"
+            )
+        )),
+        Entry("3.22", "2026-12-07", listOf(
+            i(
+                "日历表头显示本周净额——它和收起时看到的那一行是同一周。切到别的月份、" +
+                    "或选中别的周的日子时不显示（那时挂「本周」是错的）",
+                "The calendar header now shows this week's net, matching the row you see when collapsed. " +
+                    "It stays hidden in other months, or when the selected day belongs to another week",
+                "カレンダー見出しに今週の収支を表示します。たたんだ時に見えている行と同じ週です。" +
+                    "別の月や、別の週の日を選んでいるときは表示しません"
+            )
+        )),
+        Entry("3.21", "2026-12-07", listOf(
+            i(
+                "日历表头不再重复显示当月净额——那正是上面 Balance 的数字。表头只剩标题与折展箭头，" +
+                    "日历只负责「哪天花了多少」",
+                "The calendar header no longer repeats the month net: that is exactly the Balance figure " +
+                    "above. The header keeps just the title and the expand arrow, and the calendar only " +
+                    "answers how much was spent on which day",
+                "カレンダー見出しの当月収支は削除しました。上の Balance と同じ数字だからです。" +
+                    "見出しはタイトルと開閉矢印だけになり、カレンダーは「どの日にいくら使ったか」に専念します"
+            )
+        )),
+        Entry("3.20", "2026-12-07", listOf(
+            i(
+                "日历的周末表头（Sun / Sat）单独着色，和工作日分开；日期格的颜色仍然只表达" +
+                    "今天、选中、有记录、空这四种状态",
+                "Weekend labels (Sun / Sat) in the calendar header now use their own colour, separate " +
+                    "from weekdays; the day cells keep expressing only today, selected, has entries and empty",
+                "カレンダーの週末見出し（Sun / Sat）を平日と別の色にしました。日付マスの色は" +
+                    "今日・選択中・記録あり・空の 4 状態の表現のままです"
+            )
+        )),
+        Entry("3.19", "2026-12-06", listOf(
+            i(
+                "默认账本名跟随界面语言：以前账本名按首次启动时的语言写死，切语言后还是中文；" +
+                    "现在没改过名就显示当前语言的默认名，改过名则保留你起的名字",
+                "The default book name now follows the interface language: it used to be frozen in " +
+                    "whatever language ran on first launch. If you have not renamed it, it shows the " +
+                    "localised default; a name you set is kept as is",
+                "既定の帳簿名が画面の言語に追従するようになりました。以前は初回起動時の言語で固定され、" +
+                    "言語を変えても中国語のままでした。名前を変更していなければ現在の言語の既定名を、" +
+                    "変更していればその名前を表示します"
+            )
+        )),
+        Entry("3.18", "2026-12-06", listOf(
+            i(
+                "拉丁语彩蛋补齐：应用名改为 Codex nummorum，月份改用属格（Decembris），" +
+                    "日期分组写 3 Decembris, Iov，日期选择器的星期首字母与趋势图的月份缩写也跟着换",
+                "The Latin easter egg is complete: the app name is now Codex nummorum, months use the " +
+                    "genitive (Decembris), day headers read 3 Decembris, Iov, and the date picker's " +
+                    "weekday initials and the trend chart's month abbreviations follow",
+                "ラテン語の隠し要素を補完：アプリ名を Codex nummorum に、月名は属格（Decembris）に、" +
+                    "日付の見出しは 3 Decembris, Iov、日付選択の曜日頭文字と推移グラフの月略称も合わせました"
+            )
+        )),
+        Entry("3.17", "2026-12-06", listOf(
+            i(
+                "设置页整理：卡片标题统一成同一个字号与颜色，标题、正文、行图标对齐到同一条左沿，" +
+                    "行间分隔线正好从文字列开始；About 的版本号从卡片底部移到标题右侧",
+                "Settings tidy-up: card titles share one size and colour, titles, body text and row icons " +
+                    "line up on a single left edge, and row dividers start exactly at the text column. " +
+                    "The version in About moved from the bottom of the card up beside the title",
+                "設定画面の整理：カード見出しの文字サイズと色を統一し、見出し・本文・行アイコンを同じ左端に揃え、" +
+                    "行間の区切り線は文字列の位置から引くようにしました。About のバージョン表記は" +
+                    "カード下端から見出しの右へ移動しています"
+            )
+        )),
+        Entry("3.16", "2026-12-06", listOf(
+            i(
+                "列表里直接用气泡标出退款与折扣（带金额），不用打开编辑器才知道这笔有没有优惠",
+                "Refunds and discounts now show up as bubbles in the list, with the amount, " +
+                    "so you no longer have to open an entry to see whether it had one",
+                "一覧に返金・割引をバブル（金額つき）で表示するようになりました。" +
+                    "編集画面を開かなくても、その仕訳に適用があったか分かります"
+            ),
+            i(
+                "修复：WebDAV 设置对话框把最后一个输入框切掉了一半（量高度时用错了宽度），" +
+                    "现在内容装得下就不再出现滚动条",
+                "Fixed: the WebDAV settings dialog cut off the last input field (it measured the " +
+                    "content at the wrong width). When the content fits, there is no scrollbar now",
+                "修正：WebDAV 設定ダイアログで最後の入力欄が途中で切れていました（高さを測る幅が誤り）。" +
+                    "内容が収まる場合はスクロールバーが出なくなりました"
+            ),
+            i(
+                "About 里的版本号与上面的说明文字重新左对齐",
+                "The version line in About is aligned with the description text above it again",
+                "About 内のバージョン表記を、上の説明文と左揃えに戻しました"
+            )
+        )),
+        Entry("3.15", "2026-12-06", listOf(
+            i(
+                "首页日历默认收起成一行（今天所在的那一周），点表头展开成整月。" +
+                    "选了某天会跟着那一天走；表头右侧直接给出当月净额",
+                "The home calendar now starts collapsed to a single row (the week you are in); " +
+                    "tap the header to open the whole month. It follows the day you pick, and the " +
+                    "month net sits right in the header",
+                "ホームのカレンダーは 1 行（今日の週）にたたんだ状態で始まり、見出しをタップすると 1 か月分に展開します。" +
+                    "選んだ日に追従し、見出しの右側に当月の収支を表示します"
+            ),
+            i(
+                "首页密度重排：月份条与筛选入口并成一行（月份居中）、支出卡内边距收窄且预算入口改成" +
+                    "金额右侧的按钮、大标题降到 120dp 并在滚动 40dp 内收起。一屏能多看到 3–4 条记录",
+                "Denser home page: the month bar and filter entry share one row with the month centred, " +
+                    "the expenses card got tighter padding with the budget action moved beside the amount, " +
+                    "and the large title drops to 120dp, collapsing within 40dp of scroll. " +
+                    "Three to four more records fit on screen",
+                "ホーム画面を高密度化：月バーと絞り込み入口を 1 行に統合（月名は中央）、支出カードの余白を詰めて" +
+                    "予算の入口を金額の右へ移動、大見出しは 120dp にして 40dp スクロールで収納。1 画面に 3〜4 件多く表示できます"
+            )
+        )),
+        Entry("3.14", "2026-12-06", listOf(
+            i(
+                "首页可以直接点着筛：点日历的某一天 = 只看那天，点「本月支出」= 只看支出，" +
+                    "点「收入」= 只看收入，再点一次取消；筛选条件都挂在上面那排 chip 上",
+                "You can now filter straight from the home page: tap a day in the calendar for just that day, " +
+                    "tap the expenses card for expenses only, tap income for income only, and tap again to clear. " +
+                    "Every filter shows up as a chip at the top",
+                "ホーム画面からそのまま絞り込めます：カレンダーの日付をタップでその日だけ、" +
+                    "「今月の支出」で支出のみ、「収入」で収入のみ、もう一度タップで解除。" +
+                    "条件は上のチップに並びます"
+            ),
+            i(
+                "点「结余」跳到报表页（净资产 / 试算平衡 / 账户余额）。" +
+                    "顶部三个数字只跟维度与「某一天」走，方向筛选只作用于下面的列表",
+                "Tapping balance opens the report page with net assets, trial balance and account balances. " +
+                    "The three headline figures only follow dimensions and a chosen day, " +
+                    "while the expense/income filter applies to the list below",
+                "「収支」をタップするとレポート画面（純資産・試算表・口座残高）へ移動します。" +
+                    "上部の 3 つの数字は軸と「特定の日」にのみ追従し、支出・収入の絞り込みは下の一覧にだけ効きます"
+            )
+        )),
+        Entry("3.13", "2026-12-06", listOf(
+            i(
+                "首页加了只读月历：每格是日号和当天收支净额，一周从周日开始，今天用主色加粗标出。" +
+                    "跟上面的数字同口径，跟随月份切换与维度筛选；只显示，不响应点击",
+                "The home page gained a read-only month calendar: each cell shows the day and that day's net, " +
+                    "weeks start on Sunday, and today is marked in the accent colour. It follows the same " +
+                    "figures as the rest of the page and respects the month and filters. It only displays",
+                "ホーム画面に読み取り専用の月カレンダーを追加：各マスに日付とその日の収支差額を表示し、" +
+                    "週は日曜始まり、今日はアクセント色の太字で示します。上の数字と同じ基準で、" +
+                    "月の切り替えと絞り込みに追従します。表示のみでタップには反応しません"
+            )
+        )),
+        Entry("3.12", "2026-12-06", listOf(
+            i(
+                "记账表单补上时刻：日期下面一行，点开是时/分两列滚轮，打开时落在当前时刻。" +
+                    "时刻是可选的，默认不记，已有值可以一键清除",
+                "The entry form now takes a time: a row under the date opens hour and minute wheels, " +
+                    "starting at the current time. The time is optional, off by default, and can be " +
+                    "cleared in one tap when it is set",
+                "記帳フォームに時刻を追加：日付の下の行を開くと時・分のホイールが出て、現在時刻から選べます。" +
+                    "時刻は任意で既定は「記録しない」、設定済みなら 1 タップで解除できます"
+            ),
+            i(
+                "转账也能记时刻，填好的分钟会随导出的凭证 CSV 一起写出、也能导回来",
+                "Transfers can carry a time too, and the minute you set is written to the exported " +
+                    "voucher CSV and read back on import",
+                "振替にも時刻を記録でき、設定した分は書き出す仕訳 CSV に含まれ、取り込み時にも戻ります"
+            )
+        )),
+        Entry("3.11", "2026-12-06", listOf(
+            i(
+                "长按右下角的 + 打开「更多」：转账、往来（借入 / 借出）、报销、期初余额收进一个面板，" +
+                    "每一行直接显示待还 / 待收。没有新增交易类型，底栏仍是四项",
+                "Long-press the plus button for a More sheet: transfers, loans (borrowed or lent), " +
+                    "reimbursements and opening balances in one place, each row showing what is still owed. " +
+                    "No new transaction types, and the bottom bar stays at four tabs",
+                "右下の + を長押しすると「その他」パネルが開きます：振替、貸借（借入・貸出）、立替精算、開始残高を" +
+                    "一つにまとめ、各行に未返済・未回収の状態を表示します。取引の種類は増えず、下部バーは 4 つのままです"
+            ),
+            i(
+                "导出补上 Date time 的分钟：凭证带时刻就写真实时间，回读再挂回去；" +
+                    "旧的 00:00 明确当作占位符，不会变成午夜记账，也不会覆盖库里已有的时刻",
+                "Exports now carry the minute in the Date time column: entries with a time write it out " +
+                    "and read it back. The old 00:00 is treated as a placeholder, so it neither becomes " +
+                    "a midnight entry nor overwrites the minute already stored",
+                "書き出しの Date time に分まで入るようになりました：時刻を持つ仕訳は実際の時刻を書き出し、" +
+                    "読み込み時に戻します。従来の 00:00 はプレースホルダーとして扱い、深夜の記録にも既存の時刻の上書きにもなりません"
+            ),
+            i(
+                "语言菜单多了一项 Latina（拉丁语）彩蛋：界面文案、账户与科目、月份与星期全部翻译。" +
+                    "顺带修掉英文界面露出 11 个 i18n key、日语界面星期显示成中文",
+                "The language menu gained a Latin easter egg: interface text, accounts, months and weekdays " +
+                    "are all translated. Also fixes eleven i18n keys leaking into the English UI and Chinese " +
+                    "weekday names showing up in Japanese",
+                "言語メニューに Latina（ラテン語）の隠し要素を追加：画面の文言、口座と科目、月と曜日まで翻訳しました。" +
+                    "あわせて、英語画面に 11 個の i18n キーが露出する問題と、日本語画面で曜日が中国語になる問題を修正しました"
+            )
+        )),
+        Entry("3.10", "2026-12-06", listOf(
+            i(
+                "导出按 Sprouts 的约定写：转账写 Payment account 到 Account receivable、" +
+                    "折扣单独一行 Type=Transfer 且 Category=Discount、退款仍是正数的 Expense。" +
+                    "导出文件现在能被 Sprouts 直接读回",
+                "Exports follow the Sprouts conventions: transfers use Payment account to Account receivable, " +
+                    "discounts get their own Transfer row with Category Discount, and refunds stay a positive Expense. " +
+                    "Exported files can now be read back by Sprouts",
+                "書き出しを Sprouts の作法に合わせました：振替は Payment account から Account receivable、" +
+                    "割引は Category が Discount の Transfer 行を追加、返金は正の Expense のまま。" +
+                    "書き出したファイルを Sprouts でそのまま読み込めます"
+            ),
+            i(
+                "修复：含多行备注的凭证导出后再导入会被拆碎，行数与列位都对不上",
+                "Fixed: entries with multi-line notes were shredded on export and re-import, " +
+                    "misaligning both row counts and columns",
+                "修正：複数行のメモがある仕訳は、書き出して再取り込みすると分割され、行数も列もずれていました"
+            ),
+            i(
+                "修复：同名科目回读时串类——库里的两个「其他」（支出与收入）现在按凭证类型区分",
+                "Fixed: same-named subjects were confused on import. " +
+                    "The two accounts called Other, one expense and one income, are now told apart by entry type",
+                "修正：同名の科目が取り込み時に混同されていました。" +
+                    "支出用と収入用の 2 つの「その他」を、仕訳の種類で区別します"
+            )
+        )),
+        Entry("3.9", "2026-12-06", listOf(
+            i(
+                "金额输入面板改成 M3 bottom sheet：顶部拖拽条、28dp 圆角、右对齐的取消与保存；" +
+                    "折扣与退款备注在同一面板填写。返回键先收面板，不再出现「页面已退出、面板仍浮着」",
+                "The amount panel is now an M3 bottom sheet: drag handle, 28dp top corners, cancel and save aligned right. " +
+                    "Discount and refund notes are entered in the same panel. Back dismisses the panel first, so it no longer outlives the page",
+                "金額入力パネルを M3 のボトムシートに変更：上部のドラッグハンドル、28dp の角丸、右寄せのキャンセルと保存。" +
+                    "割引と返金のメモも同じパネルで入力します。戻るキーはパネルを先に閉じるため、画面を閉じてもパネルが残りません"
+            ),
+            i(
+                "筛选支持多个维度同时生效：项目、商户、标签四段折叠，可搜索、可多选，语义为同时命中",
+                "Filtering now combines dimensions: projects, merchants and tags fold into four searchable sections with multi-select, " +
+                    "and every selection must match",
+                "複数の軸を同時に絞り込めます：プロジェクト・店舗・タグは折りたたみ式で、検索と複数選択に対応し、" +
+                    "すべてに一致するものだけを表示します"
+            ),
+            i(
+                "Sprouts 导入补齐退款与转账：正数 Expense 识别为退款并挂回原支出，" +
+                    "Payment account 到 Account receivable 识别为转账；导入结果逐行列出条数",
+                "Sprouts import handles refunds and transfers: a positive Expense becomes a refund linked to the original, " +
+                    "Payment account to Account receivable becomes a transfer, and the result lists every count",
+                "Sprouts の取り込みで返金と振替に対応：正の Expense は返金として元の支出に紐づけ、" +
+                    "Payment account から Account receivable は振替として扱います。取り込み結果は件数を項目ごとに表示します"
+            ),
+            i(
+                "银行卡拆成独立账户：ICBC、CCB、各币种 Visa 各自一个资产账户并保留原名，导入时自动创建",
+                "Bank cards become separate accounts: ICBC, CCB and each currency Visa get their own asset account " +
+                    "under their original names, created on import",
+                "銀行カードを個別の口座に分割：ICBC、CCB、通貨ごとの Visa はそれぞれ別の資産口座となり、" +
+                    "元の名前を保ちます。取り込み時に自動作成します"
+            ),
+            i(
+                "报表页的账户余额按层级显示：组头给小计、明细缩进；试算平衡状态改成 M3 胶囊",
+                "Account balances on the report page are grouped: headers show subtotals and details are indented; " +
+                    "the trial-balance state is an M3 tonal chip",
+                "レポートの口座残高を階層表示：グループ見出しに小計、明細は字下げ。試算表の状態は M3 のトーナルチップで表示します"
+            ),
+            i(
+                "修复：删除记录时红字冲销按原件日期记账，该月合计归零；此前按当天记账，被删月份照算、当月金额无故减少",
+                "Fixed: red-ink reversals post on the original date, so the month nets to zero. " +
+                    "They used to post on the current date, leaving the original month counted and shrinking the current one",
+                "修正：削除時の赤伝は元の日付で記帳し、その月の合計がゼロに戻ります。" +
+                    "以前は当日付で記帳していたため、元の月は残ったまま当月の金額が減っていました"
+            ),
+            i(
+                "修复：新建账本与全新安装的首次启动会闪退；提现手续费科目无法创建。两处都是数据库初始化缺陷",
+                "Fixed: a new book or a fresh install crashed on first launch, and the withdrawal fee subject could not be created. " +
+                    "Both were database initialization defects",
+                "修正：新しい帳簿や新規インストールの初回起動でクラッシュし、引き出し手数料の科目も作成できませんでした。" +
+                    "いずれもデータベース初期化の不具合です"
+            ),
+            i(
+                "修复：周期规则的金额面板被表单盖住，「保存」无法点击，规则无法创建",
+                "Fixed: the amount panel in recurring rules was covered by the form, so Save could not be tapped " +
+                    "and rules could not be created",
+                "修正：定期記帳の金額パネルがフォームに隠れて「保存」を押せず、ルールを作成できませんでした"
+            )
+        )),
+        Entry("3.8", "2026-11-29", listOf(
+            i(
+                "界面按 Material 3 系统性重做：建立间距/尺寸/层级的设计 token（4dp 网格 + 组件规范尺寸），" +
+                    "把散落在各页的 528 处硬编码尺寸逐步换成可推导的 token",
+                "A systematic Material 3 pass: spacing/size/elevation design tokens (4dp grid plus spec component sizes) " +
+                    "replace hardcoded dimensions across the app",
+                "Material 3 に沿って全面的に作り直し：間隔・サイズ・階層のデザイントークンを導入し、" +
+                    "各画面に散らばっていたハードコード値を置き換えました"
+            ),
+            i(
+                "组件按规范重做：底栏 80dp + 64×32 指示器、筛选 chip 带勾选图标、分段按钮带勾选、" +
+                    "列表项 56/72dp、对话框标题 24sp / 列表项 48dp、图标按钮 40dp",
+                "Components rebuilt to spec: 80dp navigation bar with a 64×32 indicator, filter chips with a check icon, " +
+                    "segmented buttons with a check, 56/72dp list items, 24sp dialog titles with 48dp menu items, 40dp icon buttons",
+                "コンポーネントを仕様どおりに再構築：80dp のナビゲーションバーと 64×32 インジケータ、" +
+                    "チェック付きフィルタチップ、チェック付きセグメントボタン、56/72dp のリスト項目、" +
+                    "24sp のダイアログタイトルと 48dp のメニュー項目、40dp のアイコンボタン"
+            ),
+            i(
+                "动效体系化：容器变换、页面切换、状态变化三类过渡各自固定时长与曲线，为统一入口；" +
+                    "按下反馈与页面过渡不再各写一套参数",
+                "Motion is now systematic: container transforms, page transitions and state changes each have fixed durations " +
+                    "and curves from one place; press feedback and page transitions share parameters",
+                "モーションを体系化：コンテナ変換・画面遷移・状態変化のそれぞれに時間と曲線を固定し、" +
+                    "押下フィードバックと画面遷移でパラメータを共有します"
+            ),
+            i(
+                "页面模板统一：区块标题降为 titleSmall、列表子标题同档，四页的间距节奏（16 / 12 / 24）一致",
+                "Page templates unified: section headers use titleSmall, list subheaders match, and the four tabs share " +
+                    "the same spacing rhythm (16 / 12 / 24)",
+                "ページテンプレートを統一：セクション見出しは titleSmall、リスト小見出しも同格、" +
+                    "4 タブの余白リズム（16 / 12 / 24）を揃えました"
+            )
+        )),
+        Entry("3.7", "2026-11-29", listOf(
+            i(
+                "Sprouts 导入补齐：账户按名称映射（现金/微信/支付宝/银行卡）、商户与项目按名字建维度、标签自动挂到凭证、日期精确到分钟、" +
+                    "多行备注完整保留",
+                "Sprouts import is now complete: accounts map by name (cash/WeChat/Alipay/bank card), merchants and projects become dimensions, " +
+                    "tags attach to vouchers, times keep their minutes, and multi-line notes are preserved",
+                "Sprouts の取り込みを補完：口座は名前で対応づけ（現金/WeChat/Alipay/銀行）、店舗とプロジェクトは軸として作成、" +
+                    "タグは仕訳に付与、時刻は分まで保持、複数行のメモもそのまま保持します"
+            ),
+            i(
+                "Sprouts 把「折扣」导出成 Transfer/Discount 行，现在按折扣口径挂到对应支出上（只记录、不进分录）",
+                "Sprouts exports discounts as Transfer/Discount rows; they are now attached to the matching expense as a discount (recorded, never posted)",
+                "Sprouts は「割引」を Transfer/Discount 行として出力します。対応する支出に割引として紐づけます（記録のみ、仕訳には入りません）"
+            ),
+            i(
+                "CSV 导入前先给预览：新增/更新/未变的条数一次看清，确认后才写入",
+                "CSV imports now show a preview first: new, updated and unchanged counts up front, written only after you confirm",
+                "CSV 取り込み前にプレビューを表示：追加・更新・変更なしの件数を確認してから書き込みます"
+            ),
+            i(
+                "统计页支持按月/按周/按年切换，趋势图跟随口径；周口径按 ISO 周一开始",
+                "The stats page switches between month, week and year, and the trend chart follows; weeks start on Monday",
+                "統計ページは月/週/年を切り替えでき、トレンドグラフも連動します。週は月曜始まりです"
+            ),
+            i(
+                "内置 2026 年法定节假日与调休，周期记账的「按工作日」会跳过假期",
+                "Legal holidays and makeup workdays for 2026 are built in, so workday rules skip them",
+                "2026 年の祝日と振替出勤を内蔵し、「平日」の定期記帳は祝日を飛ばします"
+            ),
+            i(
+                "首页下滑时收起右下角的「+」，上滑或回到顶部再出现，不再挡住列表",
+                "The + button tucks away when you scroll down and returns on scroll up, so it no longer covers the list",
+                "下にスクロールすると右下の「+」が隠れ、上に戻すと再表示されます"
+            ),
+            i(
+                "维度筛选更顺手：点右侧的 ✕ 直接清除筛选，长列表弹窗可以滚动",
+                "Dimension filtering is easier: tap the ✕ to clear it, and long picker lists scroll",
+                "軸の絞り込みが使いやすくなりました：右側の ✕ で解除、長い一覧はスクロールできます"
+            ),
+            i(
+                "折扣支持可选备注（如「满 100 减 10」），折扣行显示「¥3.00 · 满 100 减 10」",
+                "Discounts take an optional note such as 10 off over 100, shown as ¥3.00 · 10 off over 100",
+                "割引に任意のメモを付けられます（例：100 以上で 10 円引き）"
+            ),
+            i(
+                "编辑页的进入/返回动画重写：以右下角按钮为中心缩放，落点精确对齐；底栏点击当前页不再重载，也不再有多余的落回动画",
+                "The editor transition is rewritten: it scales around the + button and lands exactly on it. Tapping the current tab no longer " +
+                    "reloads the page or plays a stray drop-back animation",
+                "編集画面の出入りアニメーションを刷新：右下のボタンを中心に拡大縮小し、位置が正確に一致します。" +
+                    "現在のタブを押しても再読み込みせず、余計なアニメーションもありません"
+            )
+        )),
+        Entry("3.6", "2026-11-28", listOf(
+            i(
+                "周期记账新增「每两周」与「按工作日」：前者 +14 天、后者周一到周五，落在周末都会顺延到周一",
+                "Recurring rules gain Every 2 weeks and Weekdays: the former adds 14 days, the latter runs Monday to Friday, both shifting weekends to Monday",
+                "定期記帳に「隔週」と「平日」を追加。隔週は 14 日ごと、平日は月〜金で、週末に当たる場合は月曜にずらします"
+            ),
+            i(
+                "首页的维度/标签筛选贯通统计页与报表的凭证流水；净资产、试算平衡仍是全账口径并标注说明",
+                "The home dimension/tag filter now also drives the stats page and the report voucher stream; net assets and trial balance stay ledger-wide with a note",
+                "ホームの軸/タグ絞り込みが統計ページとレポートの仕訳一覧にも効きます。純資産と試算表は帳簿全体のままで、その旨を表示します"
+            ),
+            i(
+                "WebDAV 同步冲突提示：两边都改过同一条记录时说明共几条、保留远端几条、保留本机几条",
+                "WebDAV sync now reports conflicts: when the same entry changed on both sides it says how many were kept from the server and how many locally",
+                "WebDAV 同期で競合を通知：同じ記録が両側で変更された場合、合計件数とサーバー側・端末側の採用件数を表示します"
+            ),
+            i(
+                "日语：同捆 Noto Sans JP，汉字改用日文字形；更新日志 3.5 / 3.4 补上日文",
+                "Japanese: bundles Noto Sans JP so kanji use Japanese glyphs; the 3.5 and 3.4 changelog entries are now in Japanese too",
+                "日本語：Noto Sans JP を同梱し漢字を日本語字形に。更新履歴 3.5 / 3.4 も日本語化しました"
+            ),
+            i(
+                "期初余额与周期规则的金额也改用底部面板式内置键盘；所有金额输入至此统一",
+                "Opening balances and recurring rule amounts now use the bottom-sheet keypad too, so every amount input is unified",
+                "開始残高と定期ルールの金額も下部パネルの内蔵キーパッドに統一しました"
+            ),
+            i(
+                "设置页的 WebDAV 地址加了说明：填到文件而非目录，填目录会得到 409",
+                "The WebDAV URL dialog now explains that it wants the bundle file, not the collection — a directory URL returns 409",
+                "WebDAV の URL 欄に説明を追加：コレクションではなくファイルを指定します（ディレクトリだと 409）"
+            )
+        )),
+        Entry("3.5", "2026-11-28", listOf(
+            i(
+                "记账页的类型扩成 支出 / 转账 / 收入：选转账后隐藏分类，账户卡变成「从账户 / 到账户」，直接生成两腿的转账凭证",
+                "Entry types are now Expense / Transfer / Income. Transfer hides the category card and shows From / To accounts, posting a two-leg voucher",
+                "記録の種類を 支出 / 振替 / 収入 に拡張。振替を選ぶと分類が隠れ、口座カードが「出金元 / 入金先」に変わり、2 本足の仕訳を作成します"
+            ),
+            i(
+                "微信/支付宝 到 银行卡 的转账可记手续费：默认 0.1%（微信最低 ¥0.01、支付宝最低 ¥0.10），记成独立支出凭证并挂回转账，列表里只做标注",
+                "Withdrawals from WeChat/Alipay to a bank card record a fee: 0.1% (min ¥0.01 / ¥0.10), posted as its own voucher linked to the transfer and shown only as an annotation",
+                "WeChat/Alipay から銀行カードへの出金では手数料を記録できます。既定 0.1%（最低 ¥0.01 / ¥0.10）。独立した支出仕訳として振替に紐付け、一覧では注記のみ"
+            ),
+            i(
+                "账户新增「支付渠道」（普通账户 / 微信 / 支付宝 / 银行卡），手续费按属性判定，不再看账户名",
+                "Accounts gain a Channel attribute (plain / WeChat / Alipay / bank card); the fee rule reads it instead of matching account names",
+                "口座に「決済チャネル」（通常 / WeChat / Alipay / 銀行カード）を追加。手数料は口座名ではなく属性で判定します"
+            ),
+            i(
+                "凭证流水支持长按删除（红字冲销），转账也能删，并连带清掉它的手续费与退款凭证",
+                "The voucher stream supports long-press delete (red-letter reversal); transfers can be removed together with their fee and refund vouchers",
+                "仕訳一覧の長押しで削除（赤伝）に対応。振替も削除でき、手数料・返金の仕訳も同時に片付けます"
+            ),
+            i(
+                "折扣：只记录原价、不参与分录，金额栏左侧显示实付、后面跟小字「原价：¥x」",
+                "Discount: recorded only, never posted; the amount card shows the paid amount on the left with a small Original price note after it",
+                "割引：元価格の記録用で仕訳には入りません。金額欄は左に実払額、その右に小さく「元価格：¥x」"
+            ),
+            i(
+                "退款：生成独立镜像凭证并指回原记录，列表里只在原记录标注「已退款 ¥x」，可再记或删除",
+                "Refund: posts a mirrored voucher linked to the original record, annotated as Refunded ¥x on it, with add and delete from the same row",
+                "返金：鏡像の仕訳を作り元の記録に紐付けます。一覧では元の記録に「返金済み ¥x」と注記し、追加・削除もそこから"
+            ),
+            i(
+                "金额输入统一走内置键盘：新增底部面板（像系统 IME 一样撑起半屏），折扣、退款、单科目预算都用它",
+                "All amount inputs use the built-in keypad: a new bottom panel that rises like a system IME, used by discount, refund and per-subject budget",
+                "金額入力はすべて内蔵キーパッドに統一。システム IME のように下半分を占めるパネルを新設し、割引・返金・科目別予算で使用"
+            ),
+            i(
+                "金额按语言格式化：符号位置、千分位与小数点跟随 locale，始终 2 位小数；存储与算式仍是纯 ASCII",
+                "Amounts follow the locale (symbol position, grouping, decimal mark) with 2 fixed decimals; storage and expressions stay ASCII",
+                "金額は言語に合わせて整形（記号の位置・桁区切り・小数点）。小数は常に 2 桁。保存と計算式は ASCII のまま"
+            ),
+            i(
+                "第三种界面语言：日本語（仕訳 / 赤伝 / 開始残高 / 試算表 / 純資産），语言设置支持跟随系统",
+                "A third UI language: Japanese, with the language setting able to follow the system",
+                "3 つ目の表示言語として日本語を追加。言語設定は「システムに従う」にも対応"
+            ),
+            i(
+                "科目名改为显示时翻译：种子科目跟随语言，改过名的按用户文本显示",
+                "Subject names are translated at render time: seeded subjects follow the language, renamed ones keep the user's text",
+                "科目名は表示時に翻訳。初期科目は言語に追従し、改名したものは入力した名前を表示"
+            ),
+            i(
+                "首页去掉常驻的「维度 · 全部」，筛选收进月份行右侧的图标，生效后才显示 chip",
+                "The permanent dimension chip is gone from home; filtering moved to an icon next to the month row and only shows a chip when active",
+                "ホームの常設「軸 · すべて」を廃止。絞り込みは月行の右のアイコンに移し、適用時のみチップを表示"
+            ),
+            i(
+                "修复：折扣没有落库；金额面板按键看似无响应；冲销前缀与手续费科目名硬编码中文",
+                "Fixed: discount was never persisted; amount panel keys looked unresponsive; reversal prefix and fee subject name were hardcoded in Chinese",
+                "修正：割引が保存されていなかった／金額パネルのキーが反応しないように見えた／取消の接頭辞と手数料科目名が中国語固定だった"
+            )
+        )),        Entry("3.4", "2026-11-28", listOf(
+            i(
+                "记账页有了内置键盘：不再弹系统输入法，金额输入的是一条算式，保存时求值、落库的是结果",
+                "The entry page gets a built-in keypad: no system keyboard, the amount is an expression that is evaluated once on save",
+                "金額入力でシステム IME を出さず、記帳ページ下部に固定の自前キーパッドを表示。入力は「計算式」で、保存時に一度だけ評価して結果を保存"
+            ),
+            i(
+                "算式支持加减乘除与括号，顶栏右侧实时显示「= 金额」，按 = 直接把算式折成结果",
+                "The expression supports the four operators and parentheses, with a live result on the right; = collapses it",
+                "式は四則演算と括弧に対応。上部右側に「= 金額」をリアルタイム表示し、= で式を結果に確定"
+            ),
+            i(
+                "算式里显示 × ÷ −，非法输入（括号不配对、除零等）判为金额无效，不会当成 0",
+                "× ÷ − are used in the expression, and malformed input is rejected instead of silently becoming zero",
+                "式には × ÷ − を表示。不正な入力（括弧の不一致・ゼロ除算など）は金額無効として扱い、0 にはしない"
+            ),
+            i(
+                "标签管理：账户与科目页可新增、重命名、删除标签，并显示每个标签挂了多少张凭证",
+                "Tag management: create, rename and delete tags on the accounts page, with per-tag voucher counts",
+                "タグ管理：口座と科目のページで追加・改名・削除ができ、各タグに何件の仕訳が付いているか表示"
+            ),
+            i(
+                "CSV 带上项目、商户与标签，回导时一并还原（缺少标签的行不会清空已有标签）",
+                "CSV now carries project, merchant and tags, restored on import without clearing tags when absent",
+                "CSV にプロジェクト・店舗・タグを含め、読み込み時に復元（タグの無い行は既存タグを消しません）"
+            ),
+            i(
+                "设备侧 build.sh 修好 aapt2 的资源编译（字体一直没进资源表），手机可以独立出包",
+                "The device-side build script now compiles all resources, so the phone can build the APK on its own",
+                "端末側 build.sh の aapt2 リソースコンパイルを修正（フォントがリソース表に入っていなかった）。スマホ単体で APK を出せます"
+            )
+        )),
+        Entry("3.3", "2026-11-28", listOf(
+            i(
+                "凭证级标签：记账时可打多个标签，首页显示 #标签，维度筛选里可按标签筛",
+                "Voucher-level tags: add several tags per voucher, shown as #tag on the home page and usable as a filter"
+            ),
+            i(
+                "凭证流水页：转账、期初余额、周期补记的凭证以前看不到，现在按日期全部列出",
+                "A voucher stream page: transfers, opening balances and recurring postings are now listed by date"
+            ),
+            i(
+                "周期支持每周与每年，规则还可以编辑（排期没变时保留原有进度）",
+                "Recurring rules support weekly and yearly repeats, and can be edited without resetting their progress"
+            ),
+            i(
+                "预算可沿用上月：只补本月还没设的科目",
+                "Budgets can be copied from last month, filling only the categories still unset"
+            ),
+            i(
+                "CSV 改成按凭证导出（带 Entry ID），回导按凭证合并、重复导入幂等；转账与期初也进 CSV",
+                "CSV now exports per voucher with an Entry ID column and merges by it on import; transfers and opening balances are included"
+            ),
+            i(
+                "周期规则进同步包，统计页跟随首页的维度与标签筛选",
+                "Recurring rules travel in the sync snapshot, and the stats page follows the home page filter"
+            )
+        )),
+        Entry("3.2", "2026-11-28", listOf(
+            i(
+                "多账本：一本账一套账户、科目与凭证，各自独立成库，可在设置页切换、新建、重命名、删除",
+                "Multiple books: each book keeps its own accounts, categories and vouchers in its own database, switchable from Settings"
+            ),
+            i(
+                "修复：新建账本会重复迁移旧记录（一次性迁移的标记改为全局保存）",
+                "Fixed: a new book re-imported the legacy records; the one-time migration mark is now stored globally"
+            ),
+            i(
+                "修复：英文界面下报表页「账户余额」的分组名与内置账户名",
+                "Fixed: the English account balances on the reports page — plural group names and translated built-in accounts"
+            ),
+            i(
+                "修复：空账本跑自检会误报失败",
+                "Fixed: the self test reported a failure on an empty book"
+            )
+        )),
+        Entry("3.1", "2026-11-28", listOf(
+            i(
+                "数据层换成严格复式的 SQLite：每条记录都是一张借贷平衡的凭证，余额由分录算出",
+                "Strict double-entry on SQLite: every record is a balanced voucher, so balances are derived from postings"
+            ),
+            i(
+                "账户与科目分开维护，可重命名与归档",
+                "Accounts and categories are managed separately, and can be renamed or archived"
+            ),
+            i(
+                "转账：两个账户之间直接划转，两侧同时变化，净资产不变",
+                "Transfers move money between two accounts without touching net assets"
+            ),
+            i(
+                "期初余额：为资产/负债账户设定起始余额，差额计入权益",
+                "Opening balances: set a starting balance for an asset or liability account, with the difference posted to equity"
+            ),
+            i(
+                "报表：净资产、试算平衡、会计等式与账户余额，一次看清账本是否对得上",
+                "Reports: net assets, trial balance, the accounting equation and account balances in one place"
+            ),
+            i(
+                "维度：记账时可标注项目与商户，首页可按维度筛选",
+                "Dimensions: tag records with a project and a merchant, then filter the home page by dimension"
+            ),
+            i(
+                "按科目预算：每个支出科目可有自己的月度额度，首页按科目显示进度",
+                "Per-category budgets: each expense category can carry its own monthly limit, with progress on the home page"
+            ),
+            i(
+                "周期记账：每月固定收支到期自动补记，凭证日期取到期日",
+                "Recurring entries: monthly fixed items post automatically on their due date"
+            ),
+            i(
+                "回收站：误删的记录可以撤回",
+                "Recycle bin: a deleted record can be restored"
+            )
+        )),
+        Entry("3.0", "2026-11-27", listOf(
+            i(
+                "全部用户可见文本统一为「去人称、术语化」风格，规则见 docs/COPY_STYLE.md",
+                "All user-facing copy now follows one de-personalised, terminology-first style; rules live in docs/COPY_STYLE.md"
+            ),
+            i(
+                "操作文案由口语改为术语：新建记录、未配置、服务器端点",
+                "Interface wording moves from colloquial to terminology: new record, not configured, endpoint"
+            ),
+            i(
+                "分类名称更新：休闲 / 居住 / 医疗 / 教育；Leisure / Housing / Medical / Education",
+                "Category names updated to Leisure, Housing, Medical and Education"
+            )
+        )),
+        Entry("2.9", "2026-11-27", listOf(
+            i(
+                "「关于」文案去掉第二人称，英文改用被动语态",
+                "The About copy no longer addresses the reader in the second person; English uses passive voice"
+            )
+        )),
+        Entry("2.8", "2026-11-27", listOf(
+            i(
+                "金额输入框获得焦点时收起“0.00”提示，不再和光标叠在一起；失焦且为空时再显示",
+                "The 0.00 placeholder in the amount field now hides while the field is focused and comes back when it is empty and unfocused"
+            )
+        )),
+        Entry("2.7", "2026-11-26", listOf(
+            i(
+                "修复收支切换按钮的“双弧”：选中段的填充原来缩在描边里，两端各出现两圈线，现在填充与描边贴齐",
+                "Fixed the expense/income switch showing two concentric arcs at both ends; the selected fill now sits flush with the outline"
+            )
+        )),
+        Entry("2.6", "2026-11-26", listOf(
+            i(
+                "顶部改成可收起的大标题栏：滚动时大标题收成小标题，副标题先淡出",
+                "A collapsing large top app bar: the big title shrinks into a small one as you scroll, subtitle fades out first"
+            ),
+            i(
+                "金额和大标题用上了 700 字重，数字更抓眼",
+                "Amounts and the big title use a 700 weight so the numbers grab the eye"
+            ),
+            i(
+                "首页 hero 卡片圆角改成 28dp、留白加大，「设置预算」变成可点的 chip",
+                "The hero card uses 28dp corners with more breathing room, and setting a budget is now a tappable chip"
+            ),
+            i(
+                "收入与结余拆成两张独立的色块，动态配色多用了两族颜色",
+                "Income and balance are two separate tonal surfaces, so the dynamic palette gets more roles in play"
+            ),
+            i(
+                "列表改成三行结构，日期栏加大加深，形状不再是清一色胶囊",
+                "List rows follow the three-line structure, day headers are larger, and shapes are no longer all capsules"
+            )
+        )),
+        Entry("2.5", "2026-11-26", listOf(
+            i(
+                "中文有了自己的字体：打包 Noto Sans SC，不再回退到 ROM 自带的系统字体，中英文终于是一套字",
+                "Chinese now uses a bundled Noto Sans SC instead of the ROM's system font, so Chinese and Latin finally match"
+            ),
+            i(
+                "设置页加上前置图标，分隔线按 M3 习惯从文字起点缩进",
+                "Settings rows have leading icons, with M3-style inset dividers"
+            ),
+            i(
+                "修复：桌面图标的名字不跟随系统语言（之前无论系统语言都是「记账本」）",
+                "Fixed: the launcher label ignored the system language and was always Chinese"
+            ),
+            i(
+                "修复：收支切换按钮的圆角只在最外侧，不再像浮在描边外面",
+                "Fixed: the expense/income segmented button is rounded only on the outer edge"
+            ),
+            i(
+                "首页列表改成平铺：不再每笔账一个卡片，页面不再是「一堆积木」",
+                "The recent list is flat now instead of one rounded card per entry"
+            )
+        )),
+        Entry("2.4", "2026-11-26", listOf(
+            i(
+                "字体换成打包进 APK 的 Roboto（原来用的是系统 sans-serif，这台机器上被 ROM 换成了别的字）",
+                "Typography now uses a bundled Roboto instead of the system sans-serif, which this ROM replaces"
+            ),
+            i(
+                "字重回到 M3 规范：标题/标签用 Medium(500)，正文/大数字用 Regular(400)，不再整片 Bold",
+                "Weights follow M3 again: Medium (500) for titles and labels, Regular (400) for body and display text"
+            ),
+            i(
+                "组件度量对齐：分段按钮、32dp filter chip、72dp 列表行、56dp 输入框、outlined 月份切换器",
+                "Component metrics aligned: segmented button, 32dp filter chips, 72dp list rows, 56dp text fields, outlined month switcher"
+            ),
+            i(
+                "编辑页改成全屏目的地，底部导航在编辑时收起",
+                "The editor is a full-screen destination now, so the bottom navigation hides while editing"
+            ),
+            i(
+                "分类图标换成 Material Symbols；徽章用不透明的容器色，图表用更亮的一档",
+                "Category icons are Material Symbols; badges use opaque container tones and charts a lighter step"
+            )
+        )),
+        Entry("2.3", "2026-11-26", listOf(
+            i(
+                "修复 2.2 的闪退：从 FAB 或记录行打开编辑页时，过渡动画结束那一刻会因「子 View 仍有父容器」抛异常，编辑页根本进不去",
+                "Fixes the 2.2 crash on opening the editor: the transition threw an exception at the end because the moving view still had a parent, so the editor never appeared"
+            ),
+            i(
+                "修复后「加一笔」恢复可用：FAB / 记录行 → 编辑页的 container transform 正常播完并停在编辑页",
+                "Adding an entry works again: the container transform from FAB or a record row completes and settles on the editor"
+            )
+        )),
+        Entry("2.2", "2026-11-26", listOf(
+            i(
+                "container transform 重做：不再是缩放色块的障眼法，改为按最终尺寸布局目标页面、用可动画的圆角矩形路径裁切逐帧揭示",
+                "Container transform rebuilt: the destination page is laid out at final size and revealed by an animated rounded-rect clip path"
+            ),
+            i(
+                "消除非等比缩放：矩形四边与圆角独立插值，FAB（56dp 方形）长到全屏时圆角不再被压成椭圆",
+                "No more non-uniform scaling: edges and corner radius interpolate independently, so corners stay circular"
+            ),
+            i(
+                "目标内容在过渡中淡入参与裁切（t 0.25→0.70），源元素（FAB/记录行）同时淡出",
+                "Destination content fades in while clipped (t 0.25 to 0.70); the source element fades out"
+            ),
+            i(
+                "FAB 增加按压缩放反馈；动画期间重复点击会被忽略，避免图层叠加",
+                "FAB press feedback; taps during a transition are ignored so layers can't stack up"
+            )
+        )),
+        Entry("2.1", "2026-11-26", listOf(
+            i(
+                "动效换成 M3 motion tokens：规范的四条缓动曲线 + 时长阶梯，不再用\"感觉差不多\"的插值器",
+                "Motion now uses M3 motion tokens: the four spec easing curves plus the duration ladder"
+            ),
+            i(
+                "新增 container transform：FAB / 记录行 → 编辑页会从那个矩形\"长\"成全屏，返回时缩回去（缩放 + 圆角 + 配色三路插值）",
+                "Container transform: FAB / list rows grow into the editor and shrink back on return (scale + corner radius + color interpolation)"
+            ),
+            i(
+                "Tab 切换改成 fade through（旧页 90ms 淡出，新页 92%→100% 放大淡入）",
+                "Tab switching is now fade through (90ms fade out, new page scales 92% to 100%)"
+            ),
+            i(
+                "前进/后退改成 shared axis X（24dp 横向位移）",
+                "Forward/back navigation uses shared axis X (24dp horizontal shift)"
+            ),
+            i(
+                "弹窗改成淡入 + 90%→100% 放大，退出更快",
+                "Dialogs fade in with a 90% to 100% scale and exit faster"
+            ),
+            i(
+                "导航指示器、分类 chip、记录列表加入微交互（缩放入场/级联淡入）",
+                "Micro-interactions: nav indicator scale-in, chip feedback, staggered list entrance"
+            ),
+            i(
+                "尊重系统「移除动画」设置：关闭后所有过渡退化为瞬切，时长也跟随系统倍率",
+                "Respects the system remove-animations setting; durations follow the system scale"
+            )
+        )),
+        Entry("2.0", "2026-11-26", listOf(
+            i(
+                "色板改成真 Material You：Android 12+ 直接读系统 Monet 色阶（accent1/2/3、neutral1/2 共 65 档），按亮度反推 15 个 M3 角色，跟随壁纸",
+                "Real Material You palette: reads the system Monet ramps (65 tones) on Android 12+ and maps them to the 15 M3 roles, following your wallpaper"
+            ),
+            i(
+                "排版收口到 M3 的 15 个角色（原散落 21 种字号），补齐规范行高与字距",
+                "Type scale collapsed to the 15 M3 roles (was 21 ad-hoc sizes), with proper line heights and letter spacing"
+            ),
+            i(
+                "形状收口到 4/8/12/16/28：卡片 12、FAB 16、对话框 28，原先混用 7 种半径",
+                "Shape scale now 4/8/12/16/28: cards 12, FAB 16, dialogs 28 (was 7 mixed radii)"
+            ),
+            i(
+                "surface 扩成 5 级容器，层次靠色调差而不是阴影；状态层统一到规范值",
+                "Five surface container levels, hierarchy via tonal difference instead of shadows; state layers use spec opacities"
+            ),
+            i(
+                "组件按 M3 重做：分类改为 8dp filter chip、输入框改 4dp outlined、主按钮 40dp、导航指示器 64×32 且选中不再加粗",
+                "M3 component pass: filter chips, outlined fields, 40dp buttons, 64x32 nav indicator without bold labels"
+            ),
+            i(
+                "12 个分类 emoji 全部替换为 24dp 矢量图标，箭头不再用文字符号",
+                "All 12 category emoji replaced with 24dp vector icons; glyph arrows replaced with real icons"
+            ),
+            i(
+                "页面切换加入淡入 + 上移动效",
+                "Added fade + slide page transitions"
+            )
+        )),
+        Entry("1.2", "2026-11-26", listOf(
+            i(
+                "CSV 导入/导出改为兼容 Sprouts 格式（UTF-16LE、制表符、19 列），两边可以互导",
+                "CSV import/export now compatible with Sprouts (UTF-16LE, tab-separated, 19 columns)"
+            ),
+            i(
+                "新增 WebDAV 双向同步：按修改时间取新，删除用墓碑防止旧设备复活",
+                "New two-way WebDAV sync: newest wins, deletions use tombstones so stale devices can't resurrect them"
+            ),
+            i(
+                "服务器目录不存在时自动 MKCOL 建目录（裸 socket 实现，绕开 HttpURLConnection 的方法限制）",
+                "Auto-creates missing folders via MKCOL (raw socket, bypassing HttpURLConnection's method whitelist)"
+            ),
+            i(
+                "修复导入时误吞真实重复记录：改为按出现次数去重，重复导入仍幂等",
+                "Fixed import dropping real duplicate entries: dedupe by occurrence count, still idempotent on re-import"
+            ),
+            i(
+                "记录新增修改时间与删除标记，老数据自动迁移",
+                "Records gained updatedAt/deleted fields; existing data migrates automatically"
+            )
+        )),
+        Entry("1.1", "2026-11-26", listOf(
+            i(
+                "全部弹窗改为 Material You 样式：28dp 圆角、色调容器、主色文字按钮，删除/清空等危险操作用红色",
+                "All dialogs rebuilt in Material You style: 28dp corners, tonal surface, primary text buttons, red for destructive actions"
+            ),
+            i(
+                "新增自绘日历选择器，替换系统 DatePickerDialog（原版是方角灰底 + 大写 CANCEL/OK）",
+                "New hand-drawn calendar picker replacing the dated system DatePickerDialog"
+            ),
+            i(
+                "修复保存按钮高度被压成一行文字的问题",
+                "Fixed the Save button collapsing to a single text line"
+            ),
+            i(
+                "修复系统切换深/浅色后界面颜色不刷新的问题",
+                "Fixed UI not refreshing after switching system dark/light mode"
+            ),
+            i(
+                "提升深色模式下卡片与背景的对比度",
+                "Improved card/background contrast in dark mode"
+            ),
+            i(
+                "新增应用内更新日志入口，关于页显示真实版本号",
+                "Added in-app changelog; About now shows the real version name"
+            )
+        )),
+        Entry("1.0", "2026-11-26", listOf(
+            i(
+                "首个版本：支出/收入记账、12 个分类、按天分组的账单列表",
+                "First release: expense/income entries, 12 categories, day-grouped list"
+            ),
+            i(
+                "月度预算与进度提醒、分类环形图、近 6 个月趋势",
+                "Monthly budget with progress alerts, category donut chart, 6-month trend"
+            ),
+            i(
+                "CSV 导出、中英双语切换、自动深色模式",
+                "CSV export, Chinese/English toggle, automatic dark mode"
+            ),
+            i(
+                "自适应图标：渐变背景 + 硬币前景 + 单色主题图标",
+                "Adaptive icon: gradient background, coin foreground, monochrome layer"
+            )
+        ))
+    )
+
+    fun latest(): Entry = entries.first()
+}

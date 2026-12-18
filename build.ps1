@@ -1,10 +1,10 @@
-# Coinbook - manual build chain for Windows (no Gradle, no network).
+# Minamo Ledger - manual build chain for Windows (no Gradle, no network).
 # Mirrors build.sh step by step:
 #   aapt2 compile -> aapt2 link -> javac(R.java) -> kotlinc -> d8 -> zip(classes.dex)
 #   -> zipalign -> apksigner
 #
 # Toolchain locations can be overridden with environment variables:
-#   COINBOOK_TOOLCHAIN  root holding kotlin\kotlinc and keystore\debug.keystore
+#   MINAMO_TOOLCHAIN  root holding kotlin\kotlinc and keystore\debug.keystore
 #   ANDROID_SDK_ROOT    Android SDK root (falls back to ANDROID_HOME, then
 #                       %LOCALAPPDATA%\Android\Sdk)
 #   ANDROID_PLATFORM    platform dir name, e.g. android-37.0
@@ -20,12 +20,12 @@ $ErrorActionPreference = "Stop"
 $Proj = $PSScriptRoot
 
 # ------------------------------------------------------------------ config
-$Toolchain = if ($env:COINBOOK_TOOLCHAIN) { $env:COINBOOK_TOOLCHAIN } else { "C:\ProgramData\coinbook-toolchain" }
+$Toolchain = if ($env:MINAMO_TOOLCHAIN) { $env:MINAMO_TOOLCHAIN } else { "C:\ProgramData\minamo-ledger-toolchain" }
 $PlatformName = if ($env:ANDROID_PLATFORM) { $env:ANDROID_PLATFORM } else { "android-37.0" }
 $BuildToolsVer = if ($env:ANDROID_BUILD_TOOLS) { $env:ANDROID_BUILD_TOOLS } else { "36.0.0" }
 
 # SDK lookup order: explicit env var, then the machine-wide copy that ships with
-# this toolchain (C:\ProgramData\coinbook-toolchain\android-sdk, readable by every
+# this toolchain (C:\ProgramData\minamo-ledger-toolchain\android-sdk, readable by every
 # user), then a per-user Android Studio install.
 $BundledSdk = Join-Path $Toolchain "android-sdk"
 $Sdk = if ($env:ANDROID_SDK_ROOT) {
@@ -135,10 +135,10 @@ if (-not (Get-Command java -ErrorAction SilentlyContinue)) { throw "java not fou
 $versionName = "1.0"
 $m = [regex]::Match((Get-Content -Raw -Encoding UTF8 $Manifest), 'android:versionName="([^"]+)"')
 if ($m.Success) { $versionName = $m.Groups[1].Value }
-$apkPath = if ($OutDir) { Join-Path $OutDir "Coinbook-$versionName.apk" } else { Join-Path $Proj "Coinbook-$versionName.apk" }
+$apkPath = if ($OutDir) { Join-Path $OutDir "MinamoLedger-$versionName.apk" } else { Join-Path $Proj "MinamoLedger-$versionName.apk" }
 
 $started = Get-Date
-Write-Host "Coinbook $versionName  (minSdk $MinSdk, targetSdk $TargetSdk)" -ForegroundColor Green
+Write-Host "MinamoLedger $versionName  (minSdk $MinSdk, targetSdk $TargetSdk)" -ForegroundColor Green
 Write-Host "  kotlin : $KotlinHome"
 Write-Host "  sdk    : $Sdk ($PlatformName / build-tools $BuildToolsVer)"
 
@@ -189,7 +189,7 @@ Invoke-Tool -Exe $Kotlinc -LogName "kotlinc" -Arguments (@(
         "-d", $classesDir
     ) + $ktFiles) -EchoOnSuccess | Out-Null
 
-$mainClass = Join-Path $classesDir "dev\m\coinbook\MainActivity.class"
+$mainClass = Join-Path $classesDir "com\kiokunominamo\ledger\MainActivity.class"
 if (-not (Test-Path $mainClass)) { throw "missing MainActivity.class - Kotlin compilation incomplete" }
 
 # ------------------------------------------------------------------ dex
