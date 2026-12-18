@@ -17,6 +17,17 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.52", "2026-12-18", listOf(
+            i(
+                "查清一个旧遗留：宽屏模拟下点「全部凭证」没反应不是 App 的问题，是模拟宽屏时系统手势区错位吃掉了底部触摸。没有功能改动",
+                "Cleared up an old loose end: tapping All vouchers under the simulated wide screen was not " +
+                    "an app bug — the system gesture area is misaligned when the display size is overridden " +
+                    "and swallows touches near the bottom. No functional change",
+                "以前からの宿題をひとつ解決：画面サイズを上書きして広く表示したときに「すべての仕訳」が反応しなかったのは " +
+                    "アプリの不具合ではなく、そのときシステムのジェスチャー領域がずれて下端のタッチを吸ってしまうためでした。" +
+                    "機能の変更はありません"
+            )
+        )),
         Entry("3.51", "2026-12-18", listOf(
             i(
                 "对话框与小流程（语言、预算、账本、删除确认、更新日志、WebDAV、CSV 导入导出）收进独立的 MainDialogs 类，" +

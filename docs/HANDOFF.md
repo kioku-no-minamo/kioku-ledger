@@ -1,4 +1,4 @@
-# 交接（v3.51 已发布 · HEAD 干净）
+# 交接（v3.52 已发布 · HEAD 干净）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,7 +9,7 @@
 ```bash
 cd ~/workspace/coinbook
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.51..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.52..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
@@ -67,15 +67,13 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.51 / versionCode 65`（tag `v3.51`）。本版内容：
+**版本**：`3.52 / versionCode 66`（tag `v3.52`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 真页面类化收官 | `MainDialogs(act)` 独立类：语言 / 本位币 / 预算 / 账本 / 字段输入 / 删除确认 / 更新日志 / WebDAV / CSV（21 个函数） |
-| 接线 | MainActivity 持 `dialogs: MainDialogs`；3 个调用点改 `dialogs.`；设置页 12 处 `act.dialogs.xxx()`；EditorPage / HomePage 里裸调用 → `dialogs.xxx()` |
-| 写法 | 方法体 `act.run {}`；`fieldInput` / `lastSyncText` / `fmtDateTime` 三个表达式体单独包 `act.run { … }` |
-| 现状 | MainActivity 上不再有 `internal fun MainActivity.xxx` 页面扩展；只剩 `HomeHelpers.kt` 的 4 个共用小 helper（monthSwitcher / iconButton / sectionLabel / emptyCard） |
-| 行为 | 不变；真机验过设置 → 语言对话框、更新日志对话框、汇率页 USD 对话框（EditText）、自检 22/22 |
+| 3.43 遗留查明 | 不是 App 的 bug：`wm size 2560x1600` 模拟宽屏时，逻辑 y ≳ 1255 的触摸被 SystemUI 的 home 手势区吃掉（logcat `action_down is in interception region`） |
+| 实证 | 同一行滚到 y=1220..1292 后点**上沿 y=1235** → 立刻打开 Vouchers 面板；整页报表同一行 / 右下角 FAB 同样中招 |
+| 代码 | 应用侧零改动（临时 OnTouchListener 日志已删） |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -227,10 +225,13 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 
 ## 8. 下一步（按优先级）
 
-0. **⚠ 先查 3.43 的遗留**：报表面板（首页结余 tile 打开）里点「全部凭证」——adb 注入的点击连
-   `OnTouchListener` 都收不到（同一控件在整页报表里正常、rates 面板里的行也正常）。可能是报表面板
-   的滚动内容在 `LinearLayout(weight)` 里的触摸命中问题，也可能是注入环境问题；需要真手或用别的输入方式确认。
-   目前凭证面板只能从**整页报表**（导航轨 → 报表 → 全部凭证）进入。
+0. （3.52 已查清，**不是 App 的 bug**）3.43 的「报表面板里点『全部凭证』没反应」= `wm size` 模拟宽屏时
+   SystemUI 的手势拦截区错位：logcat 里 InputDispatcherExtImpl 报
+   `action_down is in interception region {[homegesture_displayid_0][0,1535][2560,1600]}`，
+   SystemUI 同时 `NoBackGesture-->Start gesture`。2560×1600 下**逻辑 y ≳ 1255 的触摸全被「home 手势」吃掉**
+   （整页报表同一行、右下角 FAB 也一样）。实证：把同一行滚到 y=1220..1292 后点它的**上沿 y=1235**
+   （不到 1255）→ 立刻打开 Vouchers 面板。应用侧没改任何代码；宽屏模拟时别点底部那一条，
+   或先 grep logcat 的 `interception region`（见 §9 真机自动化）。
 1. **真页面类化已完成（3.44 → 3.51）**：统计 `StatsPage`、设置 `SettingsPage`、右栏 `RightPane`、首页 `HomePage`、
    记账表单 `EditorPage`、对话框 `MainDialogs` 都是独立类；MainActivity 只持实例（`home` / `editor` / `panes` / `dialogs`）。
    只剩 `HomeHelpers.kt` 4 个共用小 helper 还是扩展函数（monthSwitcher / iconButton / sectionLabel / emptyCard）。
@@ -245,6 +246,11 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 
 ### 真机自动化
 
+- **`wm size` 模拟宽屏时，屏幕底部一条会被系统手势劫持**：2560×1600 下逻辑 **y ≳ 1255** 的触摸到不了 App
+  （`OnTouchListener` 收不到，logcat 有 `action_down is in interception region ... homegesture_displayid_0`，
+  SystemUI `NoBackGesture-->Start gesture`；整页报表那一行、右下角 FAB 都中招，不是面板 / 布局的问题）。
+  验证点击时点元素**上面那半**（y < 1255），或先把这张 dump 的 bounds 看一遍再算 y；
+  真机全屏使用没这个问题。
 - **`adb` 起不来先看 TMPDIR**：报 `cannot open /tmp/adb.<pid>.log` 就
   `export TMPDIR=/data/data/com.termux/files/usr/tmp`。
 - **adbd 不监听 9999**（`adb connect` 被拒）：`su -c 'setprop service.adb.tcp.port 9999;

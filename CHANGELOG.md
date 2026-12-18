@@ -2,6 +2,17 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.52] — 2026-12-18 · versionCode 66
+
+3.43 的遗留查清了：**不是 App 的 bug**，是 `wm size` 模拟宽屏时系统手势拦截区错位，把屏幕底部一条的触摸吃掉了。
+
+- 现象：宽屏（`wm size 2560x1600` / 240dpi）报表面板里点「全部凭证」没反应，`OnTouchListener` 也收不到事件
+- 证据：点 y=1356 时 logcat 有 InputDispatcherExtImpl 的 `action_down is in interception region
+  {[homegesture_displayid_0][0,1535][2560,1600]}` + SystemUI 的 `NoBackGesture-->Start gesture`；
+  把同一行滚到 [1744,1220][2512,1292] 后点它的**上沿 y=1235**（逻辑 y<1255）→ 立刻打开了 Vouchers 面板
+- 同一现象在整页报表的同一行、右下角 FAB 上也能复现 → 与报表面板 / 布局无关
+- 应用侧没有代码改动（临时加的 OnTouchListener 日志已删）；HANDOFF §8/§9 记了宽屏模拟时避开底部那一条
+
 ## [3.51] — 2026-12-18 · versionCode 65
 
 真页面类化最后一块：`MainDialogs.kt` 的 21 个扩展函数变成独立的 `MainDialogs` 类。
