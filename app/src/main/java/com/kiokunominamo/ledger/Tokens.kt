@@ -51,11 +51,12 @@ object Size {
     /** 细分隔线（日历表头下沿）。 */
     const val hairline = 1f
     /** 日号槽：今天要在这里放一个正圆，所以给固定 24dp，所有行共用同一基线。 */
-    const val calendarDay = 24f
+const val calendarDay = 24f
     /** 金额槽：没有金额时也占位（否则有金额的格子会把日号顶上去）。 */
-    const val calendarAmount = 16f
+const val calendarAmount = 16f
     /** 日历一行的高度：日号槽 + 金额槽，正好摆满。 */
-    const val calendarRow = calendarDay + calendarAmount
+/** 48dp 触摸目标：日号 / 金额两个槽仍共 40dp，在 48dp 格内居中。 */
+const val calendarRow = 48f
 
     // ---- 图标 ----
     const val icon = 24f

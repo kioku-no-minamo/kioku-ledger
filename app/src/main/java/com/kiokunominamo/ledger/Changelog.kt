@@ -17,6 +17,73 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.75", "2026-12-19", listOf(
+            i(
+                "P0 无障碍与对比度：① 给 Home hero / Income tile / 日历选日（以及 m3InputChip、m3ConnectedButtonGroup 的期间、图表模式等）" +
+                    "加 isSelected + 本地化 stateDescription（a11y_selected / a11y_not_selected，API30+）；" +
+                    "② Reports 体检卡小字：网格标签 LabelSmall 11→BodySmall 12sp、compare/stat/diff 标签改满色、autoAmount 最小 11→12sp；" +
+                    "实测深色对比度：Trial 标签 7.18:1、Accounting compare 5.99:1、展开网格 5.83:1（均 ≥4.5）；" +
+                    "③ 整卡可点时分离节点：Home hero 的 56dp 预算按钮是独立 clickable 节点（contentDescription「Set monthly budget」，实测 56.4dp）；" +
+                    "Reports 体检卡的 status 改为独立 focusable 节点（本地化描述），chevron 做成 48dp 独立可点按钮（Expand/Collapse explanation）；" +
+                    "三枚「通过」胶囊去掉底色、只留图标+文字；会计等式 6 个网格 cell 收进展开区",
+                "P0 accessibility & contrast: (1) Home hero / Income tile / selected calendar day (plus m3InputChip and m3ConnectedButtonGroup " +
+                    "period and chart-mode controls) now set isSelected + localized stateDescription (a11y_selected / a11y_not_selected, API 30+); " +
+                    "(2) Reports check-card small text: grid labels LabelSmall 11→BodySmall 12sp, compare/stat/diff labels full colour, " +
+                    "autoAmount minimum 11→12sp; measured dark-theme contrast: Trial labels 7.18:1, Accounting compare 5.99:1, expanded grid " +
+                    "5.83:1 (all ≥4.5); (3) separate nodes for whole-card actions: Home hero's 56dp budget button is its own clickable node " +
+                    "(contentDescription 'Set monthly budget', measured 56.4dp); Reports status is an independent focusable node with localized " +
+                    "description and the chevron is a 48dp independent button (Expand / Collapse explanation); the three pass pills lose their " +
+                    "pill backgrounds; the six accounting-equation grid cells move into the expanded area",
+                "P0 アクセシビリティとコントラスト：① Home hero／Income タイル／カレンダー選択日（および m3InputChip、m3ConnectedButtonGroup の" +
+                    "期間・グラフモード等）に isSelected + ローカライズ stateDescription（a11y_selected / a11y_not_selected、API30+）を追加。" +
+                    "② Reports チェックカードの小文字：グリッドラベル LabelSmall 11→BodySmall 12sp、compare/stat/diff ラベルをフルカラー、" +
+                    "autoAmount 最小 11→12sp。ダークテーマ実測コントラスト：Trial ラベル 7.18:1、Accounting compare 5.99:1、展開グリッド 5.83:1" +
+                    "（すべて ≥4.5）。③ カード全体タップ時にノードを分離：Home hero の 56dp 予算ボタンは独立 clickable ノード" +
+                    "（contentDescription「Set monthly budget」、実測 56.4dp）。Reports の status は独立 focusable ノード（ローカライズ説明）、" +
+                    "chevron は 48dp の独立ボタン（Expand／Collapse explanation）。3 つの「合格」ピルは底色を外してアイコン+文字のみに、" +
+                    "会計等式の 6 グリッドセルは展開領域へ移動"
+            ),
+            i(
+                "P1：深色 primaryContainer — Ramp.at 改为线性光混色（相对亮度线性，tone30 不再 sRGB 中段偏亮偏艳）；" +
+                    "日历日期格加高到 48dp（calendarRow=48，panel 左右内衬 0），实测触摸目标约 50×48dp（149×143px）；" +
+                    "环形图图例列出全部分类（含第 5 段）并给 contentDescription 完整摘要；" +
+                    "三处计数标口径：Home「41 · this month」、Stats 指标改「Expense records」、Settings 导出「804 · visible vouchers」；" +
+                    "Settings Rate 读屏「Rate: 7 of 8 currencies registered」，Sync now 在 WebDAV 未配置时禁用（enabled=false，读屏含最后同步与禁用原因）；" +
+                    "About 两个按钮统一 TONAL；Import CSV 预览弹窗写明按 Entry ID 合并、原地更新、不会整体覆盖或删除",
+                "P1: dark primaryContainer — Ramp.at now mixes in linear light (relative luminance is linear; tone 30 no longer sRGB-bright/saturated); " +
+                    "calendar day cells raised to 48dp (calendarRow=48, panel horizontal padding 0), measured touch target ~50×48dp (149×143px); " +
+                    "donut legend lists every category (including the 5th segment) and the chart contentDescription carries a full summary; " +
+                    "count scopes labelled: Home '41 · this month', Stats 'Expense records', Settings export '804 · visible vouchers'; " +
+                    "Settings Rate reads 'Rate: 7 of 8 currencies registered'; Sync now is disabled when WebDAV is unconfigured " +
+                    "(enabled=false, spoken copy includes last sync and disabled reason); About's two buttons share TONAL style; CSV import preview " +
+                    "explains merge-by-Entry-ID, in-place updates and no wholesale overwrite/deletion",
+                "P1：ダーク primaryContainer — Ramp.at を線形光混合に変更（相対輝度は線形、tone30 が sRGB 中間の明るさ・彩度過剰にならない）。" +
+                    "カレンダー日付セルを 48dp に（calendarRow=48、panel 左右内挿 0）、タッチターゲット実測約 50×48dp（149×143px）。" +
+                    "ドーナツ図の凡例を全カテゴリ（5 番目のセグメント含む）にし、contentDescription に完全な要約を追加。" +
+                    "3 つの件数の範囲を明示：Home「41 · this month」、Stats「Expense records」、Settings 書き出し「804 · visible vouchers」。" +
+                    "Settings の Rate 読み上げ「Rate: 7 of 8 currencies registered」、WebDAV 未設定時は Sync now を無効化（enabled=false、" +
+                    "読み上げに前回同期と無効理由を含む）。About の 2 ボタンを TONAL に統一、CSV 取り込みプレビューに Entry ID で統合・" +
+                    "その場で更新・全体上書きや削除なしを明記"
+            ),
+            i(
+                "新增 10 个四语 key：a11y_selected / a11y_not_selected / expand_details / collapse_details / a11y_rate_count / " +
+                    "a11y_sync_last / a11y_sync_disabled / scope_home_month / scope_live_vouchers / stats_donut_a11y；" +
+                    "import_preview_body 与 stats_count 改写（i18n 440 / used=387，另有 5 个动态分支引用的 a11y key）。" +
+                    "验证：Home 点 hero → selected 节点切到 hero；点 Income → selected 切到 Income tile；点 12/16 → selected 节点含日期格（约 50×48dp）；" +
+                    "Reports 展开/收起、状态节点、chevron 48dp 节点、网格显隐；Settings Rate/Sync/About/Export；无 FATAL",
+                "Added 10 four-language keys: a11y_selected / a11y_not_selected / expand_details / collapse_details / a11y_rate_count / " +
+                    "a11y_sync_last / a11y_sync_disabled / scope_home_month / scope_live_vouchers / stats_donut_a11y; rewrote " +
+                    "import_preview_body and stats_count (i18n 440 / used=387, plus 5 a11y keys referenced through dynamic branches). Verified: " +
+                    "tapping Home hero moves the selected node to the hero; tapping Income moves it to the Income tile; tapping Dec 16 adds the day " +
+                    "cell (≈50×48dp) to selected; Reports expand/collapse, status nodes, 48dp chevron nodes and grid visibility; Settings " +
+                    "Rate/Sync/About/Export; no FATAL",
+                "4 言語の key を 10 個追加：a11y_selected / a11y_not_selected / expand_details / collapse_details / a11y_rate_count / " +
+                    "a11y_sync_last / a11y_sync_disabled / scope_home_month / scope_live_vouchers / stats_donut_a11y。import_preview_body と " +
+                    "stats_count を改稿（i18n 440 / used=387、ほかに動的分岐で参照する a11y key 5 個）。検証：Home の hero をタップすると " +
+                    "selected ノードが hero に、Income をタップすると Income タイルに、12/16 をタップすると日付セル（約 50×48dp）が selected に追加。" +
+                    "Reports の展開／収納、status ノード、48dp chevron ノード、グリッドの表示切替。Settings の Rate／Sync／About／Export。FATAL なし"
+            )
+        )),
         Entry("3.74", "2026-12-19", listOf(
             i(
                 "Expressive 卡片交互（只给真正有动作的卡片按压反馈，不给纯展示卡装假按钮）：" +

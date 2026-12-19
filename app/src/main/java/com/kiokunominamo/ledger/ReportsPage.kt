@@ -1,6 +1,7 @@
 package com.kiokunominamo.ledger
 
 import android.app.Activity
+import android.os.Build
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -296,11 +297,11 @@ class ReportsPage(
         diff.addView(
             ctx.txt(
                 L.t("report_diff"), TypeRole.BodySmall.size,
-                withAlpha(c.onSecondaryContainer, 0.76f), medium = true
+                c.onSecondaryContainer, medium = true
             ),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        diff.addView(autoAmount(money(debit - credit), TypeRole.TitleSmall, 11f, c.onSecondaryContainer))
+        diff.addView(autoAmount(money(debit - credit), TypeRole.TitleSmall, 12f, c.onSecondaryContainer))
         card.addView(diff, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
         addExpandableDetail(card, shell.chevron, L.t("report_trial_hint"), c.onSecondaryContainer)
         return card
@@ -361,8 +362,9 @@ class ReportsPage(
             }
             grid.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
         }
-        card.addView(grid, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
-        addExpandableDetail(card, shell.chevron, L.t("report_equation_hint"), c.onTertiaryContainer)
+        addExpandableDetail(
+            card, shell.chevron, L.t("report_equation_hint"), c.onTertiaryContainer, extra = grid
+        )
         return card
     }
 
@@ -387,17 +389,29 @@ class ReportsPage(
             ctx.txt(title, TypeRole.TitleMedium.size, on, heavy = true),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        head.addView(statusInline(status, ok, on))
+        head.addView(
+            statusInline(status, ok, on),
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(Space.xs) }
+        )
         val chevron = ImageView(ctx).apply {
             setImageResource(R.drawable.ic_chevron_right)
-            setColorFilter(withAlpha(on, 0.78f))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setColorFilter(on)
+            // 48dp 独立 TalkBack / 触摸节点：和整卡点击（展开/收起）语义分开。
+            val p = dp(Space.m)
+            setPadding(p, p, p, p)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            background = ctx.rippleBg(0x00000000, Shape.FULL, withAlpha(on, StateLayer.PRESSED))
+            isClickable = true
+            isFocusable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            if (Build.VERSION.SDK_INT >= 28) isScreenReaderFocusable = true
+            contentDescription = L.t("expand_details")
             rotation = 90f
         }
         head.addView(
             chevron,
-            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply {
-                leftMargin = dp(Space.xs)
+            LinearLayout.LayoutParams(dp(Size.touchMin), dp(Size.touchMin)).apply {
+                leftMargin = dp(Space.xxs)
             }
         )
         card.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -412,7 +426,8 @@ class ReportsPage(
         card: LinearLayout,
         chevron: ImageView,
         detailText: String,
-        onColor: Int
+        onColor: Int,
+        extra: View? = null
     ) {
         val details = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -422,11 +437,16 @@ class ReportsPage(
             alpha = 0f
             translationY = -dp(Space.xs).toFloat()
         }
+        if (extra != null) {
+            details.addView(extra, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
         details.addView(
             ctx.txt(detailText, TypeRole.BodySmall.size, withAlpha(onColor, 0.88f)).apply {
                 setLineSpacing(0f, 1.15f)
             },
-            LinearLayout.LayoutParams(MATCH, WRAP)
+            LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = if (extra != null) dp(Space.m) else 0
+            }
         )
         card.addView(details, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
 
@@ -434,8 +454,9 @@ class ReportsPage(
         val alphaState = SpringValue(0f)
         val shiftState = SpringValue(-dp(Space.xs).toFloat())
         val rotState = SpringValue(90f)
-        card.setOnClickListener {
+        fun toggle() {
             expanded = !expanded
+            chevron.contentDescription = L.t(if (expanded) "collapse_details" else "expand_details")
             if (expanded) details.visibility = View.VISIBLE
             alphaState.animateTo(
                 act, M3ESpring.expressiveFastEffects, if (expanded) 1f else 0f,
@@ -451,30 +472,36 @@ class ReportsPage(
                 onUpdate = { chevron.rotation = it }
             )
         }
+        card.setOnClickListener { toggle() }
+        chevron.setOnClickListener { toggle() }
     }
 
-    /** 状态胶囊：成功 = 当前容器文字色的 10% 状态层 + 勾；失败 = errorContainer。 */
+    /** 体检状态：不再是胶囊；图标 + 文字作为一个独立的 TalkBack 节点，和卡片展开动作分开。 */
     private fun statusInline(text: String, ok: Boolean, fg: Int): LinearLayout {
-        val color = if (ok) fg else c.onErrorContainer
+        val color = if (ok) fg else c.error
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(Size.chip)
-            setPadding(dp(Space.s), dp(Space.xs), dp(Space.m), dp(Space.xs))
-            background = ctx.roundBg(
-                if (ok) withAlpha(fg, 0.10f) else c.errorContainer, Shape.FULL
-            )
+            isFocusable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            if (Build.VERSION.SDK_INT >= 28) isScreenReaderFocusable = true
+            contentDescription = text
         }
         row.addView(
             ImageView(ctx).apply {
                 setImageResource(if (ok) R.drawable.ui_check_circle_fill else R.drawable.ui_error_fill)
                 setColorFilter(color)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
             LinearLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon)).apply {
                 rightMargin = dp(Space.xs)
             }
         )
-        row.addView(ctx.txt(text, TypeRole.LabelLarge.size, color, heavy = true))
+        row.addView(
+            ctx.txt(text, TypeRole.LabelLarge.size, color, heavy = true).apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+        )
         return row
     }
 
@@ -482,7 +509,7 @@ class ReportsPage(
     private fun statCell(label: String, value: String, color: Int): LinearLayout {
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         col.addView(
-            ctx.txt(label, TypeRole.BodySmall.size, withAlpha(color, 0.72f), medium = true)
+            ctx.txt(label, TypeRole.BodySmall.size, color, medium = true)
         )
         col.addView(
             autoAmount(value, TypeRole.TitleLarge, 15f, color),
@@ -497,11 +524,11 @@ class ReportsPage(
         col.addView(
             ctx.txt(
                 label, TypeRole.BodySmall.size,
-                withAlpha(c.onTertiaryContainer, 0.74f), medium = true
+                c.onTertiaryContainer, medium = true
             )
         )
         col.addView(
-            autoAmount(value, TypeRole.TitleMedium, 11f, c.onTertiaryContainer),
+            autoAmount(value, TypeRole.TitleMedium, 12f, c.onTertiaryContainer),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) }
         )
         return col
@@ -511,12 +538,12 @@ class ReportsPage(
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         col.addView(
             ctx.txt(
-                label, TypeRole.LabelSmall.size,
-                withAlpha(c.onTertiaryContainer, 0.72f), medium = true
+                label, TypeRole.BodySmall.size,
+                c.onTertiaryContainer, medium = true
             )
         )
         col.addView(
-            autoAmount(value, TypeRole.BodyMedium, 11f, c.onTertiaryContainer),
+            autoAmount(value, TypeRole.BodyMedium, 12f, c.onTertiaryContainer),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) }
         )
         return col

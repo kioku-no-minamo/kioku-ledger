@@ -4,12 +4,18 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+
+/** 本地化的 TalkBack 状态（API 30+）；低版本仍由 isSelected / isEnabled 提供语义。 */
+fun View.a11yState(text: String) {
+    if (Build.VERSION.SDK_INT >= 30) stateDescription = text
+}
 
 /**
  * M3 组件工厂。
@@ -53,6 +59,8 @@ object Components {
                 )
             }
             isClickable = true
+            isSelected = selected
+            a11yState(L.t(if (selected) "a11y_selected" else "a11y_not_selected"))
             setOnClickListener { onBody() }
             pressScale(0.97f)
         }
@@ -353,6 +361,8 @@ object Components {
                 gravity = Gravity.CENTER
                 background = rippleBgCorners(fill, radii, withAlpha(fg, StateLayer.PRESSED))
                 isClickable = true
+                isSelected = on
+                a11yState(L.t(if (on) "a11y_selected" else "a11y_not_selected"))
                 setOnClickListener { onPick(i) }
                 pressScale(0.97f)
             }

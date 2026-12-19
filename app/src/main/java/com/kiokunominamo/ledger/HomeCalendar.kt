@@ -99,7 +99,8 @@ class HomeCalendarCard(
     }
     private val panel = FrameLayout(act).apply {
         background = act.roundBg(c.surfaceContainerHigh, Shape.L)
-        setPadding(act.dp(Space.xs), act.dp(Space.xs), act.dp(Space.xs), act.dp(Space.xs))
+        // 左右不留内衬，让 7 列日期格有足够宽度达到 48dp 触摸目标（上下仍留 xs）。
+        setPadding(0, act.dp(Space.xs), 0, act.dp(Space.xs))
         addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
     }
 
@@ -495,6 +496,8 @@ class HomeCalendarCard(
         }
         cell.isClickable = true
         cell.setOnClickListener { onClick() }
+        cell.isSelected = selected
+        cell.a11yState(L.t(if (selected) "a11y_selected" else "a11y_not_selected"))
 
         val hasData = minor != null && minor != 0L
         // 选中 > 今天 > 有记录 > 空日期。选中时整格已经是容器色，日号用 on 色保证对比度。

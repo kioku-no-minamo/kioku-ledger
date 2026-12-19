@@ -127,7 +127,8 @@ internal class StatsPage(private val act: MainActivity) {
             val top = byCat.first()
             centerTop = "${pctOf(top.second, total)}%"
             centerSub = L.cat(top.first)
-            contentDescription = L.t("stats_by_cat")
+            val summary = byCat.joinToString(", ") { "${L.cat(it.first)} ${pctOf(it.second, total)}%" }
+            contentDescription = String.format(L.t("stats_donut_a11y"), summary)
         }
         donut.setData(byCat.map { it.second.toFloat() to categoryColorChart(ctx, it.first, c) })
         entrances.add(donut to 1)
@@ -369,14 +370,14 @@ internal class StatsPage(private val act: MainActivity) {
         return card
     }
 
-    /** 环形图图例：两列紧凑网格，色点 + 分类名 + 占比（不重复金额）。 */
+    /** 环形图图例：所有分类（每段颜色都有文字），两列紧凑网格，色点 + 分类名 + 占比。 */
     private fun legendPanel(byCat: List<Pair<String, Double>>, total: Double): LinearLayout {
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
             setPadding(ctx.dp(Space.m), ctx.dp(Space.s), ctx.dp(Space.m), ctx.dp(Space.s))
         }
-        byCat.take(4).chunked(2).forEachIndexed { rowIndex, chunk ->
+        byCat.chunked(2).forEachIndexed { rowIndex, chunk ->
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL

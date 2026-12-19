@@ -85,6 +85,33 @@ private fun yOfTone(tone: Float): Double {
     return if (l > 8.0) ((l + 16.0) / 116.0).pow(3.0) else l / 903.3
 }
 
+/** sRGB 通道 → 线性光（IEC 61966-2-1）。 */
+private fun srgbToLinear(v: Int): Double {
+    val s = v / 255.0
+    return if (s <= 0.04045) s / 12.92 else ((s + 0.055) / 1.055).pow(2.4)
+}
+
+private fun linearToSrgb(v: Double): Int {
+    val c = v.coerceIn(0.0, 1.0)
+    val s = if (c <= 0.0031308) 12.92 * c else 1.055 * c.pow(1.0 / 2.4) - 0.055
+    return (s * 255.0 + 0.5).toInt().coerceIn(0, 255)
+}
+
+/**
+ * 在线性光里混色。相对亮度本身就是线性光的加权和，所以按亮度比例插值时，
+ * 线性光混合能保持目标 tone 的亮度；sRGB 直接混会在中段偏亮偏艳（深色 tone 30 容器尤其明显）。
+ */
+private fun mixLinear(a: Int, b: Int, t: Float): Int {
+    val k = t.coerceIn(0f, 1f).toDouble()
+    fun ch(ca: Int, cb: Int): Int =
+        linearToSrgb(srgbToLinear(ca) * (1.0 - k) + srgbToLinear(cb) * k)
+    return AColor.rgb(
+        ch(AColor.red(a), AColor.red(b)),
+        ch(AColor.green(a), AColor.green(b)),
+        ch(AColor.blue(a), AColor.blue(b))
+    )
+}
+
 /**
  * 一条色阶（11 档，按亮度升序）。
  * 取色时不做「资源名 ↔ tone」的硬编码猜测，而是把目标 tone 换算成亮度，
@@ -102,7 +129,7 @@ private class Ramp(colors: IntArray) {
             if (target >= lums[i] && target <= lums[i + 1]) {
                 val span = lums[i + 1] - lums[i]
                 val t = if (span < 1e-7) 0f else ((target - lums[i]) / span).toFloat()
-                return mix(cols[i], cols[i + 1], t)
+                return mixLinear(cols[i], cols[i + 1], t)
             }
         }
         return cols.last()

@@ -2,6 +2,28 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.75] — 2026-12-19 · versionCode 89
+
+### P0 — 必须
+- **筛选选中态可读**：新增 `View.a11yState(text)`（API 30+ 写 `stateDescription`，低版本保留 `isSelected`）与四语 `a11y_selected` / `a11y_not_selected`；Home hero（只看支出）、Income tile（只看收入）、日历选日都设 `isSelected` + `stateDescription`。`m3InputChip` / `m3ConnectedButtonGroup` 同样补上，覆盖统计期间、图表模式、编辑器分段等选择。
+- **Reports 会计等式卡小字**：网格标签 `LabelSmall 11sp → BodySmall 12sp`；stat / compare / diff / grid 标签改为满色；`autoAmount` 最小不再低于 12sp（diff 11→12、compare 11→12、grid 11→12）。深色实测对比度：**Trial 标签 7.18:1、Accounting compare 5.99:1、展开网格 5.83:1**（均 ≥ 4.5:1）。
+- **整卡可点时的 TalkBack 节点分离**：Home hero 整卡（只看支出）旁 56dp 预算按钮是独立 clickable 节点（contentDescription「Set monthly budget」，实测 56.4dp）；Reports 体检卡 status 改为独立 focusable 节点（本地化描述），chevron 为 **48dp 独立可点按钮**（Expand/Collapse explanation）；卡片本体的 click 仍可展开/收起。
+- **两处重复**：三枚「通过」胶囊去掉底色/胶囊样式，只留图标 + 文字；会计等式 6 个网格 cell 从默认卡面移进展开区（收起时只剩等式对比）。
+
+### P1 — 尽量
+- 深色 `primaryContainer`：`Ramp.at` 改为**线性光混色**（相对亮度线性，tone30 不再 sRGB 中段偏亮偏艳）；主题色全部走同一插值。
+- 日历日期格：`calendarRow=48dp`（日号 24 + 金额 16 在格内居中）、panel 左右内衬 0；实测触摸目标 **149×143px ≈ 50×48dp**（列宽也过 48dp）。
+- 环形图：图例列出**全部分类**（含第 5 段）；`contentDescription` 给完整摘要（例：Other 38%, Food 24%, Leisure 19%, Shopping 8%, Transport 0%）。
+- 三处计数标口径：Home「41 · **this month**」、Stats 指标「**Expense records**」、Settings 导出「804 · **visible vouchers**」。
+- Settings：Rate 行读屏「Rate: 7 of 8 currencies registered」；Sync now 在 WebDAV 未配置时 `enabled=false`、不可点击（读屏含 last sync 与 disabled 原因）；About 两个按钮统一 TONAL 层级；CSV 导入预览弹窗补充「按 Entry ID 合并 / 原地更新 / 不整体覆盖或删除」。
+- 新增 10 个四语 key（共 440 / used=387）；import_preview_body、stats_count 改写。
+
+### 验证
+- Home：点 hero → selected 节点切到 hero；点 Income → selected 切到 Income tile；点 12/16 → selected 节点含日期格；类别/日期筛选归零后 `41 · this month` 恢复。
+- Reports：控制台/截图 `rep2.png`（默认：无胶囊、无网格、chevron 48dp）与 `eq2.png`（展开：网格 + 说明）；三个 status 节点 focusable、chevron `Expand/Collapse explanation`；网格收起时不存在。
+- Stats：Donut `contentDescription` 摘要含 5 个分类；`Expense records` 显示；Settings：Rate/Sync 节点、disabled 状态、About 按钮、`804 · visible vouchers`。无 FATAL。
+- 构建 60 源文件 / 217 类 / `MinamoLedger-3.75.apk`（尺寸见 README）；纯逻辑 354 passed；`check_m3e.py` 0/0；`verify_smoke.ps1` 暂停。
+
 ## [3.74] — 2026-12-19 · versionCode 88
 
 ### Expressive 卡片交互：只给真正有动作的卡片按压反馈

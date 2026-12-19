@@ -44,6 +44,9 @@ internal class SettingsPage(private val act: MainActivity) {
         val value: String,
         val iconRes: Int,
         val danger: Boolean = false,
+        val enabled: Boolean = true,
+        /** 读屏用的完整描述（含标题 / 值 / 状态）；null 时由行内文字自然合并。 */
+        val a11y: String? = null,
         val onClick: () -> Unit
     )
 
@@ -74,7 +77,10 @@ internal class SettingsPage(private val act: MainActivity) {
                     R.drawable.ui_currency
                 ) { act.dialogs.askBaseCurrency() },
                 // 汇率表：这一行只说「登记了几个币种」，真正的表在二级页里（逐币种可改可清）
-                Setting(L.t("rate_label"), rateCountText(), R.drawable.ui_rate) {
+                Setting(
+                    L.t("rate_label"), rateCountText(), R.drawable.ui_rate,
+                    a11y = rateA11yText()
+                ) {
                     act.showPage(8, PageAnim.SLIDE_FORWARD)
                 },
                 Setting(
@@ -107,7 +113,10 @@ internal class SettingsPage(private val act: MainActivity) {
             L.t("settings_group_data"),
             settingsGroup(
                 c.tertiaryContainer, c.onTertiaryContainer,
-                Setting(L.t("export"), "${store.live().size}", R.drawable.ui_export) {
+                Setting(
+                    L.t("export"), "${store.live().size} · ${L.t("scope_live_vouchers")}",
+                    R.drawable.ui_export
+                ) {
                     act.dialogs.exportCsv()
                 },
                 Setting(L.t("import_csv"), "", R.drawable.ui_import) { act.dialogs.importCsv() },
@@ -131,7 +140,14 @@ internal class SettingsPage(private val act: MainActivity) {
                 Setting(L.t("dav_url"), act.dialogs.davLabel(), R.drawable.ui_cloud) {
                     act.dialogs.askDav()
                 },
-                Setting(L.t("dav_sync_now"), act.dialogs.lastSyncText(), R.drawable.ui_sync) {
+                Setting(
+                    L.t("dav_sync_now"), act.dialogs.lastSyncText(), R.drawable.ui_sync,
+                    enabled = store.davUrl.isNotBlank(),
+                    a11y = String.format(
+                        L.t(if (store.davUrl.isNotBlank()) "a11y_sync_last" else "a11y_sync_disabled"),
+                        act.dialogs.lastSyncText()
+                    )
+                ) {
                     act.dialogs.runSync()
                 }
             )
@@ -245,20 +261,30 @@ internal class SettingsPage(private val act: MainActivity) {
      */
     private fun settingRow(item: Setting, wellColor: Int, iconColor: Int): LinearLayout {
         val fg = if (item.danger) c.error else c.onSurface
+        val enabled = item.enabled
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(Size.listRowMin)
             setPadding(dp(Space.l), dp(Space.s), dp(Space.l), dp(Space.s))
-            background = ctx.rippleBg(
-                c.surfaceContainerHigh,
-                Shape.L,
-                withAlpha(if (item.danger) c.error else c.onSurface, StateLayer.PRESSED)
-            )
+            background = if (enabled) {
+                ctx.rippleBg(
+                    c.surfaceContainerHigh,
+                    Shape.L,
+                    withAlpha(if (item.danger) c.error else c.onSurface, StateLayer.PRESSED)
+                )
+            } else {
+                ctx.roundBg(c.surfaceContainerHigh, Shape.L)
+            }
             clipToOutline = true
-            isClickable = true
-            setOnClickListener { item.onClick() }
-            with(Components) { pressScale(0.985f) }
+            isClickable = enabled
+            isEnabled = enabled
+            if (enabled) {
+                setOnClickListener { item.onClick() }
+                with(Components) { pressScale(0.985f) }
+            }
+            if (item.a11y != null) contentDescription = item.a11y
+            alpha = if (enabled) 1f else 0.62f
         }
 
         val well = FrameLayout(ctx).apply {
@@ -402,7 +428,7 @@ internal class SettingsPage(private val act: MainActivity) {
         }
         val github = with(Components) {
             ctx.m3Button(
-                "GitHub", Components.ButtonStyle.OUTLINED, c,
+                "GitHub", Components.ButtonStyle.TONAL, c,
                 iconRes = R.drawable.ui_open_in_new
             ) { openGithub() }
         }
@@ -481,5 +507,14 @@ internal class SettingsPage(private val act: MainActivity) {
     private fun rateCountText(): String {
         val foreign = Currencies.ALL.filter { it.iso != store.baseCurrency }
         return "${foreign.count { store.rateOf(it.iso) != null }} / ${foreign.size}"
+    }
+
+    private fun rateA11yText(): String {
+        val foreign = Currencies.ALL.filter { it.iso != store.baseCurrency }
+        return String.format(
+            L.t("a11y_rate_count"),
+            foreign.count { store.rateOf(it.iso) != null },
+            foreign.size
+        )
     }
 }

@@ -148,6 +148,8 @@ internal class HomePage(private val act: MainActivity) {
             clipToOutline = true
             setPadding(dp(Space.xl), dp(Space.l), dp(Space.xl), dp(Space.xl))
             isClickable = true
+            isSelected = heroSelected
+            a11yState(L.t(if (heroSelected) "a11y_selected" else "a11y_not_selected"))
             setOnClickListener { toggleKind(FlowKind.EXPENSE) }
             with(Components) { pressScale(0.985f) }
         }
@@ -211,6 +213,7 @@ internal class HomePage(private val act: MainActivity) {
             statTile(
                 incomeLabel(), money(inc), c.secondaryContainer, c.onSecondaryContainer,
                 selected = chosenKind == FlowKind.INCOME,
+                filterToggle = true,
                 onClick = { toggleKind(FlowKind.INCOME) }
             ),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(Space.s) }
@@ -247,7 +250,9 @@ internal class HomePage(private val act: MainActivity) {
         )
 
         // M3E 区块标题：primary 竖条 + TitleLarge 强调 + 右侧计数；上下留白由这里控制。
-        val head = with(Components) { m3SectionHeader(L.t("recent"), "${sorted.size}", c) }
+        val head = with(Components) {
+            m3SectionHeader(L.t("recent"), "${sorted.size} · ${L.t("scope_home_month")}", c)
+        }
         listCol.addView(
             head,
             lpw(top = if (wide) Space.s else Space.sectionGap, bottom = Space.xs)
@@ -535,7 +540,8 @@ internal class HomePage(private val act: MainActivity) {
         on: Int,
         selected: Boolean = false,
         onClick: (() -> Unit)? = null,
-        chevron: Boolean = false
+        chevron: Boolean = false,
+        filterToggle: Boolean = false
     ): LinearLayout {
         act.run {
         val fill = mix(c.surfaceContainerHigh, container, 0.55f)
@@ -553,6 +559,10 @@ internal class HomePage(private val act: MainActivity) {
                 isClickable = true
                 setOnClickListener { onClick() }
                 with(Components) { pressScale(0.97f) }
+            }
+            if (filterToggle) {
+                isSelected = selected
+                a11yState(L.t(if (selected) "a11y_selected" else "a11y_not_selected"))
             }
         }
         val head = LinearLayout(this).apply {

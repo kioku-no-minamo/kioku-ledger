@@ -162,6 +162,8 @@
 > **Home 数字抬头（3.73）**：hero label = TitleMedium 16sp / 700 / 满色；Income / Balance tile label = LabelLarge 14sp / 700 / alpha 0.92（chevron 同步 0.92）；英文 tile 用短词 `Income`（复用 `income` key），`Balance` 保持；金额 45 / 22 不动。tile 文本宽约 153dp，`Income this month` 12sp 已占 ~148dp，14sp 必须缩短文案，否则英文截断。
 >
 > **Expressive 卡片（3.74）**：只给真实动作。Stats More views 四张图卡 ripple + pressScale(0.985) + expand 提示 → BottomSheet 放大图；Reports 试算平衡 / 会计等式 → 展开解释（SpringValue alpha/shift/rotation）；账户分组卡 → Accounts & categories（滚到 Assets 区，`accountsOpenAtAccountsSection` / `focusAccounts`）；By currency → Rates；hero / filter banner 等纯展示卡不装按钮。新增 key：stats_tap_enlarge / report_trial_hint / report_equation_hint。
+>
+> **无障碍 / 对比度（3.75）**：`View.a11yState(text)`（API30+ stateDescription）+ isSelected：Home hero / Income tile / 日历选日 / m3InputChip / m3ConnectedButtonGroup。Reports 小字全部 12sp+、满色；深色实测 7.18 / 5.99 / 5.83:1。Home hero 预算按钮 56dp 独立节点；Reports status 焦点节点 + chevron 48dp 独立按钮；三枚通过胶囊去掉底色；6 格网格收进展开区。`Ramp.at` 线性光混色；日历格 48dp（实测≈50×48dp）；Donut 全分类图例 + 摘要；三处计数标口径；Settings Sync 无 WebDAV 禁用 + Rate/Sync 读屏 + About 按钮同 TONAL；CSV 预览写明合并语义。
 
 ## 9. 页面模板
 
