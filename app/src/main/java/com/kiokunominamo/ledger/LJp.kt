@@ -321,6 +321,7 @@ internal val JP: Map<String, String> = mapOf(
     "filter_title" to "軸で絞り込む",
     "filter_and_hint" to "複数選択はすべて満たす必要があります（AND）",
     "filter_search" to "プロジェクト / 店舗 / タグを検索",
+    "filter_search_short" to "検索…",
     "filter_section_all" to "すべて",
     "filter_section_projects" to "プロジェクト",
     "filter_section_merchants" to "店舗",

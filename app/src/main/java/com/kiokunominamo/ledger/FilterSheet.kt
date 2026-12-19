@@ -187,7 +187,9 @@ object FilterSheet {
 
         // 搜索框：M3E FULL 胶囊填充式（surfaceContainerHigh + outlineVariant，聚焦描边 primary）
         val search = EditText(ctx).apply {
-            hint = L.t("filter_search")
+            hint = L.t(
+                if (resources.configuration.fontScale > 1.1f) "filter_search_short" else "filter_search"
+            )
             setTextSize(TypedValue.COMPLEX_UNIT_SP, TypeRole.BodyLarge.size)
             typeface = Font.of(ctx, 400)
             letterSpacing = TypeRole.BodyLarge.letter / TypeRole.BodyLarge.size

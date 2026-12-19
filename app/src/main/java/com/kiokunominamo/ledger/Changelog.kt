@@ -17,6 +17,25 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.80", "2026-12-19", listOf(
+            i(
+                "多屏幕规格 / 多字体倍率审计与修复：新增 360dp 小屏（density 540）、800dp 平板、914dp expanded、1280dp wide、" +
+                    "888×409dp 横屏矮窗等验证。新发现并修复：① 360dp 窄屏即便 fontScale=1.0 也放不下 Reports「标题 + 状态 + 48dp 箭头」" +
+                    "一行——stackStatus 条件加上 screenWidthDp < 390，Accounting equation 不再折两行；② 360dp + 1.15/1.3 时 Reports hero" +
+                    "「Assets − liabilities」被右侧状态挤成两行——窄屏 + 大字体时把公式与 All checks pass 改上下两行。方向键 / FAB 与滚动行关系保持 Material 默认。",
+                "Multi-screen / multi-font-scale audit and fixes: added 360dp small phone (density 540), 800dp tablet, 914dp expanded, 1280dp wide, " +
+                    "888×409dp landscape short-window checks. Found and fixed: (1) at 360dp even fontScale=1.0 cannot fit the Reports title + " +
+                    "status + 48dp chevron in one row — stackStatus now also triggers for screenWidthDp < 390, so Accounting equation no longer " +
+                    "wraps; (2) at 360dp with 1.15/1.3 the Reports hero 'Assets − liabilities' was squeezed by the status to two lines — " +
+                    "on narrow width + large font the formula and All checks pass stack vertically. FAB-over-scrolling-row behaviour remains " +
+                    "Material default",
+                "複数画面サイズ／複数フォント倍率の監査と修正：360dp 小型（density 540）、800dp タブレット、914dp expanded、1280dp wide、" +
+                    "888×409dp 横画面ショートウィンドウを確認。発見・修正：① 360dp では fontScale=1.0 でも Reports の「タイトル＋状態＋48dp 矢印」が" +
+                    "1 行に収まらない—stackStatus 条件に screenWidthDp < 390 を追加し、Accounting equation の 2 行折り返しを解消。" +
+                    "② 360dp + 1.15/1.3 では Reports hero の「Assets − liabilities」が右の状態に押されて 2 行になるため、" +
+                    "狭幅＋大フォントでは数式と All checks pass を上下 2 行に。FAB とスクロール行の重なりは Material 標準のまま"
+            )
+        )),
         Entry("3.79", "2026-12-19", listOf(
             i(
                 "FAB 安全区与 1.3 弹层审计：① pageBottomInset 124 → 136dp（FAB 顶边 = 70 + 56 = 126dp，+10dp 余量），" +

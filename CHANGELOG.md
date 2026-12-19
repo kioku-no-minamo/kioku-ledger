@@ -2,6 +2,20 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.80] — 2026-12-19 · versionCode 94
+
+### 多屏幕规格 / 多字体倍率审计
+- 新增验证矩阵：360dp 小屏（wm density 540，1.0 / 1.3）、411dp 手机（0.9 / 1.0 / 1.15 / 1.3 / 1.5）、800dp 平板（1.0）、914dp expanded（1.0 / 1.3）、1280dp wide（1.0）、888×409dp 横屏矮窗（1.0）。
+- 新发现并修复：
+  - **360dp 窄屏**：即使 fontScale=1.0，「Accounting equation + Equation holds + 48dp chevron」也放不下一行 → `stackStatus` 条件加上 `screenWidthDp < 390`，标题保持单行、状态第二行；
+  - **360dp + 1.15/1.3 Reports hero**：`Assets − liabilities` 被右侧 `All checks pass` 挤成两行 → 窄屏 + 大字体时公式与状态改为上下两行。
+- FilterSheet 搜索 hint：`fontScale > 1.1` 改用短提示 `Search…` / `搜索…` / `検索…` / `Quaere…`，不再在 1.3 下被输入框截尾；新增 `filter_search_short`（四语 key 441）。
+- 审计结果：360dp/1.0 与 1.3 Home / Stats / Settings 正常；914dp expanded 1.0/1.3 Home（左列表 + 右概况）/ Stats / Reports / Settings 正常；800dp 平板、1280dp wide Home、888×409dp 横屏 Home 无截断（FAB 覆盖中段滚动行仍为 Material 默认）。
+- 已补查：横屏 + 1.3 Home、1280dp 超宽 3 列 Settings、800dp / 914dp / 1280dp 各页；1.5 下其他页面仍未逐项走查。
+
+### 验证
+- 构建 60 源文件 / 217 类 / `MinamoLedger-3.80.apk`（11,092 KB）；纯逻辑 354 passed；i18n 441 / used=386（过滤搜索 hint 走动态分支）；`check_m3e.py` 0/0；设备恢复 wm size reset / density 476 / font_scale 0.9。
+
 ## [3.79] — 2026-12-19 · versionCode 93
 
 ### FAB 安全区 + 1.3 弹层审计 + 1.5 Home 审计

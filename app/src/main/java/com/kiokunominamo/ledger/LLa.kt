@@ -326,6 +326,7 @@ internal val LA: Map<String, String> = mapOf(
     "filter_title" to "Filtra per dimensiones",
     "filter_and_hint" to "Plura electa omnia simul convenire debent (AND)",
     "filter_search" to "Quaere incepta / mercatores / titulos",
+    "filter_search_short" to "Quaere…",
     "filter_section_all" to "Omnia",
     "filter_section_projects" to "Incepta",
     "filter_section_merchants" to "Mercatores",

@@ -244,19 +244,25 @@ class ReportsPage(
                 rightMargin = dp(Size.heroOrb + Space.m)
             }
         )
+        // 360dp 小屏 + 大字体时「Assets − liabilities」会被右侧状态挤成两行；此时改为上下两行。
+        val stackBottom = ctx.resources.configuration.screenWidthDp < 390 &&
+            ctx.resources.configuration.fontScale > 1.05f
         val bottom = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = if (stackBottom) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = if (stackBottom) Gravity.START else Gravity.CENTER_VERTICAL
         }
         bottom.addView(
             ctx.txt(L.t("report_formula"), TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f)),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+            if (stackBottom) LinearLayout.LayoutParams(MATCH, WRAP)
+            else LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         bottom.addView(
             statusInline(
                 L.t(if (checksOk) "report_all_ok" else "report_check_failed"),
                 checksOk, c.onPrimaryContainer
-            )
+            ),
+            if (stackBottom) LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(Space.xs) }
+            else LinearLayout.LayoutParams(WRAP, WRAP)
         )
         body.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
         hero.addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
@@ -391,7 +397,10 @@ class ReportsPage(
         )
         // 标准 / 大字体时，标题 + 状态 + 48dp 箭头挤在一行会把「Accounting equation」拆成两行；
         // 此时把状态移到标题下方（仍是独立 TalkBack 节点），标题保持单行。
-        val stackStatus = ctx.resources.configuration.fontScale > 1.05f
+        // 窄屏（<390dp，常见 360dp 小屏）即使 fontScale=1.0 也放不下「标题 + 状态 + 48dp 箭头」一行；
+        // 与标准 / 大字体一样退成两行，避免 Accounting equation 被挤成两行。
+        val stackStatus = ctx.resources.configuration.fontScale > 1.05f ||
+            ctx.resources.configuration.screenWidthDp < 390
         val statusView = statusInline(status, ok, on)
         if (!stackStatus) {
             head.addView(
