@@ -17,6 +17,39 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.68", "2026-12-19", listOf(
+            i(
+                "修复「点一条 entry 编辑后返回」的两个问题：① 落点总是第一条（Home 返回时重建在顶部，而 lastMorphRect 记的是滚动后的屏幕坐标，" +
+                    "顶部那个位置正好是第一条）；② 滚动位置丢失、从头开始。现在打开编辑页时记住 homeScrollY，返回（container 关闭）或保存" +
+                    "（showPage(0)）重建 Home 时恢复同一滚动位置、AppBar 高度和 FAB 收起态；落点自然回到刚才点的那一行。" +
+                    "普通切 tab / 换月 / 筛选仍从顶部开始；恢复滚动后 FAB 直接停在收起态，不会重新露出或滑走；从编辑返回不再重播列表 stagger",
+                "Fixed two issues when tapping an entry, editing, and returning: (1) the landing always pointed at the first entry, because the " +
+                    "rebuilt Home started at the top while lastMorphRect held the screen rect from the scrolled position; (2) the scroll " +
+                    "position was lost. openEditor now remembers homeScrollY, and Home restores that scroll offset, app bar height and " +
+                    "FAB-hidden state after both container-transform close and save's showPage(0); the morph therefore lands on the row " +
+                    "that was tapped. Normal tab switches / month changes / filters still start at the top; after restore the FAB stays " +
+                    "hidden instead of popping up or sliding away, and the list stagger does not replay when returning from the editor",
+                "エントリーをタップして編集し戻るときの 2 つの問題を修正：① 着地点がいつも最初の行になる（Home を再構築すると先頭から" +
+                    "始まる一方、lastMorphRect はスクロール後の画面座標を保持しており、先頭のその位置に当たっていた）。② スクロール位置が" +
+                    "失われ先頭に戻る。openEditor で homeScrollY を記録し、container 閉鎖・保存後の showPage(0) のどちらでも Home 再構築時に" +
+                    "同じスクロール位置・AppBar 高さ・FAB の収納状態を復元するので、morph はタップした行へ戻ります。" +
+                    "通常のタブ切替・月変更・フィルターは従来どおり先頭から。復元後 FAB は収納状態のまま再表示・スライドせず、" +
+                    "編集から戻ったときリストのスタッガーは再生されません"
+            ),
+            i(
+                "实现：MainActivity 增 homeScrollY / homeScrollRestoreY；RightPane.openEditor 在手机路径记下 homeScrollY；HomeView 用 " +
+                    "OnLayoutChange 在首次布局后 scrollTo，并 applyAppBarHeight；恢复在滚动位置时 FAB 用 hideFabImmediately 直接收好；" +
+                    "morph 收尾按 hideFabAtEnd 决定是否 resetFabScroll，收拢期间滚动监听不再调用 setFabScrolled 抢 FAB",
+                "Implementation: MainActivity gains homeScrollY / homeScrollRestoreY; RightPane.openEditor records homeScrollY on the " +
+                    "phone path; HomeView scrolls to it after the first layout via OnLayoutChange and applies the app bar height; when the " +
+                    "restored position is scrolled, hideFabImmediately parks the FAB; the morph end chooses resetFabScroll vs hide based " +
+                    "on hideFabAtEnd, and the scroll listener no longer calls setFabScrolled during the transform",
+                "実装：MainActivity に homeScrollY / homeScrollRestoreY を追加。RightPane.openEditor がスマホ経路で homeScrollY を記録し、" +
+                    "HomeView は初回レイアウト後に OnLayoutChange で scrollTo して AppBar 高さを適用。スクロール位置を復元した場合は " +
+                    "hideFabImmediately で FAB を収納。morph 終了時は hideFabAtEnd で resetFabScroll か非表示かを選び、収縮中はスクロール監視から" +
+                    "setFabScrolled を呼びません"
+            )
+        )),
         Entry("3.67", "2026-12-19", listOf(
             i(
                 "真正修复返回落点偏移：MorphContainer 是 host 的子视图，而 host 顶 padding = 状态栏 inset（本机约 135px）；" +

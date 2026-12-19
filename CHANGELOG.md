@@ -2,6 +2,36 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.68] — 2026-12-19 · versionCode 82
+
+### 编辑一条 entry 再返回：落点回到那一行 + 恢复滚动位置
+问题：点列表里非第一条 entry 进 `Edit record` 再返回，
+1. container transform 的落点总是第一条；
+2. Home 滚动位置丢失，从头开始。
+
+根因：
+- 打开时 `lastMorphRect = rectInHost(row)` 记的是**滚动后**的屏幕坐标（例如第二行 y≈776–880）；
+- 关闭时 `buildPage(0)` 重建 Home 并从顶部开始 → 同一屏幕 y 位置上坐着的是第一条（或其它行），morph 便落在错误行；
+- HomeView 的 `ScrollView` 从未保存 / 恢复 `scrollY`。
+
+修复：
+- `MainActivity` 新增 `homeScrollY`（Home 实时滚动，HomeView 的 scroll listener 更新）与 `homeScrollRestoreY`（一次性恢复值，-1=不恢复）。
+- `RightPane.openEditor` 在手机路径、`page == 0` 时记 `homeScrollRestoreY = homeScrollY`；返回值在 `buildPage(0)` 内消费。
+- `HomeView.homePage()`：布局完成后用 `OnLayoutChangeListener` 首次 `scrollTo(0, restoreScroll)`（等内容高度就绪再滚）；同步 `lastScroll`、`homeScrollY`，`applyAppBarHeight(actualY)` 让 AppBar 直接处于收起高度；`!transforming` 时若 `actualY > topBarCollapsed` 调新的 `hideFabImmediately()`。
+- `MainActivity.hideFabImmediately()`：直接置 `fabHiddenByScroll=true`、`translationY=高度+24dp`、`alpha=0`、不可点（不再播位移）；container 收尾按 `hideFabAtEnd` 选择 `hideFabImmediately()` / `resetFabScroll()`；收拢 callback 里 `fab.alpha` 也在 hide 时保持 0。
+- morph 收拢期间 Home scroll listener 不调用 `setFabScrolled`（避免抢 FAB）；恢复滚动时把 `lastScroll` 预置为恢复值，避免误触发隐藏动画。
+- 从编辑返回（container 收尾或保存的 `showPage(0)`）不再播列表 stagger（`fromEditorReturn`）；普通切 tab / 换月 / 筛选的 Home 仍从顶部开始并保留 stagger。
+- 保存路径（`EditorView.saveEntry` → `showPage(0, FADE_THROUGH)`）也消费同一 pending 滚动值，恢复滚动 + 收起 AppBar/FAB。
+
+真机验证（English / 深色 / 1216×2640，`shots/ret8.mp4`）：
+- 滚动到 Recent entries 区域（`Recent entries` y=316；第一行 二食堂·白米粥 y=556–660；第二行 二食堂·鸡蛋炸酱面 y=776–880），点第二行 → `Edit record`（$9.00）→ 返回；
+- 返回后 dump bounds 完全一致：`Recent entries` y=316、第一行 y=556、第二行 y=776–880；AppBar 收起为小标题（`Minamo Ledger` 64dp）、底栏出现、FAB 保持隐藏（列表仍在滚动位置）；
+- 录屏逐帧：`ret8-f20.png` / `ret8-f26.png` 中黑色 morph 收拢块停在**第二行**（被点的那条），不是第一条；收尾后无残留；
+- 未编辑数据；`Home → Stats → Home` 普通切页仍回顶部（未设置 pending），`ret6` / `ret7` 的 FAB 路径验证保持通过。
+
+### 验证
+- 纯逻辑 **354 passed**；i18n **428 / used=380**；`check_m3e.py` 0/0；`verify_smoke.ps1` 按要求暂停未重跑；构建 59 源文件 / 213 类 / `MinamoLedger-3.68.apk` 11,056 KB；数据 919 / 0 / 0 / USD 6.703761 未变，恢复 English / 深色 / Home 顶部。
+
 ## [3.67] — 2026-12-19 · versionCode 81
 
 ### 返回落点偏移的真因：MorphContainer 坐标空间 vs host padding

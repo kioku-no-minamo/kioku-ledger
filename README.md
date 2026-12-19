@@ -10,15 +10,18 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.67-6750A4)
+![version](https://img.shields.io/badge/version-3.68-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.67
+## 当前版本 · v3.68
 
-**versionCode 81**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 82**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.68（编辑 entry 返回）**
+- 点列表里任意一条 entry 进 `Edit record` 再返回：**落点回到被点的那一行**（不再是第一条），并**恢复打开前的滚动位置**；AppBar 收起高度、FAB 收起态一起恢复，不重播列表 stagger。
 
 **3.67（返回落点偏移真因）**
 - `MorphContainer` 是 `host` 的子视图，`host` 顶 padding = 状态栏 inset（约 135px），但 `rectInHost` 给的是 host 窗口坐标——整个裁剪矩形被下移了一个状态栏高度，所以黑块停在 FAB 下方。现在 `fullRect / start / target` 全部减去 `host.paddingLeft/Top` 换成 MorphContainer 本地坐标，前进 / 返回两个方向一起修；3.66 的 live FAB 与返回时序保留。
@@ -66,9 +69,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.67 验证**：纯逻辑 `354 passed, 0 failed`；`check_i18n.py` 四语 `428 / used=380`；`check_m3e.py` 0 failure / 0 warning；录屏逐帧：普通 `shots/ret6.mp4`（`ret6-f10/f20/f28.png`）与 stale `shots/ret7.mp4`（`ret7-f20.png`）都不再有 FAB 下方黑块，黑底收敛到 FAB 本体；修复前对照 `ret5-f14.png` / `user-return-ghost.jpg`；`verify_smoke.ps1` 按用户要求暂停，未重跑；构建 `59` 源文件 / `212` 类 / `MinamoLedger-3.67.apk`（11,056 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English。
+**3.68 验证**：纯逻辑 `354 passed, 0 failed`；`check_i18n.py` 四语 `428 / used=380`；`check_m3e.py` 0 failure / 0 warning；真机滚动到 Recent entries（`Recent entries` y=316，第一行 y=556，第二行 y=776–880）→ 点第二行 → Edit record → 返回：dump 的 y 完全一致；`shots/ret8.mp4` / `ret8-f20.png` / `ret8-f26.png` 显示 morph 收拢到第二行，AppBar 收起、FAB 隐藏、底栏正常；`verify_smoke.ps1` 按用户要求暂停，未重跑；构建 `59` 源文件 / `213` 类 / `MinamoLedger-3.68.apk`（11,056 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English / Home 顶部。
 
-近期版本：`3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

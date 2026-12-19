@@ -853,6 +853,20 @@ class MainActivity : Activity() {
         fab.isClickable = true
     }
 
+    /**
+     * 直接把 FAB 置为「已随滚动收起」的终态（不再播位移动画）。
+     * 用于恢复滚动位置后：FAB 不能停在顶部可见态，也不该在 container 收尾时弹出来再滑走。
+     */
+    internal fun hideFabImmediately() {
+        fab.animate().cancel()
+        fabMotion?.cancel()
+        fabMotion = null
+        fabHiddenByScroll = true
+        fab.translationY = fab.height.toFloat() + dp(Space.xl)
+        fab.alpha = 0f
+        fab.isClickable = false
+    }
+
     internal fun buildFab(): ImageView = ImageView(this).apply {
         setImageResource(R.drawable.ic_add)
         setColorFilter(c.onPrimaryContainer)
@@ -1154,6 +1168,10 @@ class MainActivity : Activity() {
     private var lastMorphRadius = 0f
     /** 上次是从 FAB 打开（而不是某条记录行）：关闭时应落到 **当前** FAB，而不是保存的旧矩形。 */
     private var lastMorphFromFab = false
+    /** Home 当前滚动位置（px）；打开编辑页时记下，返回 / 保存重建 Home 后恢复。 */
+    internal var homeScrollY = 0
+    /** 一次性 Home 滚动恢复值；-1 = 不恢复（普通重建从顶部开始）。 */
+    internal var homeScrollRestoreY = -1
 
     /**
      * Container transform：目标内容按**最终尺寸**布局，被一个可动画的圆角矩形裁切着露出来。
@@ -1240,6 +1258,10 @@ class MainActivity : Activity() {
             // lastMorphRect —— 它可能包含当时 FAB 的下滑位移 / 旧 inset，是 stale 的。
             val liveFab = rectInHost(fab) ?: fabRect
             val home = buildPage(0)
+            // HomeView 恢复过滚动位置后，如果列表仍处于「滚动过」的状态，返回结束时 FAB
+            // 应保持收起（旧代码无条件 resetFabScroll 会把它放出来，停在列表上）。编辑行来源
+            // 的 morph 终点是记录行，FAB 在这一路本来就不该淡入。
+            val hideFabAtEnd = homeScrollY > dp(Size.topBarCollapsed)
             host.removeAllViews()
             host.addView(home, pageParams(0))
             // 顶栏在 host 之外：buildPage(0) 会立刻把它切成 Home 的「Minamo Ledger」，
@@ -1280,7 +1302,8 @@ class MainActivity : Activity() {
                     // 收尾必须复位 FAB 的滚动位移：关闭编辑页这条分支**不走 showPage**，
                     // 进来前首页如果被滚动过（FAB 已下滑收起，translationY = 高度+24），
                     // 返回后 FAB 会停在底栏上、正好盖住第 4 个 tab（设置）。
-                    resetFabScroll()
+                    // 但 Home 已恢复到滚动位置时，FAB 应保持「已收起」的隐藏态，而不是重新露出。
+                    if (hideFabAtEnd) hideFabImmediately() else resetFabScroll()
                 }
             ) { sp, ef ->
                 val r = RectF(
@@ -1298,7 +1321,7 @@ class MainActivity : Activity() {
                 val fabIn = ((sp - 0.80f) / 0.20f).coerceIn(0f, 1f)
                 val barIn = ((sp - 0.25f) / 0.35f).coerceIn(0f, 1f)
                 editor.alpha = 1f - editorFade
-                fab.alpha = fabIn
+                fab.alpha = if (hideFabAtEnd) 0f else fabIn
                 appBar.alpha = barIn
             }
         } else {

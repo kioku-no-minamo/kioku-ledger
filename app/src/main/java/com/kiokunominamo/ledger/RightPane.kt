@@ -112,6 +112,9 @@ internal class RightPane(private val act: MainActivity) {
             showEditorPane()
             return
         }
+        // 记住 Home 的滚动位置：返回 / 保存后重建 Home 时恢复；编辑行的 morph 落点
+        // 也依赖同一滚动位置（否则会在顶部找那个旧屏幕坐标，看起来落在第一条上）。
+        if (page == 0) homeScrollRestoreY = homeScrollY
         containerTransform(origin, closing = false) {}
         }
     }

@@ -77,6 +77,13 @@ internal class HomePage(private val act: MainActivity) {
 
     fun homePage(): View {
         act.run {
+        // 从编辑页返回（container transform 关闭 / 保存后的 showPage(0)）：恢复打开前的滚动位置。
+        // 普通重建（切 tab、换月份、筛选）没有 pending 值 → 照旧从顶部开始。
+        val restoreRaw = homeScrollRestoreY
+        homeScrollRestoreY = -1
+        val fromEditorReturn = restoreRaw >= 0
+        val restoreScroll = restoreRaw.coerceAtLeast(0)
+        homeScrollY = restoreScroll
         refundMarks = store.refundMap()
         discountMarks = store.discountMap()
         rowViews.clear()
@@ -90,15 +97,19 @@ internal class HomePage(private val act: MainActivity) {
         paneAnim = null
         val (sv, col) = pageScroll()
         // 下滑收起右下角的「+」，上滑或回到顶部再出现，避免挡住列表
-        var lastScroll = 0
+        var lastScroll = restoreScroll
         sv.setOnScrollChangeListener { _, _, y, _, _ ->
             val dy = y - lastScroll
-            if (dy > dp(Space.m) && y > dp(Size.topBarCollapsed)) {
-                setFabScrolled(true)
-            } else if (dy < -dp(Space.m) || y <= dp(Space.s)) {
-                setFabScrolled(false)
+            // container 收拢期间 FAB 由 transition 控制（隐藏 / 晚淡入）；这里别抢。
+            if (!transforming) {
+                if (dy > dp(Space.m) && y > dp(Size.topBarCollapsed)) {
+                    setFabScrolled(true)
+                } else if (dy < -dp(Space.m) || y <= dp(Space.s)) {
+                    setFabScrolled(false)
+                }
             }
             lastScroll = y
+            homeScrollY = y
             // 这里替换了 pageScroll 里挂的监听器，大标题收起要照旧执行
             if (page == buildingPage) applyAppBarHeight(y)
         }
@@ -298,10 +309,32 @@ internal class HomePage(private val act: MainActivity) {
         this@HomePage.lastCheckSelection = selectedEntryId
         refreshRowPaint()
 
+        // 恢复滚动：等 ScrollView 完成第一次 layout 后再 scrollTo（否则内容高度还是 0，会被 clamp 掉）。
+        // 直接在这里 applyAppBarHeight，因为 container 收拢期间 page 还是 3，scroll 监听里不会代劳。
+        if (restoreScroll > 0) {
+            sv.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    v: View, left: Int, top: Int, right: Int, bottom: Int,
+                    oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
+                ) {
+                    if (sv.height == 0) return
+                    sv.removeOnLayoutChangeListener(this)
+                    lastScroll = restoreScroll
+                    sv.scrollTo(0, restoreScroll)
+                    val actualY = sv.scrollY
+                    lastScroll = actualY
+                    homeScrollY = actualY
+                    applyAppBarHeight(actualY)
+                    // 保存后的 showPage(0) 不经过 container 收尾：直接按恢复后的位置把 FAB 收好。
+                    if (!transforming && actualY > dp(Size.topBarCollapsed)) hideFabImmediately()
+                }
+            })
+        }
+
         // 从编辑页 container transform 收回来时，Home 是在动画底下新建的：
         // 这里的行 stagger 会与收拢动画叠在一起、结束后又「重新入场」一次。
-        // 收尾后 Home 本来就该是稳定页面，所以 morph 收拢期间直接给最终态。
-        if (Motion.enabled(this) && !transforming) {
+        // 保存后的 showPage(0) 也会恢复滚动（fromEditorReturn），同样不该再播一遍入场。
+        if (Motion.enabled(this) && !transforming && !fromEditorReturn) {
             val rise = dpf(Space.m)
             entrance.forEachIndexed { i, row ->
                 row.alpha = 0f

@@ -150,6 +150,8 @@
 > **返回落点**：FAB 来源别用打开时保存的 `lastMorphRect`（可能带滚动收起位移）。`lastMorphFromFab` 标记来源；`closing` 在 `transforming=true` 前 `resetFabScroll()` 复位位移，终点取 live `rectInHost(fab)`；记录行来源仍回原行。
 >
 > **坐标空间（3.67 修）**：`MorphContainer` 是 `host` 的子视图，`host` 有 `paddingTop=状态栏 inset`（本机 ~135px，rail 还有 left padding）；`rectInHost()` 是 host 窗口坐标。`morph.setMorph` 前必须减 `host.paddingLeft/Top`（`fullRect` 也要用 local 的 `(-padL,-padT,hostW-padL,hostH-padT)`），否则整张裁剪矩形下移一个状态栏高度，返回黑底停在 FAB 下方。日志里的 rect 都在 host 空间、看着对齐也可能画面偏；必须录屏看 FAB 下方是否有黑块。
+>
+> **编辑行返回要恢复滚动**（3.68 修）：`lastMorphRect` 是滚动后的屏幕坐标；重建 Home 若从顶部开始，落点就跑到第一条。`openEditor` 记 `homeScrollY`，HomeView 首次 layout 后 `scrollTo` 恢复，并同步 `applyAppBarHeight` 与 FAB 收起态（`hideFabImmediately()`；container 收尾用 `hideFabAtEnd` 决定是否 `resetFabScroll`）；`transforming` 期间 scroll listener 不抢 `setFabScrolled`；恢复滚动 / 从编辑保存返回不播行 stagger。普通切 tab / 换月 / 筛选仍从顶开始（`homeScrollRestoreY` 一次性消费）。
 
 ## 9. 页面模板
 
