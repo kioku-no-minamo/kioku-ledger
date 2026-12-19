@@ -2,6 +2,19 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.78] — 2026-12-19 · versionCode 92
+
+### Reports 头部自适应 + 1.3 大字体继续审计
+- **Reports 体检卡**：`fontScale > 1.05` 时状态（`Balanced` / `Equation holds`）从标题同一行移到标题下方第二行；标题保持单行、48dp chevron 留在右上；状态仍是独立 focusable TalkBack 节点。0.9 / 1.0 仍是原来的紧凑单行。1.15 / 1.3 下 `Accounting equation` 不再折成两行。
+- **1.3 审计**（font_scale 1.3）：
+  - New record：分类 2 列全名、keypad 完整；
+  - MoreSheet：四行全部可见；
+  - Set monthly budget：8 个分类 + Copy last month's budgets + Cancel 全部可见；
+  - Stats / Settings / Reports 正常；
+  - 仍保留：FAB 浮动中段内容之上（Material 默认；下滚收起）；FilterSheet / DatePicker / TimePicker 等其余弹层 1.3 未逐项走查。
+- 验证截图：`shots/r130.png`（Reports 1.3，状态换行、标题单行）、`shots/st130.png`、`shots/se130.png`、`shots/e130.png`、`shots/m130.png`、`shots/b130.png`。
+- 构建 60 源文件 / 217 类 / `MinamoLedger-3.78.apk`；纯逻辑 354 passed；i18n 440/387；`check_m3e.py` 0/0；`verify_smoke.ps1` 暂停。
+
 ## [3.77] — 2026-12-19 · versionCode 91
 
 ### 小屏 / 标准字体适配

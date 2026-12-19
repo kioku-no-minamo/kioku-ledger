@@ -389,10 +389,16 @@ class ReportsPage(
             ctx.txt(title, TypeRole.TitleMedium.size, on, heavy = true),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        head.addView(
-            statusInline(status, ok, on),
-            LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(Space.xs) }
-        )
+        // 标准 / 大字体时，标题 + 状态 + 48dp 箭头挤在一行会把「Accounting equation」拆成两行；
+        // 此时把状态移到标题下方（仍是独立 TalkBack 节点），标题保持单行。
+        val stackStatus = ctx.resources.configuration.fontScale > 1.05f
+        val statusView = statusInline(status, ok, on)
+        if (!stackStatus) {
+            head.addView(
+                statusView,
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(Space.xs) }
+            )
+        }
         val chevron = ImageView(ctx).apply {
             setImageResource(R.drawable.ic_chevron_right)
             setColorFilter(on)
@@ -415,6 +421,12 @@ class ReportsPage(
             }
         )
         card.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
+        if (stackStatus) {
+            card.addView(
+                statusView,
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(Space.xs) }
+            )
+        }
         return CheckShell(card, chevron)
     }
 

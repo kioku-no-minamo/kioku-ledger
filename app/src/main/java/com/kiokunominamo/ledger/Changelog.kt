@@ -17,6 +17,34 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.78", "2026-12-19", listOf(
+            i(
+                "Reports 体检卡头部在标准 / 大字体下自适应：fontScale > 1.05 时把状态（Balanced / Equation holds）从标题同一行移到" +
+                    "标题下方第二行，标题保持单行、48dp chevron 留在右上；状态仍是独立 focusable TalkBack 节点。0.9 / 1.0 保持原来的" +
+                    "「标题 + 状态 + 箭头」单行紧凑布局。1.15 / 1.3 下「Accounting equation」不再被挤成两行。",
+                "Reports check-card headers adapt at standard/large fonts: when fontScale > 1.05 the status (Balanced / Equation holds) moves " +
+                    "from the title row to a second line under the title, so the title stays on one line and the 48dp chevron stays top-right; " +
+                    "the status is still an independent focusable TalkBack node. At 0.9 / 1.0 the original compact title + status + arrow " +
+                    "single-row layout stays. 'Accounting equation' no longer wraps to two lines at 1.15 / 1.3",
+                "Reports チェックカードのヘッダーを標準／大フォントで可変に：fontScale > 1.05 のとき状態（Balanced／Equation holds）を" +
+                    "タイトル行からタイトル直下の 2 行目へ移し、タイトルは 1 行のまま、48dp chevron は右上に残します。状態は独立した " +
+                    "focusable TalkBack ノードのまま。0.9／1.0 は従来の「タイトル＋状態＋矢印」1 行のコンパクト配置を維持。" +
+                    "1.15／1.3 で「Accounting equation」が 2 行に折り返さなくなりました"
+            ),
+            i(
+                "继续 1.3 大字体审计：New record 分类 2 列全名 + keypad 完整；MoreSheet 四行全部可见；Set monthly budget 对话框 8 个分类 + " +
+                    "Copy last month's budgets + Cancel 全部可见；Stats / Settings / Reports 正常。FAB 浮动在中段滚动内容之上仍是 Material 默认行为（滚动下移时 FAB 收起）；" +
+                    "FilterSheet / DatePicker / TimePicker 等其余弹层在 1.3 尚未逐项走查。",
+                "Extended the 1.3 large-font audit: New record category names in 2 columns + complete keypad; all four MoreSheet rows visible; " +
+                    "the Set monthly budget dialog shows all 8 categories + Copy last month's budgets + Cancel; Stats / Settings / Reports fine. " +
+                    "The FAB still floats over mid-scroll content (standard Material behaviour; it hides when scrolling down); the remaining overlays " +
+                    "(FilterSheet / DatePicker / TimePicker etc.) have not yet been individually audited at 1.3",
+                "1.3 大フォント監査を継続：New record は分類 2 列・全名称＋キーパッド完全、MoreSheet は 4 行すべて表示、" +
+                    "Set monthly budget ダイアログは 8 カテゴリ＋Copy last month's budgets＋Cancel すべて表示。Stats／Settings／Reports 正常。" +
+                    "FAB がスクロール中段の内容上に浮くのは Material の標準挙動（下スクロールで収納）。FilterSheet／DatePicker／TimePicker 等の" +
+                    "その他のオーバーレイは 1.3 で個別監査未実施"
+            )
+        )),
         Entry("3.77", "2026-12-19", listOf(
             i(
                 "小屏 / 标准字体适配（把 Standard、Large 当基线，而不是只按 Small 调版）：" +

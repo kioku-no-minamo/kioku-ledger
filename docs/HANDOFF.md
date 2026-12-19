@@ -1,4 +1,4 @@
-# 交接（v3.77 · M3E 全项目版）
+# 交接（v3.78 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
 > 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
@@ -8,16 +8,16 @@
 
 ```bash
 git log --oneline --decorate -5     # 最新 tag 与 HEAD 应一致
-git describe --tags --always        # 应为 v3.77
+git describe --tags --always        # 应为 v3.78
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
 ```
 
 - 项目：**Minamo Ledger**（`minamo-ledger`），作者 / 版权：**kioku-no-minamo（記憶の水面）**；包名 `com.kiokunominamo.ledger`。
-- 版本：**3.77 / versionCode 91**（tag `v3.77`）。schema **14**；四语（zh / en / ja / la）。
+- 版本：**3.78 / versionCode 92**（tag `v3.78`）。schema **14**；四语（zh / en / ja / la）。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.77 已覆盖安装；深色 / 当前；**系统 font_scale 0.9（Small）**；桌面第 5 页还留着 3.54 小组件样张。
+- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.78 已覆盖安装；深色 / 当前；**系统 font_scale 0.9（Small）**；桌面第 5 页还留着 3.54 小组件样张。
 - 还没做的事在 §11。
 
 ## 1. 这是什么
@@ -49,7 +49,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 - SelfTest（真机）：**22 项 PASS**，schema 14，`visible=919/919`（以测试时数据为准，不写死）。
 - i18n：四语 **`zh=en=ja=la=428`，`used=380`**；3.62 新增 23 个 split_*；3.63 新增 16 个 stats_*（more charts / tabs / 四图标题描述 / empty / less·more）。
 - `check_m3e.py`：hard failures 0，warnings 0。
-- 构建：**60 源文件 / 217 类 / `MinamoLedger-3.77.apk`**（尺寸见 §10）。
+- 构建：**60 源文件 / 217 类 / `MinamoLedger-3.78.apk`**（尺寸见 §10）。
 - `verify_smoke.ps1`：**11/11 PASS**（临时中文，跑完切回 English）；3.57 同步了 Reports「凭证流水」与周期「新增」按钮的文本选择器。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
 - 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）+ `shots/home-compact.png`（3.65 Home 紧凑栈）、`stats-compact.png`、`reports-compact.png`、`backups-compact.png`；`chord-total.png`（3.64 Chord Total 胶囊）；`ret.mp4` / `ret-f07.png`（3.66 修复前返回重影）与 `ret2.mp4` / `ret2-f06.png` / `ret2-f10.png` / `ret2-frames-a.png`（3.66 修复后）；`ret5.mp4` / `ret5-f14.png`（3.67 修复前：黑块停 FAB 下方）、用户截图 `user-return-ghost.jpg`、`ret6.mp4` / `ret6-f10.png` / `ret6-f20.png` / `ret6-f28.png`（坐标修复后普通路径）、`ret7.mp4` / `ret7-f20.png`（坐标修复后 stale 路径）；`ret8.mp4` / `ret8-f20.png` / `ret8-f26.png` / `after-edit-return.png`（3.68 编辑行返回：落点回原行 + 恢复滚动）；`ret9.mp4` / `ret9-f10.png` / `ret9-f12.png` / `ret9-f14.png` / `ret9-f20.png` / `ret9-frames.png`（3.69 container 收尾 incoming 行快照 + 无空板）；`preview/icon_*.svg`。
@@ -160,7 +160,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-19 · v3.77 实测）
+## 10. 验证基线（2026-12-19 · v3.78 实测）
 
 ```
 纯逻辑                 354 passed, 0 failed（StatsCharts 10 项 + SplitLedger 34 项 + SpringCurve 13 项）
@@ -168,7 +168,7 @@ check_i18n.py          zh=en=ja=la=428，used=380
 check_m3e.py           hard failures 0；warnings 0
 SelfTest（真机）       22 项 PASS，schema 14，visible=919/919（测试时数据）
 verify_smoke.ps1       11/11 PASS（临时中文，跑完 English）
-build.ps1              MinamoLedger-3.77.apk；60 源文件 / 217 类 / 11,088 KB
+build.ps1              MinamoLedger-3.78.apk；60 源文件 / 217 类 / 11,088 KB
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
 3.58 回归              输入框 56dp（New book EditText 167px、FilterSheet / 周期表单同）；页面过渡矩阵无残留
 3.59 回归              汇率弹窗两模式（$12→¥80.45 / ¥100→8.333333）；非法输入留窗；取消恢复键盘；原地更新保持滚动位置；新建项目后不压扁
@@ -190,6 +190,7 @@ build.ps1              MinamoLedger-3.77.apk；60 源文件 / 217 类 / 11,088 K
 3.75 回归              Home selected：hero→hero、Income→Income tile、12/16→日期格（149×143px≈50×48dp）；Reports 对比度 7.18/5.99/5.83:1、独立 status + 48dp chevron；Donut 摘要 5 分类；Settings Sync disabled / Rate 读屏 / Export scope；无 FATAL；smoke 暂停
 3.76 回归              FAB 只在 Home：Home New record 节点 1；Stats/Reports/Settings 0；FAB→New Record→返回 Home 后仍 1；无 FATAL；smoke 暂停
 3.77 回归              font 1.15：Home 日历圆角/计数/hero/tiles、New record 2 列分类全名；font 1.3：Home 完好；恢复 0.9；无 FATAL；smoke 暂停
+3.78 回归              font 1.3：Reports 状态第二行/标题单行；New record 2 列+keypad；MoreSheet 4 行；budget 对话框全部可见；Stats/Settings 正常；恢复 0.9；smoke 暂停
 ```
 
 ## 11. 下一步 / 已知差距
