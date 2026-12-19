@@ -66,6 +66,8 @@ internal class RightPane(private val act: MainActivity) {
         draftDiscountNote = discEntry?.discountNote ?: ""
         draftTime = discEntry?.timeMin ?: ""
         draftTransfer = false
+        draftSplit = false
+        draftLegs = emptyList()
         // 外币：优先用凭证上的汇率快照，否则带出该币种上次手工填的值
         draftRateMicro = discEntry?.postings?.firstOrNull { it.origCurrency.isNotEmpty() }?.rateMicro
             ?: 0L
@@ -76,6 +78,15 @@ internal class RightPane(private val act: MainActivity) {
         // 用分录真实的 accountId 找分类，不再从 Record.category（legacyKey ?: "other"）反推：
         // 自建科目会全部塌成 "other"，已隐藏的旧科目也可能被悄悄换成别的分类。
         val accById = accs.associateBy { it.id }
+        // 多腿 / 非常规凭证：直接进多腿编辑器，避免单腿表单只取第一条损益腿 + 第一条账户腿而丢腿。
+        if (discEntry != null && !SplitLedger.isSimple(discEntry, accById, store.baseCurrency)) {
+            draftSplit = true
+            draftLegs = SplitLedger.fromEntry(discEntry, accById, store.baseCurrency)
+        }
+        // 外币凭证单腿表单里的 amountText 是**原币**（hero 显示 $），不能填成折算后的本位币。
+        if (r != null && r.currency.isNotEmpty()) {
+            amountText = editor.numText(r.origAmount)
+        }
         val actualCatId = discEntry?.postings?.firstOrNull {
             val aa = accById[it.accountId]
             aa != null && aa.leaf && aa.isExpenseSide && aa.type == type
@@ -128,6 +139,8 @@ internal class RightPane(private val act: MainActivity) {
         AmountPad.dismiss()
         editorOpen = false
         editId = -1L
+        draftSplit = false
+        draftLegs = emptyList()
         // 平板：把右侧面板摘掉，底下的首页原样回来（滚动位置与选中都保留）
         if (editingInPane) {
             editingInPane = false

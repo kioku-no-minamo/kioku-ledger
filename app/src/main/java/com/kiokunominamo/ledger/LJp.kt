@@ -383,7 +383,30 @@ internal val JP: Map<String, String> = mapOf(
     "cat_fun" to "娯楽", "cat_home" to "住居", "cat_health" to "医療",
     "cat_edu" to "教育", "cat_other" to "その他",
     "cat_salary" to "給与", "cat_bonus" to "賞与", "cat_invest" to "投資",
-    "cat_other_in" to "その他"
+    "cat_other_in" to "その他",
+    "split_entry" to "分割仕訳",
+    "split_summary" to "借方と貸方",
+    "split_into" to "複数行に分割",
+    "split_into_sub" to "複数口座・分割・為替",
+    "split_hint" to "給与の複数口座振込、支出の科目分割、投資信託の購入・解約と利益、為替両替と為替差損益に使えます。各仕訳行の科目と金額を入力し、借方と貸方が一致すると保存できます。",
+    "split_legs" to "仕訳行",
+    "split_leg_n" to "行 %1\$d",
+    "split_debit" to "借方",
+    "split_credit" to "貸方",
+    "split_balanced" to "貸借一致",
+    "split_unbalanced_short" to "貸借不一致",
+    "split_unbalanced" to "貸借不一致（差 %1\$s）",
+    "split_incomplete" to "未完成",
+    "split_need_two" to "少なくとも 2 行必要です",
+    "split_need_account" to "すべての行で勘定科目を選択してください",
+    "split_need_amount" to "すべての行に 0 より大きい金額を入力してください",
+    "split_add_leg" to "行を追加",
+    "split_remove" to "この行を削除",
+    "split_back_single" to "単一行に戻す",
+    "split_choose_account" to "勘定科目を選択",
+    "split_pick_account" to "勘定科目を選択…",
+    "split_account" to "勘定科目 / 口座",
+    "split_record_title" to "分割 · %1\$d 科目"
 )
 
 /** 組み込みの口座・グループ名（日本語表示）。 */

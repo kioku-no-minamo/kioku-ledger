@@ -124,6 +124,9 @@ class MainActivity : Activity() {
     /** 记账类型：支出 / 收入 / 转账 */
     internal var draftTransfer = false
     internal var draftToAccountId: Long = 0L
+    /** 多腿分录（高级 / 拆分）草稿。默认 false = 现有单腿表单，不让日常记账变复杂。 */
+    internal var draftSplit = false
+    internal var draftLegs: List<SplitLeg> = emptyList()
     /** 原凭证 → 已退金额；首页整页取一次，记录行用它做标注。 */
     internal var refundMarks: Map<Long, Long> = emptyMap()
     /** 有折扣的凭证：entryId → 折扣额（分）。列表里画气泡用。 */

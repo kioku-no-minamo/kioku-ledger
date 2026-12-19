@@ -98,8 +98,12 @@ internal class StatsPage(private val act: MainActivity) {
             return sv
         }
 
-        val byCat = exp.groupBy { it.category }
-            .map { it.key to it.value.sumOf { r -> r.amount } }
+        // 多腿 / 拆分类凭证的 Record.parts 按每条损益腿拆开统计；简单凭证回落到 category + amount。
+        val byCat = exp.flatMap { r ->
+            if (r.parts.isEmpty()) listOf(r.category to r.amount)
+            else r.parts.map { it.category to it.amount }
+        }.groupBy({ it.first }, { it.second })
+            .map { it.key to it.value.sum() }
             .sortedByDescending { it.second }
 
         // 日均 / 笔数并进 hero 的 supporting info，环形图不再重复总额。

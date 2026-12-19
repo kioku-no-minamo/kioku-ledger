@@ -1,4 +1,4 @@
-# 交接（v3.61 · M3E 全项目版）
+# 交接（v3.62 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
 > 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
@@ -8,16 +8,16 @@
 
 ```bash
 git log --oneline --decorate -5     # 最新 tag 与 HEAD 应一致
-git describe --tags --always        # 应为 v3.61
+git describe --tags --always        # 应为 v3.62
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
 ```
 
 - 项目：**Minamo Ledger**（`minamo-ledger`），作者 / 版权：**kioku-no-minamo（記憶の水面）**；包名 `com.kiokunominamo.ledger`。
-- 版本：**3.61 / versionCode 75**（tag `v3.61`）。schema **14**；四语（zh / en / ja / la）。
+- 版本：**3.62 / versionCode 76**（tag `v3.62`）。schema **14**；四语（zh / en / ja / la）。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.61 已覆盖安装；桌面第 5 页还留着 3.54 小组件样张。
+- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.62 已覆盖安装；桌面第 5 页还留着 3.54 小组件样张。
 - 还没做的事在 §11。
 
 ## 1. 这是什么
@@ -26,7 +26,7 @@ python tools/check_m3e.py
 
 ## 2. 构建、测试、真机
 
-Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 28s，55 源文件 / 185 类，APK 约 10.99 MB）。
+Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 33s，57 源文件 / 195 类，APK 约 10.77 MiB / 11,024 KB）。
 
 - Termux：`./build.sh`（工具链见 README；必须用 Termux 原生 arm64 `aapt2`，SDK 里的 x86_64 版会 `Exec format error`）。
 - Windows 工具链默认 `C:\ProgramData\minamo-ledger-toolchain`：kotlinc、`android-37.0/android.jar`、`build-tools/36.0.0`、与设备同签名的 debug keystore。`build.ps1` / `build.sh` 两边参数要同步（`aapt2 compile --dir`、d8 参数、minSdk / targetSdk / jvm-target）。
@@ -43,21 +43,22 @@ python tools\check_m3e.py       # M3E 静态守卫
 - 真机自检：设置 → 关于 → **长按版本胶囊** → `adb logcat -d -s MinamoLedgerSelfTest`（22 项）。
 - 截图：`adb shell screencap -p /data/local/tmp/x.png` → pull → scp 到 `shots/`（gitignore）。测试期间改过的预算 / 规则 / 语言要还原；数据操作前先备份 DB（root `su`）。
 
-## 3. 当前基线（2026-12-19 · v3.58 实测）
+## 3. 当前基线（2026-12-19 · v3.62 实测）
 
-- 纯逻辑：**310 passed, 0 failed**（3.56 的 297 + 13 项 SpringCurve：token、过冲 / 不过冲、settle、缓存）。
+- 纯逻辑：**344 passed, 0 failed**（3.62 新增 34 项 SplitLedger：四类多腿场景、check 校验、fromEntry / simpleDraft / isSimple）。
 - SelfTest（真机）：**22 项 PASS**，schema 14，`visible=919/919`（以测试时数据为准，不写死）。
-- i18n：四语 **`zh=en=ja=la=389`，`used=340`**；3.57 新增 about_credit / settings_group_* / licenses / back / a11y_* / backup_count_one；3.59 新增 6 个 rate_* 折算文案。
+- i18n：四语 **`zh=en=ja=la=412`，`used=363`**；3.59 新增 6 个 rate_*；3.60/3.61 无新 key；3.62 新增 23 个 split_*（含 split_summary）。
 - `check_m3e.py`：hard failures 0，warnings 0。
-- 构建：**55 源文件 / 185 类 / `MinamoLedger-3.61.apk`**（尺寸见 §10）。
+- 构建：**57 源文件 / 195 类 / `MinamoLedger-3.62.apk`**（尺寸见 §10）。
 - `verify_smoke.ps1`：**11/11 PASS**（临时中文，跑完切回 English）；3.57 同步了 Reports「凭证流水」与周期「新增」按钮的文本选择器。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
-- 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`（56dp 输入框）、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58 回归）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59 汇率折算与原地更新）+ `shots/cal2.png`（收起周条）、`shots/cal-expanded.png`、`shots/cal-collapse2-sheet.png`（3.60 动画逐帧）+ `shots/final-361-home.png`（3.61 上下 12dp 对齐）、`shots/cal361-amounts2.png`（有金额周条）；`preview/icon_*.svg`。
+- 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`（56dp 输入框）、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58 回归）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59 汇率折算与原地更新）+ `shots/cal2.png`（收起周条）、`shots/cal-expanded.png`、`shots/cal-collapse2-sheet.png`（3.60 动画逐帧）+ `shots/final-361-home.png`（3.61 上下 12dp 对齐）、`shots/cal361-amounts2.png`（有金额周条）+ `shots/split1.png` / `split4.png`（多腿编辑器）、`shots/fx-legs.png`（每腿外币 + 汇率）、`shots/after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62 四类场景）；`preview/icon_*.svg`。
 
 ## 4. 账务模型（不变量；改任何东西都不能破）
 
 - **严格复式**：每张凭证 `Σ balanceSign(type)·amount = 0`（`Ledger.balanced` / `validate` 唯一判据）。
   不是 `Σ amount = 0`：每条腿按自身正常方向为正（收入两条腿都正）。
+- **多腿 / 拆分（3.62）**：`SplitLedger.kt`（纯 Kotlin）+ `SplitEditorPage.kt`（UI）。`SplitLeg(accountId, amountMinor, debit, currency, rateMicro)` 用「该腿币种下的正金额 + 借/贷」描述；落库时 `sign = (if debit +1 else -1) × account.type.balanceSign`，外币腿 `amountMinor = baseOf(origMinor, rate)` 并写 `origMinor/origCurrency/rateMicro`。`check` 按本位币汇总 debit/credit（腿数→账户→金额→汇率→平衡），`buildEntry` 只在 `check.ok` 时生成 Entry；`fromEntry` 保留方向/原币/汇率；`simpleDraft` 真的用单腿工厂重建 postings 逐项比较，能一致才允许切回单腿 / 视为旧单腿凭证。`Record.parts` 把所有损益腿并成首页一行、统计按科拆分；详情逐腿列示。
 - **删除 = 红字冲销**：`reversalOf` 指向原件、沿用原日期；原件仍在库，回收站可恢复。已冲销凭证不参与余额 / 报表 / 流水（`visibleEntries`）。
 - **期初余额**：输入目标值，差额进权益「期初余额」；幂等。
 - **转账**：资产→资产 / 资产→负债 / 负债→资产等；净资产不变（借入/还债方向需核对）；支持跨币种残差。
@@ -110,6 +111,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 | `HomeView` / `HomeHelpers` / `HomeCalendar` / `HomeDetail` | 首页与记录详情 |
 | `StatsView` / `ReportsPage` | 统计 / 报表 |
 | `EditorView` / `Keypad` / `AmountPad` | 记账表单 + 内置键盘 + 金额面板 |
+| `SplitLedger.kt` / `SplitEditorPage.kt` | 多腿凭证纯逻辑（check / buildEntry / fromEntry / simpleDraft）+ 拆分编辑器（更多 → 拆分为多腿） |
 | `SettingsView` / `AccountsPage` / `RecurringPage` / `VouchersPage` / `RatesPage` / `BackupsPage` | 设置与二级页面 |
 | `Dialogs` / `MainDialogs` / `DatePicker` / `TimePicker` / `FilterSheet` / `MoreSheet` / `BottomSheet` / `RightPane` | 对话框、选择器、面板、右栏 |
 | `Ledger.kt` / `Vouchers.kt` / `SproutsCsv.kt` / `CategoryOrder.kt` / `Currency.kt` / `Holidays.kt` | 纯逻辑（不依赖 Android） |
@@ -126,6 +128,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **EditText 的 `setSingleLine(true)` 会重置 `minHeight`**（3.58 修）：内部 `setLines(1)` 把 mMinMode 切到 LINES，之前设的 56dp 被丢掉，输入框塌成一行。顺序必须是先 `setSingleLine` / `isSingleLine = true`，**再** `minHeight = dp(Size.textField)`。涉及 `MainDialogs.fieldInput`、`AccountsPage.styleField`、`RatesPage.rateInput`、`RecurringPage.field`、`FilterSheet` 搜索框。改任何单行 EditText 后，用 `uiautomator dump` 看 EditText bounds 是否 167px（56dp @ 1216×2640）；多行备注（Editor / AmountPad）不要加 `setSingleLine`。
 - **高度裁切动画不要在结束时换内容**（3.60 修）：Home 日历收起曾保留整月内容把高度缩到一行，结束才换成锚点周——卷帘时看到表头 / 第一周，最后突然跳到 13–19。现在用**不透明色板** overlay（星期表头 + 锚点周）盖住顶部，只让色板里的内容 effects 淡入，同时 body 高度走 spatial 弹簧，`onEnd` 同帧替换后再移除 overlay。注意 overlay 必须不透明（只 fade 内容），否则下面的旧行 / 金额会透上来形成重影；overlay 还要吞掉点击，避免收起到一半误选日期。
 - **垂直留白要量 box，不要只看 padding**（3.61 修）：Home 日历收起面板 80dp 时，上边界→星期表头 4dp、日期→下边界 24dp（空金额槽 16dp + 行底 4dp + 面板底 4dp）。锚点周无金额时走 compact 周条（不画金额槽，日号在 40dp 触达格内居中，内容 padding 上 8dp / 下 0dp）→ 上 / 表头→日期 / 下均 12dp；有金额周仍留金额槽（内容上 4 / 下 4，去掉行底 4）→ 上下各 8dp。两种形态总高都 84dp。改完用 uiautomator 量 TextView bounds，别只减底部 padding 掩盖空槽。
+- **多腿不能只加几个输入框**（3.62）：①符号：借/贷不是按账户类型自动决定（货基申赎 / 换汇是资产↔资产），必须显式 `debit`，落到 `Posting.amountMinor = base × balanceSign × ±1`；②外币腿必须自带原币 + 汇率，才能做出 `USD $1000 @7.2 贷 7200 + CNY 7150 借 + 损失 50 借` 这种汇兑损益；③校验用与保存完全相同的 `SplitLedger.check` 汇总本位币（避免 UI 说平衡、落库却差 1 分）；④`Record/Stats/HomeDetail/openEditor` 原来都只认第一条损益腿：必须用 `Record.parts` 拆统计、用 `fromEntry` 回填、并真用单腿工厂重建 postings 比对（`simpleDraft`）决定走单腿还是多腿——否则打开旧的 3 腿凭证会被截断，拆分类在统计里会少算；⑤`save` 时表单单腿外币金额要取 `r.origAmount`，不能取 `r.amount`（base）。
 - **页面过渡只能跟踪 `pageView`，不能 `host.getChildAt(0)`**（3.58 修）：过渡期间旧页会延迟到动画 `onEnd` 才移除；若此时再切页，childAt(0) 会拿到更早的旧页，当前页就成了永久僵尸（Reports→Settings 直接叠加）。`showPage` 现在先 `cancelPageTransition()`（取消旧 animator / appBar fade、移除全部非 `pageView` 子视图、复位保留页），`val old = pageView`，移除旧页写进新过渡的 `onEnd`（检查 `old !== pageView`）；fade-through 和 shared-axis 都给新页 `setBackgroundColor(c.surface)`。container transform 也同步维护 `pageView`（开 → editor，关 → 新 home）并在开始时先收页面过渡。
 - **快速连点 / 返回回归**：改页面过渡后必测：Reports→Settings（等 1.5s 后 uiautomator 不应出现 Reports 节点）、Home→Reports→Settings→Home→Stats 五连点、正常返回（Reports→Home）、Settings→Accounts→返回。`MotionSpec.runSprings` 取消时不会调 `onEnd`，清理旧页必须靠 `cancelPageTransition`，不要只依赖回调。
 - **gradle / androidx 一律不加**；没有 `ViewBinding`、没有 `RecyclerView`（列表是 ScrollView 里的 LinearLayout，注意行数多了的性能；首页列表已限制 / 分页由数据层控制）。
@@ -144,20 +147,21 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-19 · v3.61 实测）
+## 10. 验证基线（2026-12-19 · v3.62 实测）
 
 ```
-纯逻辑                 310 passed, 0 failed（含 SpringCurve 13 项）
-check_i18n.py          zh=en=ja=la=389，used=340
+纯逻辑                 344 passed, 0 failed（SplitLedger 34 项 + SpringCurve 13 项）
+check_i18n.py          zh=en=ja=la=412，used=363
 check_m3e.py           hard failures 0；warnings 0
 SelfTest（真机）       22 项 PASS，schema 14，visible=919/919（测试时数据）
 verify_smoke.ps1       11/11 PASS（临时中文，跑完 English）
-build.ps1              MinamoLedger-3.61.apk；55 源文件 / 185 类 / 10,996 KB
+build.ps1              MinamoLedger-3.62.apk；57 源文件 / 195 类 / 11,024 KB
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
 3.58 回归              输入框 56dp（New book EditText 167px、FilterSheet / 周期表单同）；页面过渡矩阵无残留
 3.59 回归              汇率弹窗两模式（$12→¥80.45 / ¥100→8.333333）；非法输入留窗；取消恢复键盘；原地更新保持滚动位置；新建项目后不压扁
 3.60 回归              收起态星期表头 + 锚点周；screenrecord 10fps 收起无重影 / 无结束跳行（不透明 overlay）；展开 / 收起 / 4 连点正常
 3.61 回归              收起面板 84dp；无金额周：Sun 顶离面板顶 12dp / 日期 13 底离面板底 12dp / 表头→日期 12dp；有金额周（Dec 1）：上 / 下各 8dp，选中胶囊 40dp
+3.62 回归              拆分类 60+40/100（首页 / 统计 / 编辑）、工资 3000+5000/8000（3 腿）、换汇 7150+50 / $1000@7.2（DB orig/rate 正确）；实时 off by、Add/Remove、Back to single、$12 外币编辑、smoke 11/11
 ```
 
 ## 11. 下一步 / 已知差距
@@ -173,4 +177,6 @@ build.ps1              MinamoLedger-3.61.apk；55 源文件 / 185 类 / 10,996 K
 - **统计区间文案**：Stats hero / 趋势用 ISO 日期区间（`2026-12-01 – 2026-12-31`），尚未本地化成「12月1日 – 12月31日」；改时用现有 `L.shortDate` / `L.dayLabel`，别新增裸格式。
 - **Backups 快照计数**已补单数 key（`backup_count_one`）；其他动态计数如出现 “1 items” 同理补单数 key。
 - **`verify_transfer.ps1`**：仍未整跑；转账纯逻辑 + 手工路径已验证，脚本两处旧失效已修。
+- **多腿 CSV 边界**：Sprouts 的 transfer 只有单行（一个转出 / 一个转入），所以**无损益腿的 3+ 腿纯资产调拨**（如货基申购由两个账户出钱）导出时会丢腿；有损益腿的多腿（工资 / 拆分类 / 赎回带收益 / 换汇带损益）可以按现有 `rowsOf`（subject=第一损益腿，其余腿=account 行）导出回导。后续可在导出前对此类凭证给出提示或扩展格式。
+- **多腿维度粒度**：项目 / 商户是整张凭证级，统一挂到所有损益腿，未做逐腿维度 / 逐腿标签；逐腿同一账户可重复，不自动合并。
 - 其他限制见 README「已知限制」。

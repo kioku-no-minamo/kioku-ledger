@@ -183,6 +183,7 @@ python tools/check_i18n.py      # 四语表齐平 + 占位符
 - **多模式输入**：汇率这类「可填 A 或可填 B」的字段用 M3E connected button group 切换，而不是两个并排输入框或让用户心算；切换模式互相预填，但要区分「用户真的改过」与「只是切换」（避免 2 位小数回算丢精度）；用 `MdDialog.positiveGuard` 做就地校验、不通过不关窗。
 - **裁切卷帘的收尾**：高度从 A 缩到 B 时，若 A 的内容和 B 的内容不同，不要在动画结束才换内容（会先看到 A 顶部再闪到 B）。用一个不透明的 B 快照 overlay 淡入盖住顶部，同时把 A 的高度卷到 B 的高度，结束同帧替换；overlay 必须不透明、只 fade 内部内容，否则 A 会透上来变重影（HomeCalendar 收起态即此模式；见 `shots/cal-collapse2-sheet.png`）。
 - **收起行要算上“空槽”**：固定金额槽保证对齐，但收起周条没有金额时，16dp 空槽 + 行底 + 面板底会让日期到下边界远大于表头到上边界（Home 日历 3.60 的 4 / 24dp）。无金额的收起行单独走 compact（只画日号并在触达格内垂直居中），有金额才保留金额槽；两种形态总高相同（84dp），避免换月高度跳。改完用 uiautomator 量真实 bounds，不要只调一个 padding。
+- **高级功能藏在“更多”里**：多腿分录（3.62）没有改默认单腿表单的任何一步，只在「更多」加一行 `拆分为多腿`，并复用现有 `m3Button` / `m3ConnectedButtonGroup` / `m3Card` / `AmountPad` / 账户 picker / `MdDialog`；多腿页顶部 hero 显示借方合计 + 状态胶囊，行下再放一条实时横幅（编辑下方行时不用滚回顶部）。不要给每条腿再造一套内联 EditText + 自绘键盘；金额点 `AmountPad`，汇率用 `MdDialog.fieldInput`。
 - **M3E 不是“越粗越像”**：`setSingleLine` 这类 framework 行为、旧页叠加这类过渡状态 bug，比圆角大小更影响观感；改完逐页 + 快速切换 + 返回都验一遍。
 
 ## 11. 刻意保留的近似与不引用的部分

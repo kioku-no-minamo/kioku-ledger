@@ -4,6 +4,13 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.util.Locale
 
+/** 拆分凭证里的一条损益腿（展示用）：category 仍是统计口径的 legacy key。 */
+data class RecordPart(
+    val category: String,
+    val amount: Double,
+    val name: String = ""
+)
+
 data class Record(
     var id: Long = 0L,
     var income: Boolean = false,
@@ -35,7 +42,9 @@ data class Record(
      * 导入外币行时的汇率快照（1 原币 = rateMicro/1e6 本位币）；
      * 0 = 文件里没给可用汇率（外贸行会被跳过）。[amount] 始终是**本位币**金额。
      */
-    var rateMicro: Long = MICRO
+    var rateMicro: Long = MICRO,
+    /** 多腿凭证的损益腿拆解（按科目）：amount = 各腿之和；简单凭证默认空。 */
+    val parts: List<RecordPart> = emptyList()
 ) {
     fun day(): LocalDate = try {
         LocalDate.parse(date)

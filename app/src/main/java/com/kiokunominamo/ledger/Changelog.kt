@@ -17,6 +17,43 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.62", "2026-12-19", listOf(
+            i(
+                "新增多腿分录（拆分为多腿）：默认单腿表单不变，入口藏在记账页「更多 → 拆分为多腿」。" +
+                    "每腿可选科目 / 账户、金额、借 / 贷；外币腿可单独填原币金额与汇率；可动态加行 / 删行，" +
+                    "借方合计、贷方合计与差额实时校验，借贷不平 / 缺科目 / 缺金额 / 缺汇率时保存禁用并就地提示。" +
+                    "工资分账户、消费拆分类、货基申购赎回带收益、多币种换汇带汇兑损益都能直接记；可无损还原时还能切回单腿",
+                "Added split entries: the default single-leg form is unchanged, with the entry point tucked under " +
+                    "More → Split into multiple legs. Each leg has an account, an amount and debit/credit; foreign legs " +
+                    "carry their own original amount and rate. Add or remove legs dynamically; debit/credit totals and " +
+                    "the difference update live, and Save stays disabled with an inline message until accounts, amounts, " +
+                    "rates and the balance are valid. Salary split across accounts, split expenses, fund purchases / " +
+                    "redemptions with gains and FX exchanges with gain/loss all work; convertible entries can switch back " +
+                    "to a single leg",
+                "複数行の仕訳（分割仕訳）を追加しました。通常の単一行フォームはそのまま、入口は記帳画面の" +
+                    "「その他 → 複数行に分割」にあります。各行で勘定科目／口座、金額、借方／貸方を指定でき、外貨行は" +
+                    "独自の外貨金額とレートを持てます。行の追加・削除ができ、借方合計・貸方合計・差額をリアルタイムに" +
+                    "検証。科目・金額・レート・貸借のいずれかが不正な間は保存を無効にし、その場で案内します。" +
+                    "給与の複数口座振込、支出の科目分割、投資信託の購入・解約と利益、為替両替と為替差損益を記録できます"
+            ),
+            i(
+                "多腿凭证的列表 / 统计 / 详情 / 编辑口径补齐：一条多腿凭证仍只占首页一行，金额按全部损益腿合计，" +
+                    "拆分类按各损益腿分别进入统计与预算；首页显示「拆分 · N 项」与科目名，详情列出每一腿的借贷方向、" +
+                    "本位币金额与外币原币。编辑已有 3+ 腿或非标准 2 腿凭证会直接进多腿编辑器，不再被单腿表单截断；" +
+                    "同时修复单腿外币凭证编辑时金额误显示为本位币的问题",
+                "Multi-leg entries now project correctly into lists, stats, details and editing: one voucher stays one " +
+                    "Home row, its amount is the sum of all P&L legs, and split categories feed stats and budgets per leg. " +
+                    "Home shows »Split · N categories« plus the category names, while details list every leg with its " +
+                    "debit/credit side, base amount and original foreign amount. Editing existing 3+ leg or non-standard " +
+                    "two-leg vouchers opens the split editor instead of truncating them; editing a single-leg FX voucher " +
+                    "now shows its original-currency amount instead of the converted base amount",
+                "複数行仕訳をホーム一覧・統計・詳細・編集に正しく反映しました。1 枚の仕訳はホームで 1 行のまま、" +
+                    "金額はすべての損益行の合計、分割科目は行ごとに統計・予算へ計上されます。ホームには「分割 · N 科目」と" +
+                    "科目名を表示し、詳細では各行の借方／貸方、基準通貨額、外貨の元金額を並べます。既存の 3 行以上または" +
+                    "非標準の 2 行仕訳を開くと分割エディタに入り、切り捨てられません。単一行の外貨仕訳を編集するとき" +
+                    "金額が基準通貨額で表示される不具合も修正しました"
+            )
+        )),
         Entry("3.61", "2026-12-19", listOf(
             i(
                 "首页日历收起态的上下留白对齐：没有金额的锚点周不再空占 16dp 金额槽，日号在 40dp 触达格里垂直居中，" +

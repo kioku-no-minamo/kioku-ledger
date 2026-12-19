@@ -76,6 +76,11 @@ internal class EditorPage(private val act: MainActivity) {
         sv.post { sv.fullScroll(View.FOCUS_DOWN) }
     }
 
+    /** 多腿编辑器复用同一个滚动引用，让 IME 弹出时也能滚到底。 */
+    fun attachEditorScroll(sv: ScrollView) {
+        editorScroll = sv
+    }
+
     fun numText(v: Double): String {
         act.run {
         val i = v.toLong()
@@ -85,6 +90,8 @@ internal class EditorPage(private val act: MainActivity) {
 
     fun editorPage(): View {
         act.run {
+        // 多腿 / 拆分为多腿：独立的高级表单，不显示内置金额键盘；默认单腿仍走下面的原路径。
+        if (draftSplit) return SplitEditorPage(act).build()
         // 换账户会重建页面但不走 openEditor：这里按当前币种补一次「上次用过的汇率」
         if (draftRateMicro <= 0L && draftIsForeign()) {
             draftRateMicro = store.rateOf(draftCurrency()) ?: 0L
@@ -305,13 +312,21 @@ internal class EditorPage(private val act: MainActivity) {
         whenCard.addView(insetRow(L.t("time"), tv) { pickTime() })
         col.addView(whenCard, lpw(top = Space.s))
 
-        // 折扣 / 退款：可选调整放一组（折扣只记录、不参与分录；退款是独立凭证，只有编辑已有记录时才有）
+        // 「更多」：默认单腿下的高级入口（拆分为多腿）+ 可选折扣 / 退款。默认记账不展开这些噪音。
         val hasDiscount = !draftTransfer
         val hasRefund = editId >= 0
-        if (hasDiscount || hasRefund) {
+        run {
             col.addView(sectionHeader(L.t("more_title")), lpw(top = Space.xl))
             val moreCard = groupCard()
+            // 多腿藏在「更多」里：日常记账仍只看金额 / 分类 / 账户。
+            moreCard.addView(
+                insetRow(
+                    L.t("split_into"),
+                    rowValue(L.t("split_into_sub"), c.onSurfaceVariant)
+                ) { startSplit() }
+            )
             if (hasDiscount) {
+                moreCard.addView(rowGap())
                 val dLabel = rowValue(
                     if (draftDiscount > 0) {
                         money(draftDiscount / 100.0) + if (draftDiscountNote.isNotEmpty()) " · " + draftDiscountNote else ""
@@ -323,6 +338,7 @@ internal class EditorPage(private val act: MainActivity) {
                 if (hasRefund) moreCard.addView(rowGap())
             }
             if (hasRefund) {
+                if (!hasDiscount) moreCard.addView(rowGap())
                 val refunded = store.refundedOf(editId)
                 val rLabel = rowValue(
                     if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else L.t("none"),
@@ -1564,8 +1580,23 @@ internal class EditorPage(private val act: MainActivity) {
         }
     }
 
+    /** 从单腿表单进入「拆分为多腿」：把当前金额 / 分类 / 账户 / 汇率带过去，不丢草稿。 */
+    fun startSplit() {
+        act.run {
+            currentFocus?.clearFocus()
+            hideKeyboard()
+            draftLegs = SplitEditorPage.seedFromSimple(this)
+            draftSplit = true
+            showPage(3, PageAnim.NONE)
+        }
+    }
+
     fun saveEntry() {
         act.run {
+        if (draftSplit) {
+            SplitEditorPage(act).save()
+            return
+        }
         // 输入的是表达式：这里求值一次，落库的永远是结果（`12.5*2` → 25.00）。
         // 开头的 + / - 只表示收支方向，金额取绝对值。
         val signed = Calc.eval(amountText)
@@ -1665,6 +1696,8 @@ internal class EditorPage(private val act: MainActivity) {
         draftTagIds.clear()
         draftDiscount = 0L
         editId = -1L
+        draftSplit = false
+        draftLegs = emptyList()
         editorOpen = false
         val wasPane = editingInPane
         if (wasPane) {

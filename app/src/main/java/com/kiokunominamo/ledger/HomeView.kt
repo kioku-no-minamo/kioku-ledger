@@ -805,7 +805,12 @@ internal class HomePage(private val act: MainActivity) {
             setPadding(dp(Space.m), 0, dp(Space.s), 0)
         }
         // Body 的 M3E emphasized 是 500（medium = true）；heavy 只用于 <22sp 的 label / title 角色。
-        mid.addView(txt(L.cat(r.category), TypeRole.BodyLarge.size, c.onSurface, medium = true))
+        val title = if (r.parts.size > 1) {
+            String.format(L.t("split_record_title"), r.parts.size)
+        } else {
+            L.cat(r.category)
+        }
+        mid.addView(txt(title, TypeRole.BodyLarge.size, c.onSurface, medium = true))
         // 第二行：维度 · 标签 · 备注 · 退款标注（都可能为空，拼在一起省一行高度）
         val refunded = refundMarks[r.id] ?: 0L
         val discount = discountMarks[r.id] ?: 0L
@@ -813,7 +818,10 @@ internal class HomePage(private val act: MainActivity) {
         val noteOneLine = r.note.replace(Regex("[\\r\\n]+"), " ").trim()
         // 有时刻就显示在副行最前面（Sprouts 导入的记录精确到分钟）
         val timeLabel = store.db.entry(r.id)?.timeMin?.takeIf { it.isNotEmpty() } ?: ""
-        val second = listOf(timeLabel, r.dimLabel, store.tagLabelOf(r.id), noteOneLine)
+        val splitNames = if (r.parts.size > 1) {
+            r.parts.joinToString(" + ") { it.name.ifEmpty { L.cat(it.category) } }
+        } else ""
+        val second = listOf(timeLabel, splitNames, r.dimLabel, store.tagLabelOf(r.id), noteOneLine)
             .filter { it.isNotEmpty() }.joinToString(" · ")
         if (second.isNotEmpty()) {
             mid.addView(

@@ -1027,25 +1027,46 @@ class Store(ctx: Context) {
     private fun project(e: Entry, acc: Map<Long, Account>, dims: DimNames): Record? {
         // 退款是独立凭证，但**不对用户单独展示**：只在原凭证上标注「已退款」
         if (e.refundOf != null || e.feeOf != null) return null
-        val leg = e.postings.firstOrNull { acc[it.accountId]?.isExpenseSide == true } ?: return null
+        val pnlLegs = e.postings.filter { p ->
+            acc[p.accountId]?.let { it.leaf && it.isExpenseSide } == true
+        }
+        if (pnlLegs.isEmpty()) return null
+        // 与 kindOf 一致：有费用腿就是支出，否则是收入。拆分类时把所有损益腿并成一行凭证。
+        val expLegs = pnlLegs.filter { acc[it.accountId]?.type == AccType.EXPENSE }
+        val legs = if (expLegs.isNotEmpty()) expLegs else pnlLegs
+        val leg = legs.first()
         val a = acc[leg.accountId] ?: return null
         val names = listOfNotNull(
             leg.projectId?.let { dims.projects[it] },
             leg.merchantId?.let { dims.merchants[it] }
         )
-        // 钱从哪个账户出/进——外币的原币金额挂在它身上（科目腿恒为本位币）
-        val moneyLeg = e.postings.firstOrNull { it !== leg && it.origCurrency.isNotEmpty() }
+        // 钱从哪个账户出/进——外币的原币金额挂在它身上（科目腿恒为本位币）。
+        // 多账户 / 多币种的多腿凭证没有唯一原币金额（如工资分两个账户、换汇带损益），
+        // 这时列表按本位币合计显示；单账户的外币凭证仍保持原来的原币显示。
+        val others = e.postings.filter { p -> legs.none { it === p } }
+        val moneyLeg = if (others.size == 1) {
+            others.firstOrNull {
+                it.origCurrency.isNotEmpty() &&
+                    !it.origCurrency.equals(baseCurrency, ignoreCase = true)
+            }
+        } else null
+        val totalMinor = legs.sumOf { it.amountMinor }
+        val parts = legs.mapNotNull { p ->
+            val pa = acc[p.accountId] ?: return@mapNotNull null
+            RecordPart(pa.legacyKey ?: "other", p.amountMinor / 100.0, accountLabel(pa))
+        }
         return Record(
             id = e.id,
             income = a.type == AccType.INCOME,
-            amount = abs(leg.amountMinor) / 100.0,
+            amount = abs(totalMinor) / 100.0,
             category = a.legacyKey ?: "other",
             note = e.memo,
             date = e.date,
             updatedAt = e.updatedAt,
             dimLabel = names.joinToString(" · "),
             origAmount = if (moneyLeg != null) abs(moneyLeg.origMinor) / 100.0 else 0.0,
-            currency = moneyLeg?.origCurrency ?: ""
+            currency = moneyLeg?.origCurrency ?: "",
+            parts = parts
         )
     }
 

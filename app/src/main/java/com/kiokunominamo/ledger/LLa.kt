@@ -388,7 +388,30 @@ internal val LA: Map<String, String> = mapOf(
     "cat_fun" to "Otium", "cat_home" to "Habitatio", "cat_health" to "Medicina",
     "cat_edu" to "Educatio", "cat_other" to "Alia",
     "cat_salary" to "Stipendium", "cat_bonus" to "Praemium", "cat_invest" to "Investitio",
-    "cat_other_in" to "Alia"
+    "cat_other_in" to "Alia",
+    "split_entry" to "Descriptio multipartita",
+    "split_summary" to "Debita et credita",
+    "split_into" to "In plures partes dividere",
+    "split_into_sub" to "Multi rationes · divisio · cambium",
+    "split_hint" to "Hoc utere pro salario inter plures rationes diviso, impensa in plures categorias secta, redemptione cum lucro, aut cambio cum lucro vel damno. Singulis partibus rationem et summam elige; debita et credita aequari debent.",
+    "split_legs" to "Partes",
+    "split_leg_n" to "Pars %1\$d",
+    "split_debit" to "Debitum",
+    "split_credit" to "Creditum",
+    "split_balanced" to "Debita et credita aequant",
+    "split_unbalanced_short" to "Non aequant",
+    "split_unbalanced" to "Non aequant — differunt %1\$s",
+    "split_incomplete" to "Incompletum",
+    "split_need_two" to "Saltem duae partes necessariae sunt",
+    "split_need_account" to "Omnibus partibus rationem elige",
+    "split_need_amount" to "Singulis partibus summam maiorem quam 0 inscribe",
+    "split_add_leg" to "Partem addere",
+    "split_remove" to "Hanc partem amovere",
+    "split_back_single" to "Ad partem unam redire",
+    "split_choose_account" to "Rationem elige",
+    "split_pick_account" to "Rationem elige…",
+    "split_account" to "Ratio",
+    "split_record_title" to "Divisum · %1\$d partes"
 )
 
 /** 内置账户/分组的拉丁语显示名（用户改过的名字仍原样显示）。 */

@@ -10,15 +10,20 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.61-6750A4)
+![version](https://img.shields.io/badge/version-3.62-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.61
+## 当前版本 · v3.62
 
-**versionCode 75**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 76**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.62（多腿分录 · 拆分为多腿）**
+- 默认记账不变；入口在记账页 **更多 → 拆分为多腿**。每腿可选科目 / 账户、金额、借 / 贷；外币腿可单独填原币与汇率；动态加腿 / 删腿；**借方合计 / 贷方合计 / 差额实时校验**，不平 / 缺科目 / 缺金额 / 缺汇率时 Save 禁用并就地提示。
+- 覆盖：工资分账户、消费拆分类、货基申购 / 赎回带收益、多币种换汇带汇兑损益；能无损还原时可「切回单腿」。
+- 多腿凭证在首页 / 统计 / 详情 / 编辑中按全部损益腿正确投影（拆分类各自进统计与预算，详情逐腿列示）；已有 3+ 腿凭证直接进多腿编辑器，不再被单腿表单截断；顺带修复单腿外币编辑金额显示为本位币的问题。
 
 **3.61（首页日历留白）**
 - 修正收起态上轻下重：没有金额的锚点周不再空占 16dp 金额槽，日号在 40dp 触达格里垂直居中，「上边界→表头 / 表头→日期 / 日期→下边界」统一 12dp；有金额的周仍显示金额，上下各 8dp；两种形态同为 84dp 高，切换不跳。
@@ -43,15 +48,15 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.61 验证**：纯逻辑 `310 passed, 0 failed`；`check_i18n.py` 四语 `389 / used=340`；`check_m3e.py` 0 failure / 0 warning；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；uiautomator 实测无金额周 panel 高 250px=84dp、上 / 表头→日期 / 下三段均 36px=12dp，有金额周上 / 下各 24px=8dp；构建 `55` 源文件 / `185` 类 / `MinamoLedger-3.61.apk`（10,996 KB）。
+**3.62 验证**：纯逻辑 `344 passed, 0 failed`（新增 34 项 SplitLedger：工资 / 拆分类 / 货基收益 / 换汇损益 / 校验 / fromEntry / 单腿回填）；`check_i18n.py` 四语 `412 / used=363`；`check_m3e.py` 0 failure / 0 warning；真机深色 + English 实测：拆分类 60+40 / 100、工资 3000+5000 / 8000、换汇 7150+50 / $1000@7.2 全部保存并核对 DB postings 与首页 / 统计 / 编辑回填；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；构建 `57` 源文件 / `195` 类 / `MinamoLedger-3.62.apk`（11,024 KB）。测试 DB 已还原（919 条 / 预算 0 / 规则 0 / USD 6.703761）。
 
-近期版本：`3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
 | 分类 | 内容 |
 | --- | --- |
-| 记账 | 支出 / 收入；8 个支出分类（餐饮、交通、购物、休闲、居住、医疗、教育、其他）与 4 个收入分类（工资、奖金、理财、其他）；金额、日期、可选时刻、备注、标签 |
+| 记账 | 默认单腿：支出 / 收入；8 个支出分类（餐饮、交通、购物、休闲、居住、医疗、教育、其他）与 4 个收入分类（工资、奖金、理财、其他）；金额、日期、可选时刻、备注、标签。高级：**更多 → 拆分为多腿**，动态加行、借 / 贷、每腿外币原币与汇率、实时借贷平衡校验（工资分账户 / 消费拆分类 / 货基申赎带收益 / 换汇损益） |
 | 非常规记录 | 长按右下角「+」→ 更多：转账（账户之间）、往来（借入 / 借出）、报销（从已有支出生成退款）、期初余额、折扣；每行显示当前状态（待还 / 待收） |
 | 科目 / 账户 | 科目可增删改名、自定义排序与隐藏（隐藏只影响选择，历史 / 预算 / 报表保留；同类至少留一个可见）；账户可管理、可设币种、可重标历史汇率 |
 | 首页 | 本月支出主卡、收入 / 结余、按科目预算进度、可展开月历（每天净额、今天标记、点某天筛选）、按天分组的最近记录 |

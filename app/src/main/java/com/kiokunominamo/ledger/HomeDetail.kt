@@ -39,12 +39,21 @@ object HomeDetail {
         val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         val entry = store.db.entry(r.id)
         val acc = store.accountMap()
-        val subject = entry?.postings?.firstOrNull { acc[it.accountId]?.isExpenseSide == true }
+        val pnlLegs = entry?.postings?.filter {
+            acc[it.accountId]?.let { a -> a.leaf && a.isExpenseSide } == true
+        } ?: emptyList()
+        val isSplit = entry != null && (pnlLegs.size > 1 || entry.postings.size > 2)
+        val subject = pnlLegs.firstOrNull()
         val payer = entry?.postings?.firstOrNull { acc[it.accountId]?.isExpenseSide != true }
         val payerAcc = payer?.let { acc[it.accountId] }
-        val baseMinor = abs(subject?.amountMinor ?: 0L)
-        val foreign = payer != null && payer.origCurrency.isNotEmpty() &&
+        val baseMinor = if (isSplit) pnlLegs.sumOf { abs(it.amountMinor) } else abs(subject?.amountMinor ?: 0L)
+        val foreign = !isSplit && payer != null && payer.origCurrency.isNotEmpty() &&
             !payer.origCurrency.equals(store.baseCurrency, ignoreCase = true)
+        val heroTitle = if (isSplit) {
+            pnlLegs.joinToString(" · ") { p -> acc[p.accountId]?.let { accountLabel(it) } ?: "—" }
+        } else {
+            L.cat(r.category)
+        }
 
         // ---- Hero：返回 + 品牌圆钮 + 分类 + 金额 + 日期 / 外币说明 ----
         val head = LinearLayout(act).apply {
@@ -90,7 +99,7 @@ object HomeDetail {
         top.addView(brand, LinearLayout.LayoutParams(act.dp(Size.actionIconOrb), act.dp(Size.actionIconOrb)))
         head.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
         head.addView(
-            act.txt(L.cat(r.category), TypeRole.TitleLarge.size, c.onSecondaryContainer, heavy = true).apply {
+            act.txt(heroTitle, TypeRole.TitleLarge.size, c.onSecondaryContainer, heavy = true).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             },
@@ -170,13 +179,32 @@ object HomeDetail {
                 card.addView(line, LinearLayout.LayoutParams(MATCH, WRAP))
             }
         }
-        payerAcc?.let { row(L.t("account"), accountLabel(it)) }
+        if (!isSplit) payerAcc?.let { row(L.t("account"), accountLabel(it)) }
         merchantName(store.merchants(), subject?.merchantId ?: payer?.merchantId)
             ?.let { row(L.t("merchant"), it) }
         projectName(store.projects(), subject?.projectId ?: payer?.projectId)
             ?.let { row(L.t("project"), it) }
         store.tagLabelOf(r.id).takeIf { it.isNotEmpty() }?.let { row(L.t("tags"), it) }
         r.note.trim().takeIf { it.isNotEmpty() }?.let { row(L.t("note"), it, multiline = true) }
+        if (entry != null && isSplit) {
+            val sb = StringBuilder()
+            entry.postings.forEachIndexed { idx, p ->
+                if (idx > 0) sb.append("\n")
+                val a = acc[p.accountId]
+                val debit = a != null && p.amountMinor * a.type.balanceSign > 0L
+                sb.append(if (debit) L.t("split_debit") else L.t("split_credit")).append("  ")
+                    .append(a?.let { accountLabel(it) } ?: "—").append("  ")
+                    .append(moneyText(abs(p.amountMinor), store.currency))
+                if (p.origCurrency.isNotEmpty() &&
+                    !p.origCurrency.equals(store.baseCurrency, ignoreCase = true)
+                ) {
+                    sb.append("  (")
+                        .append(Currencies.format(abs(p.origMinor), p.origCurrency, L.moneyLocale()))
+                        .append(")")
+                }
+            }
+            row(L.t("split_legs"), sb.toString(), multiline = true)
+        }
         if (entry != null && entry.discountMinor > 0L) {
             row(L.t("discount"), moneyText(entry.discountMinor, store.currency))
         }

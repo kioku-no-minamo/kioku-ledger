@@ -1162,6 +1162,133 @@ fun main() {
         ok("budget: unset limit is never over", !none.over, none.over.toString())
         ok("budget: unset limit still reports expense", none.expenseMinor == 12000L)
     }
+    // ---- Multi-leg / split entries（3.62）
+    run {
+        val m = mapOf(
+            1L to Account(1, "现金", AccType.ASSET),
+            2L to Account(2, "银行卡", AccType.ASSET),
+            8L to Account(8, "零钱", AccType.ASSET),
+            9L to Account(9, "货基", AccType.ASSET),
+            10L to Account(10, "美元账户", AccType.ASSET, currency = "USD"),
+            4L to Account(4, "餐饮", AccType.EXPENSE, legacyKey = "food"),
+            11L to Account(11, "交通", AccType.EXPENSE, legacyKey = "transport"),
+            12L to Account(12, "投资收益", AccType.INCOME, legacyKey = "invest"),
+            5L to Account(5, "工资", AccType.INCOME, legacyKey = "salary"),
+            13L to Account(13, "汇兑损失", AccType.EXPENSE, legacyKey = "other"),
+            14L to Account(14, "汇兑收益", AccType.INCOME, legacyKey = "other"),
+            6L to Account(6, "期初", AccType.EQUITY)
+        )
+        fun leg(id: Long, minor: Long, debit: Boolean, cur: String = "CNY", rate: Long = MICRO) =
+            SplitLeg(id, minor, debit, cur, rate)
+
+        // 工资入账同时分到多个账户：借 银行卡 6000 + 零钱 2000 / 贷 工资 8000
+        val salary = listOf(leg(2, 600000, true), leg(8, 200000, true), leg(5, 800000, false))
+        val sc = SplitLedger.check(salary, m, "CNY")
+        ok("split: salary debits = credits", sc.ok && sc.debitMinor == 800000L && sc.creditMinor == 800000L, sc.toString())
+        val salaryE = SplitLedger.buildEntry(salary, m, "CNY", "2026-12-19", "工资")!!
+        ok("split: salary validates", Ledger.validate(salaryE, m) == null)
+        ok("split: salary posts two asset legs", salaryE.postings.count { it.accountId in setOf(2L, 8L) } == 2)
+        ok("split: salary income is full", salaryE.postings.first { it.accountId == 5L }.amountMinor == 800000L)
+        ok("split: salary assets rise by gross", Ledger.flowTotal(m.values, listOf(salaryE), AccType.ASSET) == 800000L)
+
+        // 一笔消费拆分类：借 餐饮 60 + 交通 40 / 贷 现金 100
+        val splitExp = listOf(leg(4, 6000, true), leg(11, 4000, true), leg(1, 10000, false))
+        val se = SplitLedger.buildEntry(splitExp, m, "CNY", "2026-12-19")!!
+        ok("split: expense split balances", Ledger.balanced(se, m) && Ledger.validate(se, m) == null)
+        ok("split: expense total is sum", Ledger.flowTotal(m.values, listOf(se), AccType.EXPENSE) == 10000L)
+        ok("split: expense kind", kindOf(se, m) == FlowKind.EXPENSE)
+
+        // 货基赎回带收益：借 银行卡 10200 / 贷 货基 10000 + 投资收益 200
+        val redeem = listOf(leg(2, 1020000, true), leg(9, 1000000, false), leg(12, 20000, false))
+        val re = SplitLedger.buildEntry(redeem, m, "CNY", "2026-12-19", "赎回")!!
+        ok("split: fund redemption balances", Ledger.balanced(re, m) && Ledger.validate(re, m) == null)
+        ok("split: fund redemption gain is income", Ledger.flowTotal(m.values, listOf(re), AccType.INCOME) == 20000L)
+        ok("split: fund redemption keeps net assets", Ledger.netAssets(m.values, listOf(re)) == 20000L)
+
+        // 多币种换汇带汇兑损失：借 人民币 7150 + 汇兑损失 50 / 贷 美元户 $1000 @7.2（7200）
+        val fxLoss = listOf(
+            leg(1, 715000, true, "CNY"),
+            leg(13, 5000, true, "CNY"),
+            leg(10, 100000, false, "USD", 7200000L)
+        )
+        val fx = SplitLedger.buildEntry(fxLoss, m, "CNY", "2026-12-19", "换汇")!!
+        ok("split: fx loss balances", Ledger.balanced(fx, m) && Ledger.validate(fx, m) == null, fx.postings.toString())
+        val usdPs = fx.postings.first { it.accountId == 10L }
+        ok(
+            "split: fx leg keeps usd original and book rate",
+            usdPs.amountMinor == -720000L && usdPs.origMinor == -100000L &&
+                usdPs.origCurrency == "USD" && usdPs.rateMicro == 7200000L,
+            usdPs.toString()
+        )
+        ok("split: fx loss is expense", Ledger.flowTotal(m.values, listOf(fx), AccType.EXPENSE) == 5000L)
+        ok("split: fx loss reduces net assets", Ledger.netAssets(m.values, listOf(fx)) == -5000L)
+
+        // 换汇收益：借 人民币 7250 / 贷 美元户 $1000 @7.2 + 汇兑收益 50
+        val fxGain = listOf(
+            leg(1, 725000, true, "CNY"),
+            leg(10, 100000, false, "USD", 7200000L),
+            leg(14, 5000, false, "CNY")
+        )
+        val fg = SplitLedger.buildEntry(fxGain, m, "CNY", "2026-12-19")!!
+        ok("split: fx gain balances", Ledger.balanced(fg, m) && Ledger.validate(fg, m) == null)
+        ok("split: fx gain is income", Ledger.flowTotal(m.values, listOf(fg), AccType.INCOME) == 5000L)
+
+        // 实时校验：腿数 / 账户 / 金额 / 汇率 / 不平
+        ok("split check: too few legs", SplitLedger.check(salary.take(1), m, "CNY").problem == SplitProblem.TOO_FEW)
+        ok(
+            "split check: missing account",
+            SplitLedger.check(salary.map { if (it.accountId == 2L) it.copy(accountId = 0L) else it }, m, "CNY").problem == SplitProblem.NO_ACCOUNT
+        )
+        ok(
+            "split check: zero amount",
+            SplitLedger.check(salary.map { if (it.accountId == 2L) it.copy(amountMinor = 0L) else it }, m, "CNY").problem == SplitProblem.ZERO_AMOUNT
+        )
+        ok(
+            "split check: missing fx rate",
+            SplitLedger.check(fxLoss.map { if (it.accountId == 10L) it.copy(rateMicro = 0L) else it }, m, "CNY").problem == SplitProblem.RATE_REQUIRED
+        )
+        val un = SplitLedger.check(listOf(leg(2, 600000, true), leg(8, 100000, true), leg(5, 800000, false)), m, "CNY")
+        ok("split check: unbalanced diff", un.problem == SplitProblem.UNBALANCED && un.diffMinor == -100000L, un.toString())
+        ok("split check: unbalanced cannot build", SplitLedger.buildEntry(salary.map { if (it.accountId == 2L) it.copy(amountMinor = 700000L) else it }, m, "CNY", "2026-12-19") == null)
+
+        // 已有凭证 → 草稿：保留方向、原币与汇率
+        val round = SplitLedger.fromEntry(fx, m, "CNY")
+        ok("split fromEntry: preserves leg count", round.size == 3)
+        ok(
+            "split fromEntry: credit usd keeps debit flag false",
+            round.first { it.accountId == 10L }.let { !it.debit && it.amountMinor == 100000L && it.currency == "USD" && it.rateMicro == 7200000L },
+            round.toString()
+        )
+        ok("split fromEntry: rebuilds identical postings", SplitLedger.buildEntry(round, m, "CNY", fx.date, fx.memo)?.postings == fx.postings)
+        ok("split fromEntry: salary roundtrip balances", SplitLedger.check(SplitLedger.fromEntry(salaryE, m, "CNY"), m, "CNY").ok)
+
+        // 单腿 vs 多腿可逆判定：用单腿工厂重建并比较 postings
+        val plainExpense = Ledger.expense("2026-12-19", 10000, 4, 1, "x")
+        val simpleExp = SplitLedger.simpleDraft(plainExpense, m, "CNY")
+        ok(
+            "split simpleDraft: plain expense is single-leg",
+            simpleExp != null && !simpleExp.transfer && !simpleExp.income &&
+                simpleExp.categoryId == 4L && simpleExp.accountId == 1L && simpleExp.amountMinor == 10000L,
+            simpleExp.toString()
+        )
+        ok("split simpleDraft: split expense is not single-leg", !SplitLedger.isSimple(se, m, "CNY"))
+        ok("split simpleDraft: salary is not single-leg", !SplitLedger.isSimple(salaryE, m, "CNY"))
+        val fxSimple = Ledger.expenseFx("2026-12-19", 1200, "USD", 6703761L, 4, 10, "午饭")
+        val sd = SplitLedger.simpleDraft(fxSimple, m, "CNY")
+        ok(
+            "split simpleDraft: fx expense restores original amount + rate",
+            sd != null && !sd.transfer && sd.accountId == 10L && sd.amountMinor == 1200L && sd.rateMicro == 6703761L,
+            sd.toString()
+        )
+        // 2 腿但两腿都是费用科目 → 不是单腿
+        val twoExp = Ledger.expense("2026-12-19", 1000, 4, 11, "x")
+        ok("split simpleDraft: two expense legs not single-leg", !SplitLedger.isSimple(twoExp, m, "CNY"))
+        // 转账、外币转账仍可回单腿
+        val tr = Ledger.transfer("2026-12-19", 5000, m[2]!!, m[1]!!, "取现")
+        ok("split simpleDraft: plain transfer stays single-leg", SplitLedger.simpleDraft(tr, m, "CNY")?.transfer == true)
+        val trFx = Ledger.transferFx("2026-12-19", 10000, "USD", 7000000L, m[10]!!, m[1]!!, "换汇")
+        ok("split simpleDraft: fx transfer stays single-leg", SplitLedger.simpleDraft(trFx, m, "CNY")?.let { it.transfer && it.accountId == 10L && it.amountMinor == 10000L } == true)
+    }
     // ---- M3 Expressive motion springs（3.57）
     run {
         ok(
