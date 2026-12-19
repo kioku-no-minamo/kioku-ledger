@@ -10,15 +10,18 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.69-6750A4)
+![version](https://img.shields.io/badge/version-3.70-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.69
+## 当前版本 · v3.70
 
-**versionCode 83**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 84**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.70（B 第一阶段）**
+- 新增 `SpringValue` 实时弹簧（value + velocity，闭式解带初速度，retarget 保留速度，阈值收敛）；已迁移 **FAB 滚动显隐** 与 **pressScale / pressMorph**。页面 / tab、sheet、日历、nav indicator、container 进度仍为旧 `runSprings`，B 尚未完成。
 
 **3.69（container transform 收尾 + 官方弹簧时长）**
 - 返回容器加入**目标行快照**作为 incoming 内容，编辑页到 spatial 0.78→1 才淡出；末段不再出现 `c.surface` 的纯黑矩形，FAB 路径整块 morph 淡出交回 FAB。
@@ -73,9 +76,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.69 验证**：纯逻辑 `354 passed, 0 failed`（SpringSpec 断言更新到官方时长）；`check_i18n.py` 四语 `428 / used=380`；`check_m3e.py` 0 failure / 0 warning；真机 English 深色录屏 `shots/ret9.mp4`（第一条 entry → Edit record → 返回）：`ret9-f10/f12/f14/f20.png` 无黑矩形、无空板，快照收拢到目标行；`ret9-frames.png` 总览；`verify_smoke.ps1` 暂停未重跑；构建 `59` 源文件 / `213` 类 / `MinamoLedger-3.69.apk`（11,060 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English。
+**3.70 验证**：纯逻辑 `354 passed, 0 failed`；`check_i18n.py` 四语 `428 / used=380`；`check_m3e.py` 0 failure / 0 warning；真机 FAB 下滑隐藏（uiautomator FAB 节点 0）→ 回顶恢复（1）、快速反向下滑/上滑 retarget 正常；FAB→New Record→返回、entry→Edit record→返回正常；`verify_smoke.ps1` 暂停未重跑；构建 `60` 源文件 / `215` 类 / `MinamoLedger-3.70.apk`（11,064 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English / Home 顶部。
 
-近期版本：`3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

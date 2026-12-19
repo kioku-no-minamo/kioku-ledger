@@ -2,6 +2,18 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.70] — 2026-12-19 · versionCode 84
+
+### B · SpringValue 实时弹簧 + 首批可中断路径迁移
+- 新增 `SpringValue.kt`：保存 **value + velocity**，用带初速度的阻尼弹簧闭式解实时更新；再次 `animateTo` 直接从当前 value + velocity 重定向（retarget 保留速度）；以位移 / 速度阈值收敛，不靠固定 `settleMs` 时间表；`ValueAnimator` 30s 线性钟只作为时间基（尊重系统 animator scale / `Motion.enabled`）。`snap()` 用于复位 / 非动画写入同步。
+- 迁移 **FAB 滚动收起 / 放出**（`MainActivity.setFabScrolled`）：`fabTySpring`（spatial）与 `fabAlphaSpring`（effects）两条 SpringValue；中途反向滚动时带当前速度重定向，不再 cancel 后零速度重开；`resetFabScroll` / `hideFabImmediately` 用 `snap` 同步值，container transform 直接写 `fab.alpha` 的前后也 snap 对齐。
+- 迁移 **按压反馈**（`Components.pressScale` / `pressMorph`）：scale 与圆角 morph 用局部 SpringValue；按住 / 松手 / 再按快速交替时从当前值 + 速度重定向。
+- **仍未迁移（如实记录）**：页面 / tab 切换、bottom sheet、日历展开、nav indicator、container transform 的进度仍走 `runSprings`（预采样 + 固定 ValueAnimator）；本版不是完整 B。
+
+### 验证
+- 真机 English / 深色：首页下滑 → uiautomator 无 FAB 节点；回到顶部 → FAB 节点恢复（1 个）；快速「下滑→立刻上滑」中途反向 retarget 后 FAB 正常；FAB → New Record → 返回、第一条 entry → Edit record → 返回均正常，无 crash / 无 AndroidRuntime 错误。
+- 纯逻辑 `354 passed`；i18n `428 / used=380`；`check_m3e.py` 0/0；`verify_smoke.ps1` 按要求暂停未重跑；构建 60 源文件 / 215 类 / `MinamoLedger-3.70.apk`（尺寸见 README）；数据 919 / 0 / 0 / USD 6.703761 未变，恢复 English / 深色 / Home 顶部。
+
 ## [3.69] — 2026-12-19 · versionCode 83
 
 ### A · container transform 收尾：不再以空板结束

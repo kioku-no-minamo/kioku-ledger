@@ -17,6 +17,36 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.70", "2026-12-19", listOf(
+            i(
+                "B 第一阶段：新增 SpringValue 实时弹簧（保存 value + velocity，阻尼弹簧带初速度闭式解；" +
+                    "再次 animateTo 以当前速度重定向；按位移/速度阈值收敛，30s 线性钟只作时间基、尊重系统动画倍率与减少动态效果）。" +
+                    "已迁移可被中断的两条高频路径：① FAB 随滚动收起/放出（translationY 与 alpha 各一条 SpringValue，反向滚动中途 retarget 保留速度）；" +
+                    "② 按压反馈 pressScale / pressMorph（scale + 圆角 morph，按住/松手/再按从当前值速度重定向）。" +
+                    "同时把 FAB 直接写 alpha 的 container 路径与双弹簧状态对齐（resetFabScroll / hideFabImmediately 用 snap）。",
+                "B phase 1: new SpringValue real-time spring (stores value + velocity, closed-form damped spring with initial velocity; " +
+                    "calling animateTo again retargets from the current velocity; converges by position / velocity thresholds; a 30s linear " +
+                    "clock is only a time base and respects animator scale / reduced motion). Migrated two frequently interrupted paths: " +
+                    "(1) FAB scroll hide/show — separate SpringValues for translationY and alpha, reversing scroll mid-flight retargets " +
+                    "with carried velocity; (2) pressScale / pressMorph — scale + corner-radius morph, press / release / re-press retarget " +
+                    "from current value and velocity. The FAB alpha writes in the container path are kept in sync via snap in " +
+                    "resetFabScroll / hideFabImmediately",
+                "B 第 1 段階：SpringValue リアルタイムスプリングを追加（value + velocity を保持し、初速度付き減衰スプリングの閉形式解。" +
+                    "再度 animateTo すると現在の速度から再ターゲット。変位／速度の閾値で収束し、30 秒の線形クロックは時間基盤のみで" +
+                    "アニメーター倍率・視差効果を尊重）。中断されやすい 2 経路を移行：① FAB のスクロール収納／表示（translationY と alpha の " +
+                    "SpringValue、途中で逆方向にスクロールしても速度を引き継いで再ターゲット）、② 押下フィードバック pressScale / pressMorph" +
+                    "（scale + 角丸 morph、押す／離す／再度押すを現在値と速度から再ターゲット）。container 経路の FAB alpha 直接書き込みは " +
+                    "resetFabScroll / hideFabImmediately の snap で同期"
+            ),
+            i(
+                "仍未迁移：页面 / tab 切换、bottom sheet、日历展开、nav indicator 与 container transform 的进度仍走 runSprings（预采样 + 固定时长）；" +
+                    "这批是 B 的下一阶段，3.70 不宣称整个 motion 系统已完全状态机化",
+                "Still on runSprings (pre-sampled fixed duration): page / tab transitions, bottom sheet, calendar expand, nav indicator, and the " +
+                    "container-transform progress. Those are the next B phase; 3.70 does not claim the whole motion system is state-machine driven yet",
+                "未移行：ページ／タブ遷移、bottom sheet、カレンダー展開、nav indicator、container transform の進捗は runSprings（事前サンプル + 固定時間）のまま。" +
+                    "これらは B の次段階であり、3.70 はモーション系全体が状態機械化されたとは主張しません"
+            )
+        )),
         Entry("3.69", "2026-12-19", listOf(
             i(
                 "container transform 返回不再是空板：把打开记录行时抓下的行快照作为容器里的 incoming 内容，" +

@@ -156,6 +156,8 @@
 > **容器里必须有 incoming 内容**（3.69 修）：返回只把 editor 放进 `MorphContainer` 时，editor alpha 到 0 后只剩不透明 `c.surface` 空板（黑/白矩形），直到 onEnd。打开行时 `snapshotRow(origin)` 保存行 Bitmap；返回时作为 incoming ImageView 贴在 target local rect，editor 到 spatial 0.78→1 才淡出；FAB 路径整块 morph 0.92→1 淡出。**不要用“把 editor alpha 提前淡到 0”解决重影**——那是 3.66 的错路。
 >
 > **官方时长（3.69）**：`Spring.kt` 的 settleMs 以 M3 Web conversion 表为准：spatial 350/500/650（standard slow 750），effects 150/200/300；阻尼/刚度与 `ExpressiveMotionTokens` 一致。**注意**：`runSprings` 仍是预采样 + 固定 ValueAnimator，中断零速度重启；真正的 value+velocity 状态机/retarget 尚未落地（B 未完成）。
+>
+> **SpringValue（3.70，B 第一阶段）**：`SpringValue.kt` 保存 value+velocity，带初速度阻尼弹簧闭式解，再次 `animateTo` 从当前速度 retarget，阈值收敛（30s 线性钟仅作时间基）。已迁移 FAB 滚动（`fabTySpring`/`fabAlphaSpring`；直接写属性前后要 `snap`）与 pressScale/pressMorph。页面/tab、sheet、日历、nav indicator、container 进度仍旧 `runSprings` —— B 尚未完成。
 
 ## 9. 页面模板
 

@@ -207,18 +207,19 @@ object Components {
      * 还需要一点点缩放才有「按下去了」的感觉。参数走 MotionSpec，别在页面里另写一套。
      */
     fun View.pressScale(pressed: Float = 0.94f) {
+        // B：真正的 value+velocity 弹簧。按住/松手/再次按下都从当前 scale & velocity 重定向。
+        val scaleState = SpringValue(1f)
+        fun run(target: Float) {
+            scaleState.animateTo(context, M3ESpring.expressiveFastSpatial, target, onUpdate = { s ->
+                scaleX = s
+                scaleY = s
+            })
+        }
         setOnTouchListener { view, e ->
             when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN ->
-                    view.animate().scaleX(pressed).scaleY(pressed)
-                        .setDuration(MotionSpec.fastSpatialMs(view.context))
-                        .setInterpolator(MotionSpec.fastSpatial).start()
-
+                android.view.MotionEvent.ACTION_DOWN -> run(pressed)
                 android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL ->
-                    view.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(MotionSpec.fastSpatialMs(view.context))
-                        .setInterpolator(MotionSpec.fastSpatial).start()
+                android.view.MotionEvent.ACTION_CANCEL -> run(1f)
             }
             false
         }
@@ -239,14 +240,16 @@ object Components {
             pressScale(pressed)
             return
         }
+        val scaleState = SpringValue(1f)
+        val radiusState = SpringValue(layer.cornerRadius)
         fun run(targetScale: Float, targetRadius: Float) {
-            val fromScale = scaleX
-            val fromRadius = layer.cornerRadius
-            MotionSpec.spatial(this.context, M3ESpring.expressiveFastSpatial) { sp ->
-                scaleX = fromScale + (targetScale - fromScale) * sp
-                scaleY = fromScale + (targetScale - fromScale) * sp
-                layer.cornerRadius = fromRadius + (targetRadius - fromRadius) * sp
-            }
+            scaleState.animateTo(context, M3ESpring.expressiveFastSpatial, targetScale, onUpdate = { s ->
+                scaleX = s
+                scaleY = s
+            })
+            radiusState.animateTo(context, M3ESpring.expressiveFastSpatial, targetRadius, onUpdate = { r ->
+                layer.cornerRadius = r
+            })
         }
         setOnTouchListener { view, e ->
             when (e.actionMasked) {

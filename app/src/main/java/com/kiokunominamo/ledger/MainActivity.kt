@@ -81,6 +81,9 @@ class MainActivity : Activity() {
     /** M3E 弹簧动画持有者：新的过渡开始前 cancel 掉旧的，避免两条 spring 抢同一属性。 */
     private var navMotion: ValueAnimator? = null
     private var fabMotion: ValueAnimator? = null
+    /** FAB 滚动收起/放出的真正速度弹簧（B：可中断、retarget 保留速度）。 */
+    private val fabTySpring = SpringValue(0f)
+    private val fabAlphaSpring = SpringValue(1f)
     private var pillMotion: ValueAnimator? = null
     /**
      * 页面过渡协调：`pageView` 永远指向**当前展示的那一页**（不是 host.childAt(0)）。
@@ -810,35 +813,17 @@ class MainActivity : Activity() {
         val dy = fab.height.toFloat() + dp(Space.xl)
         fab.animate().cancel()
         fabMotion?.cancel()
-        val fromY = fab.translationY
-        val fromAlpha = fab.alpha
-        fabMotion = if (hidden) {
-            MotionSpec.runSprings(
-                this,
-                spatial = M3ESpring.expressiveFastSpatial,
-                effects = M3ESpring.expressiveFastEffects,
-                onEnd = {
-                    fabMotion = null
-                    fab.isClickable = !fabHiddenByScroll
-                }
-            ) { sp, ef ->
-                fab.translationY = fromY + (dy - fromY) * sp
-                fab.alpha = fromAlpha * (1f - ef)
-            }
-        } else {
-            MotionSpec.runSprings(
-                this,
-                spatial = M3ESpring.expressiveDefaultSpatial,
-                effects = M3ESpring.expressiveDefaultEffects,
-                onEnd = {
-                    fabMotion = null
-                    fab.isClickable = !fabHiddenByScroll
-                }
-            ) { sp, ef ->
-                fab.translationY = fromY * (1f - sp)
-                fab.alpha = fromAlpha + (1f - fromAlpha) * ef
-            }
-        }
+        // 中间反转滚动方向时：SpringValue 用当前 translation / alpha 的 value+velocity
+        // 直接重定向（velocity-aware），而不是像旧的 runSprings 那样从零速度重开。
+        val ss = if (hidden) M3ESpring.expressiveFastSpatial else M3ESpring.expressiveDefaultSpatial
+        val es = if (hidden) M3ESpring.expressiveFastEffects else M3ESpring.expressiveDefaultEffects
+        val targetY = if (hidden) dy else 0f
+        val targetAlpha = if (hidden) 0f else 1f
+        fabMotion = fabTySpring.animateTo(this, ss, targetY, onUpdate = { fab.translationY = it }, onEnd = {
+            fabMotion = null
+            fab.isClickable = !fabHiddenByScroll
+        })
+        fabAlphaSpring.animateTo(this, es, targetAlpha, onUpdate = { fab.alpha = it })
     }
 
     /** 复位到「可见」状态（切页或重建时用）。 */
@@ -850,6 +835,8 @@ class MainActivity : Activity() {
         fab.animate().cancel()
         fabMotion?.cancel()
         fabMotion = null
+        fabTySpring.snap(0f)
+        fabAlphaSpring.snap(1f)
         fab.translationY = 0f
         fab.alpha = 1f
         fab.isClickable = true
@@ -864,6 +851,8 @@ class MainActivity : Activity() {
         fabMotion?.cancel()
         fabMotion = null
         fabHiddenByScroll = true
+        fabTySpring.snap(fab.height.toFloat() + dp(Space.xl))
+        fabAlphaSpring.snap(0f)
         fab.translationY = fab.height.toFloat() + dp(Space.xl)
         fab.alpha = 0f
         fab.isClickable = false
@@ -1320,6 +1309,7 @@ class MainActivity : Activity() {
             host.addView(morph, params)
             fab.visibility = View.VISIBLE
             fab.alpha = 0f
+            fabAlphaSpring.snap(0f)
 
             MotionSpec.runSprings(
                 this,
@@ -1393,6 +1383,7 @@ class MainActivity : Activity() {
             host.addView(morph, params)
             editor.alpha = 0f
             fab.alpha = 1f
+            fabAlphaSpring.snap(1f)
 
             MotionSpec.runSprings(
                 this,
@@ -1407,6 +1398,7 @@ class MainActivity : Activity() {
                     pageView = editor
                     page = destPage
                     fab.visibility = View.INVISIBLE
+                    fabAlphaSpring.snap(fab.alpha)
                     updateNav()
                     transforming = false
                 }
