@@ -52,7 +52,7 @@ object HomeDetail {
         val heroTitle = if (isSplit) {
             pnlLegs.joinToString(" · ") { p -> acc[p.accountId]?.let { accountLabel(it) } ?: "—" }
         } else {
-            L.cat(r.category)
+            recordTitle(r)
         }
 
         // ---- Hero：返回 + 品牌圆钮 + 分类 + 金额 + 日期 / 外币说明 ----

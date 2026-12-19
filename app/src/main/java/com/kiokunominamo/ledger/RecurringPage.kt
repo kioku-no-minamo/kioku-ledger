@@ -31,7 +31,8 @@ class RecurringPage(
 
     private fun dp(v: Float): Int = ctx.dp(v)
 
-    private fun money(minor: Long): String = moneyText(minor, store.currency)
+    private fun money(minor: Long, currency: String = store.currency): String =
+        moneyText(minor, currency, L.moneyLocale())
 
     /** 金额回填到输入框：整数不带小数点。 */
     private fun numText(v: Double): String =
@@ -96,6 +97,9 @@ class RecurringPage(
     private fun row(r: RecurringRule, accs: Map<Long, Account>): LinearLayout {
         val active = r.active
         val cat = accs[r.categoryId]
+        val acc = accs[r.accountId]
+        // v3.85：金额按**账户币种**显示（外币规则如 $15.00，不再是 ¥15.00 的数字）。
+        val ruleCur = acc?.currency?.trim()?.uppercase()?.ifBlank { store.currency } ?: store.currency
         val line = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -137,6 +141,17 @@ class RecurringPage(
             ctx.txt(progress, TypeRole.BodySmall.size, c.onSurfaceVariant),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) }
         )
+        if (active && acc != null && !ruleCur.equals(store.baseCurrency, ignoreCase = true) &&
+            store.rateOf(ruleCur) == null) {
+            // 缺汇率时这条规则不会被记；行内直接说明，去汇率页补上后下次启动就会补记。
+            mid.addView(
+                ctx.txt(
+                    String.format(L.t("recurring_missing_rate"), ruleCur),
+                    TypeRole.BodySmall.size, c.error
+                ),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) }
+            )
+        }
         line.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
             leftMargin = dp(Space.m)
             rightMargin = dp(Space.s)
@@ -147,7 +162,7 @@ class RecurringPage(
         }
         right.addView(
             ctx.txt(
-                money(r.amountMinor),
+                money(r.amountMinor, ruleCur),
                 TypeRole.TitleMedium.size,
                 if (active) c.onSurface else c.onSurfaceVariant,
                 heavy = true
@@ -315,7 +330,21 @@ class RecurringPage(
             setPadding(0, 0, 0, dp(Space.s))
         }
         var freq = existing?.freq ?: Recurring.MONTHLY
+        val all = store.accounts()
+        val activeCats = CategoryOrder.active(all, AccType.EXPENSE) +
+            CategoryOrder.active(all, AccType.INCOME)
+        // 编辑旧规则时，即使它的科目已隐藏也要保留在选项里；新规则只看到可见科目。
+        val keptCat = existing?.categoryId?.let { id ->
+            if (activeCats.none { it.id == id }) {
+                all.firstOrNull { it.id == id && it.leaf && it.isExpenseSide }
+            } else null
+        }
+        val expenses = if (keptCat != null) activeCats + keptCat else activeCats
+        val balances = all.filter { it.leaf && it.isBalanceSide && !it.archived }
+        var catId = existing?.categoryId ?: (expenses.firstOrNull()?.id ?: 0L)
+        var accId = existing?.accountId ?: (balances.firstOrNull()?.id ?: 0L)
         val name = field("", existing?.name ?: "")
+        val amountLabel = ctx.txt(L.t("amount"), TypeRole.LabelLarge.size, c.onSurfaceVariant, medium = true)
         // 金额字段改成只读，点击弹内置键盘面板（和其他金额输入一致）
         val amount = field(
             "",
@@ -327,7 +356,9 @@ class RecurringPage(
             background = ctx.rippleBg(c.surfaceContainerHigh, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             setOnClickListener {
                 val cur = text.toString().trim().toDoubleOrNull()?.let { Math.round(it * 100.0) } ?: 0L
-                AmountPad.show(act, c, store.currency, L.t("amount"), cur) { minor, _ ->
+                val accCur = store.accountMap()[accId]?.currency?.trim()?.uppercase()?.ifBlank { store.currency }
+                    ?: store.currency
+                AmountPad.show(act, c, accCur, L.t("amount") + " · " + accCur, cur) { minor, _ ->
                     setText(numText(minor / 100.0))
                 }
             }
@@ -397,7 +428,7 @@ class RecurringPage(
 
         inputs.addView(labeled(L.t("recurring_name"), name), LinearLayout.LayoutParams(MATCH, WRAP))
         inputs.addView(workdayHint, LinearLayout.LayoutParams(MATCH, WRAP))
-        inputs.addView(labeled(L.t("amount"), amount), LinearLayout.LayoutParams(MATCH, WRAP))
+        inputs.addView(labeledWith(amountLabel, amount), LinearLayout.LayoutParams(MATCH, WRAP))
         inputs.addView(
             pickerRow(
                 L.t("recurring_freq"), freqLabel,
@@ -423,35 +454,28 @@ class RecurringPage(
         inputs.addView(labeled(L.t("recurring_count"), count), LinearLayout.LayoutParams(MATCH, WRAP))
         refreshFreq()
 
-        val all = store.accounts()
-        val activeCats = CategoryOrder.active(all, AccType.EXPENSE) +
-            CategoryOrder.active(all, AccType.INCOME)
-        // 编辑旧规则时，即使它的科目已隐藏也要保留在选项里；新规则只看到可见科目。
-        val keptCat = existing?.categoryId?.let { id ->
-            if (activeCats.none { it.id == id }) {
-                all.firstOrNull { it.id == id && it.leaf && it.isExpenseSide }
-            } else null
-        }
-        val expenses = if (keptCat != null) activeCats + keptCat else activeCats
-        val balances = all.filter { it.leaf && it.isBalanceSide && !it.archived }
-        var catId = existing?.categoryId ?: (expenses.firstOrNull()?.id ?: 0L)
-        var accId = existing?.accountId ?: (balances.firstOrNull()?.id ?: 0L)
         val catLabel = ctx.txt("", TypeRole.TitleSmall.size, c.onSurface, heavy = true)
         val accLabel = ctx.txt("", TypeRole.TitleSmall.size, c.onSurface, heavy = true)
         fun refresh() {
-            catLabel.text = store.accountMap()[catId]?.let { accountLabel(it) } ?: "—"
-            accLabel.text = store.accountMap()[accId]?.let { accountLabel(it) } ?: "—"
+            val am = store.accountMap()
+            val acc = am[accId]
+            val cur = acc?.currency?.trim()?.uppercase()?.ifBlank { store.currency } ?: store.currency
+            catLabel.text = am[catId]?.let { categoryPathLabel(it, all) } ?: "—"
+            accLabel.text = acc?.let { accountLabel(it) + " · " + cur } ?: "—"
+            amountLabel.text = L.t("amount") + " · " + cur
         }
         refresh()
         inputs.addView(
-            pickerRow(L.t("category"), catLabel, expenses.map { accountLabel(it) }) { i ->
+            pickerRow(L.t("category"), catLabel, expenses.map { categoryPathLabel(it, all) }) { i ->
                 catId = expenses[i].id
                 refresh()
             },
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
         )
         inputs.addView(
-            pickerRow(L.t("account"), accLabel, balances.map { accountLabel(it) }) { i ->
+            pickerRow(L.t("account"), accLabel, balances.map {
+                accountLabel(it) + " · " + (it.currency.trim().uppercase().ifBlank { store.currency })
+            }) { i ->
                 accId = balances[i].id
                 refresh()
             },

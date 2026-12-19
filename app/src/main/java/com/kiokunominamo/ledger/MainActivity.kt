@@ -127,6 +127,8 @@ class MainActivity : Activity() {
     internal var draftDiscount: Long = 0L
     /** 折扣备注（可选）：例如「满 100 减 10」。 */
     internal var draftDiscountNote = ""
+    /** 可选属性「Not in budget」：不计入预算进度（仍进收支 / 报表 / 统计）。 */
+    internal var draftNotInBudget = false
     /**
      * 外币记账时手工填的汇率快照（1 原币 = rate/1e6 本位币）。0 = 还没填。
      * 每次打开表单按「账户币种上次用过的值」带出来，可改。
@@ -1606,7 +1608,7 @@ class MainActivity : Activity() {
     /** 鼠标右键菜单：编辑 / 删除。 */
     internal fun showRowMenu(r: Record) {
         MdDialog(this, c)
-            .title(L.cat(r.category))
+            .title(recordTitle(r))
             .items(listOf(L.t("edit"), L.t("delete")), -1) { i ->
                 if (i == 0) panes.openEditor(r, null) else dialogs.confirmDelete(r)
             }

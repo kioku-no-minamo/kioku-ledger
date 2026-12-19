@@ -56,6 +56,12 @@ internal class EditorPage(private val act: MainActivity) {
     private var catChipGrid: LinearLayout? = null
     private val catChips = ArrayList<ChoiceChip>()
     private var catIds: List<Long> = emptyList()
+    /** 子分类 chip 行（v3.85）：只在当前 top-level 科目有子分类时显示。 */
+    private var catSubGrid: LinearLayout? = null
+    private var catSubLabel: TextView? = null
+    private val catSubChips = ArrayList<ChoiceChip>()
+    private var catSubIds: List<Long> = emptyList()
+    private var catSubRoot: Long = -1L
     /** 原价 / 外币参考值这类行内 disclosure 的 spring 持有者。 */
     private val revealAnims = HashMap<View, ValueAnimator?>()
     private val revealWant = HashMap<View, Boolean>()
@@ -128,6 +134,11 @@ internal class EditorPage(private val act: MainActivity) {
         segIncome = null
         segTransfer = null
         catGrid = null
+        catSubGrid = null
+        catSubLabel = null
+        catSubChips.clear()
+        catSubIds = emptyList()
+        catSubRoot = -1L
         rateValueView = null
         noteFocus = 0f
 
@@ -255,6 +266,13 @@ internal class EditorPage(private val act: MainActivity) {
             val catCard = groupCard()
             catGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             catCard.addView(catGrid, LinearLayout.LayoutParams(MATCH, WRAP))
+            catSubLabel = txt(L.t("subcategory"), TypeRole.BodySmall.size, c.onSurfaceVariant, medium = true).apply {
+                visibility = View.GONE
+                setPadding(dp(Space.xs), dp(Space.s), 0, 0)
+            }
+            catCard.addView(catSubLabel, LinearLayout.LayoutParams(MATCH, WRAP))
+            catSubGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            catCard.addView(catSubGrid, LinearLayout.LayoutParams(MATCH, WRAP))
             col.addView(catCard, lpw(top = Space.s))
             refreshCats()
         }
@@ -340,6 +358,7 @@ internal class EditorPage(private val act: MainActivity) {
         // 「更多」：默认单腿下的高级入口（拆分为多腿）+ 可选折扣 / 退款。默认记账不展开这些噪音。
         val hasDiscount = !draftTransfer
         val hasRefund = editId >= 0
+        val hasBudgetFlag = !draftTransfer && !draftIncome
         run {
             col.addView(sectionHeader(L.t("more_title")), lpw(top = Space.xl))
             val moreCard = groupCard()
@@ -347,6 +366,14 @@ internal class EditorPage(private val act: MainActivity) {
             moreCard.addView(
                 splitIntoRow { startSplit() }
             )
+            if (hasBudgetFlag) {
+                moreCard.addView(rowGap())
+                moreCard.addView(
+                    ToggleRow(
+                        this, c, L.t("not_in_budget"), L.t("not_in_budget_hint"), draftNotInBudget
+                    ) { v -> draftNotInBudget = v }
+                )
+            }
             if (hasDiscount) {
                 moreCard.addView(rowGap())
                 val dLabel = rowValue(
@@ -1378,47 +1405,117 @@ internal class EditorPage(private val act: MainActivity) {
             catChips.clear()
             catIds = emptyList()
         }
+        val subGrid = catSubGrid
+        val subLabel = catSubLabel
         val type = if (draftIncome) AccType.INCOME else AccType.EXPENSE
-        // 可见科目按自定义顺序；若正在编辑的旧凭证挂在已隐藏的科目上，把它保留在末尾，
+        val accounts = store.accounts()
+        // 可见 top-level 科目按自定义顺序；若正在编辑的旧凭证挂在已隐藏的科目上，把它的根保留在末尾，
         // 避免 refreshCats 把 draftCatId 悄悄改成第一项（保存时就会记错分类）。
-        val cats = CategoryOrder.pickerChoices(store.accounts(), type, draftCatId)
-        if (cats.isNotEmpty() && cats.none { it.id == draftCatId }) draftCatId = cats.first().id
-        val ids = cats.map { it.id }
-        // 同一组分类：只原地切换选中态（M3E shape/color spring，不重建格子，避免闪动）
-        if (ids == catIds && catChips.size == cats.size) {
-            for (i in cats.indices) catChips[i].setSelectedState(cats[i].id == draftCatId)
+        val selected = accounts.firstOrNull {
+            it.id == draftCatId && it.leaf && it.isExpenseSide && it.type == type
+        }
+        val selectedParent = selected?.let { CategoryOrder.categoryParent(it, accounts) }
+        val selectedRootId = selectedParent?.id ?: selected?.id
+        val roots = CategoryOrder.roots(accounts, type).toMutableList()
+        if (selected != null) {
+            val selRoot = selectedParent ?: selected
+            if (roots.none { it.id == selRoot.id }) roots.add(selRoot)
+        }
+        if (roots.isEmpty()) {
+            grid.removeAllViews(); catChips.clear(); catIds = emptyList()
+            subGrid?.removeAllViews(); catSubChips.clear(); catSubIds = emptyList(); catSubRoot = -1L
+            subLabel?.visibility = View.GONE
             return
         }
-        grid.removeAllViews()
-        catChips.clear()
-        catIds = ids
+        var rootId = selectedRootId ?: roots.first().id
+        if (roots.none { it.id == rootId }) rootId = roots.first().id
+        if (selected == null || selectedRootId != rootId) draftCatId = rootId
+        val root = roots.first { it.id == rootId }
+        val subs = CategoryOrder.children(accounts, rootId).toMutableList()
+        if (selected != null && selected.parentId == rootId && subs.none { it.id == selected.id }) subs.add(selected)
+
         // 标准 / 大字体下 3 列会把 Transport / Shopping / Education 截成 "Trans…"；
         // 字体放大时退成 2 列，让每个科目名完整显示（小字体仍保持 3 列密度）。
         val cols = if (resources.configuration.fontScale > 1.05f) 2 else 3
-        for (chunk in cats.chunked(cols)) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (a in chunk) {
-                val key = a.legacyKey ?: "other"
-                val chip = ChoiceChip(
-                    this, c, accountLabel(a),
-                    iconFilled = categoryIconRes(key),
-                    iconLine = categoryIconLineRes(key)
-                ) {
-                    if (draftCatId != a.id) {
-                        draftCatId = a.id
-                        refreshCats()
+        val rootIds = roots.map { it.id }
+        if (rootIds != catIds || catChips.size != roots.size) {
+            grid.removeAllViews()
+            catChips.clear()
+            catIds = rootIds
+            for (chunk in roots.chunked(cols)) {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                for (a in chunk) {
+                    val key = a.legacyKey ?: "other"
+                    val chip = ChoiceChip(
+                        this, c, accountLabel(a),
+                        iconFilled = categoryIconRes(key),
+                        iconLine = categoryIconLineRes(key)
+                    ) {
+                        if (draftCatId != a.id) {
+                            draftCatId = a.id
+                            refreshCats()
+                        }
                     }
+                    chip.setSelectedState(a.id == rootId, animate = false)
+                    catChips.add(chip)
+                    row.addView(chip, LinearLayout.LayoutParams(0, dp(Size.chip), 1f).apply {
+                        setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
+                    })
                 }
-                chip.setSelectedState(a.id == draftCatId, animate = false)
-                catChips.add(chip)
-                row.addView(chip, LinearLayout.LayoutParams(0, dp(Size.chip), 1f).apply {
-                    setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
-                })
+                for (k in chunk.size until cols) {
+                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(Size.hairline), 1f))
+                }
+                grid.addView(row)
             }
-            for (k in chunk.size until cols) {
-                row.addView(View(this), LinearLayout.LayoutParams(0, dp(Size.hairline), 1f))
+        } else {
+            for (i in roots.indices) catChips[i].setSelectedState(roots[i].id == rootId)
+        }
+
+        // 子分类行：只显示当前 top-level 科目的 children；选中子分类时父 chip 仍保持选中态。
+        if (subGrid != null && subLabel != null) {
+            if (subs.isEmpty()) {
+                subLabel.visibility = View.GONE
+                subGrid.removeAllViews()
+                catSubChips.clear()
+                catSubIds = emptyList()
+                catSubRoot = -1L
+            } else {
+                subLabel.visibility = View.VISIBLE
+                val subIds = subs.map { it.id }
+                if (subIds != catSubIds || catSubRoot != rootId || catSubChips.size != subs.size) {
+                    subGrid.removeAllViews()
+                    catSubChips.clear()
+                    catSubIds = subIds
+                    catSubRoot = rootId
+                    for (chunk in subs.chunked(cols)) {
+                        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                        for (a in chunk) {
+                            val key = a.legacyKey ?: "other"
+                            val chip = ChoiceChip(
+                                this, c, accountLabel(a),
+                                iconFilled = categoryIconRes(key),
+                                iconLine = categoryIconLineRes(key)
+                            ) {
+                                if (draftCatId != a.id) {
+                                    draftCatId = a.id
+                                    refreshCats()
+                                }
+                            }
+                            chip.setSelectedState(a.id == draftCatId, animate = false)
+                            catSubChips.add(chip)
+                            row.addView(chip, LinearLayout.LayoutParams(0, dp(Size.chip), 1f).apply {
+                                setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
+                            })
+                        }
+                        for (k in chunk.size until cols) {
+                            row.addView(View(this), LinearLayout.LayoutParams(0, dp(Size.hairline), 1f))
+                        }
+                        subGrid.addView(row)
+                    }
+                } else {
+                    for (i in subs.indices) catSubChips[i].setSelectedState(subs[i].id == draftCatId)
+                }
             }
-            grid.addView(row)
         }
         }
     }
@@ -1840,7 +1937,10 @@ internal class EditorPage(private val act: MainActivity) {
                 )
             }
         }
-        val draftWithMeta = draft.copy(discountMinor = draftDiscount, discountNote = draftDiscountNote)
+        val draftWithMeta = draft.copy(
+            discountMinor = draftDiscount, discountNote = draftDiscountNote,
+            notInBudget = draftNotInBudget
+        )
         val err = Ledger.validate(draftWithMeta, store.accountMap())
         if (err != null) {
             toast(L.t("invalid_amount"))
@@ -1872,6 +1972,7 @@ internal class EditorPage(private val act: MainActivity) {
         draftMerchantId = null
         draftTagIds.clear()
         draftDiscount = 0L
+        draftNotInBudget = false
         editId = -1L
         draftSplit = false
         draftLegs = emptyList()

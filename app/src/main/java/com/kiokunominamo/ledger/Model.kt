@@ -44,7 +44,9 @@ data class Record(
      */
     var rateMicro: Long = MICRO,
     /** 多腿凭证的损益腿拆解（按科目）：amount = 各腿之和；简单凭证默认空。 */
-    val parts: List<RecordPart> = emptyList()
+    val parts: List<RecordPart> = emptyList(),
+    /** 可选属性 Not in budget：仍计入收支 / 报表 / 统计，但不计入预算进度。 */
+    var notInBudget: Boolean = false
 ) {
     fun day(): LocalDate = try {
         LocalDate.parse(date)

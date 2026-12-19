@@ -2,6 +2,60 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.85] — 2026-12-20 · versionCode 99 · schema 16
+
+### Not in budget（每笔支出的可选属性）
+
+- **`entries.not_in_budget INTEGER NOT NULL DEFAULT 0`**（schema 15 → 16）；`Entry.notInBudget: Boolean = false`。
+  New record / Split entry 的 More 区新增 **Not in budget** 勾选行（标题 + 说明，整行可点，右侧 20dp 复选框）；
+  编辑旧凭证会回填，保存 / 删除后重置。
+- **口径**：仍计入本月支出、收支、报表、统计、日历；只从预算口径排除：
+  - Home hero 大数字不变，预算条 / budgetBlock / 预算卡改用排除后的 `subjectSpendOf(..., includeNotInBudget = false)`；
+  - 旧版单一总额预算用新增 `budgetExpenseOf()`（全部支出但跳过 Not in budget）——`budgetMeter` 加可选 `budgetExpenseMinor`；
+  - 桌面小组件同一口径；按科目预算的 used 不含被标记凭证；
+  - 退款凭证继承原凭证的 flag；红字冲销本来就是隐藏凭证，不影响预算。
+- **展示**：Home 记录行显示 **Not in budget** 中性气泡；单腿标题优先用真实科目 / 子分类名（不再只显示 legacyKey 的 Other）。
+- **持久化**：`bundleJson` / `importBundle` / `bundleEntries` 带 `notInBudget`；同步合并沿用 `updatedAt` 冲突规则。
+  CSV 本轮未加列（现有 CSV 仍以 legacyKey 导出，自定义 / 子分类会丢失 identity）；重导 CSV 时 `keepTime` 保留本地已有 flag，不会被默认 false 抹掉。
+  `Ledger.differs` 比较 flag，flag-only 变化也参与同步冲突判定。只对支出显示开关；收入 / 转账本来不算预算，不显示。
+
+### 二级子分类（复用 parent_id，无需新增列）
+
+- **添加**：`Accounts & categories` → 点任意 top-level 支出 / 收入科目 → **Add subcategory**；新条目
+  `parent_id = 父科目.id`，继承父级 `legacy_key`（图标 / 色 / 统计 legacy 归类），只支持一层。
+- **管理**：科目列表缩进显示子分类并在名称下显示父级；隐藏父级会连同子树从选择器消失（子项 archived 状态保留，父级恢复后回来）；
+  上移 / 下移只在同级内进行，移动父级时子树跟随；同步比较新增 `parentId`。
+- **New record**：科目 chip 只显示 top-level；当前父级有子分类时出现 **Subcategory** 行，父 chip 保持选中态；
+  点子分类记账到 child id，点父 chip 记到父级自身。Recurring / 预算对话框用 `父 · 子` 路径标签区分。
+- **预算**：父级预算自动汇总子分类花费（`subjectSpendOf` 同时累加 child 与 root）；也可单独给子分类设预算。
+- **统计 / 报表**：子分类继承父 legacyKey，按父级归类（现有自定义科目仍并入 Other 的边界不变）；Home / 详情 / 右键菜单显示实际子分类名。
+- **限制**：只一层；CSV / Sprouts 导出按 legacyKey，不回写子分类；暂不支持子分类的拖拽排序（沿用上移 / 下移）。
+
+### Recurring 多币种修复
+
+- 根因：`Recurring.dueEntries` 以前无论账户币种都调用 `Ledger.expense/income`，把规则金额当成本位币数字直接记；
+  USD 账户会被扣「人民币数字」，且没有原币 / 汇率快照；Recurring 表单与行也一直按 `store.currency` 显示。
+- 现在：规则金额始终按**账户币种**理解与显示；到期时若账户币种 ≠ 当前本位币，用**记账时最新汇率**调用
+  `Ledger.expenseFx/incomeFx`：账户腿带 `origMinor / origCurrency / rateMicro`，科目腿折算为本位币；CNY 规则行为不变。
+- **缺汇率**：本轮跳过该规则（不生成凭证、不推进 doneCount / nextDate），Recurring 行显示
+  `Missing USD rate — set it in Rate; this rule will post after that.`；补上汇率后下次启动补记。
+  `Store.postDueRules` 只推进真正生成凭证的规则（外币缺汇率不会把到期日吃掉）。
+- Recurring 表单的金额标题 / 内置键盘按所选账户币种显示（例如 `Amount · USD`），账户行 / 规则行显示币种；
+  币种跟随账户，规则无单独币种字段；切本位币后旧规则仍按其账户币种记账。
+- 明确边界：使用**最新汇率**而非规则创建时的汇率快照；如需固定汇率，应改为给规则加 rate 字段（本轮未做）。
+
+### 验证
+
+- 纯逻辑 **413 passed**（+21：子分类层级 / 同级移动 / 隐藏与恢复 / 父预算、Not in budget 退款继承 / 同步比较 / legacy budget、Recurring FX / 缺汇率）。
+- i18n **457 keys / used 403**（+5：`not_in_budget`、`not_in_budget_hint`、`subcategory`、`add_subcategory`、`recurring_missing_rate`）；
+`check_m3e.py` 0/0；**65 源文件 / 238 类 / `MinamoLedger-3.85.apk`（11,228 KB）**。
+- 真机 schema 15 → 16：entries 919 / accounts 32 / tags 5 / merchants 87 / budgets 0 / recurring 0 保持；`not_in_budget=0`。
+  - 临时 Food 子分类 + Not in budget 支出：DB `not_in_budget=1`、category=child、Home 显示子分类名 + 气泡；
+    Food 预算 used 285.69 不含被标记的 50.00，改回 in-budget 后 335.69（含子分类 50.00），验证父预算汇总。
+  - 临时 USD 规则：到期生成 account leg −$15.00 @ 6.703761 → base −¥100.56，规则推进到 2027-01-20；Recurring 行显示 `USD15.00`；
+    临时移除 USD 汇率 → 不记、不推进，行显示 Missing USD rate；恢复汇率 / 删除测试规则与凭证 / 删除临时子分类 / 预算后基线还原。
+- 设备恢复：density 476 / font_scale 0.9 / 竖屏 / English / 深色 / Home；DB 919 entries、0 budgets、0 recurring、USD 6.703761、schema 16。
+
 ## [3.84] — 2026-12-20 · versionCode 98 · schema 15
 
 ### 账户分组

@@ -375,6 +375,9 @@ class AccountsPage(
     private fun row(a: Account, balances: Map<Long, Long>): LinearLayout {
         val accent = accentOf(a)
         val label = accountLabel(a)
+        val catParent = if (a.isExpenseSide && a.leaf) {
+            CategoryOrder.categoryParent(a, store.accounts())
+        } else null
         if (a.isGroup) {
             val head = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -405,7 +408,10 @@ class AccountsPage(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(Size.listRowMin)
-            setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
+            setPadding(
+                dp(Space.m) + if (catParent != null) dp(Space.l) else 0,
+                dp(Space.xs), dp(Space.m), dp(Space.xs)
+            )
             background = ctx.rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { onAccountTap(a) }
@@ -416,6 +422,13 @@ class AccountsPage(
         mid.addView(
             ctx.txt(label, TypeRole.BodyLarge.size, if (hidden) c.onSurfaceVariant else c.onSurface)
         )
+        if (catParent != null) {
+            mid.addView(
+                ctx.txt(accountLabel(catParent), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                    setPadding(0, dp(Space.xxs), 0, 0)
+                }
+            )
+        }
         if (a.isBalanceSide) {
             mid.addView(
                 ctx.txt(accountGroupLabel(a.groupKey), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
@@ -512,8 +525,14 @@ class AccountsPage(
      */
     private fun categoryMenu(a: Account) {
         val accounts = store.accounts()
-        val active = CategoryOrder.active(accounts, a.type)
-        val idx = active.indexOfFirst { it.id == a.id }
+        val parent = CategoryOrder.categoryParent(a, accounts)
+        // 排序只在同级里做：top-level 和 top-level 换，子分类只和兄弟换。
+        val siblings = if (parent != null) {
+            CategoryOrder.children(accounts, parent.id)
+        } else {
+            CategoryOrder.roots(accounts, a.type)
+        }
+        val idx = siblings.indexOfFirst { it.id == a.id }
         val items = arrayListOf<String>()
         val actions = arrayListOf<() -> Unit>()
         if (!a.archived) {
@@ -521,10 +540,14 @@ class AccountsPage(
                 items.add(L.t("category_move_up"))
                 actions.add { store.moveCategory(a.id, -1); reload() }
             }
-            if (idx >= 0 && idx < active.lastIndex) {
+            if (idx >= 0 && idx < siblings.lastIndex) {
                 items.add(L.t("category_move_down"))
                 actions.add { store.moveCategory(a.id, 1); reload() }
             }
+        }
+        if (!a.archived && parent == null) {
+            items.add(L.t("add_subcategory"))
+            actions.add { askSubcategory(a) }
         }
         items.add(L.t("rename"))
         actions.add { askRename(a) }
@@ -539,6 +562,24 @@ class AccountsPage(
             .items(items, -1) { i -> actions.getOrNull(i)?.invoke() }
             .negative(L.t("cancel"))
             .show()
+    }
+
+    /** 给一个 top-level 科目加子分类（v3.85）：只支持一层，继承父级图标 / 色 / legacyKey。 */
+    private fun askSubcategory(parent: Account) {
+        val input = input("")
+        MdDialog(act, c)
+            .title(L.t("add_subcategory") + " · " + accountLabel(parent))
+            .content(input)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val v = input.text.toString().trim()
+                if (v.isNotEmpty()) {
+                    store.db.insertAccount(v, parent.type, parent.id, legacyKey = parent.legacyKey)
+                    reload()
+                }
+            }
+            .show()
+        input.requestFocus()
     }
 
     /**

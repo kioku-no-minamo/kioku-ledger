@@ -10,15 +10,20 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.84-6750A4)
+![version](https://img.shields.io/badge/version-3.85-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.84
+## 当前版本 · v3.85
 
-**versionCode 98**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 99**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.85（Not in budget + 二级子分类 + Recurring 多币种修复 · schema 16）**
+- 每笔支出可选 **Not in budget**（New record / Split entry → More）：仍计入本月支出 / 报表 / 统计，但不计入 Home 预算条、按科目预算、小组件与预算卡；退款继承；Home 行带气泡。
+- 科目支持**二级子分类**：Accounts & categories → top-level 科目 → Add subcategory；New record 选中父级后出现 Subcategory 行；父级预算汇总子分类花费，子分类也可单独设预算；隐藏父级 / 移动父级时子树跟随。
+- **Recurring 多币种**：规则金额按账户币种显示 / 记账；外币到期按最新汇率生成含原币与汇率快照的凭证；缺汇率时该规则不记、不推进并显示 Missing rate，补汇率后下次启动补记。
 
 **3.84（账户分组 · schema 15）**
 - 账户可在 `Accounts & categories → 点账户 → Account group` 选择 Cash / Debit card / Credit card / Online payment / Account receivable / Account payable / Other；New record 的 Account 按组 tab 过滤并由组内 chips 选择，切组保持滚动位置；只影响展示，不改余额 / 分录 / 报表。
@@ -119,6 +124,8 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
+**3.85 验证**：schema 15→16 真机迁移（entries 919 / accounts 32 / tags 5 / merchants 87 / budgets 0 / recurring 0 保持）；Add subcategory → 子分类行、父 chip 保持选中、父级预算汇总子分类（285.69 → 335.69，含子分类 50.00）；Not in budget 勾选保存后 DB `not_in_budget=1`、Home 气泡、预算不含该笔（285.69 不含 50.00）；临时 USD 规则到期生成 −$15.00 @ 6.703761 → −¥100.56 且规则推进，缺汇率时不记 / 不推进并显示 Missing 提示；测试数据 / 规则 / 子分类 / 预算 / 汇率均已还原；413 passed；i18n 457/403；m3e 0/0；65 源文件 / 238 类 / MinamoLedger-3.85.apk（11,228 KB）；设备恢复 476/0.9/竖屏 / English / 深色 / Home。
+
 **3.84 验证**：schema 14→15 真机迁移（entries 919 / tags 5 / merchants 87 保持）；Account 分组 tab / 切组保持滚动 / 新账户分组弹窗 / 账户菜单与行内组名；ICBC 测试后还原 Other；临时账户已删；392 passed；i18n 452/398；m3e 0/0；64 源文件 / 237 类 / MinamoLedger-3.84.apk（11,220 KB）；设备恢复 476/0.9/竖屏。
 
 **3.83 验证**：411dp 0.9 / 1.5：Split 两行入口、Note 居中胶囊、Split entry 点击 / Note 聚焦 / 多行输入；构建 63 源文件 / 235 类 / MinamoLedger-3.83.apk（11,216 KB）；385 passed；i18n 443/389；m3e 0/0；恢复 476 / 0.9。
@@ -127,13 +134,13 @@
 
 **3.80 验证**：360dp density540 1.0/1.3（Home/Stats/Reports/Settings）；914dp expanded 1.0/1.3（Home/Stats/Reports/Settings）；800dp 平板、1280dp wide（含 3 列 Settings）、888×409dp 横屏（1.0 / 1.3）Home；360dp 1.3 Reports 窄屏修复（标题单行、状态第二行）与 hero 公式上下两行；FilterSheet 1.3 短 hint 完整。构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.80.apk`（11,092 KB）；纯逻辑 354 passed；i18n 441 / used=386；m3e 0/0；恢复 wm size reset / density 476 / font 0.9；DB 未变（919 / 0 / 0 / USD 6.703761）。
 
-近期版本：`3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
 | 分类 | 内容 |
 | --- | --- |
-| 记账 | 默认单腿：支出 / 收入；8 个支出分类（餐饮、交通、购物、休闲、居住、医疗、教育、其他）与 4 个收入分类（工资、奖金、理财、其他）；金额、日期、可选时刻、备注、标签。高级：**更多 → 拆分为多腿**，动态加行、借 / 贷、每腿外币原币与汇率、实时借贷平衡校验（工资分账户 / 消费拆分类 / 货基申赎带收益 / 换汇损益） |
+| 记账 | 默认单腿：支出 / 收入；内置支出 / 收入科目 + 可手动新增、排序、隐藏，并支持**二级子分类**；每笔支出可勾选 **Not in budget**（仍计入支出 / 报表，但不进预算进度）；金额、日期、可选时刻、备注、标签。高级：**更多 → 拆分为多腿**，动态加行、借 / 贷、每腿外币原币与汇率、实时借贷平衡校验（工资分账户 / 消费拆分类 / 货基申赎带收益 / 换汇损益） |
 | 非常规记录 | 长按右下角「+」→ 更多：转账（账户之间）、往来（借入 / 借出）、报销（从已有支出生成退款）、期初余额、折扣；每行显示当前状态（待还 / 待收） |
 | 科目 / 账户 | 科目可增删改名、自定义排序与隐藏（隐藏只影响选择，历史 / 预算 / 报表保留；同类至少留一个可见）；账户可管理、可设币种、可重标历史汇率 |
 | 首页 | 本月支出主卡、收入 / 结余、按科目预算进度、可展开月历（每天净额、今天标记、点某天筛选）、按天分组的最近记录 |
@@ -240,13 +247,13 @@ minamo-ledger/
 ├── preview/                                        # Minamo Drop 启动图标预览（SVG）
 └── app/src/main/
     ├── AndroidManifest.xml
-    ├── java/com/kiokunominamo/ledger/              # 55 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
+    ├── java/com/kiokunominamo/ledger/              # 65 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
     │   ├── MainActivity.kt                         # 壳：AppBar / 导航 / FAB / 页面与容器过渡 / 面板
     │   ├── Spring.kt / Motion.kt                   # M3E 弹簧曲线 + Android 适配
     │   ├── Tokens.kt / Type.kt / Palette.kt        # 尺寸 / 字阶 / 动态色与形状
     │   ├── Components.kt / Ui.kt                   # 组件工厂 / 通用 View 与自绘图表
     │   ├── Ledger.kt / Vouchers.kt / CategoryOrder.kt / Currency.kt / Holidays.kt   # 纯逻辑
-    │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 15 / WebDAV / 汇率
+    │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 16 / WebDAV / 汇率
     │   ├── HomeView.kt / StatsView.kt / ReportsPage.kt / SettingsView.kt / EditorView.kt
     │   ├── AccountsPage.kt / RecurringPage.kt / VouchersPage.kt / RatesPage.kt / BackupsPage.kt
     │   ├── Dialogs.kt / MainDialogs.kt / DatePicker.kt / TimePicker.kt
@@ -268,6 +275,9 @@ minamo-ledger/
 
 - debug keystore 签名，只适合自用；分发需自建 keystore。
 - 账户分组只有固定的 6 组 + Other，暂不支持自定义组名；只适用于资产 / 负债叶子账户；Split entry 的账户选择器与转账 To 行仍是平铺 chips（To 行是为了避免被数字键盘遮住）。
+- **Not in budget** 目前只在支出凭证显示（收入 / 转账本来不算预算）；只随同步 / 备份 JSON 走，CSV 导出 / 导入暂时不携带该属性；周期规则自动生成的凭证默认计入预算。
+- **子分类**只支持一层；暂不支持为子分类单独选图标（继承父级 legacyKey 的图标 / 色）、拖拽排序或 CSV 回写；Statistics 仍按 legacyKey 归类，自定义科目 / 子分类会并入 Other。父级预算自动汇总子分类花费，也可单独给子分类设预算。
+- **Recurring 多币种**按**记账时最新汇率**折算（不是创建规则时的汇率快照）；缺汇率时该规则不记、不推进，并在 Recurring 行提示，补齐后下次启动补记。规则没有单独币种字段，金额跟随账户币种。
 - 科目可增删改名 / 排序 / 隐藏，但**自定义科目没有独立图标选择器**：按 `legacyKey`，自建 / 改名后的科目与 `other` 共用图标与分类色；独立图标需要 schema 字段。
 - 对话框 / 日期 / 时间 / 键盘是手写组件：行为完整，但无障碍语义、焦点顺序不如 Material Components 完整；本轮为 FAB / 返回 / 月份等主要图标按钮补了 contentDescription，未做全量 TalkBack 审计。
 - 手机横屏（高度 <480dp）顶栏收成 64dp；编辑页内置键盘占满内容区，输完按 `=` 收起。

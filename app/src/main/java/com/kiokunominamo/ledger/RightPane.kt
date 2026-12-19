@@ -64,6 +64,7 @@ internal class RightPane(private val act: MainActivity) {
         val discEntry = if (r != null) store.db.entry(r.id) else null
         draftDiscount = discEntry?.discountMinor ?: 0L
         draftDiscountNote = discEntry?.discountNote ?: ""
+        draftNotInBudget = discEntry?.notInBudget ?: false
         draftTime = discEntry?.timeMin ?: ""
         draftTransfer = false
         draftSplit = false

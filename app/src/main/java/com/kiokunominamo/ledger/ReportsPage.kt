@@ -845,7 +845,7 @@ class ReportsPage(
     private fun askRestore(items: List<Store.Reversed>) {
         val labels = items.map { r ->
             val rec = r.record
-            val head = rec.date + " · " + L.cat(rec.category) + " · " + money(Math.round(rec.amount * 100))
+            val head = rec.date + " · " + recordTitle(rec) + " · " + money(Math.round(rec.amount * 100))
             if (rec.note.isEmpty()) head else head + " · " + rec.note
         }
         MdDialog(act, c)

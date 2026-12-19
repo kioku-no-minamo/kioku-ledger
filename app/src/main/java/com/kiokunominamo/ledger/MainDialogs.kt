@@ -182,7 +182,7 @@ internal class MainDialogs(private val act: MainActivity) {
         if (subjects.isEmpty()) return
         val labels = subjects.map { a ->
             val v = budgets[a.id]
-            accountLabel(a) + "  " + (if (v != null) money(v / 100.0) else "—")
+            categoryPathLabel(a, all) + "  " + (if (v != null) money(v / 100.0) else "—")
         }.toMutableList()
         labels.add(L.t("budget_carry"))
         MdDialog(this, c)

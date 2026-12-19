@@ -92,10 +92,12 @@ fun budgetMeter(
     expenseMinor: Long,
     budgets: Map<Long, Long>,
     spend: Map<Long, Long>,
-    legacyBudgetMinor: Long
+    legacyBudgetMinor: Long,
+    /** 旧版单一总额预算用的「计入预算的支出」；不走预算的凭证已排除，默认回落到 expenseMinor。 */
+    budgetExpenseMinor: Long = expenseMinor
 ): BudgetMeter {
     if (budgets.isEmpty()) {
-        return BudgetMeter(legacyBudgetMinor.coerceAtLeast(0L), expenseMinor, expenseMinor)
+        return BudgetMeter(legacyBudgetMinor.coerceAtLeast(0L), budgetExpenseMinor, expenseMinor)
     }
     val total = budgets.values.sum()
     val used = budgets.keys.sumOf { spend[it] ?: 0L }
@@ -145,7 +147,12 @@ data class Entry(
      */
     val baseCurrency: String = BASE_DEFAULT,
     val updatedAt: Long = 0L,
-    val postings: List<Posting> = emptyList()
+    val postings: List<Posting> = emptyList(),
+    /**
+     * 可选属性「Not in budget」：仍是一笔正常支出（进收支 / 报表 / 统计），
+     * 但不计入预算进度（Home 预算条 / 按科目预算 / 桌面小组件 / 预算卡）。v3.85 / schema 16。
+     */
+    val notInBudget: Boolean = false
 ) {
     fun total(): Long = postings.sumOf { it.amountMinor }
 
@@ -467,7 +474,10 @@ object Recurring {
     fun dueEntries(
         today: LocalDate,
         rules: List<RecurringRule>,
-        accounts: Map<Long, Account>
+        accounts: Map<Long, Account>,
+        baseCurrency: String = BASE_DEFAULT,
+        /** 1 外币 = rateMicro/1e6 当前本位币；缺汇率返回 0（该规则这轮不记，也不推进）。 */
+        rateOf: (String) -> Long = { 0L }
     ): List<Pair<RecurringRule, Entry>> {
         val out = ArrayList<Pair<RecurringRule, Entry>>()
         for (rule in rules) {
@@ -477,10 +487,26 @@ object Recurring {
                 val due = nextDue(r) ?: break
                 if (due.isAfter(today)) break
                 val cat = accounts[rule.categoryId] ?: break
+                val acc = accounts[rule.accountId] ?: break
+                // v3.85：规则的 amountMinor 始终按**账户币种**记；外币账户按当前汇率折成本位币。
+                // 之前一律用 Ledger.expense(amountMinor) → 美元账户被扣了人民币数字，
+                // 且没有原币 / 汇率快照。缺汇率就不记（不推进），等汇率补上再补记。
+                val cur = acc.currency.trim().uppercase().ifEmpty { baseCurrency }
+                val foreign = !cur.equals(baseCurrency, ignoreCase = true)
+                val rate = if (foreign) rateOf(cur) else MICRO
+                if (foreign && rate <= 0L) break
                 val entry = if (cat.type == AccType.INCOME) {
-                    Ledger.income(due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo)
+                    if (foreign) Ledger.incomeFx(
+                        due.toString(), rule.amountMinor, cur, rate, rule.categoryId, rule.accountId, rule.memo
+                    ) else Ledger.income(
+                        due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo
+                    )
                 } else {
-                    Ledger.expense(due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo)
+                    if (foreign) Ledger.expenseFx(
+                        due.toString(), rule.amountMinor, cur, rate, rule.categoryId, rule.accountId, rule.memo
+                    ) else Ledger.expense(
+                        due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo
+                    )
                 }
                 out.add(r to entry)
                 r = advance(r)
@@ -509,11 +535,12 @@ object Ledger {
      *  13 → 多币种地基（accounts.currency / entries.base_currency / postings 原币字段 / rates）
      *  14 → 汇率历史（rate_history）
      *  15 → 账户分组（accounts.group_key）
+     *  16 → 每笔凭证的 Not in budget 属性（entries.not_in_budget）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 15
+    const val SCHEMA = 16
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {
@@ -558,6 +585,7 @@ object Ledger {
     ): Entry = Entry(
         0, date, memo,
         refundOf = original.id,
+        notInBudget = original.notInBudget,
         postings = listOf(
             // 支出退款：科目 −a / 账户 +a；收入退款：科目 −a / 账户 −a
             Posting(categoryId, -amountMinor),
@@ -807,7 +835,8 @@ object Ledger {
      */
     fun differs(a: Entry, b: Entry): Boolean {
         if (a.date != b.date || a.memo != b.memo ||
-            a.discountMinor != b.discountMinor || a.timeMin != b.timeMin
+            a.discountMinor != b.discountMinor || a.timeMin != b.timeMin ||
+            a.notInBudget != b.notInBudget
         ) return true
         fun sorted(e: Entry): List<Posting> = e.postings.sortedWith(
             compareBy({ it.accountId }, { it.amountMinor }, { it.origMinor }, { it.origCurrency })

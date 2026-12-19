@@ -210,6 +210,12 @@ internal class SplitEditorPage(private val act: MainActivity) {
                 })
             }
             col.addView(note, lpw(top = Space.s))
+            col.addView(
+                ToggleRow(
+                    this, c, L.t("not_in_budget"), L.t("not_in_budget_hint"), draftNotInBudget
+                ) { v -> draftNotInBudget = v },
+                lpw(top = Space.s)
+            )
 
             // ---------------- 保存 / 删除 ----------------
             val save = with(Components) {
@@ -560,12 +566,13 @@ internal class SplitEditorPage(private val act: MainActivity) {
             toast(problemText(ck))
             return@run
         }
-        val built = SplitLedger.buildEntry(
+        val built0 = SplitLedger.buildEntry(
             act.draftLegs, accountsMap, baseCurrency,
             draftDate.toString(), draftNote.trim(),
             draftProjectId, draftMerchantId, draftTime,
             draftDiscount, draftDiscountNote
         )
+        val built = built0?.copy(notInBudget = draftNotInBudget)
         if (built == null || Ledger.validate(built, accountsMap) != null) {
             toast(L.t("invalid_amount"))
             return@run
@@ -597,6 +604,7 @@ internal class SplitEditorPage(private val act: MainActivity) {
         draftTagIds.clear()
         draftDiscount = 0L
         draftDiscountNote = ""
+        draftNotInBudget = false
         draftSplit = false
         draftLegs = emptyList()
         draftTransfer = false

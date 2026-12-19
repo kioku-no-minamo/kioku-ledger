@@ -130,9 +130,10 @@ internal class HomePage(private val act: MainActivity) {
         // 预算：按科目设了就用「已设科目的额度合计 / 这些科目的已花」，没设过才回落到旧的单一总额。
         // 口径与桌面小组件共用 budgetMeter，免得两处各算一套后悄悄漂移。
         val budgets = store.budgetsOf(month)
-        val budgetSpend = store.subjectSpendOf(month, dimWithDay)
+        val budgetSpend = store.subjectSpendOf(month, dimWithDay, includeNotInBudget = false)
+        val budgetExpenseMinor = store.budgetExpenseOf(month, dimWithDay)
         val meter = budgetMeter(
-            Math.round(exp * 100.0), budgets, budgetSpend, Math.round(store.budget * 100.0)
+            Math.round(exp * 100.0), budgets, budgetSpend, Math.round(store.budget * 100.0), budgetExpenseMinor
         )
         val budgetTotalMinor = meter.limitMinor
         val budgetUsedMinor = meter.usedMinor
@@ -717,7 +718,8 @@ internal class HomePage(private val act: MainActivity) {
         act.run {
         if (budgets.isEmpty()) return null
         val accs = store.accountMap()
-        val order = CategoryOrder.ranks(store.accounts())
+        val allAccounts = store.accounts()
+        val order = CategoryOrder.ranks(allAccounts)
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -744,7 +746,7 @@ internal class HomePage(private val act: MainActivity) {
                 gravity = Gravity.CENTER_VERTICAL
             }
             line.addView(
-                txt(accountLabel(a), TypeRole.BodyMedium.size, c.onSurface),
+                txt(categoryPathLabel(a, allAccounts), TypeRole.BodyMedium.size, c.onSurface),
                 LinearLayout.LayoutParams(0, WRAP, 1f)
             )
             line.addView(
@@ -866,11 +868,7 @@ internal class HomePage(private val act: MainActivity) {
             setPadding(dp(Space.m), 0, dp(Space.s), 0)
         }
         // Body 的 M3E emphasized 是 500（medium = true）；heavy 只用于 <22sp 的 label / title 角色。
-        val title = if (r.parts.size > 1) {
-            String.format(L.t("split_record_title"), r.parts.size)
-        } else {
-            L.cat(r.category)
-        }
+        val title = recordTitle(r)
         mid.addView(txt(title, TypeRole.BodyLarge.size, c.onSurface, medium = true))
         // 第二行：维度 · 标签 · 备注 · 退款标注（都可能为空，拼在一起省一行高度）
         val refunded = refundMarks[r.id] ?: 0L
@@ -893,10 +891,21 @@ internal class HomePage(private val act: MainActivity) {
             )
         }
         // 退款 / 折扣用气泡标出来：写在副行的逗号串里既看不见金额，也容易和备注糊在一起
-        if (refunded > 0L || discount > 0L) {
+        if (refunded > 0L || discount > 0L || r.notInBudget) {
             val pills = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(0, dp(Space.xs), 0, 0)
+            }
+            if (r.notInBudget) {
+                pills.addView(
+                    with(Components) {
+                        m3StatusPill(
+                            L.t("not_in_budget"),
+                            c.surfaceContainerHighest, c.onSurfaceVariant
+                        )
+                    },
+                    LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(Space.xs) }
+                )
             }
             if (discount > 0L) {
                 pills.addView(

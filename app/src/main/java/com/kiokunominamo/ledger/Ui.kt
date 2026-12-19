@@ -64,6 +64,18 @@ fun accountGroupLabel(key: String?): String = when (AccountGroups.normalize(key)
     else -> L.t("acct_group_other")
 }
 
+/** 科目显示名：子分类用「父级 · 子级」；top-level 与旧科目保持原名。 */
+fun categoryPathLabel(a: Account, accounts: List<Account>): String {
+    val p = CategoryOrder.categoryParent(a, accounts)
+    return if (p != null) accountLabel(p) + " · " + accountLabel(a) else accountLabel(a)
+}
+
+/** 凭证列表标题：拆分类用「Split · N legs」；单腿优先用实际的科目 / 子分类名。 */
+fun recordTitle(r: Record): String {
+    if (r.parts.size > 1) return String.format(L.t("split_record_title"), r.parts.size)
+    return r.parts.firstOrNull()?.name?.takeIf { it.isNotEmpty() } ?: L.cat(r.category)
+}
+
 /**
  * M3 的字体是 Roboto（拉丁）+ Noto Sans SC（中日韩）。只带 400 / 500 两档：
  * M3 里"强调"就是 Medium(500)，没有 Bold——旧代码把 Title/Label 全渲染成 700，

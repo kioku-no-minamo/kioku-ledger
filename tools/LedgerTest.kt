@@ -1162,6 +1162,77 @@ fun main() {
         ok("budget: unset limit is never over", !none.over, none.over.toString())
         ok("budget: unset limit still reports expense", none.expenseMinor == 12000L)
     }
+    // ---- category hierarchy / Not in budget / recurring multi-currency (3.85)
+    run {
+        val group = Account(100, "Expense group", AccType.EXPENSE, isGroup = true, sortOrder = 9)
+        val food = Account(1, "Food", AccType.EXPENSE, parentId = 100, sortOrder = 0, legacyKey = "food")
+        val dining = Account(2, "Dining", AccType.EXPENSE, parentId = 1, sortOrder = 0, legacyKey = "food")
+        val groceries = Account(3, "Groceries", AccType.EXPENSE, parentId = 1, sortOrder = 1, legacyKey = "food")
+        val transport = Account(4, "Transport", AccType.EXPENSE, parentId = 100, sortOrder = 1, legacyKey = "transport")
+        val hiddenSub = Account(5, "Hidden sub", AccType.EXPENSE, parentId = 4, sortOrder = 0, archived = true)
+        val hpool = listOf(group, food, dining, groceries, transport, hiddenSub)
+        fun ids(list: List<Account>) = list.map { it.id }
+        ok("category hierarchy: roots exclude children", ids(CategoryOrder.roots(hpool, AccType.EXPENSE)) == listOf(1L, 4L), ids(CategoryOrder.roots(hpool, AccType.EXPENSE)).toString())
+        ok("category hierarchy: children list", ids(CategoryOrder.children(hpool, 1L)) == listOf(2L, 3L), ids(CategoryOrder.children(hpool, 1L)).toString())
+        ok("category hierarchy: active is parent then children", ids(CategoryOrder.active(hpool, AccType.EXPENSE)) == listOf(1L, 2L, 3L, 4L), ids(CategoryOrder.active(hpool, AccType.EXPENSE)).toString())
+        ok("category hierarchy: display nests", ids(CategoryOrder.display(hpool)) == listOf(100L, 1L, 2L, 3L, 4L, 5L), ids(CategoryOrder.display(hpool)).toString())
+        ok("category hierarchy: parent move carries subtree", CategoryOrder.move(hpool, AccType.EXPENSE, 1L, 1)?.active == listOf(4L, 1L, 2L, 3L), CategoryOrder.move(hpool, AccType.EXPENSE, 1L, 1)?.active.toString())
+        ok("category hierarchy: child move stays in siblings", CategoryOrder.move(hpool, AccType.EXPENSE, 2L, 1)?.active == listOf(1L, 3L, 2L, 4L), CategoryOrder.move(hpool, AccType.EXPENSE, 2L, 1)?.active.toString())
+        ok("category hierarchy: child cannot jump before parent", CategoryOrder.move(hpool, AccType.EXPENSE, 2L, -1) == null)
+        val parentHidden = CategoryOrder.hide(hpool, AccType.EXPENSE, 1L)
+        ok("category hierarchy: hiding parent hides its subtree", parentHidden?.active == listOf(4L), parentHidden?.active.toString())
+        val childHidden = CategoryOrder.hide(hpool, AccType.EXPENSE, 2L)
+        ok("category hierarchy: hiding child keeps parent & sibling", childHidden?.active == listOf(1L, 3L, 4L), childHidden?.active.toString())
+        val onlyFamily = hpool.filter { it.id == 1L || it.id == 2L || it.id == 3L }
+        ok("category hierarchy: last visible root cannot be hidden", CategoryOrder.hide(onlyFamily, AccType.EXPENSE, 1L) == null)
+        val shownSub = CategoryOrder.show(hpool, AccType.EXPENSE, 5L)
+        ok("category hierarchy: showing child restores under parent", shownSub?.active == listOf(1L, 2L, 3L, 4L, 5L), shownSub?.active.toString())
+
+        val exempt = Ledger.expense("2026-12-01", 1000L, 4L, 1L, "memo").copy(notInBudget = true)
+        ok("not-in-budget: entry still balances", Ledger.validate(exempt, accounts()) == null)
+        ok(
+            "not-in-budget: refund inherits the flag",
+            Ledger.refund(exempt, 400L, 1L, 4L, "2026-12-02", false).notInBudget
+        )
+        ok(
+            "not-in-budget: sync compares the flag",
+            Ledger.differs(exempt, exempt.copy(notInBudget = false)) &&
+                !Ledger.differs(exempt, exempt.copy())
+        )
+        val m = budgetMeter(120000L, emptyMap(), emptyMap(), 100000L, 70000L)
+        ok(
+            "not-in-budget: legacy budget uses only in-budget spending",
+            m.usedMinor == 70000L && m.expenseMinor == 120000L,
+            "used=${m.usedMinor} expense=${m.expenseMinor}"
+        )
+
+        val usd = accounts()[1]!!.copy(id = 50L, name = "USD card", currency = "USD")
+        val usdMap = accounts() + (50L to usd)
+        val fxRule = RecurringRule(id = 92, name = "USD sub", categoryId = 4, accountId = 50, amountMinor = 1500, nextDate = "2026-03-01")
+        val fxDue = Recurring.dueEntries(java.time.LocalDate.of(2026, 3, 5), listOf(fxRule), usdMap, "CNY") {
+            if (it == "USD") 7_200_000L else 0L
+        }
+        ok("recurring fx: due posts one entry", fxDue.size == 1, "n=${fxDue.size}")
+        val fe = fxDue.firstOrNull()?.second
+        val acctLeg = fe?.postings?.firstOrNull { it.accountId == 50L }
+        val expLeg = fe?.postings?.firstOrNull { it.accountId == 4L }
+        ok(
+            "recurring fx: account leg is USD with rate snapshot",
+            acctLeg?.origCurrency == "USD" && acctLeg.origMinor == -1500L && acctLeg.rateMicro == 7_200_000L && acctLeg.amountMinor == -10800L,
+            acctLeg.toString()
+        )
+        ok(
+            "recurring fx: expense leg is base currency",
+            expLeg?.amountMinor == 10800L && expLeg.origCurrency == "",
+            expLeg.toString()
+        )
+        ok("recurring fx: entry validates", fe != null && Ledger.validate(fe, usdMap) == null)
+        val noRate = Recurring.dueEntries(java.time.LocalDate.of(2026, 3, 5), listOf(fxRule), usdMap, "CNY") { 0L }
+        ok("recurring fx: missing rate does not post", noRate.isEmpty(), "n=${noRate.size}")
+        val cnyRule = fxRule.copy(accountId = 1L, amountMinor = 300000L)
+        val cnyDue = Recurring.dueEntries(java.time.LocalDate.of(2026, 3, 5), listOf(cnyRule), accounts())
+        ok("recurring fx: base-currency rule unchanged", cnyDue.size == 1 && cnyDue[0].second.postings.all { it.origCurrency == "" })
+    }
     // ---- Multi-leg / split entries（3.62）
     run {
         val m = mapOf(

@@ -52,6 +52,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                  id INTEGER PRIMARY KEY, date TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '',
                  reversal_of INTEGER, discount_minor INTEGER NOT NULL DEFAULT 0, discount_note TEXT,
                  refund_of INTEGER, fee_of INTEGER, time_min TEXT,
+                 not_in_budget INTEGER NOT NULL DEFAULT 0,
                  base_currency TEXT NOT NULL DEFAULT 'CNY',
                  updated_at INTEGER NOT NULL)"""
         )
@@ -289,6 +290,11 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             }
             db.execSQL("UPDATE meta SET value='15' WHERE key='schema'")
         }
+        if (oldV < 16) {
+            // v16：每笔凭证可选属性「Not in budget」；只影响预算进度口径，不改分录 / 报表。
+            db.execSQL("ALTER TABLE entries ADD COLUMN not_in_budget INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE meta SET value='16' WHERE key='schema'")
+        }
     }
 
     // ---------------------------------------------------------------- 币种
@@ -469,11 +475,18 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
 
     fun account(id: Long): Account? = accounts().firstOrNull { it.id == id }
 
-    fun insertAccount(name: String, type: AccType, parentId: Long?, groupKey: String = ""): Long {
+    fun insertAccount(
+        name: String,
+        type: AccType,
+        parentId: Long?,
+        groupKey: String = "",
+        legacyKey: String? = null
+    ): Long {
         val cv = ContentValues().apply {
             put("name", name)
             put("type", type.name)
             if (parentId != null) put("parent_id", parentId)
+            if (legacyKey != null) put("legacy_key", legacyKey)
             put("is_group", 0)
             put("sort_order", 99)
             put("group_key", AccountGroups.normalize(groupKey).takeIf { it != AccountGroups.OTHER } ?: "")
@@ -965,6 +978,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 if (e.feeOf != null) put("fee_of", e.feeOf)
                 if (e.timeMin.isNotEmpty()) put("time_min", e.timeMin)
                 put("base_currency", e.baseCurrency)
+                put("not_in_budget", if (e.notInBudget) 1 else 0)
                 put("updated_at", if (e.updatedAt != 0L) e.updatedAt else System.currentTimeMillis())
             }
             db.insertOrThrow("entries", null, cv)
@@ -989,7 +1003,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         val heads = ArrayList<Entry>()
         readableDatabase.rawQuery(
             "SELECT id,date,memo,reversal_of,updated_at,discount_minor,refund_of,fee_of,time_min,discount_note," +
-                "base_currency " +
+                "base_currency,not_in_budget " +
                 "FROM entries " +
                 "WHERE $where ORDER BY date DESC, id DESC",
             args
@@ -1007,7 +1021,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                         feeOf = if (c.isNull(7)) null else c.getLong(7),
                         timeMin = if (c.isNull(8)) "" else c.getString(8),
                         discountNote = if (c.isNull(9)) "" else c.getString(9),
-                        baseCurrency = if (c.isNull(10)) BASE_DEFAULT else c.getString(10)
+                        baseCurrency = if (c.isNull(10)) BASE_DEFAULT else c.getString(10),
+                        notInBudget = c.getInt(11) == 1
                     )
                 )
             }
@@ -1115,6 +1130,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     if (e.feeOf != null) put("fee_of", e.feeOf) else putNull("fee_of")
                     if (e.timeMin.isNotEmpty()) put("time_min", e.timeMin) else putNull("time_min")
                     put("base_currency", e.baseCurrency)
+                    put("not_in_budget", if (e.notInBudget) 1 else 0)
                     put("updated_at", e.updatedAt)
                 }, "id=?", arrayOf(e.id.toString())
             )
@@ -1153,6 +1169,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 put("memo", e.memo)
                 if (e.reversalOf != null) put("reversal_of", e.reversalOf) else putNull("reversal_of")
                 put("base_currency", e.baseCurrency)
+                put("not_in_budget", if (e.notInBudget) 1 else 0)
                 put("updated_at", e.updatedAt)
             }
             if (exists) {

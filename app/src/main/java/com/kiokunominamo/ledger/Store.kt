@@ -291,6 +291,7 @@ class Store(ctx: Context) {
                     refundOf = if (o.has("refundOf")) o.optLong("refundOf") else null,
                     feeOf = if (o.has("feeOf")) o.optLong("feeOf") else null,
                     updatedAt = o.optLong("updatedAt", 0L),
+                    notInBudget = o.optBoolean("notInBudget", false),
                     postings = parsePostings(o.optJSONArray("postings"))
                 )
             )
@@ -738,17 +739,48 @@ class Store(ctx: Context) {
         return Math.round(budget * 100.0)
     }
 
-    /** 某月各支出科目的发生额（分），供预算进度用。 */
-    fun subjectSpendOf(ym: YearMonth, filters: List<DimFilter> = emptyList()): Map<Long, Long> {
+    /**
+     * 某月各支出科目的发生额（分），供预算进度用。
+     * - includeNotInBudget=false：跳过带「Not in budget」的凭证（预算口径）；
+     * - 子分类的支出同时累加到它的 top-level 父科目，父级预算因此包含子分类。
+     */
+    fun subjectSpendOf(
+        ym: YearMonth,
+        filters: List<DimFilter> = emptyList(),
+        includeNotInBudget: Boolean = true
+    ): Map<Long, Long> {
         val acc = accountMap()
         val expenseIds = acc.values.filter { it.leaf && it.type == AccType.EXPENSE }.map { it.id }.toSet()
         val out = HashMap<Long, Long>()
         for (e in convertForReport(monthEntries(ym, filters))) {
+            if (!includeNotInBudget && e.notInBudget) continue
             for (p in e.postings) {
-                if (p.accountId in expenseIds) out[p.accountId] = (out[p.accountId] ?: 0L) + p.amountMinor
+                if (p.accountId in expenseIds) {
+                    out[p.accountId] = (out[p.accountId] ?: 0L) + p.amountMinor
+                    val root = categoryRootOf(acc, p.accountId)
+                    if (root != p.accountId) out[root] = (out[root] ?: 0L) + p.amountMinor
+                }
             }
         }
         return out
+    }
+
+    private fun categoryRootOf(acc: Map<Long, Account>, id: Long): Long {
+        val a = acc[id] ?: return id
+        val p = a.parentId?.let { acc[it] } ?: return id
+        return if (p.leaf && p.isExpenseSide && p.type == a.type) p.id else id
+    }
+
+    /** 旧版「单一月度总额」预算的已用金额：全部支出，但跳过 Not in budget 的凭证。 */
+    fun budgetExpenseOf(ym: YearMonth, filters: List<DimFilter> = emptyList()): Long {
+        val acc = accountMap()
+        val expenseIds = acc.values.filter { it.leaf && it.type == AccType.EXPENSE }.map { it.id }.toSet()
+        var sum = 0L
+        for (e in convertForReport(monthEntries(ym, filters))) {
+            if (e.notInBudget) continue
+            for (p in e.postings) if (p.accountId in expenseIds) sum += p.amountMinor
+        }
+        return sum
     }
 
     /** 设某科目当月预算（分）；≤ 0 表示清掉。 */
@@ -967,10 +999,17 @@ class Store(ctx: Context) {
     fun postDueRules(today: LocalDate = LocalDate.now()): Int {
         val rules = db.rules()
         if (rules.isEmpty()) return 0
-        val due = Recurring.dueEntries(today, rules, accountMap())
+        val base = baseCurrency
+        val rates = db.rates()
+        val due = Recurring.dueEntries(today, rules, accountMap(), base) { iso ->
+            if (iso.equals(base, ignoreCase = true)) MICRO else rates[iso] ?: 0L
+        }
         if (due.isEmpty()) return 0
         for ((_, entry) in due) db.insertEntry(tagBase(entry))
+        // 只有真正记出凭证的规则才推进；外币缺汇率的规则保持 due 状态（补汇率后下次再补）。
+        val postedRuleIds = due.map { it.first.id }.toSet()
         for (r in rules) {
+            if (r.id !in postedRuleIds) continue
             val f = Recurring.finalState(r, today)
             if (f.doneCount != r.doneCount || f.nextDate != r.nextDate || f.active != r.active) {
                 db.updateRuleProgress(r.id, f.doneCount, f.nextDate, f.active)
@@ -1069,7 +1108,8 @@ class Store(ctx: Context) {
             dimLabel = names.joinToString(" · "),
             origAmount = if (moneyLeg != null) abs(moneyLeg.origMinor) / 100.0 else 0.0,
             currency = moneyLeg?.origCurrency ?: "",
-            parts = parts
+            parts = parts,
+            notInBudget = e.notInBudget
         )
     }
 
@@ -1177,6 +1217,7 @@ class Store(ctx: Context) {
                 put("memo", e.memo)
                 if (e.reversalOf != null) put("reversalOf", e.reversalOf)
                 put("baseCurrency", e.baseCurrency)
+                put("notInBudget", e.notInBudget)
                 put("updatedAt", e.updatedAt)
                 put("postings", JSONArray().apply {
                     for (p in e.postings) put(JSONObject().apply {
@@ -1453,6 +1494,7 @@ class Store(ctx: Context) {
                 discountNote = o.optString("discountNote", ""),
                 refundOf = if (o.has("refundOf")) o.optLong("refundOf") else null,
                 feeOf = if (o.has("feeOf")) o.optLong("feeOf") else null,
+                notInBudget = o.optBoolean("notInBudget", false),
                 updatedAt = o.optLong("updatedAt", 0L),
                 postings = parsePostings(o.optJSONArray("postings"))
             )
@@ -1769,9 +1811,14 @@ class Store(ctx: Context) {
      * 文件里没带时刻（老导出写死 `00:00`，回读成空串）时沿用库里已有的 `time_min`。
      * 不这样的话，「导出 → 再导入」一次就把 Sprouts 导入时记下的分钟抹掉了。
      */
-    private fun keepTime(e: Entry, cur: Entry?): Entry =
-        if (cur == null || e.timeMin.isNotEmpty() || cur.timeMin.isEmpty()) e
-        else e.copy(timeMin = cur.timeMin)
+    private fun keepTime(e: Entry, cur: Entry?): Entry {
+        if (cur == null) return e
+        return e.copy(
+            timeMin = if (e.timeMin.isNotEmpty() || cur.timeMin.isEmpty()) e.timeMin else cur.timeMin,
+            // CSV 不携带 Not in budget；重导自己导出的文件时保留本地已有属性，不能被默认 false 抹掉。
+            notInBudget = cur.notInBudget
+        )
+    }
 
     /** 按凭证导出：两腿 1 行、多腿 N−1 行，转账/期初各 1 行；带项目/商户/标签。 */
     fun exportVouchers(): List<VoucherRow> {

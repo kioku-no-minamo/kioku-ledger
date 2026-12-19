@@ -128,11 +128,13 @@ internal object WidgetUpdater {
 
             val ym = YearMonth.now()
             val expenseMinor = Math.round(store.expenseOf(ym) * 100.0)
+            val budgetExpenseMinor = store.budgetExpenseOf(ym)
             val meter = budgetMeter(
                 expenseMinor,
                 store.budgetsOf(ym),
-                store.subjectSpendOf(ym),
-                Math.round(store.budget * 100.0)
+                store.subjectSpendOf(ym, includeNotInBudget = false),
+                Math.round(store.budget * 100.0),
+                budgetExpenseMinor
             )
             val c = AppTheme.of(
                 context,

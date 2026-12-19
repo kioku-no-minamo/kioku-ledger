@@ -17,6 +17,52 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.85", "2026-12-20", listOf(
+            i(
+                "每笔支出新增可选属性「Not in budget」（schema 16）：New record 与 Split entry 的 More 区可勾选，编辑已有凭证会回填；" +
+                    "它仍计入本月支出、报表与统计，但 Home 预算条、按科目预算、桌面小组件与预算卡都不计它；退款自动继承该属性。" +
+                    "Home 记录行显示 Not in budget 气泡，并直接用实际子分类 / 自定义科目名作标题。同步 / 备份 JSON 带 notInBudget；CSV 暂不携带该属性。",
+                "Every expense gains an optional Not in budget attribute (schema 16): toggle it in New record or Split entry under More; " +
+                    "editing an existing entry restores the choice. It still counts as spending, in reports and in stats, but is excluded from " +
+                    "the Home budget meter, per-subject budgets, the widget and the budget card; refunds inherit the flag. Home rows show a " +
+                    "Not in budget pill and use the actual subcategory / custom category name as the title. Sync / backup JSON carries " +
+                    "notInBudget; CSV does not carry this attribute yet.",
+                "支出の各取引に任意の「Not in budget」属性を追加（schema 16）。New record と Split entry の More で切り替え、編集時は復元。" +
+                    "支出・レポート・統計には入りますが、Home の予算メーター・科目別予算・ウィジェット・予算カードからは除外されます。" +
+                    "返金は属性を引き継ぎます。Home の行に Not in budget のピルを表示し、実際のサブカテゴリ / カスタム科目名をタイトルにします。" +
+                    "同期 / バックアップ JSON は notInBudget を含みますが、CSV はまだ含みません。"
+            ),
+            i(
+                "二级子分类：Accounts & categories 点任意 top-level 支出 / 收入科目 → Add subcategory 新建，列表缩进并显示父级；" +
+                    "New record 的科目 chip 先展示 top-level，当前父级有子分类时在下方显示 Subcategory 行（父 chip 保持高亮，点父级可记账到父级）。" +
+                    "子分类继承父级图标 / 颜色 / legacyKey；父级预算自动汇总子分类花费，也可单独给子分类设预算；隐藏父级会连同子分类从选择器消失，" +
+                    "移动父级时子树跟随，子分类只在兄弟内移动。同步 / 备份保留 parentId。只支持一层；统计按 legacyKey，自定义 / 子分类仍并入 Other。",
+                "Two-level subcategories: in Accounts & categories tap any top-level expense / income category → Add subcategory. The list indents " +
+                    "children and shows the parent; New record first shows top-level category chips, and when the active parent has children a " +
+                    "Subcategory row appears below (the parent chip stays highlighted; tap the parent to post to the parent itself). " +
+                    "Subcategories inherit the parent icon / colour / legacyKey. A parent budget rolls up child spending, while children can also " +
+                    "have their own budget. Hiding a parent also removes its subtree from pickers; moving a parent moves its subtree; children move " +
+                    "only among siblings. Sync / backup keeps parentId. One level only; stats still group by legacyKey, so custom categories and " +
+                    "subcategories fold into Other.",
+                "2 階層のサブカテゴリ：Accounts & categories で任意のトップレベル支出 / 収入科目をタップ → Add subcategory で追加。一覧は子をインデントし" +
+                    "親を表示します。New record はまずトップレベル科目のチップを表示し、選んだ親に子があれば下に Subcategory 行を表示（親チップは選択状態を維持、" +
+                    "親をタップすれば親自体に記帳）。子は親のアイコン / 色 / legacyKey を継承。親予算は子の支出を自動合算し、子に個別予算も設定可能。" +
+                    "親を隠すと子もピッカーから消え、親の移動に子が追随、子は兄弟内でのみ移動します。同期 / バックアップは parentId を保持。" +
+                    "階層は 1 段のみ。統計は legacyKey 集計のため、カスタム / サブカテゴリは Other に合算されます。"
+            ),
+            i(
+                "Recurring 多币种修复：规则金额按账户币种理解与显示（美元账户规则显示 $15.00），到期按记账时最新汇率生成外币凭证——" +
+                    "账户腿带原币金额 / 币种 / 汇率快照，科目腿折成本位币。缺汇率时不记、不推进规则，Recurring 行显示 Missing … rate 提示，" +
+                    "补齐汇率后下次启动补记；CNY 规则行为不变。",
+                "Recurring multi-currency fix: rule amounts are now read and shown in the account's currency (a USD-account rule shows $15.00), " +
+                    "and a due occurrence posts at the latest rate: the account leg carries original amount / currency / rate snapshot, while the " +
+                    "category leg is converted to base currency. If the rate is missing nothing is posted and the rule does not advance; its row " +
+                    "shows a Missing … rate hint, and it catches up on the next launch after the rate is set. CNY rules are unchanged.",
+                "Recurring の多通貨を修正：ルール金額は勘定の通貨で解釈・表示し（USD 勘定のルールは $15.00）、期限到来時は最新レートで外貨仕訳を生成。" +
+                    "勘定脚は原通貨額 / 通貨 / レートスナップショットを持ち、科目脚は基準通貨に換算されます。レート未設定なら記帳もルール進行もせず、" +
+                    "Recurring 行に Missing … rate を表示。レート設定後の次回起動で補記します。CNY ルールは従来どおりです。"
+            )
+        )),
         Entry("3.84", "2026-12-20", listOf(
             i(
                 "账户分组（schema 15）：账户新增 group_key —— Cash / Debit card / Credit card / Online payment / " +
