@@ -2,6 +2,21 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.74] — 2026-12-19 · versionCode 88
+
+### Expressive 卡片交互：只给真正有动作的卡片按压反馈
+- **Stats · More views 四张图卡**：整卡 ripple + `pressScale(0.985f)`，新增 expand 图标 + 「点按放大图表」提示；点击用 BottomSheet 打开同数据同款式的**放大图**（Sankey/Chord 360dp、Heatmap 340dp、Radial 360dp，带标题 / 说明 / 关闭）。空数据卡不可点。共享 chart view 工厂，卡片与放大面板样式同源。
+- **Reports · 试算平衡 / 会计等式卡**：ripple + pressScale + down→up 箭头；点按展开 / 收起解释（新 `report_trial_hint` / `report_equation_hint`），alpha（effects）+ 位移 / 箭头旋转（spatial）均由 SpringValue 驱动；再点收起。
+- **Reports · 账户分组卡** → Accounts & categories 页，并直接滚到 Assets / 账户区（新增 `accountsOpenAtAccountsSection` / `focusAccounts`）；chevron + ripple + pressScale。
+- **Reports · By currency 卡** → Rates 页（新增卡内「Rate ›」入口）；ripple + pressScale。
+- 既有 Vouchers / Recycle `actionTile` 保持不变；hero、筛选 banner 及其他纯展示卡仍无按压动画——不做「按了没反应」的假按钮。
+- 新增四语 key：`stats_tap_enlarge`、`report_trial_hint`、`report_equation_hint`（i18n 430 / used=382）。
+
+### 验证
+- Stats：点 Money flow 卡 → BottomSheet「Money flow」+ 完整说明（`shots/focus.png`）；切换 Chord / Radial 后同样打开「Accounts × categories」/「Spending by weekday」；返回可关闭。
+- Reports：Trial balance 点按 → 解释文案出现（`shots/trial-expanded.png`），再点收起；Accounting equation 点按 → 等式说明出现；Liabilities 账户卡 → Accounts & categories 并滚到 Assets 区（Cash / Assets / WeChat…，`shots/acc2.png`）；By currency → Rates 页，返回 Reports；无 FATAL。
+- 构建 60 源文件 / 217 类 / `MinamoLedger-3.74.apk`（尺寸见 README）；纯逻辑 354 passed；`check_m3e.py` 0/0；`verify_smoke.ps1` 暂停。
+
 ## [3.73] — 2026-12-19 · versionCode 87
 
 ### Home 数字抬头排版

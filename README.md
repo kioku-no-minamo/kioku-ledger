@@ -10,15 +10,18 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.73-6750A4)
+![version](https://img.shields.io/badge/version-3.74-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.73
+## 当前版本 · v3.74
 
-**versionCode 87**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 88**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.74（Expressive 卡片交互）**
+- Stats 四张「More views」图卡整卡可按 → BottomSheet 放大图（常驻「点按放大图表」提示）；Reports 试算平衡 / 会计等式卡可按展开解释；账户分组卡 → Accounts & categories 并滚到 Assets 区；By currency 卡 → Rates。纯展示卡不加按压。
 
 **3.73（Home 数字抬头排版）**
 - Hero「Expenses this month」→ TitleMedium 16sp；tile「Income」「Balance」→ LabelLarge 14sp，alpha 0.92；英文 `Income this month` 收成 `Income`，去掉重复的 month。金额字号与布局不动。
@@ -85,9 +88,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.73 验证**：纯逻辑 `354 passed, 0 failed`；`check_i18n.py` 四语 `427 / used=379`；`check_m3e.py` 0 failure / 0 warning；英文 Home 普通态与日筛选态（`Expenses on Dec 16` 等）label 均单行无截断；`shots/home-type.png` / `shots/home-day.png`；`verify_smoke.ps1` 暂停未重跑；构建 `60` 源文件 / `216` 类 / `MinamoLedger-3.73.apk`（11,068 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English / Home 顶部。
+**3.74 验证**：纯逻辑 `354 passed, 0 failed`；`check_i18n.py` 四语 `430 / used=382`；`check_m3e.py` 0 failure / 0 warning；真机 Stats Money flow / Chord / Radial 放大 sheet 打开正常；Reports Trial balance / Accounting equation 点按展开解释、再点收起；Liabilities 账户卡 → Accounts & categories 滚到 Assets 区；By currency → Rates；无 FATAL；`verify_smoke.ps1` 暂停未重跑；构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.74.apk`（11,080 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English / Home 顶部。
 
-近期版本：`3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

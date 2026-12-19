@@ -17,6 +17,55 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.74", "2026-12-19", listOf(
+            i(
+                "Expressive 卡片交互（只给真正有动作的卡片按压反馈，不给纯展示卡装假按钮）：" +
+                    "① Stats「More views」四张图卡整卡可点：ripple + pressScale 0.985，新增 expand 图标与「点按放大图表」提示；" +
+                    "点击打开 BottomSheet 放大图（同一份数据、同一套 chart 样式，Sankey/Chord 360dp、Heat 340dp、Radial 360dp，带标题/说明/关闭）；" +
+                    "空数据卡不可点；② Reports 试算平衡 / 会计等式卡：ripple + pressScale + down→up 箭头，点按展开/收起解释" +
+                    "（新 hint 文案，alpha effects + 位移/旋转 spatial 都由 SpringValue 驱动）；③ 账户分组卡 → Accounts & categories 页" +
+                    "并直接滚到 Assets 区（新增 accountsOpenAtAccountsSection / focusAccounts）；④ By currency 卡 → Rates 页" +
+                    "（卡内「Rate ›」入口 + ripple + pressScale）；⑤ hero / 筛选 banner / 其他纯展示卡保持无按压",
+                "Expressive card interactions — press feedback only where a real action exists, never fake buttons on read-only cards: " +
+                    "(1) all four Stats 'More views' chart cards are tappable end-to-end with ripple + pressScale 0.985 and an expand icon / " +
+                    "'Tap to enlarge chart' hint; tapping opens a BottomSheet with a larger chart of the same data and styling (Sankey/Chord " +
+                    "360dp, Heat 340dp, Radial 360dp, title/description/close); empty-data cards stay non-clickable; (2) Reports trial-balance and " +
+                    "accounting-equation cards get ripple + pressScale + down→up chevron and toggle an explanation (new hint copy; alpha " +
+                    "effects + shift/rotation spatial, all SpringValue-driven); (3) account group cards open Accounts & categories scrolled to " +
+                    "the Assets section (new accountsOpenAtAccountsSection / focusAccounts); (4) the By-currency card opens Rates via a " +
+                    "'Rate ›' affordance, ripple + pressScale; (5) hero / filter banner / other display cards remain static",
+                "Expressive カード操作 — 本当に動作があるカードだけに押下フィードバック（表示専用カードに偽ボタンは付けない）：" +
+                    "① Stats「More views」の 4 枚のグラフカードをカード全体でタップ可能に（ripple + pressScale 0.985、expand アイコンと" +
+                    "「タップでグラフを拡大」ヒントを追加）。タップすると同じデータ・同じ chart スタイルの拡大図を BottomSheet で表示" +
+                    "（Sankey/Chord 360dp、Heat 340dp、Radial 360dp、タイトル／説明／閉じる）。空データのカードはタップ不可。" +
+                    "② Reports の試算表／会計等式カードは ripple + pressScale + 下→上の矢印で、タップにより説明を展開／収納" +
+                    "（新 hint、alpha effects + 移動／回転 spatial を SpringValue で駆動）。③ 勘定グループカードは Accounts & categories へ" +
+                    "遷移し Assets 区までスクロール（accountsOpenAtAccountsSection / focusAccounts）。④ By currency カードは「Rate ›」入口で" +
+                    "Rates へ（ripple + pressScale）。⑤ hero／フィルタ banner／その他の表示専用カードは静的のまま"
+            ),
+            i(
+                "新增 3 个四语 key：stats_tap_enlarge、report_trial_hint、report_equation_hint（i18n 430 / used=382）；" +
+                    "Stats 新增共享 chart view 工厂（卡片与放大面板同源），Reports 保留 vouchers / recycle 既有 actionTile 行为",
+                "Added 3 four-language keys: stats_tap_enlarge, report_trial_hint, report_equation_hint (i18n 430 / used=382); Stats gained " +
+                    "shared chart-view factories so card and focus sheet share styling; Reports keeps existing vouchers / recycle actionTile behaviour",
+                "4 言語の key を 3 つ追加：stats_tap_enlarge、report_trial_hint、report_equation_hint（i18n 430 / used=382）。" +
+                    "Stats はカードと拡大パネルで共有する chart view ファクトリを追加、Reports の vouchers／recycle の既存 actionTile 挙動は維持"
+            ),
+            i(
+                "验证：Stats 点 Money flow 卡 → BottomSheet「Money flow」+ 完整说明；切换 Chord / Radial 再点也分别打开「Accounts × categories」" +
+                    "「Spending by weekday」；返回可关。Reports 点 Trial balance → 出现解释文案，再点收起；点 Accounting equation → 出现等式说明；" +
+                    "点 Liabilities 账户卡 → Accounts & categories 并滚到 Assets 区（Cash/Assets/WeChat…）；点 By currency → Rates；返回 Reports；无 FATAL",
+                "Verified: tapping the Stats Money flow card opens the BottomSheet with title and full description; switching to Chord / Radial and " +
+                    "tapping opens 'Accounts × categories' / 'Spending by weekday' respectively; back closes. In Reports, tapping Trial balance shows " +
+                    "the explanation and tapping again collapses it; the Accounting equation card shows its equation hint; tapping the Liabilities " +
+                    "account card lands on Accounts & categories scrolled to the Assets section (Cash / Assets / WeChat…); By currency opens Rates; " +
+                    "back returns to Reports; no FATAL",
+                "検証：Stats の Money flow カードをタップすると BottomSheet にタイトルと説明が表示。Chord／Radial に切り替えてタップすると" +
+                    "それぞれ「Accounts × categories」「Spending by weekday」が開き、戻るで閉じる。Reports の Trial balance はタップで説明が出て" +
+                    "再タップで収納、Accounting equation は等式説明が表示。Liabilities の勘定カードは Accounts & categories の Assets 区" +
+                    "（Cash／Assets／WeChat…）までスクロールして表示。By currency は Rates を開き、戻ると Reports。FATAL なし"
+            )
+        )),
         Entry("3.73", "2026-12-19", listOf(
             i(
                 "Home 数字抬头排版：hero「Expenses this month」LabelLarge 14 → TitleMedium 16sp（700 / 满色）；" +

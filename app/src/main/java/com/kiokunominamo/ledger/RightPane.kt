@@ -128,11 +128,14 @@ internal class RightPane(private val act: MainActivity) {
 
     fun accountsPage(inPane: Boolean = false, paneWidthPx: Int = 0): View =
         act.run {
+            val focusAccounts = accountsOpenAtAccountsSection
+            accountsOpenAtAccountsSection = false
             AccountsPage(
                 this, c, store,
                 onReload = { showPage(4) },
                 pendingFrom = pendingTransferFrom,
-                onPendingFrom = { pendingTransferFrom = it }
+                onPendingFrom = { pendingTransferFrom = it },
+                focusAccounts = focusAccounts
             ).build(inPane, paneWidthPx)
         }
 

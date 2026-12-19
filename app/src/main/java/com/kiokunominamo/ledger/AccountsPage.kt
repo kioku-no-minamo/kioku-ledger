@@ -29,7 +29,9 @@ class AccountsPage(
     private val onReload: () -> Unit,
     /** 转账已选的转出账户；页面每次重建都换实例，所以状态由外部持有。 */
     private val pendingFrom: Long? = null,
-    private val onPendingFrom: (Long?) -> Unit = {}
+    private val onPendingFrom: (Long?) -> Unit = {},
+    /** 从报表账户分组卡跳来：窄屏时滚到「账户」区，而不是停在科目区。 */
+    private val focusAccounts: Boolean = false
 ) {
     private val ctx = act as android.content.Context
 
@@ -71,6 +73,7 @@ class AccountsPage(
         // 分组行固定在前，其后是可见科目（按自定义顺序），最后是已隐藏科目。
         val subjectList = CategoryOrder.display(accs)
         val accountList = accs.filter { it.isBalanceSide }
+        var targetAccountsView: View? = null
         val subjectCount = subjectList.count { it.leaf }
         val accountCount = accountList.count { it.leaf }
         if (twoCol) {
@@ -103,6 +106,7 @@ class AccountsPage(
             entrance.add(subjectCard)
             section(col, L.t("accounts"), "$accountCount")
             val accountCard = card(accountList, listOf(AccType.ASSET, AccType.LIABILITY), balances, L.t("accounts"))
+            targetAccountsView = accountCard
             col.addView(accountCard, LinearLayout.LayoutParams(MATCH, WRAP))
             entrance.add(accountCard)
         }
@@ -126,6 +130,13 @@ class AccountsPage(
         entrance.add(tagBox)
 
         animateIn(entrance)
+        if (focusAccounts) {
+            targetAccountsView?.let { target ->
+                sv.post {
+                    sv.scrollTo(0, (target.top - ctx.pageTopInsetPx()).coerceAtLeast(0))
+                }
+            }
+        }
         return sv
     }
 

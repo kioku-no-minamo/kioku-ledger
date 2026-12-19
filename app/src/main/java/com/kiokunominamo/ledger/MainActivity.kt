@@ -958,7 +958,13 @@ class MainActivity : Activity() {
             1 -> StatsPage(this).build()
             2 -> SettingsPage(this).build()
             4 -> panes.accountsPage()
-            5 -> ReportsPage(this, c, store, { showPage(5) }, { showPage(7) }, dimFilters).build()
+            5 -> ReportsPage(
+                this, c, store, { showPage(5) }, { showPage(7) }, dimFilters,
+                onAccounts = {
+                    accountsOpenAtAccountsSection = true
+                    showPage(4)
+                }, onRates = { showPage(8) }
+            ).build()
             6 -> RecurringPage(this, c, store) { showPage(6) }.build()
             7 -> VouchersPage(this, c, store, dimFilters) { showPage(7) }.build()
             8 -> panes.ratesPage()
@@ -975,6 +981,8 @@ class MainActivity : Activity() {
      */
     internal val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9)
     internal var pageOrigin = 0
+    /** 从 Reports 的账户分组卡进入 Accounts 页时，直接滚到「账户」区而不是停在科目区。 */
+    internal var accountsOpenAtAccountsSection = false
 
     /**
      * 页面根视图的布局：普通页**铺满可用宽度**（大屏不留两侧空档），手机上也是铺满；

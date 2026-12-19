@@ -273,6 +273,8 @@ internal val LA: Map<String, String> = mapOf(
     "report_all_ok" to "Omnia probata",
     "report_check_failed" to "Animadvertendum",
     "report_rhs" to "Summa capitalis + reliquum redituum",
+    "report_trial_hint" to "In singulis citationibus debita et credita paria sunt, ergo summa debitorum totius libri summae creditorum aequalis esse debet; discrimen nihil esse debet.",
+    "report_equation_hint" to "Bona − debita = capital + reliquum; pars dextra ex capitali inceptionis et summa acceptorum − summa impensorum constat.",
     "report_account_count" to "%1\$d arcae",
     "report_account_one" to "1 arca",
     "report_tools" to "Instrumenta",
@@ -424,6 +426,7 @@ internal val LA: Map<String, String> = mapOf(
     "stats_heat_desc" to "Quaeque cella impensam categoriae diei ostendit; quo obscurior, eo maior.",
     "stats_radial_title" to "Impensae per diem",
     "stats_radial_desc" to "Septem anuli a Lunae die ad Solis; longissimus est summa maxima.",
+    "stats_tap_enlarge" to "Tange ut graphum amplifices",
     "stats_chart_empty" to "In hoc spatio nondum satis pecuniae ad hanc tabulam pingendam est.",
     "stats_heat_less" to "Minus",
     "stats_heat_more" to "Plus"

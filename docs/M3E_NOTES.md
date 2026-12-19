@@ -160,6 +160,8 @@
 > **SpringValue（3.70–3.72，B 完成）**：`SpringValue.kt` 保存 value+velocity，带初速度阻尼弹簧闭式解，再次 `animateTo` 从当前速度 retarget，阈值收敛（30s 线性钟仅作时间基；`startDelayMs` 走 Motion.scaled）。已迁移：FAB 滚动、pressScale/pressMorph、keypad springPress、页面/tab、nav indicator、BottomSheet vy、HomeCalendar chevron/body/overlay、container transform、AppBar 淡出。`MotionSpec.runSprings` 已改写为实时 `springSolve` + 阈值收敛（剩余一次性调用点全部实时，无固定预采样时长）；`SpringCurve`/`SpringInterpolator` 仅留旧 API 定义，不在主路径。
 >
 > **Home 数字抬头（3.73）**：hero label = TitleMedium 16sp / 700 / 满色；Income / Balance tile label = LabelLarge 14sp / 700 / alpha 0.92（chevron 同步 0.92）；英文 tile 用短词 `Income`（复用 `income` key），`Balance` 保持；金额 45 / 22 不动。tile 文本宽约 153dp，`Income this month` 12sp 已占 ~148dp，14sp 必须缩短文案，否则英文截断。
+>
+> **Expressive 卡片（3.74）**：只给真实动作。Stats More views 四张图卡 ripple + pressScale(0.985) + expand 提示 → BottomSheet 放大图；Reports 试算平衡 / 会计等式 → 展开解释（SpringValue alpha/shift/rotation）；账户分组卡 → Accounts & categories（滚到 Assets 区，`accountsOpenAtAccountsSection` / `focusAccounts`）；By currency → Rates；hero / filter banner 等纯展示卡不装按钮。新增 key：stats_tap_enlarge / report_trial_hint / report_equation_hint。
 
 ## 9. 页面模板
 

@@ -268,6 +268,8 @@ internal val JP: Map<String, String> = mapOf(
     "report_all_ok" to "すべての検査に合格",
     "report_check_failed" to "要確認",
     "report_rhs" to "純資産 + 収支差",
+    "report_trial_hint" to "各伝票の借方と貸方は同額なので、全帳簿の借方合計は貸方合計と一致します。差額は 0 になります。",
+    "report_equation_hint" to "資産 − 負債 = 権益 + 収支剰余。右辺は期首権益と累計収入 − 累計支出で照合します。",
     "report_account_count" to "%1\$d 口座",
     "report_account_one" to "1 口座",
     "report_tools" to "ツール",
@@ -419,6 +421,7 @@ internal val JP: Map<String, String> = mapOf(
     "stats_heat_desc" to "各マスは科目×曜日の支出。色が濃いほど金額が大きい。",
     "stats_radial_title" to "曜日別支出",
     "stats_radial_desc" to "7 本のリングが月〜日。一番長いリングが最も使った曜日。",
+    "stats_tap_enlarge" to "タップでグラフを拡大",
     "stats_chart_empty" to "この期間にはこの図を描くための十分な口座→科目の支出データがありません。",
     "stats_heat_less" to "少",
     "stats_heat_more" to "多"

@@ -34,7 +34,10 @@ class ReportsPage(
     private val onReload: () -> Unit = {},
     private val onVouchers: () -> Unit = {},
     /** 首页设的维度/标签筛选；报表里「账户余额」与「凭证流水」跟随它，全账口径的项目会标注。 */
-    private val filters: List<DimFilter> = emptyList()
+    private val filters: List<DimFilter> = emptyList(),
+    /** 账户分组卡 → Accounts 页；币种卡 → Rates 页（真实可达，所以给按压缩放）。 */
+    private val onAccounts: () -> Unit = {},
+    private val onRates: () -> Unit = {}
 ) {
     private val ctx = act as android.content.Context
 
@@ -119,7 +122,7 @@ class ReportsPage(
                 val subtotal = Ledger.typeTotal(accs, bal, type)
                 val mixed = leaves.any { it.currency != store.baseCurrency }
                 col.addView(
-                    accountGroupCard(type, leaves, subtotal, mixed, balOrig),
+                    accountGroupCard(type, leaves, subtotal, mixed, balOrig, onClick = { onAccounts() }),
                     LinearLayout.LayoutParams(MATCH, WRAP).apply {
                         topMargin = dp(if (first) 0f else Space.cardGap)
                     }
@@ -135,7 +138,7 @@ class ReportsPage(
         }
         if (perCur.size > 1) {
             section(col, L.t("report_by_currency"))
-            col.addView(currencyCard(perCur), LinearLayout.LayoutParams(MATCH, WRAP))
+            col.addView(currencyCard(perCur, onClick = { onRates() }), LinearLayout.LayoutParams(MATCH, WRAP))
         }
 
         // 页尾工具区：不再是两段「标题 + 白卡 + 可点行」，而是两张并排的 tonal 行动卡。
@@ -268,10 +271,11 @@ class ReportsPage(
     /** 试算平衡：secondaryContainer 的 self-titled 体检卡；先给借贷两列，再给差额。 */
     private fun trialCard(debit: Long, credit: Long): LinearLayout {
         val ok = debit == credit
-        val card = checkCard(
+        val shell = checkCard(
             c.secondaryContainer, c.onSecondaryContainer, L.t("report_trial"),
             L.t(if (ok) "report_balanced" else "report_unbalanced"), ok
         )
+        val card = shell.card
         val figures = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         figures.addView(
             statCell(L.t("report_debit"), money(debit), c.onSecondaryContainer),
@@ -298,6 +302,7 @@ class ReportsPage(
         )
         diff.addView(autoAmount(money(debit - credit), TypeRole.TitleSmall, 11f, c.onSecondaryContainer))
         card.addView(diff, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
+        addExpandableDetail(card, shell.chevron, L.t("report_trial_hint"), c.onSecondaryContainer)
         return card
     }
 
@@ -307,10 +312,11 @@ class ReportsPage(
         income: Long, expense: Long, surplus: Long, net: Long
     ): LinearLayout {
         val ok = net == equity + surplus
-        val card = checkCard(
+        val shell = checkCard(
             c.tertiaryContainer, c.onTertiaryContainer, L.t("report_equation"),
             L.t(if (ok) "report_ok" else "report_bad"), ok
         )
+        val card = shell.card
         val compare = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -356,17 +362,22 @@ class ReportsPage(
             grid.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         card.addView(grid, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
+        addExpandableDetail(card, shell.chevron, L.t("report_equation_hint"), c.onTertiaryContainer)
         return card
     }
+
+    private class CheckShell(val card: LinearLayout, val chevron: ImageView)
 
     /** tonal 体检卡的外壳：32dp 圆角 + 16dp 内边距，标题用强调 TitleMedium、状态用内联 tonal 胶囊。 */
     private fun checkCard(
         container: Int, on: Int, title: String, status: String, ok: Boolean
-    ): LinearLayout {
+    ): CheckShell {
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(container, Shape.XLPlus)
+            background = ctx.rippleBg(container, Shape.XLPlus, withAlpha(on, StateLayer.PRESSED))
             setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+            isClickable = true
+            with(Components) { pressScale(0.985f) }
         }
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -377,8 +388,69 @@ class ReportsPage(
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         head.addView(statusInline(status, ok, on))
+        val chevron = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_chevron_right)
+            setColorFilter(withAlpha(on, 0.78f))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            rotation = 90f
+        }
+        head.addView(
+            chevron,
+            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply {
+                leftMargin = dp(Space.xs)
+            }
+        )
         card.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
-        return card
+        return CheckShell(card, chevron)
+    }
+
+    /**
+     * 体检卡的展开明细：点按卡片不是空反馈——下方真实展开一段解释（再次点按收起）。
+     * 展开 / 收起用 SpringValue：alpha 走 effects、位移与箭头旋转走 spatial。
+     */
+    private fun addExpandableDetail(
+        card: LinearLayout,
+        chevron: ImageView,
+        detailText: String,
+        onColor: Int
+    ) {
+        val details = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(withAlpha(onColor, 0.09f), Shape.LPlus)
+            setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.m))
+            visibility = View.GONE
+            alpha = 0f
+            translationY = -dp(Space.xs).toFloat()
+        }
+        details.addView(
+            ctx.txt(detailText, TypeRole.BodySmall.size, withAlpha(onColor, 0.88f)).apply {
+                setLineSpacing(0f, 1.15f)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP)
+        )
+        card.addView(details, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
+
+        var expanded = false
+        val alphaState = SpringValue(0f)
+        val shiftState = SpringValue(-dp(Space.xs).toFloat())
+        val rotState = SpringValue(90f)
+        card.setOnClickListener {
+            expanded = !expanded
+            if (expanded) details.visibility = View.VISIBLE
+            alphaState.animateTo(
+                act, M3ESpring.expressiveFastEffects, if (expanded) 1f else 0f,
+                onUpdate = { details.alpha = it },
+                onEnd = { if (!expanded) details.visibility = View.GONE }
+            )
+            shiftState.animateTo(
+                act, M3ESpring.expressiveFastSpatial, if (expanded) 0f else -dp(Space.xs).toFloat(),
+                onUpdate = { details.translationY = it }
+            )
+            rotState.animateTo(
+                act, M3ESpring.expressiveFastSpatial, if (expanded) -90f else 90f,
+                onUpdate = { chevron.rotation = it }
+            )
+        }
     }
 
     /** 状态胶囊：成功 = 当前容器文字色的 10% 状态层 + 勾；失败 = errorContainer。 */
@@ -456,12 +528,21 @@ class ReportsPage(
      */
     private fun accountGroupCard(
         type: AccType, leaves: List<Account>, subtotal: Long, mixed: Boolean,
-        balOrig: Map<Long, Long>
+        balOrig: Map<Long, Long>, onClick: (() -> Unit)? = null
     ): LinearLayout {
         val outer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainerLow, Shape.XL)
+            background = if (onClick != null) {
+                ctx.rippleBg(c.surfaceContainerLow, Shape.XL, withAlpha(c.onSurface, StateLayer.PRESSED))
+            } else {
+                ctx.roundBg(c.surfaceContainerLow, Shape.XL)
+            }
             setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+            if (onClick != null) {
+                isClickable = true
+                setOnClickListener { onClick() }
+                with(Components) { pressScale(0.985f) }
+            }
         }
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -476,6 +557,18 @@ class ReportsPage(
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.s) }
         )
         head.addView(autoAmount(money(subtotal), TypeRole.HeadlineSmall, 16f, c.onSurface))
+        if (onClick != null) {
+            head.addView(
+                ImageView(ctx).apply {
+                    setImageResource(R.drawable.ic_chevron_right)
+                    setColorFilter(withAlpha(c.onSurfaceVariant, 0.86f))
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply {
+                    leftMargin = dp(Space.xs)
+                }
+            )
+        }
         outer.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
 
         val countText = if (leaves.size == 1) L.t("report_account_one")
@@ -503,11 +596,42 @@ class ReportsPage(
     }
 
     /** 多币种时的「按币种」卡：与账户明细同一种下沉面板，不再是一张孤零零的白卡。 */
-    private fun currencyCard(perCur: Map<String, Long>): LinearLayout {
+    private fun currencyCard(perCur: Map<String, Long>, onClick: (() -> Unit)? = null): LinearLayout {
         val outer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainerLow, Shape.XL)
+            background = if (onClick != null) {
+                ctx.rippleBg(c.surfaceContainerLow, Shape.XL, withAlpha(c.onSurface, StateLayer.PRESSED))
+            } else {
+                ctx.roundBg(c.surfaceContainerLow, Shape.XL)
+            }
             setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+            if (onClick != null) {
+                isClickable = true
+                setOnClickListener { onClick() }
+                with(Components) { pressScale(0.985f) }
+            }
+        }
+        if (onClick != null) {
+            val link = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, dp(Space.s))
+            }
+            link.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+            link.addView(
+                ctx.txt(L.t("rate_label"), TypeRole.LabelMedium.size, c.onSurfaceVariant, heavy = true)
+            )
+            link.addView(
+                ImageView(ctx).apply {
+                    setImageResource(R.drawable.ic_chevron_right)
+                    setColorFilter(withAlpha(c.onSurfaceVariant, 0.86f))
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply {
+                    leftMargin = dp(Space.xxs)
+                }
+            )
+            outer.addView(link, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL

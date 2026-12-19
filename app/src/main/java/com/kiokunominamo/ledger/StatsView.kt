@@ -194,10 +194,10 @@ internal class StatsPage(private val act: MainActivity) {
             L.t("stats_tab_radial")
         )
         val chartCards = listOf(
-            sankeyCard(graphData),
-            chordCard(graphData),
-            heatmapCard(heatCells, slices),
-            radialCard(byDow)
+            sankeyCard(graphData) { openChartFocus(0, graphData, heatCells, slices, byDow) },
+            chordCard(graphData) { openChartFocus(1, graphData, heatCells, slices, byDow) },
+            heatmapCard(heatCells, slices) { openChartFocus(2, graphData, heatCells, slices, byDow) },
+            radialCard(byDow) { openChartFocus(3, graphData, heatCells, slices, byDow) }
         )
         fun applyChartMode(i: Int) {
             val m = i.coerceIn(0, 3)
@@ -636,19 +636,22 @@ internal class StatsPage(private val act: MainActivity) {
         return FlowGraphData(sources, targets, links.map { ChartLink(it.key.first, it.key.second, it.value) })
     }
 
-    private fun chartCardShell(title: String, desc: String, trailing: String? = null): LinearLayout {
+    private fun chartCardShell(
+        title: String,
+        desc: String,
+        trailing: String? = null,
+        onExpand: (() -> Unit)? = null
+    ): LinearLayout {
         val card = with(Components) { ctx.m3Card(c.surfaceContainerLow) }
-        if (trailing == null) {
-            card.addView(ctx.txt(title, TypeRole.TitleMedium.size, c.onSurface, heavy = true))
-        } else {
-            val head = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            head.addView(
-                ctx.txt(title, TypeRole.TitleMedium.size, c.onSurface, heavy = true),
-                LinearLayout.LayoutParams(0, WRAP, 1f)
-            )
+        val head = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(
+            ctx.txt(title, TypeRole.TitleMedium.size, c.onSurface, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        if (trailing != null) {
             head.addView(
                 ctx.txt(trailing, TypeRole.LabelMedium.size, c.onSecondaryContainer, heavy = true).apply {
                     gravity = Gravity.CENTER
@@ -657,14 +660,39 @@ internal class StatsPage(private val act: MainActivity) {
                 },
                 LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(Space.s) }
             )
-            card.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
         }
+        card.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
         card.addView(
             ctx.txt(desc, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                 setLineSpacing(0f, 1.12f)
             },
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.xs) }
         )
+        if (onExpand != null) {
+            // 真实的动作提示：点按不是装饰，会打开一张更大的同款图。
+            val hint = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            hint.addView(
+                ImageView(ctx).apply {
+                    setImageResource(R.drawable.ui_expand)
+                    setColorFilter(c.onSurfaceVariant)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(ctx.dp(Size.chipIcon), ctx.dp(Size.chipIcon)).apply {
+                    rightMargin = ctx.dp(Space.xs)
+                }
+            )
+            hint.addView(
+                ctx.txt(L.t("stats_tap_enlarge"), TypeRole.LabelMedium.size, c.onSurfaceVariant, medium = true)
+            )
+            card.addView(hint, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) })
+            card.background = ctx.rippleBg(c.surfaceContainerLow, Shape.XL, withAlpha(c.onSurface, StateLayer.PRESSED))
+            card.isClickable = true
+            card.setOnClickListener { onExpand() }
+            with(Components) { card.pressScale(0.985f) }
+        }
         return card
     }
 
@@ -697,40 +725,107 @@ internal class StatsPage(private val act: MainActivity) {
         )
     }
 
-    private fun sankeyCard(graph: FlowGraphData?): LinearLayout {
-        val card = chartCardShell(L.t("stats_sankey_title"), L.t("stats_sankey_desc"))
+    // ---------------------------------------------------------------- chart view 工厂（卡片 / 放大面板共用同一套样式）
+
+    private fun sankeyView(graph: FlowGraphData): SankeyView = SankeyView(ctx).apply {
+        this.graph = graph
+        labelColor = c.onSurface
+        mutedColor = c.onSurfaceVariant
+        contentDescription = L.t("stats_sankey_title")
+    }
+
+    private fun chordView(graph: FlowGraphData): ChordView = ChordView(ctx).apply {
+        this.graph = graph
+        contentDescription = L.t("stats_chord_title")
+    }
+
+    private fun heatmapView(cells: List<ChartHeatCell>, slices: List<ChartSlice>): HeatmapView? {
+        if (slices.isEmpty()) return null
+        val cellMap = HashMap<Pair<Long, Int>, Long>()
+        for (cell in cells) cellMap[cell.accountId to cell.weekday] = cell.amountMinor
+        val top = slices.take(4)
+        val rest = slices.drop(4)
+        val rows = ArrayList<HeatRow>()
+        for (slice in top) {
+            rows.add(
+                HeatRow(
+                    accName(slice.accountId),
+                    LongArray(7) { d -> cellMap[slice.accountId to d] ?: 0L }
+                )
+            )
+        }
+        if (rest.isNotEmpty()) {
+            val vals = LongArray(7)
+            for (slice in rest) {
+                for (d in 0 until 7) vals[d] += cellMap[slice.accountId to d] ?: 0L
+            }
+            rows.add(HeatRow(L.t("cat_other") + " +" + rest.size, vals))
+        }
+        return HeatmapView(ctx).apply {
+            this.rows = rows
+            weekdayLabels = (1..7).map { L.t("week_$it") }
+            primaryColor = c.primary
+            surfaceColor = c.surfaceContainerHigh
+            emptyCellColor = withAlpha(c.onSurfaceVariant, 0.09f)
+            labelColor = c.onSurface
+            mutedColor = c.onSurfaceVariant
+            onSurfaceColor = c.onSurface
+            onPrimaryColor = c.onPrimary
+            lessText = L.t("stats_heat_less")
+            moreText = L.t("stats_heat_more")
+            contentDescription = L.t("stats_heat_title")
+        }
+    }
+
+    private fun radialColors(): List<Int> = List(7) { i -> mix(c.primary, c.tertiary, i / 6f) }
+
+    private fun radialView(byDow: LongArray): RadialBarView? {
+        val total = byDow.sum()
+        if (total <= 0L) return null
+        val maxIdx = byDow.indices.maxByOrNull { byDow[it] } ?: 0
+        val pct = Math.round(byDow[maxIdx] * 100.0 / total).toInt()
+        val colors = radialColors()
+        return RadialBarView(ctx).apply {
+            values = byDow.toList()
+            this.colors = colors
+            trackColor = withAlpha(c.onSurfaceVariant, 0.11f)
+            centerTop = "$pct%"
+            centerSub = L.t("week_${maxIdx + 1}")
+            centerFoot = shortMoney(total)
+            titleColor = c.onSurface
+            mutedColor = c.onSurfaceVariant
+            contentDescription = L.t("stats_radial_title")
+        }
+    }
+
+    private fun sankeyCard(graph: FlowGraphData?, onExpand: (() -> Unit)? = null): LinearLayout {
+        val card = chartCardShell(
+            L.t("stats_sankey_title"), L.t("stats_sankey_desc"),
+            onExpand = if (graph != null) onExpand else null
+        )
         if (graph == null) {
             addChartEmpty(card)
             return card
         }
-        val chart = SankeyView(ctx).apply {
-            this.graph = graph
-            labelColor = c.onSurface
-            mutedColor = c.onSurfaceVariant
-            contentDescription = L.t("stats_sankey_title")
-        }
         card.addView(
-            chartPanel(chart, ctx.dp(Size.sankeyChart)),
+            chartPanel(sankeyView(graph), ctx.dp(Size.sankeyChart)),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
         )
         return card
     }
 
-    private fun chordCard(graph: FlowGraphData?): LinearLayout {
+    private fun chordCard(graph: FlowGraphData?, onExpand: (() -> Unit)? = null): LinearLayout {
         val card = chartCardShell(
             L.t("stats_chord_title"), L.t("stats_chord_desc"),
-            trailing = graph?.let { L.t("total") + " " + shortMoney(it.total) }
+            trailing = graph?.let { L.t("total") + " " + shortMoney(it.total) },
+            onExpand = if (graph != null) onExpand else null
         )
         if (graph == null) {
             addChartEmpty(card)
             return card
         }
-        val chart = ChordView(ctx).apply {
-            this.graph = graph
-            contentDescription = L.t("stats_chord_title")
-        }
         card.addView(
-            chartPanel(chart, ctx.dp(Size.chordChart)),
+            chartPanel(chordView(graph), ctx.dp(Size.chordChart)),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
         )
         card.addView(
@@ -787,45 +882,19 @@ internal class StatsPage(private val act: MainActivity) {
         return panel
     }
 
-    private fun heatmapCard(cells: List<ChartHeatCell>, slices: List<ChartSlice>): LinearLayout {
-        val card = chartCardShell(L.t("stats_heat_title"), L.t("stats_heat_desc"))
-        if (slices.isEmpty()) {
+    private fun heatmapCard(
+        cells: List<ChartHeatCell>,
+        slices: List<ChartSlice>,
+        onExpand: (() -> Unit)? = null
+    ): LinearLayout {
+        val card = chartCardShell(
+            L.t("stats_heat_title"), L.t("stats_heat_desc"),
+            onExpand = if (slices.isNotEmpty()) onExpand else null
+        )
+        val chart = heatmapView(cells, slices)
+        if (chart == null) {
             addChartEmpty(card)
             return card
-        }
-        val cellMap = HashMap<Pair<Long, Int>, Long>()
-        for (cell in cells) cellMap[cell.accountId to cell.weekday] = cell.amountMinor
-        val top = slices.take(4)
-        val rest = slices.drop(4)
-        val rows = ArrayList<HeatRow>()
-        for (slice in top) {
-            rows.add(
-                HeatRow(
-                    accName(slice.accountId),
-                    LongArray(7) { d -> cellMap[slice.accountId to d] ?: 0L }
-                )
-            )
-        }
-        if (rest.isNotEmpty()) {
-            val vals = LongArray(7)
-            for (slice in rest) {
-                for (d in 0 until 7) vals[d] += cellMap[slice.accountId to d] ?: 0L
-            }
-            rows.add(HeatRow(L.t("cat_other") + " +" + rest.size, vals))
-        }
-        val chart = HeatmapView(ctx).apply {
-            this.rows = rows
-            weekdayLabels = (1..7).map { L.t("week_$it") }
-            primaryColor = c.primary
-            surfaceColor = c.surfaceContainerHigh
-            emptyCellColor = withAlpha(c.onSurfaceVariant, 0.09f)
-            labelColor = c.onSurface
-            mutedColor = c.onSurfaceVariant
-            onSurfaceColor = c.onSurface
-            onPrimaryColor = c.onPrimary
-            lessText = L.t("stats_heat_less")
-            moreText = L.t("stats_heat_more")
-            contentDescription = L.t("stats_heat_title")
         }
         card.addView(
             chartPanel(chart, ctx.dp(Size.heatChart)),
@@ -837,36 +906,116 @@ internal class StatsPage(private val act: MainActivity) {
     private fun accName(id: Long): String =
         store.accountMap()[id]?.let { accountLabel(it) } ?: "—"
 
-    private fun radialCard(byDow: LongArray): LinearLayout {
-        val card = chartCardShell(L.t("stats_radial_title"), L.t("stats_radial_desc"))
-        val total = byDow.sum()
-        if (total <= 0L) {
+    private fun radialCard(byDow: LongArray, onExpand: (() -> Unit)? = null): LinearLayout {
+        val card = chartCardShell(
+            L.t("stats_radial_title"), L.t("stats_radial_desc"),
+            onExpand = if (byDow.sum() > 0L) onExpand else null
+        )
+        val chart = radialView(byDow)
+        if (chart == null) {
             addChartEmpty(card)
             return card
-        }
-        val maxIdx = byDow.indices.maxByOrNull { byDow[it] } ?: 0
-        val pct = Math.round(byDow[maxIdx] * 100.0 / total).toInt()
-        val colors = List(7) { i -> mix(c.primary, c.tertiary, i / 6f) }
-        val chart = RadialBarView(ctx).apply {
-            values = byDow.toList()
-            this.colors = colors
-            trackColor = withAlpha(c.onSurfaceVariant, 0.11f)
-            centerTop = "$pct%"
-            centerSub = L.t("week_${maxIdx + 1}")
-            centerFoot = shortMoney(total)
-            titleColor = c.onSurface
-            mutedColor = c.onSurfaceVariant
-            contentDescription = L.t("stats_radial_title")
         }
         card.addView(
             chartPanel(chart, ctx.dp(Size.radialChart)),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
         )
         card.addView(
-            weekdayLegend(byDow, colors),
+            weekdayLegend(byDow, radialColors()),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) }
         )
         return card
+    }
+
+    /**
+     * 图表放大面板：和卡片同一份数据 / 同一套 chart view 样式，只把画布拉高、去掉卡片内边距。
+     * 用 BottomSheet 承载，返回键 / 关闭 / 点遮罩都能收起。
+     */
+    private fun openChartFocus(
+        mode: Int,
+        graph: FlowGraphData?,
+        cells: List<ChartHeatCell>,
+        slices: List<ChartSlice>,
+        byDow: LongArray
+    ) {
+        val title: String
+        val desc: String
+        val chart: View?
+        val chartDp: Float
+        when (mode) {
+            0 -> {
+                title = L.t("stats_sankey_title"); desc = L.t("stats_sankey_desc")
+                chart = graph?.let { sankeyView(it) }; chartDp = 360f
+            }
+            1 -> {
+                title = L.t("stats_chord_title"); desc = L.t("stats_chord_desc")
+                chart = graph?.let { chordView(it) }; chartDp = 360f
+            }
+            2 -> {
+                title = L.t("stats_heat_title"); desc = L.t("stats_heat_desc")
+                chart = heatmapView(cells, slices); chartDp = 340f
+            }
+            else -> {
+                title = L.t("stats_radial_title"); desc = L.t("stats_radial_desc")
+                chart = radialView(byDow); chartDp = 360f
+            }
+        }
+        if (chart == null) return
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBgCorners(
+                c.surfaceContainerLow, floatArrayOf(Shape.XL, Shape.XL, 0f, 0f)
+            )
+        }
+        panel.addView(
+            View(ctx).apply { background = ctx.roundBg(withAlpha(c.onSurfaceVariant, 0.4f), Shape.FULL) },
+            LinearLayout.LayoutParams(ctx.dp(Size.sheetHandleW), ctx.dp(Size.sheetHandleH)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = ctx.dp(Space.m)
+            }
+        )
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.dp(Space.l), ctx.dp(Space.xs), ctx.dp(Space.xs), 0)
+        }
+        header.addView(
+            ctx.txt(title, TypeRole.TitleLarge.size, c.onSurface, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = ctx.dp(Space.s) }
+        )
+        val close = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_close)
+            setColorFilter(c.onSurfaceVariant)
+            val p = ctx.dp(Space.m)
+            setPadding(p, p, p, p)
+            background = ctx.rippleBg(0x00000000, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            contentDescription = L.t("a11y_close")
+            setOnClickListener { BottomSheet.dismiss() }
+            with(Components) { pressScale() }
+        }
+        header.addView(close, LinearLayout.LayoutParams(ctx.dp(Size.touchMin), ctx.dp(Size.touchMin)))
+        panel.addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
+        panel.addView(
+            ctx.txt(desc, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                setPadding(ctx.dp(Space.l), 0, ctx.dp(Space.l), 0)
+                setLineSpacing(0f, 1.12f)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.xs) }
+        )
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
+            setPadding(ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.s))
+        }
+        box.addView(chart, LinearLayout.LayoutParams(MATCH, ctx.dp(chartDp)))
+        panel.addView(
+            box,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                setMargins(ctx.dp(Space.l), ctx.dp(Space.l), ctx.dp(Space.l), ctx.dp(Space.l))
+            }
+        )
+        BottomSheet.show(act, c, panel)
     }
 
     /** Radial 下方 4×2 的星期图例：色点 + 周几 + 金额。 */
