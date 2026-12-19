@@ -17,6 +17,21 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.81", "2026-12-19", listOf(
+            i(
+                "1.5 字体收尾：411dp 手机 + font_scale 1.5 下 Reports hero 的「Assets − liabilities」仍被右侧 All checks pass 挤成两行 → " +
+                    "stackBottom 在 fontScale > 1.35 时也改为上下两行。1.5 审计补充：Stats 正常；New record 分类 2 列 + keypad 完全；" +
+                    "Settings 行文字换行但完整（Language / 语言 在 1.5 会折两行，可读）；Reports compare 两格标签在 1.5 允许折行。",
+                "Font 1.5 wrap-up: on a 411dp phone with font_scale 1.5 the Reports hero 'Assets − liabilities' was still squeezed into two lines " +
+                    "by All checks pass on the right → stackBottom now also stacks when fontScale > 1.35. 1.5 audit additions: Stats is fine; " +
+                    "New record 2-column categories + keypad complete; Settings row text wraps but remains complete (Language / 语言 wraps to two " +
+                    "lines at 1.5, readable); Reports compare labels may wrap at 1.5",
+                "1.5 フォントの仕上げ：411dp スマホ + font_scale 1.5 で Reports hero の「Assets − liabilities」が右の All checks pass に押され" +
+                    "まだ 2 行になるため、stackBottom を fontScale > 1.35 でも上下 2 行に。1.5 監査の追加：Stats 正常、New record は分類 2 列＋" +
+                    "キーパッド完全、Settings の行テキストは折り返すが完全（Language / 语言 は 1.5 で 2 行になるが読める）、Reports の compare " +
+                    "ラベルは 1.5 で折り返しを許容"
+            )
+        )),
         Entry("3.80", "2026-12-19", listOf(
             i(
                 "多屏幕规格 / 多字体倍率审计与修复：新增 360dp 小屏（density 540）、800dp 平板、914dp expanded、1280dp wide、" +

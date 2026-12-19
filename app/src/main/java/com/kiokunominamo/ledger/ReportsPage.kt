@@ -245,8 +245,9 @@ class ReportsPage(
             }
         )
         // 360dp 小屏 + 大字体时「Assets − liabilities」会被右侧状态挤成两行；此时改为上下两行。
-        val stackBottom = ctx.resources.configuration.screenWidthDp < 390 &&
-            ctx.resources.configuration.fontScale > 1.05f
+        val stackBottom = ctx.resources.configuration.fontScale > 1.05f &&
+            (ctx.resources.configuration.screenWidthDp < 390 ||
+                ctx.resources.configuration.fontScale > 1.35f)
         val bottom = LinearLayout(ctx).apply {
             orientation = if (stackBottom) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = if (stackBottom) Gravity.START else Gravity.CENTER_VERTICAL

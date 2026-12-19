@@ -2,6 +2,13 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.81] — 2026-12-19 · versionCode 95
+
+### 1.5 字体收尾
+- 411dp + font_scale 1.5：Reports hero 的 `Assets − liabilities` 仍被 `All checks pass` 挤成两行 → `stackBottom` 在 `fontScale > 1.35` 时也改上下两行（1.3 仍保持单行）。
+- 1.5 主页面审计补全：Stats 正常；New record 2 列分类全名 + keypad 完全；Settings 行文字完整（Language / 语言 在 1.5 折成两行，可读）；Reports compare 标签在 1.5 允许折行。
+- 验证：`shots/audit/st150.png`、`rp150.png`（修复前）、`se150.png`、`ed150.png`；构建 60 源文件 / 217 类 / `MinamoLedger-3.81.apk`；纯逻辑 354 passed；i18n 441/386；`check_m3e.py` 0/0；设备恢复 density 476 / font_scale 0.9。
+
 ## [3.80] — 2026-12-19 · versionCode 94
 
 ### 多屏幕规格 / 多字体倍率审计
