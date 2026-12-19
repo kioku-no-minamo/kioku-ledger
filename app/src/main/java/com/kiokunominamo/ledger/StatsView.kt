@@ -262,21 +262,20 @@ internal class StatsPage(private val act: MainActivity) {
                 floatArrayOf(Shape.XXL, Shape.XXL, Shape.L, Shape.XXL)
             )
             clipToOutline = true
-            setPadding(ctx.dp(Space.xl), ctx.dp(Space.xl), ctx.dp(Space.xl), ctx.dp(Space.xl))
+            setPadding(ctx.dp(Space.xl), ctx.dp(Space.l), ctx.dp(Space.xl), ctx.dp(Space.xl))
         }
         val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val top = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        top.addView(
+        // 紧凑栈 + 右侧浮盘：标签 → 8dp → 金额；品牌圆盘不参与行高，标签 / 金额右侧留出它 + 12dp。
+        body.addView(
             ctx.txt(
                 L.t("group_expenses") + " · " + L.t("total"),
                 TypeRole.LabelLarge.size,
                 c.onPrimaryContainer,
                 heavy = true
             ),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+            LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                rightMargin = ctx.dp(Size.heroOrb + Space.m)
+            }
         )
         // 品牌细节：与 Reports hero 一致，用 tertiaryContainer 圆盘装 Minamo Drop。
         val orb = FrameLayout(ctx).apply {
@@ -290,12 +289,12 @@ internal class StatsPage(private val act: MainActivity) {
             },
             FrameLayout.LayoutParams(ctx.dp(Size.icon + Space.m), ctx.dp(Size.icon + Space.m), Gravity.CENTER)
         )
-        top.addView(orb, LinearLayout.LayoutParams(ctx.dp(Size.heroOrb), ctx.dp(Size.heroOrb)))
-        body.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
-
         body.addView(
             autoAmount(act.money(total), TypeRole.DisplayMedium, 28f, c.onPrimaryContainer),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = ctx.dp(Space.s)
+                rightMargin = ctx.dp(Size.heroOrb + Space.m)
+            }
         )
         body.addView(
             ctx.txt(
@@ -321,6 +320,12 @@ internal class StatsPage(private val act: MainActivity) {
         )
         body.addView(metrics, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.l) })
         hero.addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
+        hero.addView(
+            orb,
+            FrameLayout.LayoutParams(
+                ctx.dp(Size.heroOrb), ctx.dp(Size.heroOrb), Gravity.TOP or Gravity.END
+            )
+        )
         return hero
     }
 

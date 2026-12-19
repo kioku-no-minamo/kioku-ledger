@@ -2,6 +2,18 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.65] — 2026-12-19 · versionCode 79
+
+### Hero · 「紧凑左栈 + 右上浮盘」（方案 A）
+- 讨论决定：之前「空」不是 padding 不够紧，而是 **56dp 品牌圆盘撑起标签行**，让 15dp 高的标签上下各被逼出约 21dp 空白；金额又被排到圆盘行之后。3.64 的「顶边下移 8dp」只是折中，3.65 从结构上解决。
+- **Home / Stats / Reports / Backups 四个主 hero 统一**：卡片改成 `FrameLayout`；左列 `body` 是紧凑栈 **顶 16dp → 标签 → 8dp → 金额**，底部 24dp；56dp 圆盘改为浮在**右上角**（顶 16dp / 右 24dp），**不再参与行高**。标签与金额右侧统一留 `Size.heroOrb + Space.m = 68dp`，不撞圆盘；金额继续走 `autoAmountTxt` / `autoAmount` 自动缩字。
+- Home 实测（1216×2640，English / 深色）：hero 高 **143 → 101dp**（300px）；标签到卡顶 **37 → 16dp**；标签到金额 **29 → 8dp**；金额底到卡底保持 **24dp**；圆盘仍 56dp、右上 16dp / 24dp，点击区域不变；金额与后续内容上移约 50dp。外层 top margin 由 3.64 的 20dp 回到常规 **12dp**（卡片顶 743→719）。Home 支出 / 收入选择态（勾 + 描边）、预算圆钮点击、`budgetBlock` 都保留。
+- Stats：标签 16dp、金额 8dp 紧随；日期行、日均 / 笔数面板照旧。Reports：标签 / 金额紧凑；`Assets − liabilities` + `All checks pass` chip 行不撞圆盘。Backups：Net assets / 金额 / 账本行正常；圆盘与 info 圆盘风格一致。
+- 3.64 的 Chord 改动（Total 移出圆心到标题行胶囊）保留。
+
+### 验证
+- 纯逻辑 **354 passed**；i18n **428 / used=380**；`check_m3e.py` 0/0；真机 English 深色四页截图：`shots/home-compact.png`（hero 101dp / 16 / 8 / 24）、`stats-compact.png`、`reports-compact.png`、`backups-compact.png`；`verify_smoke.ps1` 11/11、SelfTest 22 项 PASS；数据未变（919 / 预算 0 / 规则 0 / USD 6.703761），恢复 English / 深色 / Home。
+
 ## [3.64] — 2026-12-19 · versionCode 78
 
 ### Chord · Total 不再遮丝带

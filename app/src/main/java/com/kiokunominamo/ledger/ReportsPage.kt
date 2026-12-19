@@ -212,16 +212,15 @@ class ReportsPage(
                 floatArrayOf(Shape.XXL, Shape.XXL, Shape.L, Shape.XXL)
             )
             clipToOutline = true
-            setPadding(dp(Space.xl), dp(Space.xl), dp(Space.xl), dp(Space.xl))
+            setPadding(dp(Space.xl), dp(Space.l), dp(Space.xl), dp(Space.xl))
         }
         val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val top = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        top.addView(
+        // 紧凑栈 + 右侧浮盘：标签 → 8dp → 金额；品牌圆盘浮在右上角，不撑起标签行。
+        body.addView(
             ctx.txt(L.t("net_assets"), TypeRole.LabelLarge.size, c.onPrimaryContainer, heavy = true),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+            LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                rightMargin = dp(Size.heroOrb + Space.m)
+            }
         )
         val orb = FrameLayout(ctx).apply {
             background = ctx.roundBg(c.tertiaryContainer, Shape.FULL)
@@ -234,11 +233,12 @@ class ReportsPage(
             },
             FrameLayout.LayoutParams(dp(Size.icon + Space.m), dp(Size.icon + Space.m), Gravity.CENTER)
         )
-        top.addView(orb, LinearLayout.LayoutParams(dp(Size.heroOrb), dp(Size.heroOrb)))
-        body.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
         body.addView(
             autoAmount(money(net), TypeRole.DisplayMedium, 28f, c.onPrimaryContainer),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = dp(Space.s)
+                rightMargin = dp(Size.heroOrb + Space.m)
+            }
         )
         val bottom = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -256,6 +256,12 @@ class ReportsPage(
         )
         body.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
         hero.addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
+        hero.addView(
+            orb,
+            FrameLayout.LayoutParams(
+                dp(Size.heroOrb), dp(Size.heroOrb), Gravity.TOP or Gravity.END
+            )
+        )
         return hero
     }
 

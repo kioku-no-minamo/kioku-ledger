@@ -17,6 +17,35 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.65", "2026-12-19", listOf(
+            i(
+                "四个主 hero 改成「紧凑左栈 + 右上浮盘」（Home / Stats / Reports / Backups）：标签 → 8dp → 金额，不再让 56dp 品牌圆盘撑起标签行；圆盘改为浮在右上角（顶 16dp / 右 24dp），标签和金额右侧留 68dp 防撞。" +
+                    "Home：标签到卡顶 37→16dp、标签到金额 29→8dp、金额底到卡底 24dp，hero 高 143→101dp，金额及后续内容上移约 50dp；外层 top margin 20→12dp 回到常规间距。" +
+                    "Stats / Reports / Backups 同款 hero 一并统一，日期 / 日均面板 / 公式 chip / 账本行位置不变",
+                "All four primary heroes now use a compact left stack with a floating top-right orb (Home, Stats, Reports, Backups): " +
+                    "label → 8dp → amount, and the 56dp brand orb no longer sets the label row height. The orb floats at the top " +
+                    "right (16dp top / 24dp right), and label / amount reserve 68dp on the right so they never collide with it. " +
+                    "Home: label-to-top 37→16dp, label-to-amount 29→8dp, amount-to-bottom stays 24dp, hero height 143→101dp; " +
+                    "the amount and following content move up about 50dp. The outer top margin returns to the normal 12dp. " +
+                    "Stats / Reports / Backups adopt the same hero; the date line, metrics panel, formula chip and book line stay intact",
+                "4 つのメインヒーローを「左のコンパクト縦積み＋右上の浮かぶ円盤」に統一しました（Home / Stats / Reports / Backups）。" +
+                    "ラベル → 8dp → 金額とし、56dp のブランド円盤がラベル行の高さを決めないようにします。円盤は右上に浮かせ" +
+                    "（上 16dp / 右 24dp）、ラベルと金額の右には 68dp を確保して衝突を防ぎます。Home はラベルから上端 37→16dp、" +
+                    "ラベルから金額 29→8dp、金額から下端は 24dp のまま、ヒーロー高 143→101dp で金額以降が約 50dp 上がります。" +
+                    "外側の上マージンは通常の 12dp に戻しました。Stats / Reports / Backups も同じヒーローに揃え、" +
+                    "日付行・平均パネル・数式チップ・ブック行はそのままです"
+            ),
+            i(
+                "Home 支出 / 收入选择态、预算圆钮与点击区域保留：圆钮仍浮在右上、仍是 56dp 可点；标签行带勾时右侧仍够放。" +
+                    "Hero 金额、日期等与圆盘的水平避让统一用 Size.heroOrb + Space.m；金额仍走 autoAmountTxt / autoAmount 自动缩字",
+                "Home expense / income selection, budget orb and tap targets are preserved: the orb still floats at the top right " +
+                    "and remains a 56dp target, and the label row still fits its check mark. Amounts and secondary rows avoid the orb " +
+                    "with Size.heroOrb + Space.m; amounts keep autoAmountTxt / autoAmount auto-sizing",
+                "Home の支出／収入選択、予算ボタン、タップ領域は維持しています。円盤は右上に浮かび 56dp のタップ領域のまま、" +
+                    "チェック付きのラベル行も収まります。金額などと円盤の間隔は Size.heroOrb + Space.m で統一し、" +
+                    "金額は従来どおり autoAmountTxt / autoAmount で自動縮小します"
+            )
+        )),
         Entry("3.64", "2026-12-19", listOf(
             i(
                 "Chord 图不再用圆心色板压住丝带：去掉圆心的 Total 圆盘，丝带从中间完整穿过；Total 移到卡片标题行右侧的 tonal 胶囊里",

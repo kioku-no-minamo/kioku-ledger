@@ -130,17 +130,17 @@ internal class HomePage(private val act: MainActivity) {
         // DisplayMedium 自动缩字金额；预算入口收成 tertiaryContainer 的 56dp 圆钮，既有颜色对比也有 48dp+ 目标。
         // 整块可点 =「只看支出」；选中时 2dp onPrimaryContainer 描边 + 勾，不能只靠数字表达「正在筛」。
         val heroSelected = chosenKind == FlowKind.EXPENSE
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        // 紧凑栈：标签 + 金额紧挨在左列（16 → 标签 → 8 → 金额 → 24），56dp 圆钮浮在右上角、
+        // 不再撑起整行高度；标签 / 金额右侧留出圆钮 + 12dp，避免大金额撞到圆钮。
+        val card = FrameLayout(this).apply {
             background = heroBackground(heroSelected)
             clipToOutline = true
-            // 顶部收 8dp 并把卡片顶边下移 8dp（外层 topMargin +8）：标签 / 圆盘 / 金额的屏幕位置
-            // 都不动，只把卡片顶边往标签收一点；标签仍与 56dp 圆盘垂直居中，不改成顶端对齐。
             setPadding(dp(Space.xl), dp(Space.l), dp(Space.xl), dp(Space.xl))
             isClickable = true
             setOnClickListener { toggleKind(FlowKind.EXPENSE) }
             with(Components) { pressScale(0.985f) }
         }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val heroTop = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -164,7 +164,23 @@ internal class HomePage(private val act: MainActivity) {
             },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        heroTop.addView(
+        body.addView(
+            heroTop,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { rightMargin = dp(Size.heroOrb + Space.m) }
+        )
+        body.addView(
+            autoAmountTxt(money(exp), TypeRole.DisplayMedium, 28f, c.onPrimaryContainer),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = dp(Space.s)
+                rightMargin = dp(Size.heroOrb + Space.m)
+            }
+        )
+        // 已经设了预算才画进度条；没设的话整张卡就是「一个大数字 + 一个预算按钮」
+        if (budgetTotalMinor > 0) {
+            body.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0), MATCH, WRAP)
+        }
+        card.addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
+        card.addView(
             iconButton(R.drawable.ui_budget, tint = c.onTertiaryContainer) { dialogs.askBudget() }.apply {
                 background = rippleBg(
                     c.tertiaryContainer, Shape.FULL, withAlpha(c.onTertiaryContainer, StateLayer.PRESSED)
@@ -173,21 +189,9 @@ internal class HomePage(private val act: MainActivity) {
                 setPadding(p, p, p, p)
                 contentDescription = L.t(if (budgetTotalMinor > 0) "set_budget" else "budget_hint")
             },
-            LinearLayout.LayoutParams(dp(Size.heroOrb), dp(Size.heroOrb)).apply {
-                leftMargin = dp(Space.m)
-            }
+            FrameLayout.LayoutParams(dp(Size.heroOrb), dp(Size.heroOrb), Gravity.TOP or Gravity.END)
         )
-        card.addView(heroTop, LinearLayout.LayoutParams(MATCH, WRAP))
-        card.addView(
-            autoAmountTxt(money(exp), TypeRole.DisplayMedium, 28f, c.onPrimaryContainer),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
-        )
-        // 已经设了预算才画进度条；没设的话整张卡就是「一个大数字 + 一个预算按钮」
-        if (budgetTotalMinor > 0) {
-            card.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0))
-        }
-        // 多出来的 8dp 放卡片外层：Card 顶边下移、内容原地不动（见上方 padding 说明）。
-        overview.addView(card, lpw(top = Space.cardGap + Space.s))
+        overview.addView(card, lpw(top = Space.cardGap))
 
         // 收入 / 结余：supporting tonal tile（28dp 圆角）。容器色向 surfaceContainerHigh 收 55%，
         // 让它们明显轻于 hero，同时保留 secondary / tertiary 两族色相。
