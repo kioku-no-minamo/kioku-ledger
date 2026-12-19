@@ -2,6 +2,47 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.57] — 2026-12-19 · versionCode 71
+
+**全项目 Material 3 Expressive + 物理弹簧动效 + Minamo Drop 品牌 + MIT License。** 仍无 Gradle / AndroidX / Compose；所有界面继续用 framework View 手写。
+
+### 全 App M3E 重构
+- 统一设计系统（`docs/M3E_NOTES.md` 改为**强制规范**）：
+  - 每屏一个 `primaryContainer` hero（非对称 48/48/16/48 或 32/16）；辅助结论用 `secondaryContainer` / `tertiaryContainer` tonal 卡；
+  - 页面分组卡 28dp `surfaceContainerLow` + 16dp `surfaceContainerHigh` 内嵌面板 / 分段行；section = primary 4×20 竖条 + TitleLarge emphasized；
+  - **emphasized 字重修正**：Display / Headline / TitleLarge → 500，TitleMedium / TitleSmall / Label* → 700，Body emphasized → 500；不再一律 700；
+  - 设置页四组改为分段列表 + 40dp tonal 图标井，新增「偏好 / 账本管理 / 数据」分组标题；About 保留品牌卡；
+  - 首页：本月支出非对称 hero、月切换 / 日历 / 记录列表分段化、只读详情与空状态带 Minamo Drop 水印；
+  - 统计：总支出 hero + 环图 / 趋势 / 分类分段行；环图 sweep 与柱状增长接入 M3E reveal 弹簧；
+  - 记账页：金额 hero、收支 connected button group、分组表单、全圆输入框、M3E chips、按钮工厂化 Save / Delete、keypad 弹簧按压；
+  - 账户 / 周期 / 流水 / 汇率 / 备份：28dp 组卡、分段行、M3E 动作按钮；Backups 当前状态提升为 hero；空状态统一水印；
+  - Dialog / BottomSheet / DatePicker / TimePicker / FilterSheet / MoreSheet / RightPane：M3E 标题 / 动作层级、48dp 日期格与箭头、全圆字段、connected group、spring slide / scale。
+- 组件：新增 `m3ConnectedButtonGroup`（2dp gap / 圆外端 8dp 内角 / 选中 morph 成 FULL pill，取代基线 segmented）；实现 `m3Card` 28dp 与 M3E section header；`m3InputChip` 未选 12dp、选中 FULL，关闭用 Rounded `ic_close`；`m3Button` 20dp icon + LabelLarge 700；新增 `pressMorph`（FAB 按压缩放 + 圆角 16→20dp）；`m3ListItem` / `m3CheckRow` 等基线组件降级或按页面替换。
+- 导航 shell：flexible navigation bar 64dp（56×32 指示器）、active label `secondary` 700、active icon 换 filled 变体；rail 同步语义；pageBottomInset 124 / FAB bottom 70；TopAppBar 滚动时背景 `surface` → `surfaceContainer`，副标题 TitleMedium 500。
+
+### 动效：M3 Expressive spring（不再是 cubic-bezier 时长表）
+- 新增 `Spring.kt`（纯 Kotlin）：`M3ESpring` expressive / standard 的 fast / default / slow spatial + effects 令牌；`SpringCurve` 以闭式阻尼响应 1ms 采样；`SpringInterpolator` 接入 framework。
+- `Motion.kt` 重写：`MotionSpec.runSprings` 同时驱动 spatial（可过冲）与 effects（ζ=1 不过冲）；`spatial` / `effects` 快捷入口；减少动态效果直接落终态；**修复系统动画倍率被双乘**（不再手动乘 `ANIMATOR_DURATION_SCALE`）。
+- 迁移：页面 fade-through / shared-axis（旧 fast spatial + fast effects / 新 default spatial + default effects）、Dialog、BottomSheet（+ drag release）、keypad、nav / rail、FAB 滚动、导航指示器、press scale / pressMorph、同 tab 脉冲、列表 stagger、日历 chevron、图表 reveal、时间 / 日期切换。
+- 旧 `Motion.emphasized* / standard* / SHORT/MEDIUM/LONG`、`OvershootInterpolator` 与页面里的裸 duration / interpolator 全部删除；新增 `tools/check_m3e.py` 守卫。
+- 编辑页 ↔ 首页接回 **`MorphContainer`**：目标页按最终尺寸布局，clip rect + 圆角从来源记录行 / FAB 展开到全屏（返回反向收回），spatial 弹簧驱动裁剪、effects 驱动内容 alpha；不再是整页缩放。
+
+### 图标与品牌
+- `tools/fetch_material_icons.py` 改为 **Material Symbols Rounded**（weight 500；选中 `FILL=1` / `wght500fill1`）；重生成全部 `cat_*` / `ui_*` / `ic_*`，新增 `_line`、`_fill` 成对资源；固定图标不再手写旧 Material Icons 路径（`ic_filter` 由漏斗改为 `filter_list`，`ic_settings` 由 tune 改为 settings 齿轮，`ic_stats` 用 bar_chart，Reports 用 balance）。
+- 语义不再一图多用：预算=`ui_budget`、账户=`ui_accounts`、周期=`ui_recurring`、账本=`ui_books`、备份=`ui_backups`、清空=`ui_delete_forever`、流水=`ui_vouchers`、Changelog=`ui_history`、回收站=`ui_delete`、GitHub=`ui_open_in_new`；状态改用 `ui_check_circle_fill` / `ui_error_fill`。
+- 分类重映射：`transport→commute`、`fun→interests`、`bonus→redeem`、`other→more_horiz`、`other_in→payments`；首页徽章 / 选中 chip = filled，未选 chip = outline。
+- **Minamo Drop · 一滴 · 二重波**：新应用图标（靛蓝→水青渐变 + 浅水圆盘 + 靛蓝 bead / 双涟漪；无 ¥、无文字；monochrome 同几何）；`brand_minamo_mark.xml` 动态色 mark 用于 About 品牌圆盘、Reports hero orb、空状态水印、小组件品牌行；About 写 `kioku-no-minamo · 記憶の水面`；`AppInfo.AUTHOR = "kioku-no-minamo"`；preview SVG 更新。
+
+### License / 文档 / 品牌归属
+- 新增 MIT `LICENSE`（© 2026 kioku-no-minamo）；`licenses/Apache-2.0.txt`、`licenses/OFL-1.1.txt`、`THIRD_PARTY_NOTICES.md`、`res/raw/third_party_notices.txt`；App 内「关于 → Licenses」可查看；About caption 改 `Open source · MIT License · Licenses`（可点开）。
+- README / HANDOFF 重写：删除过时 44 行版本表、失效 remote / SSH 运维信息、旧图标 / 旧字体 / 旧构建数字与不再成立的限制；HANDOFF 从 66KB 压到可交接的现状版；`M3E_NOTES` 重写为强制设计规范（含 spring 令牌表与反模式）；`COPY_STYLE` 明确 record/entry 分工、品牌名不翻译、法务文本例外，并清掉英文 you/your 三处。
+- `Changelog.kt` 注释修正（中 / 英 / 日 + 拉丁回落英文）；版本 3.57 / versionCode 71。
+
+### 验证
+- 纯逻辑：310 passed, 0 failed（297 + 13 项 SpringCurve：令牌、过冲 / 不过冲、settle、缓存）；i18n `zh=en=ja=la=383 / used=334`；`check_m3e.py` hard failures 0 / warnings 0。
+- 构建：55 源文件 / 183 类 / `MinamoLedger-3.57.apk`（10,984 KB）。
+- 真机（1216×2640，ColorOS / Android 16）：装机、SelfTest 22 项、`verify_smoke.ps1` 11/11（临时中文 → 恢复 English）；浅 / 深色、英文 / 中文逐页截图（Home / Stats / Reports / About / Editor / Accounts / Backups / Rates / More / Filter / Date / Time / Licenses）；MorphContainer 编辑页展开 / 收回、FAB 长按 More、日期 / 时间选择器、许可证对话框均逐项点过；数据恢复 919 条 / 无预算 / 无规则。
+
 ## [3.56] — 2026-12-19 · versionCode 70
 
 **M3 Expressive 视觉重做**：Reports 的信息层级 + 设置 → 关于的品牌 / GitHub 区。仍然手搓 framework View，不引入 AndroidX / Compose。

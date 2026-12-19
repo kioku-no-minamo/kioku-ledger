@@ -1,8 +1,11 @@
 package com.kiokunominamo.ledger
 
+import android.animation.ValueAnimator
 import android.app.Activity
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import java.time.LocalDate
@@ -23,20 +26,23 @@ import java.util.Locale
  * 展开一下就被弹回上面很难受。展开状态存在 Activity 上（[MainActivity.calendarExpanded]），
  * 筛选、换页导致的重建都不会把它重置。
  *
- * 一周从**周日**开始（不是 ISO 的周一）；今天用主色 + 加粗标出，不画圈。
+ * 3.57 的 M3E 容器：外卡 surfaceContainerLow / 28dp；表头是 TitleMedium emphasized，
+ * 右侧本周净额收成一枚 tonal 胶囊，展开 / 收起箭头放在 40dp 圆形状态容器里。
+ * 日期格放进 surfaceContainerHigh 的 16dp 内嵌面板；点某天仍是 secondaryContainer +
+ * FULL 胶囊（未选为 12dp 圆角），今天仍只给主色 + 强调字重，不叠圆形。
+ *
+ * 动效：箭头旋转走 fast spatial 弹簧；内容展开时高度走 default spatial 弹簧，内容被父容器
+ * 裁切（clipChildren）+ 轻微下滑 + effects 淡入；收起时先缩高度再换回收起行，避免中途跳变。
+ * 都用 MotionSpec / M3ESpring，并尊重系统减少动态效果。
  *
  * 版式上几个必须守住的点（踩过）：
  * - **日号槽和金额槽都是固定高度**，没有金额的格子也占位。否则「今天没记录」的格子只有
  *   一行、垂直居中，日号会比同一行其它数字低一截，整行看着是歪的。
  * - 金额比日号弱一档（LabelSmall / 11sp），颜色只在有收支时出现，不让红字盖过日号。
- * - 今天不画圆：实心像「选中」、描边像「未选」，都不如直接给主色和字重。
  * - 格子高走 [Size.calendarRow]（日号槽 + 金额槽），行与行之间再留 4dp，别在这里写裸尺寸。
  *
  * 数据口径：每格是**当天**的净额，所以只跟随**维度**筛选（`DimFilter.isDim`）；
  * 「某一天」「只看收支」这类快速筛选不该把别的格子清零，那是下面列表的事。
- *
- * 点格子 = 把「这一天」加进筛选（再点一次取消）。选中态用整格 `secondaryContainer` 圆角底，
- * 不用圆圈套日号：今天已经用主色 + 加粗表达了，两种圆会打架。
  */
 class HomeCalendarCard(
     private val act: Activity,
@@ -62,37 +68,58 @@ class HomeCalendarCard(
     private val weeks: Int = (lead + days + 6) / 7
     private val isThisMonth: Boolean = ym == YearMonth.from(today)
 
-    private val body = LinearLayout(act).apply { orientation = VERTICAL }
+    private val body = LinearLayout(act).apply {
+        orientation = VERTICAL
+        // 展开 / 收起时用高度裁切内容：收缩过程是卷帘，而不是内容溢出卡片。
+        clipChildren = true
+    }
     private val chevron = ImageView(act).apply {
         setImageResource(R.drawable.ic_chevron_right)
         setColorFilter(c.onSurfaceVariant)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val chevronOrb = FrameLayout(act).apply {
+        addView(chevron, FrameLayout.LayoutParams(act.dp(Size.icon), act.dp(Size.icon), Gravity.CENTER))
+    }
+    private val panel = LinearLayout(act).apply {
+        orientation = VERTICAL
+        background = act.roundBg(c.surfaceContainerHigh, Shape.L)
+        setPadding(act.dp(Space.xs), act.dp(Space.xs), act.dp(Space.xs), act.dp(Space.xs))
+        addView(body, LayoutParams(MATCH, WRAP))
     }
 
     private var expanded: Boolean = expanded
+    private var chevronAnim: ValueAnimator? = null
+    private var bodyAnim: ValueAnimator? = null
 
     init {
         orientation = VERTICAL
-        background = act.roundBg(c.surfaceContainer, Shape.L)
+        background = act.roundBg(c.surfaceContainerLow, Shape.XL)
         setPadding(act.dp(Space.m), act.dp(Space.m), act.dp(Space.m), act.dp(Space.m))
 
         addView(header(), LayoutParams(MATCH, WRAP))
-        addView(body, LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(Space.s) })
-        renderBody()
+        addView(panel, LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(Space.s) })
+        chevron.rotation = if (expanded) -90f else 90f
+        updateChevronTone()
+        renderBody(animate = false)
     }
 
-    /** 表头：标题 + 当月净额 + 展开箭头；整行都可点。 */
+    /** 表头：标题 + 本周净额（tonal 胶囊）+ 展开圆钮；整行都可点。 */
     private fun header(): View {
         val row = LinearLayout(act).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = act.dp(Size.touchMin)
+            setPadding(act.dp(Space.xs), 0, act.dp(Space.xs), 0)
             background = act.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { setExpanded(!expanded) }
-            // 表头是「切换形态」的按钮，不是列表项，左右各收一点内边距
-            setPadding(act.dp(Space.xs), 0, act.dp(Space.xs), 0)
         }
         row.addView(
-            act.txt(L.t("home_calendar"), TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
+            act.txt(L.t("home_calendar"), TypeRole.TitleMedium.size, c.onSurface, heavy = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
             LayoutParams(0, WRAP, 1f)
         )
         // 表头给的是**本周**净额：收起态显示的就是这一周，跟屏幕上的行对得上；
@@ -100,54 +127,174 @@ class HomeCalendarCard(
         // 只有锚点周正好是今天那一周才显示——别的月份/别的周挂「本周」这个词就是错的。
         if (showsThisWeekNet()) {
             val wn = weekNet()
-            row.addView(
-                act.txt(L.t("this_week"), TypeRole.BodySmall.size, c.onSurfaceVariant),
-                LayoutParams(WRAP, WRAP).apply { marginEnd = act.dp(Space.s) }
-            )
-            row.addView(
-                act.txt(
-                    signedMoney(wn),
-                    TypeRole.BodySmall.size,
-                    when {
-                        wn < 0 -> c.error
-                        wn > 0 -> c.primary
-                        else -> c.onSurfaceVariant
-                    },
-                    medium = true
-                )
-            )
-        }
-        row.addView(
-            chevron,
-            LayoutParams(act.dp(Size.iconSmall), act.dp(Size.iconSmall)).apply {
-                marginStart = act.dp(Space.s)
+            val fg = when {
+                wn < 0 -> c.error
+                wn > 0 -> c.primary
+                else -> c.onSurfaceVariant
             }
-        )
+            val bg = when {
+                wn < 0 -> withAlpha(c.error, 0.10f)
+                wn > 0 -> withAlpha(c.primary, 0.10f)
+                else -> c.surfaceContainerHigh
+            }
+            val pill = LinearLayout(act).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = act.dp(Size.pill)
+                setPadding(act.dp(Space.s), 0, act.dp(Space.s), 0)
+                background = act.roundBg(bg, Shape.FULL)
+            }
+            pill.addView(
+                act.txt(L.t("this_week"), TypeRole.LabelMedium.size, c.onSurfaceVariant)
+            )
+            pill.addView(
+                act.txt(signedMoney(wn), TypeRole.LabelMedium.size, fg, heavy = true).apply {
+                    setPadding(act.dp(Space.xs), 0, 0, 0)
+                }
+            )
+            row.addView(pill, LayoutParams(WRAP, WRAP).apply { rightMargin = act.dp(Space.s) })
+        }
+        row.addView(chevronOrb, LayoutParams(act.dp(Size.actionIconOrb), act.dp(Size.actionIconOrb)))
         return row
     }
 
     fun setExpanded(value: Boolean) {
         if (expanded == value) return
         expanded = value
-        renderBody()
+        animateChevron()
+        renderBody(animate = true)
         onToggleExpand(value)
     }
 
-    private fun renderBody() {
-        // 收起 → 箭头朝下（点开）；展开 → 朝上（收起）
-        chevron.animate()
-            .rotation(if (expanded) -90f else 90f)
-            .setDuration(MotionSpec.stateMs(act))
-            .setInterpolator(MotionSpec.enter)
-            .start()
+    /** 箭头旋转走 fast spatial；展开时圆钮 / 图标换成 secondaryContainer 的选中态。 */
+    private fun animateChevron() {
+        val target = if (expanded) -90f else 90f
+        chevronAnim?.cancel()
+        chevronAnim = null
+        updateChevronTone()
+        if (!Motion.enabled(act)) {
+            chevron.rotation = target
+            return
+        }
+        val from = chevron.rotation
+        chevronAnim = MotionSpec.spatial(
+            act, M3ESpring.expressiveFastSpatial,
+            onEnd = { chevronAnim = null }
+        ) { sp ->
+            chevron.rotation = from + (target - from) * sp
+        }
+    }
+
+    private fun updateChevronTone() {
+        chevronOrb.background = act.roundBg(
+            if (expanded) c.secondaryContainer else c.surfaceContainerHigh,
+            Shape.FULL
+        )
+        chevron.setColorFilter(if (expanded) c.onSecondaryContainer else c.onSurfaceVariant)
+    }
+
+    /**
+     * 重建 body 并处理展开 / 收起的高度过渡。
+     * - 展开：先量完整月历高度，再从当前高度长开；内容被 body 裁切，同时淡入 + 8dp 下滑。
+     * - 收起：先保留展开内容把高度缩到「收起行」，结束时再换内容，避免中途跳一下。
+     */
+    private fun renderBody(animate: Boolean) {
+        bodyAnim?.cancel()
+        bodyAnim = null
+        val w = body.width
+        val fromHeight = body.height
+        if (!animate || !Motion.enabled(act) || fromHeight <= 0 || w <= 0) {
+            buildBody(expanded)
+            resetBodyHeight()
+            return
+        }
+        if (expanded) {
+            buildBody(true)
+            body.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            val target = body.measuredHeight
+            if (target <= 0) {
+                resetBodyHeight()
+                return
+            }
+            val slide = act.dpf(Space.s)
+            body.alpha = 0f
+            body.translationY = -slide
+            setBodyHeight(fromHeight)
+            bodyAnim = MotionSpec.runSprings(
+                act,
+                spatial = M3ESpring.expressiveDefaultSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
+                    body.alpha = 1f
+                    body.translationY = 0f
+                    resetBodyHeight()
+                    bodyAnim = null
+                }
+            ) { sp, ef ->
+                val p = sp.coerceIn(0f, 1f)
+                setBodyHeight(fromHeight + ((target - fromHeight) * p).toInt())
+                body.alpha = ef
+                body.translationY = -slide * (1f - p)
+            }
+        } else {
+            val collapsed = rowAt(collapsedRow())
+            collapsed.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            val target = collapsed.measuredHeight
+            if (target <= 0) {
+                buildBody(false)
+                resetBodyHeight()
+                return
+            }
+            setBodyHeight(fromHeight)
+            bodyAnim = MotionSpec.runSprings(
+                act,
+                spatial = M3ESpring.expressiveDefaultSpatial,
+                onEnd = {
+                    buildBody(false)
+                    resetBodyHeight()
+                    bodyAnim = null
+                }
+            ) { sp, _ ->
+                val p = sp.coerceIn(0f, 1f)
+                setBodyHeight(fromHeight + ((target - fromHeight) * p).toInt())
+            }
+        }
+    }
+
+    private fun buildBody(expanded: Boolean) {
         body.removeAllViews()
         if (expanded) {
             // 星期表头只在展开时有意义；收起时一行格子省下 28dp，够多显示半条记录
             body.addView(weekHeader(), LayoutParams(MATCH, WRAP))
-            for (w in 0 until weeks) body.addView(rowAt(w), LayoutParams(MATCH, WRAP))
+            for (i in 0 until weeks) body.addView(rowAt(i), LayoutParams(MATCH, WRAP))
         } else {
             body.addView(rowAt(collapsedRow()), LayoutParams(MATCH, WRAP))
         }
+    }
+
+    private fun setBodyHeight(h: Int) {
+        val lp = body.layoutParams ?: return
+        if (lp.height == h) return
+        lp.height = h
+        body.layoutParams = lp
+        body.requestLayout()
+    }
+
+    private fun resetBodyHeight() {
+        body.alpha = 1f
+        body.translationY = 0f
+        val lp = body.layoutParams ?: return
+        if (lp.height != WRAP) {
+            lp.height = WRAP
+            body.layoutParams = lp
+        }
+        body.requestLayout()
     }
 
     /**
@@ -242,10 +389,11 @@ class HomeCalendarCard(
         }
         // 空白格（月初/月末补位）不参与点击，也不给 ripple
         if (day == 0) return cell
+        // 选中态：secondaryContainer + FULL 胶囊（形状也是状态的一部分）；未选是 12dp 圆角 ripple。
         cell.background = if (selected) {
             act.rippleBg(
                 c.secondaryContainer,
-                Shape.M,
+                Shape.FULL,
                 withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
             )
         } else {

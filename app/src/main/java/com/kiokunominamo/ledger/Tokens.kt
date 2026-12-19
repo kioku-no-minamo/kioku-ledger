@@ -65,6 +65,10 @@ object Size {
     // ---- 按钮 ----
     /** Filled / Tonal / Outlined / Text 按钮高度。 */
     const val button = 40f
+    /** M3E 按钮前置图标：20dp（基线 M3 是 18dp）。 */
+    const val buttonIcon = 20f
+    /** M3E connected button group 的内侧圆角（small / 40dp）。 */
+    const val buttonGroupInner = 8f
     /** 图标按钮（含 40dp 容器）。 */
     const val iconButton = 40f
 
@@ -78,8 +82,8 @@ object Size {
     // ---- FAB ----
     const val fab = 56f
     const val fabIcon = 24f
-    /** FAB 与底栏之间的距离（80dp 底栏 + 6dp 呼吸）。 */
-    const val fabBottomMargin = 86f
+    /** FAB 与底栏之间的距离（M3E 64dp 柔性底栏 + 6dp 呼吸）。 */
+    const val fabBottomMargin = 70f
 
     // ---- 日期选择器 ----
     const val dateCell = 42f
@@ -94,14 +98,14 @@ object Size {
     const val topBarExpanded = 120f
 
     // ---- 底栏 ----
-    /** M3 NavigationBar 容器高度（不含系统手势区）。 */
-    const val navBar = 80f
-    /** 选中指示器：64 × 32 胶囊。 */
-    const val navIndicatorW = 64f
+    /** M3E flexible navigation bar：64dp 高（替代基线 80dp）。 */
+    const val navBar = 64f
+    /** 选中指示器：56 × 32 胶囊（M3E flexible bar）。 */
+    const val navIndicatorW = 56f
     const val navIndicatorH = 32f
-    /** 底栏顶部/底部内边距：12 + 32 + 4 + 16 + 16 = 80。 */
-    const val navTop = 12f
-    const val navBottom = 16f
+    /** 底栏顶部/底部内边距：8 + 32 + 4 + 16 + 4 = 64。 */
+    const val navTop = 8f
+    const val navBottom = 4f
     /** 指示器与文字之间。 */
     const val navLabelGap = 4f
 
@@ -137,8 +141,8 @@ object Size {
     /** 页面内容顶部留白：让出收起态 TopAppBar（64dp）+ 呼吸空间。 */
     const val pageTopInset = 112f
 
-    /** 页面内容底部留白：要躲开 80dp 底栏 + 56dp FAB。 */
-    const val pageBottomInset = 140f
+    /** 页面内容底部留白：要躲开 64dp 底栏 + 56dp FAB。 */
+    const val pageBottomInset = 124f
 
     // ---- 宽屏（平板 / 横屏）----
     /** M3 NavigationRail 容器宽度。 */
@@ -177,7 +181,7 @@ object Size {
     /** 报表底部工具卡的最小高度：两列并排时等高、可点。 */
     const val actionTileMin = 128f
     /** 设置 → 关于的品牌图标块。 */
-    const val brandMark = 48f
+    const val brandMark = 56f
     /** 报表区块标题前的竖向强调条。 */
     const val sectionMarkW = 4f
     const val sectionMarkH = 20f

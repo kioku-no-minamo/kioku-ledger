@@ -4,8 +4,11 @@ import android.app.Activity
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import java.time.LocalDate
 
 /**
  * 凭证流水页：把**所有**凭证按日期倒序列出来。
@@ -51,27 +54,58 @@ class VouchersPage(
         val list = store.entriesMatching(filters, LIMIT).filter { it.feeOf == null }
         val fees = store.feeMap()
 
-        val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.xs))
-        }
-        if (list.isEmpty()) {
-            box.addView(
-                ctx.txt(L.t("vouchers_empty"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                    setPadding(dp(Space.s), dp(Space.l), dp(Space.s), dp(Space.l))
-                }
+        val head = with(Components) {
+            ctx.m3SectionHeader(
+                L.t("vouchers_list"),
+                String.format(L.t("vouchers_count"), list.size),
+                c
             )
         }
-        for (e in list) box.addView(row(e, accs, fees))
-        col.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        col.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(Space.m) })
+
+        if (filters.isNotEmpty()) {
+            col.addView(
+                filterBanner(),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(Space.m) }
+            )
+        }
+
+        val entrance = ArrayList<View>()
+        if (list.isEmpty()) {
+            val empty = groupCard()
+            empty.addView(emptyBlock(L.t("vouchers_empty")), LinearLayout.LayoutParams(MATCH, WRAP))
+            col.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP))
+        } else {
+            // 按日期分组：日期头用相对日期（今天 / 昨天 / 12月19日 周五），行按 2dp 间隔排。
+            val box = groupCard()
+            var firstDate = true
+            for ((date, items) in list.groupBy { it.date }) {
+                box.addView(
+                    dateHead(date, items.size),
+                    LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                        topMargin = dp(if (firstDate) 0f else Space.m)
+                        bottomMargin = dp(Space.xs)
+                    }
+                )
+                firstDate = false
+                items.forEachIndexed { i, e ->
+                    val itemRow = row(e, accs, fees)
+                    box.addView(itemRow, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                        if (i > 0) topMargin = dp(Space.xxs)
+                    })
+                    if (entrance.size < ENTRANCE_CAP) entrance.add(itemRow)
+                }
+            }
+            col.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
 
         col.addView(
             ctx.txt(
                 String.format(L.t("vouchers_hint"), list.size),
-                12.5f, c.onSurfaceVariant
-            ).apply { setPadding(dp(Space.s), dp(Space.m), dp(Space.s), 0) }
+                TypeRole.BodySmall.size, c.onSurfaceVariant
+            ).apply { setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), 0) }
         )
+        animateIn(entrance)
         return sv
     }
 
@@ -79,7 +113,9 @@ class VouchersPage(
         val line = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
+            minimumHeight = dp(Size.listRowTwoLine)
+            setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.m))
+            background = ctx.rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             // 长按删除：转账这类不进记录列表的凭证，只能从这里删（红字冲销，连带删手续费/退款）
             setOnLongClickListener {
@@ -93,19 +129,178 @@ class VouchersPage(
                     .show()
                 true
             }
+            with(Components) { pressScale(0.985f) }
         }
+        line.addView(voucherOrb(e, accs), LinearLayout.LayoutParams(dp(Size.avatar), dp(Size.avatar)))
         val mid = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, dp(Space.s), 0)
         }
-        mid.addView(ctx.txt(summary(e, accs), TypeRole.BodyMedium.size, c.onSurface))
+        mid.addView(ctx.txt(summary(e, accs), TypeRole.BodyLarge.size, c.onSurface, medium = true))
         val fee = fees[e.id] ?: 0L
         val sub = second(e, accs) + if (fee > 0L) " · " + String.format(L.t("fee_note"), money(fee)) else ""
-        mid.addView(ctx.txt(sub, TypeRole.BodySmall.size, c.onSurfaceVariant))
-        line.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
+        mid.addView(
+            ctx.txt(sub, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setLineSpacing(ctx.dpf(Space.xxs), 1f)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) }
+        )
+        line.addView(
+            mid,
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                leftMargin = dp(Space.m)
+                rightMargin = dp(Space.s)
+            }
+        )
         val amount = amountOf(e, accs)
-        if (amount != null) line.addView(ctx.txt(money(amount), TypeRole.BodyMedium.size, c.onSurface, true))
+        if (amount != null) {
+            line.addView(
+                ctx.txt(money(amount), TypeRole.TitleMedium.size, c.onSurface, heavy = true)
+                    .apply { gravity = Gravity.END }
+            )
+        }
         return line
+    }
+
+    // ---------------------------------------------------------------- M3E 方块
+
+    /** 28dp 圆角分组卡（surfaceContainerLow，8dp 内衬）；日期头 + 16dp 圆角内嵌行。 */
+    private fun groupCard(): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = ctx.roundBg(c.surfaceContainerLow, Shape.XL)
+        setPadding(dp(Space.s), dp(Space.s), dp(Space.s), dp(Space.s))
+    }
+
+    /** 日期分组头：primary 竖条 + TitleMedium 强调 + 当日条数；今天 / 昨天用相对日期。 */
+    private fun dateHead(date: String, count: Int): LinearLayout {
+        val d = try {
+            LocalDate.parse(date)
+        } catch (e: Exception) {
+            null
+        }
+        val label = if (d != null) L.dayLabel(d) else date
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(Space.xs), 0, dp(Space.xs), 0)
+        }
+        row.addView(
+            View(ctx).apply { background = ctx.roundBg(c.primary, Shape.FULL) },
+            LinearLayout.LayoutParams(dp(Size.sectionMarkW), dp(Size.sectionMarkH))
+        )
+        row.addView(
+            ctx.txt(label, TypeRole.TitleMedium.size, c.onSurface, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
+        )
+        row.addView(
+            ctx.txt(String.format(L.t("vouchers_count"), count), TypeRole.BodySmall.size, c.onSurfaceVariant)
+        )
+        return row
+    }
+
+    /** 行首圆盘：科目腿优先用分类图标，转账 / 期初 / 退款用对应的语义图标。 */
+    private fun voucherOrb(e: Entry, accs: Map<Long, Account>): FrameLayout {
+        val subject = e.postings.firstOrNull { accs[it.accountId]?.isExpenseSide == true }
+        val subjectAcc = subject?.let { accs[it.accountId] }
+        val key = subjectAcc?.legacyKey
+        val (bg, fg, icon) = when {
+            key != null -> Triple(
+                categoryContainer(ctx, key, c),
+                categoryColor(ctx, key, c),
+                categoryIconRes(key)
+            )
+            subjectAcc != null -> Triple(c.primaryContainer, c.onPrimaryContainer, R.drawable.cat_other)
+            e.refundOf != null -> Triple(c.tertiaryContainer, c.onTertiaryContainer, R.drawable.ui_vouchers)
+            e.postings.any { accs[it.accountId]?.type == AccType.EQUITY } -> Triple(
+                c.secondaryContainer, c.onSecondaryContainer, R.drawable.ui_balance
+            )
+            else -> Triple(c.secondaryContainer, c.onSecondaryContainer, R.drawable.ui_accounts)
+        }
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(bg, Shape.FULL)
+        }
+        orb.addView(
+            ImageView(ctx).apply {
+                setImageResource(icon)
+                setColorFilter(fg)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall), Gravity.CENTER)
+        )
+        return orb
+    }
+
+    /** 维度筛选提示：tertiaryContainer tonal banner（只陈述筛选，不抢列表层级）。 */
+    private fun filterBanner(): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ctx.roundBgCorners(
+                c.tertiaryContainer,
+                floatArrayOf(Shape.XL, Shape.XL, Shape.S, Shape.XL)
+            )
+            setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
+        }
+        row.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_filter)
+                setColorFilter(c.onTertiaryContainer)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply { rightMargin = dp(Space.s) }
+        )
+        row.addView(
+            ctx.txt(
+                L.t("filter_title") + " · " + filters.joinToString(" + ") { it.label },
+                TypeRole.BodySmall.size,
+                c.onTertiaryContainer,
+                medium = true
+            ),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        return row
+    }
+
+    /** 28dp 空态 + 品牌水印（低透明度 primary 着色）。 */
+    private fun emptyBlock(text: String): LinearLayout {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(Space.l), dp(Space.xl), dp(Space.l), dp(Space.xl))
+        }
+        box.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.brand_minamo_mark)
+                setColorFilter(withAlpha(c.primary, 0.26f))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.brandMark), dp(Size.brandMark))
+        )
+        box.addView(
+            ctx.txt(text, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                gravity = Gravity.CENTER
+                setLineSpacing(ctx.dpf(Space.xs), 1f)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
+        )
+        return box
+    }
+
+    /** 入场错峰：只做前 [ENTRANCE_CAP] 条（位移 spatial / 透明度 effects）。 */
+    private fun animateIn(views: List<View>) {
+        if (!Motion.enabled(ctx) || views.isEmpty()) return
+        views.forEachIndexed { i, v ->
+            v.alpha = 0f
+            v.translationY = ctx.dpf(Space.l)
+            MotionSpec.runSprings(
+                ctx,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                startDelayMs = (i * STAGGER_STEP_MS).coerceAtMost(STAGGER_CAP_MS)
+            ) { sp, ef ->
+                v.alpha = ef
+                v.translationY = ctx.dpf(Space.l) * (1f - sp)
+            }
+        }
     }
 
     /** 主行：科目名（支出/收入）或「转账 / 期初」。 */
@@ -120,10 +315,9 @@ class VouchersPage(
         return type
     }
 
-    /** 副行：`11-21 · 备注`，没有备注就只显示日期。 */
+    /** 副行：`转账方向 · 备注 · 凭证 #id`（日期已经由上面的日期分组头承担，不再重复）。 */
     private fun second(e: Entry, accs: Map<Long, Account>): String {
         val parts = ArrayList<String>()
-        parts.add(e.date)
         if (e.postings.none { accs[it.accountId]?.isExpenseSide == true }) {
             parts.add(route(e, accs))
         }
@@ -163,5 +357,10 @@ class VouchersPage(
     companion object {
         /** 一屏页里最多列这么多条，够看清最近账目又不至于太慢。 */
         const val LIMIT = 400
+
+        /** 入场错峰只做前几条，避免长列表同时起几十个动画。 */
+        private const val ENTRANCE_CAP = 10
+        private const val STAGGER_STEP_MS = 22L
+        private const val STAGGER_CAP_MS = 200L
     }
 }

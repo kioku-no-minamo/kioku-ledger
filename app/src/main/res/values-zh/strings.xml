@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">记账本</string>
+    <string name="app_name">Minamo Ledger</string>
     <string name="widget_name">本月支出</string>
     <string name="widget_description">本月支出与预算进度</string>
     <string name="widget_month_placeholder">本月</string>

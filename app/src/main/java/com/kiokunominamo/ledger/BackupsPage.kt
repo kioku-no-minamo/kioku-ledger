@@ -1,11 +1,16 @@
 package com.kiokunominamo.ledger
 
 import android.app.Activity
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import java.time.Instant
 import java.time.ZoneId
@@ -40,7 +45,7 @@ class BackupsPage(
                 dp(Space.page),
                 if (inPane) dp(Space.m) else ctx.pageTopInsetPx(),
                 dp(Space.page),
-                if (inPane) dp(Space.xl) else ctx.pageBottomInsetPx()
+                if (inPane) dp(Size.paneBottomInset) else ctx.pageBottomInsetPx()
             )
         }
         val sv = ScrollView(ctx).apply {
@@ -54,37 +59,20 @@ class BackupsPage(
         }
 
         val list = store.backups()
+        val net = Ledger.netAssets(store.accountMap().values, store.visibleEntries())
+        val entrance = ArrayList<View>()
 
-        // 说明 + 当前状态：恢复的后果全在这两句里
-        val intro = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
-        }
-        intro.addView(
-            ctx.txt(L.t("backup_intro"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                setLineSpacing(ctx.dpf(3f), 1f)
-            }
-        )
-        intro.addView(
-            ctx.txt(
-                String.format(
-                    L.t("backup_current"),
-                    store.book.displayName(),
-                    store.baseCurrency + " · " + Currencies.symbol(store.baseCurrency),
-                    moneyText(Ledger.netAssets(store.accountMap().values, store.visibleEntries()), store.currency)
-                ),
-                TypeRole.BodySmall.size,
-                withAlpha(c.onSurfaceVariant, 0.75f)
-            ).apply { setPadding(0, dp(Space.s), 0, 0) }
-        )
-        col.addView(intro, LinearLayout.LayoutParams(MATCH, WRAP))
+        // 主结论：当前净资产占 primaryContainer 非对称 hero（48/16）。
+        // 原来挤在说明卡最后一句里的「账本 · 本位币 · 净资产」升格为这一页的视觉锚点。
+        val hero = hero(net)
+        col.addView(hero, LinearLayout.LayoutParams(MATCH, WRAP))
+        entrance.add(hero)
 
         // 手动备份：任何时候都能立刻存一份（恢复前也会自动存，但那是被动行为）
         val actions = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(Space.m), 0, 0)
+            setPadding(0, dp(Space.l), 0, 0)
         }
         actions.addView(
             with(Components) {
@@ -96,62 +84,262 @@ class BackupsPage(
             },
             LinearLayout.LayoutParams(WRAP, WRAP)
         )
-        actions.addView(
-            ctx.txt(
-                String.format(L.t("backup_count"), list.size),
-                TypeRole.BodySmall.size,
-                c.onSurfaceVariant
-            ).apply { gravity = Gravity.CENTER_VERTICAL },
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
-        )
         col.addView(actions, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        if (list.isEmpty()) {
-            col.addView(emptyCard(), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
-            return sv
-        }
+        // 说明：恢复的后果全在这段里（正文 14sp，不再用 12sp 灰字埋掉）
+        val intro = infoCard()
+        col.addView(intro, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.l) })
+        entrance.add(intro)
 
-        val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(Space.l), dp(Space.s), dp(Space.l), dp(Space.s))
-        }
-        var first = true
-        for (b in list) {
-            if (!first) {
-                box.addView(
-                    View(ctx).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.6f)) },
-                    LinearLayout.LayoutParams(MATCH, dp(Size.hairline)).apply { leftMargin = dp(Space.l) }
-                )
+        section(
+            col, L.t("backups"),
+            if (list.size == 1) L.t("backup_count_one")
+            else String.format(L.t("backup_count"), list.size)
+        )
+
+        if (list.isEmpty()) {
+            val empty = groupCard()
+            empty.addView(emptyBlock(L.t("backup_empty")), LinearLayout.LayoutParams(MATCH, WRAP))
+            col.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP))
+            entrance.add(empty)
+        } else {
+            val box = groupCard()
+            list.forEachIndexed { i, b ->
+                val r = row(b)
+                box.addView(r, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    if (i > 0) topMargin = dp(Space.xxs)
+                })
+                if (i < ENTRANCE_CAP) entrance.add(r)
             }
-            first = false
-            box.addView(row(b), LinearLayout.LayoutParams(MATCH, WRAP))
+            col.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         }
-        col.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) })
 
         col.addView(
             ctx.txt(L.t("backup_footnote"), TypeRole.BodySmall.size, withAlpha(c.onSurfaceVariant, 0.8f))
-                .apply { setPadding(dp(Space.l), dp(Space.m), dp(Space.l), 0) },
+                .apply { setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), 0) },
             LinearLayout.LayoutParams(MATCH, WRAP)
         )
+        animateIn(entrance)
         return sv
     }
 
-    private fun row(b: Store.BackupInfo): View = with(Components) {
-        ctx.m3ListItem(
-            timeText(b.at),
-            String.format(
-                L.t("backup_row"),
-                b.entries,
-                sizeText(b.bytes),
-                b.schema,
-                tagText(b.name)
+    // ---------------------------------------------------------------- M3E 方块
+
+    /** primaryContainer hero：非对称大圆角（TL/TR/BL 48、BR 16）+ 强调字重自动缩字金额。 */
+    private fun hero(net: Long): FrameLayout {
+        val hero = FrameLayout(ctx).apply {
+            background = ctx.roundBgCorners(
+                c.primaryContainer,
+                floatArrayOf(Shape.XXL, Shape.XXL, Shape.L, Shape.XXL)
+            )
+            clipToOutline = true
+            setPadding(dp(Space.xl), dp(Space.xl), dp(Space.xl), dp(Space.xl))
+        }
+        val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val top = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(
+            ctx.txt(L.t("net_assets"), TypeRole.LabelLarge.size, c.onPrimaryContainer, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(c.tertiaryContainer, Shape.FULL)
+        }
+        orb.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.brand_minamo_mark)
+                setColorFilter(c.onTertiaryContainer)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(dp(Size.icon + Space.m), dp(Size.icon + Space.m), Gravity.CENTER)
+        )
+        top.addView(orb, LinearLayout.LayoutParams(dp(Size.heroOrb), dp(Size.heroOrb)))
+        body.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
+        body.addView(
+            autoAmount(moneyText(net, store.currency), TypeRole.DisplayMedium, 24f, c.onPrimaryContainer),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
+        )
+        body.addView(
+            ctx.txt(
+                store.book.displayName() + " · " + store.baseCurrency + " · " +
+                    Currencies.symbol(store.baseCurrency),
+                TypeRole.BodyMedium.size,
+                withAlpha(c.onPrimaryContainer, 0.78f)
             ),
-            c.onSurface,
-            c.onSurfaceVariant,
-            c,
-            trailingIcon = R.drawable.ic_chevron_right
-        ) { confirm(b) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
+        )
+        hero.addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
+        return hero
+    }
+
+    /** 28dp 信息组：说明文字 + primaryContainer 信息圆盘。 */
+    private fun infoCard(): LinearLayout {
+        val card = groupCard(Space.l)
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(c.primaryContainer, Shape.FULL)
+        }
+        orb.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ui_info)
+                setColorFilter(c.onPrimaryContainer)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon), Gravity.CENTER)
+        )
+        row.addView(orb, LinearLayout.LayoutParams(dp(Size.avatar), dp(Size.avatar)))
+        row.addView(
+            ctx.txt(L.t("backup_intro"), TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                setLineSpacing(ctx.dpf(Space.xs), 1f)
+                setPadding(0, dp(Space.s), 0, 0)
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
+        )
+        card.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+        return card
+    }
+
+    /** 快照行：内嵌 16dp 圆角行 + 标签色圆盘 + 日期标题 + 元信息 + 箭头；点击进入恢复预演。 */
+    private fun row(b: Store.BackupInfo): LinearLayout {
+        val (container, on) = tagColors(b.name)
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(Size.listRowTwoLine)
+            setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.m))
+            background = ctx.rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            setOnClickListener { confirm(b) }
+            with(Components) { pressScale(0.985f) }
+        }
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(container, Shape.FULL)
+        }
+        orb.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ui_backups)
+                setColorFilter(on)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall), Gravity.CENTER)
+        )
+        row.addView(orb, LinearLayout.LayoutParams(dp(Size.avatar), dp(Size.avatar)))
+        val mid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        mid.addView(ctx.txt(timeText(b.at), TypeRole.TitleMedium.size, c.onSurface, heavy = true))
+        mid.addView(
+            ctx.txt(
+                String.format(
+                    L.t("backup_row"),
+                    b.entries,
+                    sizeText(b.bytes),
+                    b.schema,
+                    tagText(b.name)
+                ),
+                TypeRole.BodySmall.size,
+                c.onSurfaceVariant
+            ),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) }
+        )
+        row.addView(
+            mid,
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                leftMargin = dp(Space.m)
+                rightMargin = dp(Space.s)
+            }
+        )
+        row.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                setColorFilter(withAlpha(c.onSurfaceVariant, 0.72f))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall))
+        )
+        return row
+    }
+
+    /** 按快照来源给圆盘配色：重标历史前 = primary，恢复前 = tertiary，手动 = secondary。 */
+    private fun tagColors(name: String): Pair<Int, Int> {
+        val body = name.removePrefix("backup-").removeSuffix(".json")
+        val tag = body.substringBeforeLast('-', body)
+        return when (tag) {
+            "relabel" -> c.primaryContainer to c.onPrimaryContainer
+            "before-restore" -> c.tertiaryContainer to c.onTertiaryContainer
+            "manual" -> c.secondaryContainer to c.onSecondaryContainer
+            else -> c.surfaceContainerHighest to c.onSurfaceVariant
+        }
+    }
+
+    private fun groupCard(pad: Float = Space.s): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = ctx.roundBg(c.surfaceContainerLow, Shape.XL)
+        setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+    }
+
+    private fun section(parent: LinearLayout, title: String, trailing: String) {
+        val head = with(Components) { ctx.m3SectionHeader(title, trailing, c) }
+        parent.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            topMargin = dp(if (parent.childCount == 0) 0f else Space.xxl)
+            bottomMargin = dp(Space.m)
+        })
+    }
+
+    /** 28dp 空态 + 品牌水印（低透明度 primary 着色）。 */
+    private fun emptyBlock(text: String): LinearLayout {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(Space.l), dp(Space.xl), dp(Space.l), dp(Space.xl))
+        }
+        box.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.brand_minamo_mark)
+                setColorFilter(withAlpha(c.primary, 0.26f))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.brandMark), dp(Size.brandMark))
+        )
+        box.addView(
+            ctx.txt(text, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                gravity = Gravity.CENTER
+                setLineSpacing(ctx.dpf(Space.xs), 1f)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
+        )
+        return box
+    }
+
+    private fun animateIn(views: List<View>) {
+        if (!Motion.enabled(ctx) || views.isEmpty()) return
+        views.forEachIndexed { i, v ->
+            v.alpha = 0f
+            v.translationY = ctx.dpf(Space.l)
+            MotionSpec.runSprings(
+                ctx,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                startDelayMs = (i * STAGGER_STEP_MS).coerceAtMost(STAGGER_CAP_MS)
+            ) { sp, ef ->
+                v.alpha = ef
+                v.translationY = ctx.dpf(Space.l) * (1f - sp)
+            }
+        }
+    }
+
+    /** 自动缩字的强调数字（API 26 原生 autoSize）：窄面板 / 大金额不换行、不裁切。 */
+    private fun autoAmount(text: String, role: TypeRole, minSp: Float, color: Int): TextView {
+        val tv = ctx.txt(text, role.size, color, heavy = true)
+        tv.maxLines = 1
+        tv.ellipsize = TextUtils.TruncateAt.END
+        val lo = minSp.toInt().coerceAtLeast(1)
+        val hi = role.size.toInt().coerceAtLeast(lo)
+        tv.setAutoSizeTextTypeUniformWithPresetSizes((lo..hi).toList().toIntArray(), TypedValue.COMPLEX_UNIT_SP)
+        return tv
     }
 
     private fun confirm(b: Store.BackupInfo) {
@@ -193,15 +381,6 @@ class BackupsPage(
             .show()
     }
 
-    private fun emptyCard(): View = LinearLayout(ctx).apply {
-        orientation = LinearLayout.VERTICAL
-        background = ctx.roundBg(c.surfaceContainer, Shape.L)
-        setPadding(dp(Space.xl), dp(Space.xl), dp(Space.xl), dp(Space.xl))
-        addView(
-            ctx.txt(L.t("backup_empty"), TypeRole.BodyMedium.size, c.onSurfaceVariant)
-        )
-    }
-
     /** 快照名是 `backup-<tag>-<ts>.json`；标签只有三种来源，认不出就原样显示。 */
     private fun tagText(name: String): String {
         val body = name.removePrefix("backup-").removeSuffix(".json")
@@ -230,5 +409,8 @@ class BackupsPage(
     private companion object {
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+        const val STAGGER_STEP_MS = 28L
+        const val STAGGER_CAP_MS = 180L
+        const val ENTRANCE_CAP = 8
     }
 }

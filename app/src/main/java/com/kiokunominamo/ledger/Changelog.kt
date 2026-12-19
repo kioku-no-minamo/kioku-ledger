@@ -1,10 +1,10 @@
 package com.kiokunominamo.ledger
 
-/** 应用内更新日志：每条带中英双语文案，跟随界面语言切换。 */
+/** 应用内更新日志：每条带中 / 英 / 日文案，跟随界面语言切换（拉丁语回落英文）。 */
 object Changelog {
 
     class Item(private val zh: String, private val en: String, private val ja: String = en) {
-        // 日本語は 3.5 / 3.4 のみ用意し、それ以前は英語にフォールバックする
+        // 全エントリで日本語を用意（3.5 以降）。拉丁語は英語へフォールバック。
         fun text(): String = when (L.lang) {
             "zh" -> zh
             "ja" -> ja
@@ -17,6 +17,52 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.57", "2026-12-19", listOf(
+            i(
+                "整个 App 按 M3 Expressive 重构：首页、统计、记账、设置与所有二级页改用同一套设计系统——每屏一个主结论、" +
+                    "非对称 hero、28dp 分组卡 + 内嵌面板、分段列表、connected button group、M3E chips 与 full-round 输入框；" +
+                    "图标全部换成 Material Symbols Rounded，并修正一个图标兼职多个概念的问题",
+                "The whole app now follows Material 3 Expressive: Home, Stats, Editor, Settings and every secondary page share " +
+                    "one design system — one main conclusion per screen, asymmetric hero cards, 28dp groups with inset panels, " +
+                    "segmented lists, connected button groups, M3E chips and full-round fields. All icons are now Material " +
+                    "Symbols Rounded with clear, one-concept-per-icon semantics",
+                "アプリ全体を Material 3 Expressive に沿って再構築しました。ホーム・統計・記帳・設定とすべての下位画面が " +
+                    "同じデザインシステムを使います：1 画面に 1 つの主結論、非対称ヒーロー、28dp のグループとインセット " +
+                    "パネル、セグメントリスト、連結ボタングループ、M3E チップ、全円の入力欄。アイコンはすべて Material " +
+                    "Symbols Rounded に統一し、1 つのアイコンの使い回しも解消しました"
+            ),
+            i(
+                "动效改为物理弹簧：新增 M3E spring 令牌（spatial / effects 分开，过冲与不过冲各司其职），" +
+                    "页面切换、Dialog、BottomSheet、键盘、导航、FAB（含圆角形变）与列表进入全部迁移；旧 cubic-bezier / " +
+                    "固定时长令牌已删除",
+                "Motion is now physics-based: new M3E spring tokens drive spatial and effects separately (overshoot where " +
+                    "appropriate, never for opacity). Page transitions, dialogs, bottom sheets, the keypad, navigation, the FAB " +
+                    "(including its corner morph) and list entrances all use them. The old cubic-bezier / fixed-duration " +
+                    "tokens are gone",
+                "動きを物理スプリングに刷新しました。spatial と effects を分けた M3E スプリングトークンを導入し、" +
+                    "画面遷移・ダイアログ・ボトムシート・キーパッド・ナビゲーション・FAB（角丸の形の変化を含む）・" +
+                    "リストの登場をすべて移行。旧 cubic-bezier／固定時間のトークンは削除しました"
+            ),
+            i(
+                "品牌细节：新的 Minamo Drop（一滴 · 二重波）应用图标与动态色品牌标记；关于页写「kioku-no-minamo · 記憶の水面」，" +
+                    "GitHub 外链换专属图标；小组件、空状态与报表也呼应水面母题",
+                "New brand details: the Minamo Drop app icon (one bead, two ripples) and a dynamic-color brand mark; About now " +
+                    "says “kioku-no-minamo · 記憶の水面”, GitHub has its own external-link icon, and the widget, empty states " +
+                    "and reports echo the water-surface motif",
+                "新しいブランドの細部：Minamo Drop（一滴と二重波）のアプリアイコンとダイナミックカラーのブランドマーク。" +
+                    "アプリについて に「kioku-no-minamo · 記憶の水面」を記載し、GitHub には専用の外部リンクアイコンを用意。" +
+                    "ウィジェット・空の状態・レポートにも水面のモチーフを添えました"
+            ),
+            i(
+                "加入 MIT License 与第三方许可（Roboto / Material Symbols = Apache-2.0，Noto = SIL OFL 1.1）；" +
+                    "重写 README / HANDOFF / 设计规范 / 文案规范，清掉过时版本表与旧限制",
+                "Added the MIT License and bundled-asset notices (Roboto / Material Symbols: Apache-2.0; Noto: SIL OFL 1.1); " +
+                    "rewrote README, HANDOFF, the M3E design spec and copy style, removing the stale release table and " +
+                    "outdated limitations",
+                "MIT ライセンスと同梱素材のライセンス表記（Roboto／Material Symbols は Apache-2.0、Noto は SIL OFL 1.1）を追加。" +
+                    "README・HANDOFF・デザイン仕様・文章スタイルを書き直し、古いバージョン表と過去の制限事項を整理しました"
+            )
+        )),
         Entry("3.56", "2026-12-19", listOf(
             i(
                 "报表页按 M3 Expressive 重做：净资产变成非对称大圆角主卡，试算平衡 / 会计等式改成自成一体的 tonal 体检卡，" +

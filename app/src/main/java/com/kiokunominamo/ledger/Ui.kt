@@ -145,6 +145,10 @@ fun Context.rippleBg(fill: Int, radius: Float, ripple: Int): RippleDrawable =
 fun Context.rippleOutlineBg(radius: Float, ripple: Int, stroke: Int): RippleDrawable =
     RippleDrawable(ColorStateList.valueOf(ripple), roundBg(0x00000000, radius, stroke), null)
 
+/** 逐角圆角 + ripple（M3E connected button group / 非对称卡片用）。 */
+fun Context.rippleBgCorners(fill: Int, radii: FloatArray, ripple: Int): RippleDrawable =
+    RippleDrawable(ColorStateList.valueOf(ripple), roundBgCorners(fill, radii), null)
+
 /**
  * 每角独立圆角（单位 dp，顺序 TL,TR,BR,BL，每角 x/y 相同）。
  * M3 的 segmented button 用得上：选中段只在外侧跟随胶囊，靠分隔线一侧是直角。
@@ -160,8 +164,11 @@ fun Context.roundBgCorners(color: Int, radii: FloatArray, strokeColor: Int? = nu
 
 /**
  * 统一入口：字号吸附到 M3 排版角色，套上该角色的行高与字距。
- * `medium` = 比正文强调一档（500）；`heavy` = 700，只给"要被一眼抓住"的数字用
- * （金额、hero 数字、展开态的大标题）——M3 的正文角色里没有 700，所以是显式开关。
+ * `medium` = 比正文强调一档（500）；`heavy` = M3E emphasized 样式：
+ * ≥22sp（Display / Headline / TitleLarge）用 500，<22sp（TitleMedium / TitleSmall /
+ * Label* / 强调数字）用 700。**不是一律 700**——大字号加粗会显笨重。
+ * 说明：`txt` 接收的是 Float 字号，`TypeRole.snap()` 会丢失角色 identity，所以这里按
+ * 字号阈值判断；Body 的 emphasized（500）请用 `medium = true`。
  */
 fun Context.txt(
     s: CharSequence,
@@ -172,7 +179,7 @@ fun Context.txt(
 ): TextView {
     val role = TypeRole.snap(sizeSp)
     val weight = when {
-        heavy -> 700
+        heavy -> role.emphasizedWeight()
         medium || role.medium -> 500
         else -> 400
     }
@@ -187,9 +194,12 @@ fun Context.txt(
     }
 }
 
-/** M3 outlined text field：4dp 圆角 + 1dp 描边。 */
+/**
+ * M3E outlined text field：**全圆（FULL）** + 1dp 描边，去掉基线 4dp 方框。
+ * 页面里优先用 `surfaceContainerHigh` 填充的全圆字段；这个 helper 兜住 outlined 变体。
+ */
 fun Context.outlinedFieldBg(fill: Int, outline: Int): GradientDrawable =
-    roundBg(fill, Shape.XS, outline)
+    roundBg(fill, Shape.FULL, outline)
 
 /** 圆角进度条 */
 class BarView(ctx: Context) : View(ctx) {
@@ -234,6 +244,8 @@ class DonutView(ctx: Context) : View(ctx) {
     var cTop = 0
     var cSub = 0
     var emptyColor = 0
+    /** M3E reveal：0..1，由页面用 MotionSpec spatial 驱动；clamp 后不会画出 >360°。 */
+    var reveal = 1f
 
     fun setData(list: List<Pair<Float, Int>>) {
         parts.clear()
@@ -257,6 +269,7 @@ class DonutView(ctx: Context) : View(ctx) {
         canvas.drawCircle(w / 2f, h / 2f, r, p)
 
         val total = parts.sumOf { it.first.toDouble() }.toFloat()
+        val grow = reveal.coerceIn(0f, 1f)
         if (total > 0f) {
             var start = -90f
             val gap = if (parts.size > 1) 5f else 0f
@@ -264,7 +277,8 @@ class DonutView(ctx: Context) : View(ctx) {
                 val sweep = item.first / total * 360f
                 if (sweep <= 0.2f) continue
                 p.color = item.second
-                canvas.drawArc(box, start + gap / 2f, (sweep - gap).coerceAtLeast(0.6f), false, p)
+                val shown = ((sweep - gap).coerceAtLeast(0.6f)) * grow
+                if (shown > 0.5f) canvas.drawArc(box, start + gap / 2f, shown, false, p)
                 start += sweep
             }
         }
@@ -273,14 +287,14 @@ class DonutView(ctx: Context) : View(ctx) {
         tp.color = cTop
         tp.textAlign = Paint.Align.CENTER
         tp.typeface = Font.of(context, 500)
-        tp.textSize = context.dpf(21f)
+        tp.textSize = context.dpf(TypeRole.TitleLarge.size)
         canvas.drawText(centerTop, w / 2f, h / 2f + tp.textSize * 0.34f, tp)
 
         if (centerSub.isNotEmpty()) {
             val sp = Paint(Paint.ANTI_ALIAS_FLAG)
             sp.color = cSub
             sp.textAlign = Paint.Align.CENTER
-            sp.textSize = context.dpf(11.5f)
+            sp.textSize = context.dpf(TypeRole.LabelSmall.size)
             canvas.drawText(centerSub, w / 2f, h / 2f - context.dpf(20f), sp)
         }
     }
@@ -293,6 +307,8 @@ class TrendView(ctx: Context) : View(ctx) {
     var barColor = 0
     var barColorCurrent = 0
     var labelColor = 0
+    /** M3E reveal：0..1；柱高从底部长出来，避免负值 / 过冲。 */
+    var reveal = 1f
 
     override fun onDraw(canvas: Canvas) {
         if (values.isEmpty()) return
@@ -305,12 +321,13 @@ class TrendView(ctx: Context) : View(ctx) {
         val barAreaH = h - labelH - topPad
         val slot = w / n
         val barW = minOf(slot * 0.46f, context.dpf(24f))
+        val grow = reveal.coerceIn(0f, 1f)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
         for (i in 0 until n) {
             val cx = slot * i + slot / 2f
             val v = values[i]
-            val bh = barAreaH * (v / maxV)
+            val bh = barAreaH * (v / maxV) * grow
             val rr = minOf(barW / 2f, context.dpf(7f))
             if (v > 0f) {
                 p.color = if (i == n - 1) barColorCurrent else barColor
@@ -320,14 +337,14 @@ class TrendView(ctx: Context) : View(ctx) {
                 )
             }
             p.color = labelColor
-            p.textSize = context.dpf(10.5f)
+            p.textSize = context.dpf(TypeRole.LabelSmall.size)
             p.textAlign = Paint.Align.CENTER
             canvas.drawText(labels[i], cx, h - context.dpf(3f), p)
         }
     }
 }
 
-/** 分类 → 矢量图标（替代 emoji，emoji 会破坏 M3 的视觉一致性）。 */
+/** 分类 → 矢量图标（Material Symbols Rounded，filled；用于首页徽章 / 选中的 chip）。 */
 fun categoryIconRes(key: String): Int = when (key) {
     "food" -> R.drawable.cat_food
     "transport" -> R.drawable.cat_transport
@@ -341,4 +358,23 @@ fun categoryIconRes(key: String): Int = when (key) {
     "invest" -> R.drawable.cat_invest
     "other_in" -> R.drawable.cat_other_in
     else -> R.drawable.cat_other
+}
+
+/**
+ * 分类 → outlined Rounded 变体（未选中的 chip）。
+ * M3E 的状态语言：未选 outline → 选中 filled；不是只换颜色。
+ */
+fun categoryIconLineRes(key: String): Int = when (key) {
+    "food" -> R.drawable.cat_food_line
+    "transport" -> R.drawable.cat_transport_line
+    "shopping" -> R.drawable.cat_shopping_line
+    "fun" -> R.drawable.cat_fun_line
+    "home" -> R.drawable.cat_home_line
+    "health" -> R.drawable.cat_health_line
+    "edu" -> R.drawable.cat_edu_line
+    "salary" -> R.drawable.cat_salary_line
+    "bonus" -> R.drawable.cat_bonus_line
+    "invest" -> R.drawable.cat_invest_line
+    "other_in" -> R.drawable.cat_other_in_line
+    else -> R.drawable.cat_other_line
 }

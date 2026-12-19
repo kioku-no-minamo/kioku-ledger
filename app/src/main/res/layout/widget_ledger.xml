@@ -32,6 +32,16 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <!-- Minamo Drop mark: runtime tinted with AppTheme primary; purely decorative. -->
+            <ImageView
+                android:id="@+id/widget_mark"
+                android:layout_width="@dimen/widget_mark"
+                android:layout_height="@dimen/widget_mark"
+                android:layout_marginEnd="@dimen/widget_gap_small"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:src="@drawable/brand_minamo_mark" />
+
             <TextView
                 android:id="@+id/widget_brand"
                 style="@style/WidgetLedger.Caption"

@@ -1,52 +1,184 @@
-# Material 3 Expressive（M3E）调研与落地笔记
+# Material 3 Expressive 设计规范（强制）
 
-> 3.56 的 Reports / 设置 → 关于重做依据。给下一手：改这些界面前先看这一页，别只把圆角调大就当 M3E。
+> **v3.57 起，整个 App 的新增 / 修改 UI 必须按这份规范做。** 不再是「Reports 和关于先试试」。
+> 代码约束：无 Gradle / AndroidX / Compose / Material Components；全部用 framework View 手写。
+> 发现旧页面仍是 M3 基线（12dp 同款卡、扁平列表、灰色小标题、基线 segmented button），就重构它。
+> 提交前跑 `python tools/check_m3e.py` 与 `python tools/check_i18n.py`。
 
-## 查过的资料
+## 1. 查过的资料
 
-官方（Material Design 3 / Android）：
+官方 Material 3 / Android：
 
-- [Start building with Material 3 Expressive](https://m3.material.io/blog/building-with-m3-expressive)：M3E 的 expressive tactics——用色彩、字号、字重、间距、containment 建立层级；在一屏里混合 primary / secondary / tertiary 容器来突出主结论；强调型排版用于关键信息。
-- [Material 3 Expressive: Design with emotion](https://m3.material.io/)：官方总览——vibrant color、intuitive motion、adaptive components、flexible typography、contrasting shapes。
-- [Typography](https://m3.material.io/styles/typography)：15 个 baseline + 15 个 emphasized 样式；emphasized 通过更高字重 / 字距调整强调标题、标签与选中态。
-- [Shape](https://m3.material.io/styles/shape)：35 个新形状 + shape morph；M3E 圆角阶梯扩到 4 / 8 / 12 / 16 / 20 / 28 / 32 / 48 / full。
-- [Motion overview](https://m3.material.io/m3/pages/motion-overview/) / [Motion physics](https://m3.material.io/styles/motion/overview/how-it-works)：以 spring（damping + stiffness）替代固定 duration/easing；expressive scheme 用于 hero 与关键交互，允许 spatial 过冲。
-- [Usability](https://m3.material.io/foundations/usability/overview)：先用 color / size / spacing / placement / containment 建立强层级；用 contrasting color 突出重点；分组用 subtle containers；shape morph 用于成功 / 进度 / 状态反馈。
-- [Material Design 3 in Compose](https://developer.android.com/develop/ui/compose/designsystems/material3)：M3E 是 M3 的扩展；在 Android 上包含更新主题、组件、动效与排版（本项目不能用 AndroidX，只借设计原则）。
+- [Start building with Material 3 Expressive](https://m3.material.io/blog/building-with-m3-expressive)：用 color / size / spacing / placement / containment 建立层级；混用 primary / secondary / tertiary 容器突出主结论。
+- [Material 3 Expressive 总览](https://m3.material.io/)：vibrant color、intuitive motion、adaptive components、flexible typography、contrasting shapes。
+- [Typography](https://m3.material.io/styles/typography)：15 个 baseline + 15 个 emphasized 角色；大字号 emphasized 仍用 500，小标题与标签用 700，body emphasized 500。
+- [Shape](https://m3.material.io/styles/shape)：M3E 形状阶梯扩展到 20 / 28 / 32 / 48 / full，支持逐角形状与 shape morph。
+- [Motion — how it works](https://m3.material.io/styles/motion/overview/how-it-works) / [Motion overview](https://m3.material.io/m3/pages/motion-overview/)：弹簧物理（damping / stiffness），spatial 可过冲、effects 不过冲。
+- [Button groups](https://m3.material.io/components/button-groups/overview)：connected button group 取代基线 segmented button；2dp 间隙、圆外端 / 小内角、选中项 morph 成胶囊。
+- [Chips](https://m3.material.io/components/chips/overview)：未选 12dp，选中 full；shape 参与表达状态。
+- [Text fields](https://m3.material.io/components/text-fields/overview)：expressive 样式改为 full-round、去 active indicator、label 与 filled 对齐。
+- [Navigation bar](https://m3.material.io/components/navigation-bar/overview)：flexible navigation bar，更矮；active label 改用 secondary。
+- [Material Symbols](https://fonts.google.com/icons) / [Icons](https://m3.material.io/styles/icons/overview)：Rounded 风格、weight / fill / optical size / grade / roundness 轴；未选 outline、选中 filled。
+- [Button groups 规范](https://m3.material.io/components/button-groups/specs)、[Icon buttons](https://m3.material.io/components/icon-buttons/overview)。
 
-社区令牌参考（非官方，用来核对具体数值）：
+社区令牌参考（非官方）：
 
-- [M3 Expressive Web — Typography](https://m3e.kyralabs.dev/foundations/typography/)：display-large 57/64、display-medium 45/52、display-small 36/44、title-large 22/28、title-medium 16/24（emphasized 700）、title-small 14/20（700）、body 16/24 / 14/20 / 12/16（emphasized 500）、label 14/20 / 12/16 / 11/16（700）。
-- [M3 Expressive Web — Shape](https://m3e.kyralabs.dev/foundations/shape/)：`large-increased 20`、`extra-large 28`、`extra-large-increased 32`、`extra-extra-large 48`、`full` pill；支持逐角不同的 partial shape。
-- [M3 Expressive Web — Motion](https://m3e.kyralabs.dev/foundations/motion/)：expressive spatial spring（如 fast 0.6/800、default 0.8/…、slow …），spatial 可过冲；effects spring 不用于位移。
-- [M3 Expressive Web — Layout](https://m3e.kyralabs.dev/foundations/layout/)：断点按 window size class（compact 0–599、medium 600–839、expanded 840–1199、large 1200–1599、extra-large 1600+）。
+- [M3 Expressive Web — Typography](https://m3e.kyralabs.dev/foundations/typography/)
+- [M3 Expressive Web — Shape](https://m3e.kyralabs.dev/foundations/shape/)
+- [M3 Expressive Web — Motion](https://m3e.kyralabs.dev/foundations/motion/)：spring 表（见 §8）。
+- [ExpressiveCSS](https://www.expressivecss.com/button-groups.html)：connected group 的 2dp / inner corner 细节。
 
-## 本项目实际采用的 M3E 原则
+## 2. 层级：每屏一个主结论
 
-1. **一屏一个主结论，其余让位**
-   - Reports 顶部只让「净资产」占 primaryContainer hero：`DisplayMedium` 强调字重（45sp 上限，按宽度自动缩）+ 非对称大圆角 + `tertiaryContainer` 强调圆盘；不再把净资产、试算、等式摆成三张同款卡。
-   - Trial balance 用 `secondaryContainer`、Accounting equation 用 `tertiaryContainer`：各自自带标题与状态，不再套相同的 section 标题。颜色承担「这是哪一类体检」的区分。
-2. **Containment 做层级，而不是靠分割线**
-   - 账户余额外层 `surfaceContainerLow`（28dp 圆角），组头用大号小计 + 色点，明细放进 `surfaceContainerHigh` 的圆角内嵌面板；「账户余额」用 22sp 强调标题 + primary 竖条。
-   - 页尾把凭证 / 回收站收成两张并排 tonal 行动卡（32dp 圆角、圆形图标、计数），不再两段标题 + 白卡行。
-3. **排版：emphasized 不是全都 700**
-   - 大标题 / hero 使用 700（项目只有 400/500/700 三档字体）；section = TitleLarge 22 / 700；体检卡标题 = TitleMedium 16 / 700；指标标签 = BodySmall / LabelSmall；数值用 500–700。
-   - 长金额用 API 26 原生 autoSize 预设字号，避免手机窄屏 / 右栏面板里换行或裁切。
-4. **形状：有对比才叫 Expressive**
-   - hero 使用逐角不同的大圆角（TL/TR/BL 48、BR 16），体检 / 工具卡 32，分组 / 关于 28，内嵌面板 / chip 16；不是所有卡统一 16。
-   - 新增 `Shape.LPlus 20 / XLPlus 32 / XXL 48`，旧 `XS/S/M/L/XL/FULL` 保留，避免大规模回归。
-5. **色彩：容器角色互相衬托**
-   - hero = primaryContainer；trial = secondaryContainer；equation = tertiaryContainer；tools = secondaryContainer + tertiaryContainer；账户分组用中性 surface 阶梯，只有色点取 primary / secondary / tertiary。
-   - 状态 chip：成功用当前容器 on 色的 10% 状态层 + 勾；失败才用 errorContainer。不要把所有 chip 都做成同一个实心 secondaryContainer。
-6. **操作分组 / 按钮组**
-   - 关于卡的 Changelog（tonal）与 GitHub（outlined）并排成同一组动作；版本胶囊长按仍跑自检。GitHub 只保留 caption 说明，完整 URL 只做 contentDescription 与失败 toast，不再作为设置行的 value。
-7. **动效：轻量近似 spatial spring**
-   - `Motion.expressiveSpatial = OvershootInterpolator(0.9f)`，按压释放 300ms；`m3Button` 与新行动卡走 `pressScale(0.97f)`。遵守系统 animator scale（`Motion.enabled / scaled`）。
-   - 没有引入 androidx.dynamicanimation；没有在页面里写裸 duration/interpolator。
+- **先问「这一屏的主结论是谁」**：给它 `primaryContainer` hero（非对称大圆角 48/48/16/48 或 32/16）。一屏只允许一个 primaryContainer hero。
+- 次结论用 `secondaryContainer` / `tertiaryContainer` 的 tonal 卡（例如 Reports 的试算 / 会计等式），不要每张都是同一种 `surfaceContainer`。
+- 中性分组卡用 `surfaceContainerLow` + 28dp；里面再嵌 `surfaceContainerHigh` + 16dp 明细面板或分段行，形成 containment，而不是靠 hairline 分隔。
+- 区块标题用 **primary 4×20 竖条 + `TitleLarge` 22sp emphasized + 右侧计数**（`Components.m3SectionHeader` / Reports 的 `section`）；不要再用 14sp 灰色 TitleSmall 当大区块标题。子标题才用 `TitleMedium` 700 / `TitleSmall` 700。
+- 组内留白紧凑（8–12dp），组间 24–32dp；不要给每张卡都套同一个 gap 与同一个圆角。
 
-## 没有照搬的部分（硬约束）
+## 3. 排版：emphasized 不是「一律 700」
 
-- 没有 Gradle / AndroidX / Compose / Material Components；一切仍是 framework View 手搓（`LinearLayout` / `FrameLayout` / `ImageView` / `TextView`）。
-- 没有 Google Sans Flex / Roboto Flex；继续用项目内置的 Roboto 400/500/700 + Noto Sans（中文 / 日文）。
-- 没有 MaterialShapes 的 35 个多边形 / 真正的 shape morph 动画（要 drawable / 自定义 Path 插值；本轮先用逐角圆角 + 状态层 + 弹性按压表达「expressive」）。
-- 未改首页 / 统计 / 编辑页的整体布局；本轮只重做被点名的 Reports 与 Settings → About，并新增共享的 shape / motion / token 供后续页面使用。
+项目本地字体只有 400 / 500 / 700 三档（Roboto + Noto SC/JP）。M3E 的 emphasized 映射：
+
+| 角色 | emphasized 字重 | 项目实现 |
+| --- | --- | --- |
+| Display Large/Medium/Small、Headline L/M/S、TitleLarge | **500** | `txt(..., heavy = true)`，字号 ≥22sp |
+| TitleMedium / TitleSmall | **700** | `txt(..., heavy = true)`，<22sp |
+| LabelLarge / LabelMedium / LabelSmall | **700** | 按钮、chip、状态胶囊、导航 label 用 `heavy = true` |
+| Body Large/Medium/Small | **500** | `txt(..., medium = true)` |
+
+- `txt(s, TypeRole.X.size, color, medium = bool, heavy = bool)` 的 `heavy` 按**字号阈值**判断（`TypeRole.emphasizedWeight()`）：≥22sp → 500，<22sp → 700。原因：历史 API 接收 Float 字号，`TypeRole.snap()` 会丢掉 14sp LabelLarge / 16sp TitleMedium 的角色 identity；不要为此回到裸字号。
+- **禁止裸字号**（`11.5f/12.5f/13f/15f/16sp` 等）；一律 `TypeRole.*.size`。新增文案优先选对 role，不要靠 `snap` 凑。
+- 大金额：`ReportsPage.autoAmount()` / `setAutoSizeTextTypeUniformWithPresetSizes`（API 26+），最大走 role 字号，窄屏自动缩；不要用 `setAutoSizeTextTypeUniformWithConfiguration(Float,…)`（签名要 int+unit，编译不过）。
+- `TypeRole.emphasizedWeight()` 不是「重要就 700」的开关；大标题 700 会显笨重。
+
+## 4. 形状：语义角色，不是全局改数字
+
+`Shape`（`Palette.kt`）：`XS 4 / S 8 / M 12 / L 16 / LPlus 20 / XL 28 / XLPlus 32 / XXL 48 / FULL`。
+**不要全局改 `Shape.M/L/XL`**（FAB、chip、按钮各自依赖）。用语义：
+
+| 用途 | 形状 / 容器 |
+| --- | --- |
+| 页面主结论 hero | `primaryContainer` + `roundBgCorners([XXL, XXL, L, XXL])`（TL/TR/BR/BL）或 32/16；`clipToOutline = true` |
+| tonal 体检 / 工具卡 | `XLPlus 32` |
+| 页面分组卡 / About 卡 / hero 次级卡 | `XL 28`，`surfaceContainerLow`（About 用 `surfaceContainerHigh`） |
+| 内嵌面板 / 分段行 / 输入框 | `L 16` 或 `FULL`（M3E text field 用 full-round） |
+| Chip | 未选 `M 12`；选中 `FULL`（形状参与状态） |
+| Connected button group | 组内 2dp 间隙；外端 `FULL`，内角 `S 8`；选中项变 `FULL` 胶囊 |
+| FAB | `L 16`；按压 morph → `LPlus 20`（`pressMorph`） |
+| Dialog / Bottom sheet | `XL 28`（不要 raw `28f`） |
+| 导航指示器 | `FULL`，56×32（flexible bar） |
+
+- `roundBgCorners(fill, floatArrayOf(TL, TR, BR, BL))`：顺序是 TL,TR,BR,BL，别写反。
+- 不要「所有卡都 48」「所有标题都 700」——M3E 的对比来自受控的层级。
+
+## 5. 颜色与状态
+
+- 只用 `Colors` 角色 + `withAlpha` / `mix`；不要字面量色值（Palette 兜底、透明/遮罩除外）。
+- Hero = `primaryContainer`；支持 / 选中 = `secondaryContainer`；真正不同的辅助结论 = `tertiaryContainer`；中性分组 / 数据表用 surface 阶梯。
+- 状态成功：用当前容器 on 色的 10% 状态层 + 勾（不要压在 tonal 卡上再放实心 secondaryContainer）；失败才 `errorContainer` / `onErrorContainer`。
+- 状态层统一 `StateLayer.*`；`rippleBg` / `rippleOutlineBg` / `rippleBgCorners`。
+- 动态色优先；深浅色都要截图检查对比度。分类色用 `categoryColor*` / `categoryContainer`，不要绕过。
+
+## 6. 列表、按钮、组件
+
+- **Expressive list（分段行）**：行间 2dp；一组外端 16dp、内角 4dp；选中 `secondaryContainer` + 非颜色线索（check / 3dp 指示条 / filled icon）；行高 56/72dp、触摸目标 ≥48dp。设置页、账户页、周期、凭证、汇率、备份、首页记录都用这一语言。数据密集只读表（Reports 账户明细）可用 48dp 行 + 嵌面板。
+- **按钮**：`m3Button`，40dp 高、FULL、`LabelLarge` 700、前置图标 20dp、`pressScale(0.97)`；Filled / Tonal / Outlined / Text。Dialog 动作、Editor Save/Delete 也走工厂或等价样式。
+- **Connected button group**：`m3ConnectedButtonGroup`（旧 `m3SegmentedButton` 已 deprecated）。仅用于互斥选择；不要一行动作按钮用它。
+- **Chip**：`m3InputChip`（未选 12dp outline，选中 FULL + secondaryContainer + 勾）；关闭用 `ic_close` 图标，不再用「✕」文字。
+- **FAB**：56dp、primaryContainer、16dp 圆角、press morph 16→20dp；长按更多；`contentDescription = new_entry`。
+- **Top app bar**：大标题 DisplaySmall 500；收起 TitleLarge 500；副标题 TitleMedium 500；滚动 0..40dp 内高度 120/100→64dp，同时背景 `surface` → `surfaceContainer`（`mix`）。
+- **Flexible navigation bar**：64dp 高、56×32 指示器；active label `secondary` 700；active icon 用 **filled** 变体、inactive 用 outline；rail 仍 80dp 宽、同套语义。
+- **Dialog / sheet**：28dp；标题 HeadlineSmall 500 / TitleLarge；正文 BodyMedium；动作 LabelLarge 700；sheet 标题也按角色；不要基线 14sp 灰按钮。
+- **Text fields**：M3E full-round filled/outlined；去基线 4dp 方框；输入文字 BodyLarge/16（或字段角色），不要 15sp 裸值。
+- **Pickers**：日期格 / 箭头触摸 ≥48dp（视觉可 40）；选中用 primaryContainer/FULL；月份切换可加 spatial/effects。Time picker 用 M3E 时间输入或明确 M3E 的选中带，不要基线滚轮样式原样留着。
+
+## 7. 图标与品牌
+
+- **统一 Material Symbols Rounded**（`tools/fetch_material_icons.py` 生成）：普通 outline `wght=500`；选中 / 激活 `FILL=1`。不再手写旧 Material Icons 路径、不再混用 Outlined。
+- 固定命名：`ic_home / ic_home_fill / ic_stats / ic_stats_fill / ic_reports / ic_reports_fill / ic_settings / ic_settings_fill / ic_add / ic_back / ic_check / ic_close / ic_chevron_left/right / ic_filter`；`ui_*` + `ui_*_fill`；`cat_*`（filled，首页徽章 / 选中 chip）+ `cat_*_line`（outlined，未选 chip）。
+- 语义映射：预算 `ui_budget`；账户 `ui_accounts`；周期 `ui_recurring`；账本 `ui_books`；备份 `ui_backups`；清空 `ui_delete_forever`；流水 `ui_vouchers`；Changelog `ui_history`；回收站 `ui_delete`；GitHub `ui_open_in_new`；状态 `ui_check_circle_fill` / `ui_error_fill`。不要再拿一个图标硬兼三职。
+- 分类图标：`categoryIconRes`（filled）/ `categoryIconLineRes`（outline）。`legacyKey` 不改；自定义科目共享 `cat_other`（`more_horiz`），独立图标需 schema 字段，属未来工作。
+- 图标按钮触摸目标 ≥48dp；纯装饰 ImageView 设 `importantForAccessibility = NO`；图标按钮必须有 `contentDescription`（FAB 用 `new_entry`；返回用 `back`；月份用 `a11y_prev_month/a11y_next_month` 等）。
+- **品牌母题 Minamo Drop · 一滴 · 二重波**（`kioku-no-minamo` = 記憶の水面；项目 `minamo-ledger`）：一滴「记忆」落在水面，两圈涟漪。应用图标 = 深靛蓝→水青渐变 + 浅水色圆盘 + 靛蓝 bead/双涟漪；不含 ¥、不含文字、不押注货币。`ic_launcher_monochrome` 用同一几何的线描。`brand_minamo_mark.xml` 是 24dp 单色可 tint 版本，用于 About 品牌圆盘、Reports hero orb、空状态水印、小组件品牌行。About 写 `kioku-no-minamo · 記憶の水面`；README / LICENSE / 版权归属用 kioku-no-minamo；仓库 `github.com/kioku-no-minamo/minamo-ledger`。
+
+## 8. 动效：物理弹簧，不是时长表
+
+**3.57 起删除了 `Motion.emphasized*` / `standard*` / SHORT/MEDIUM/LONG 与所有 cubic-bezier 过渡。** 只允许：
+`M3ESpring`（纯 Kotlin，`Spring.kt`）+ `MotionSpec` / `MotionSpec.runSprings`（Android 适配，`Motion.kt`）。不引入 AndroidX DynamicAnimation。
+
+### 8.1 令牌（M3E motion tokens）
+
+| token | expressive ζ / k | settle ms | standard ζ / k | settle ms |
+| --- | --- | --- | --- | --- |
+| fast-spatial | 0.6 / 800 | 420 | 0.9 / 1400 | 229 |
+| default-spatial | 0.8 / 380 | 475 | 0.9 / 700 | 324 |
+| slow-spatial | 0.8 / 200 | 655 | 0.9 / 300 | 496 |
+| fast-effects | 1 / 3800 | 149 | 同 expressive | 149 |
+| default-effects | 1 / 1600 | 230 | 同 expressive | 230 |
+| slow-effects | 1 / 800 | 326 | 同 expressive | 326 |
+
+- 作用域：**spatial** = translation / scale / rotation / corner radius / 形状 / 高度（可过冲）；**effects** = alpha / color / elevation（ζ=1，永不过冲）。
+- 默认使用 **expressive** scheme；不为单个调用点临时换 scheme。需要更安静的状态过渡可用 standard spatial 令牌（`M3ESpring.standard*`），但 `MotionSpec` 预置入口是 expressive。
+- 实现：`SpringCurve` 用闭式阻尼响应（1ms 采样 + 插值）；`SpringInterpolator` 包成 `TimeInterpolator`；`MotionSpec.runSprings(ctx, spatial, effects, startDelayMs, onEnd) { sp, ef -> }` 同时驱动两套曲线。
+- **不要再用固定 duration/cubic-bezier 表达运动。** `MotionSpec.*Ms(ctx)` 只用于 `ViewPropertyAnimator` 的 spring settle 时长或延迟；`MotionSpec.runSprings` 自己处理时长。
+- 系统动画倍率由 framework 应用；`Motion.scaled` **不再**乘 `ANIMATOR_DURATION_SCALE`（否则 0.5× 被双乘成 0.25×）。`Motion.enabled` 用 `ValueAnimator.areAnimatorsEnabled()`；减少动态效果时 `runSprings` 立即落终态。
+- 取消与竞争：新的过渡先 cancel 旧 animator（`navMotion/fabMotion/pillMotion` 等），`onEnd` 只在非取消时触发；移除视图用 `runSprings` 的 `onEnd`，不用 `postDelayed` 猜时长。
+- 手势（BottomSheet 拖动）用 `VelocityTracker` 判收/回弹；回弹用 fast spatial（从当前位移出发），不要瞬跳回 0。
+
+### 8.2 动效语义
+
+| 场景 | spatial | effects |
+| --- | --- | --- |
+| FAB / 按钮按压 | fast spatial（scale + FAB radius 16→20） | — |
+| 底部导航指示器 / 同 tab 脉冲 | fast spatial（scale） | fast effects（alpha） |
+| FAB 滚动收起 / 出现 | fast / default spatial（translationY） | fast / default effects（alpha） |
+| Dialog 进出 | default / fast spatial（scale .9→1 / →.94） | default / fast effects（alpha） |
+| BottomSheet 进出 / 回弹 | default / fast spatial（translationY） | default / fast effects（scrim alpha） |
+| Fade-through 页面切换 | default spatial（scale .92→1） | old fast / new default effects；app bar 随 new effects |
+| Shared-axis X 页面切换 | old fast / new default spatial（±16/24dp） | old fast effects；新页必须不透明底 |
+| Container transform（编辑页） | default spatial（裁剪矩形 + 圆角，`MorphContainer`） | fast effects（editor / FAB alpha） |
+| Keypad 展开 / 收起 | default / fast spatial（height，clamp） | fast effects（alpha） |
+| 列表进入 | fast spatial（translationY 12dp，stagger ≤ 8 行 / 22ms） | fast effects（alpha） |
+| Dialog / 列表项 / chip 选中 | fast spatial（scale / shape） | fast effects（color / alpha） |
+| Charts（如实现 reveal） | default spatial（clamp 0..1） | fast effects |
+
+> Container transform 用 `MorphContainer` 真正裁剪目标页（内容按最终尺寸布局，clip rect 从来源记录行 / FAB 展开到全屏，圆角 16→0）；不是整页缩放。来源坐标用 window→host 换算并 clamp；关闭时回到保存的起点。
+
+## 9. 页面模板
+
+- **Home**：primaryContainer 非对称 hero = 本月支出（auto 金额 + 预算入口）；收入 / 结余为次级 tonal tile；月切换 rounded bar；cal 28dp 卡；`m3SectionHeader` 的最近记录；记录为分段行（选中 secondaryContainer + 非颜色提示）。
+- **Stats**：总支出 hero → 环图 / 趋势（28dp 卡 + 嵌面板）→ 分类分段行；connected group 选周期。
+- **Reports**：净资产 hero → trial / equation tonal 体检卡（宽屏并排）→ 账户分组（大号小计 + 下嵌明细）→ 按币种 → 两张 tonal 工具卡。
+- **Editor**：金额 hero + 收支 connected group → 一组 details → 一组 meta → note；M3E full-round fields；Save/Delete 用按钮工厂；keypad 弹性。
+- **Settings**：偏好 / 账本管理 / 数据 / WebDAV 四组（`settings_group_*` 标题），28dp 组 + 分段行 + 图标井；About 品牌卡（Minamo Drop、`kioku-no-minamo · 記憶の水面`、版本胶囊长按自检、Changelog/GitHub、MIT caption）。
+- **二级页**：Accounts / Recurring / Vouchers / Rates / Backups 都按分组卡 + 分段行 / 嵌面板；Backups 当前状态 hero；空状态 28dp + brand 水印。
+- **Overlay**：Dialog 28dp + 角色化标题/动作；BottomSheet 拖拽 + spring；DatePicker 48dp 日期格；TimePicker M3E 输入；Filter / More 用 M3E 列表与 chip。
+
+## 10. 提交前检查
+
+```bash
+python tools/check_m3e.py       # 静态检查：旧 motion / deprecated 组件 / 裸 duration / 硬编码 28f 等
+python tools/check_i18n.py      # 四语表齐平 + 占位符
+.\tools\test_ledger.ps1         # 纯逻辑（含 SpringCurve token 断言）
+.\build.ps1                     # 构建 + 真机安装/截图按 HANDOFF §2
+```
+
+逐条自问：
+
+1. 这一屏唯一的 hero 是谁？有没有和它抢的同重量卡？
+2. 大标题是 500 吗？标签/按钮是 700 吗？有没有到处 700？
+3. 顶部/分组卡是否用了 28/32/48 的层级，而不是全 16？
+4. 选中态是否有形状 / 图标 / 勾等非颜色线索？
+5. 动效是否全部走 `M3ESpring` / `MotionSpec`？alpha 有没有用 spatial（会过冲）？
+6. 图标是否全是 Rounded + FILL 状态？有没有拿同一个图标表达三个概念？
+7. 新文案四语齐？无 you/your、无感叹号、无 emoji 当图标？
+8. 深色 / 浅色都看过了吗？48dp 触摸与 contentDescription？
+
+## 11. 刻意保留的近似与不引用的部分
+
+- 不引入 AndroidX `EdgeToEdge` / Compose / `androidx.dynamicanimation`；弹簧用闭式阻尼采样实现，够用且能跑纯 JVM 测试。
+- 没有 Google Sans Flex / Roboto Flex；沿用打包 Roboto + Noto SC/JP。
+- 没有 MaterialShapes 的 35 个多边形与真正 shape morph 动画；用逐角圆角、connected button group 形状切换、FAB corner radius morph 表达。
+- 旧 `m3SegmentedButton` 仅保留 deprecated 兼容名；新代码用 `m3ConnectedButtonGroup`。
+- `Shape.M` 等旧值保留原名以免破坏 FAB / chip 依赖；通过语义表而不是改全局数值迁移。

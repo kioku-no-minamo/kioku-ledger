@@ -1,14 +1,17 @@
 package com.kiokunominamo.ledger
 
 import android.app.Activity
-import android.graphics.Typeface
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 
 /**
@@ -40,7 +43,7 @@ class AccountsPage(
                 dp(Space.page),
                 if (inPane) dp(Space.m) else ctx.pageTopInsetPx(),
                 dp(Space.page),
-                if (inPane) dp(Space.xl) else ctx.pageBottomInsetPx()
+                if (inPane) dp(Size.paneBottomInset) else ctx.pageBottomInsetPx()
             )
         }
         val sv = ScrollView(ctx).apply {
@@ -55,8 +58,11 @@ class AccountsPage(
 
         val accs = store.accounts()
         val balances = store.balancesOrig()
+        val entrance = ArrayList<View>()
 
-        pendingFrom?.let { id -> accs.firstOrNull { it.id == id }?.let { banner(col, it) } }
+        pendingFrom?.let { id ->
+            accs.firstOrNull { it.id == id }?.let { from -> entrance.add(banner(col, from)) }
+        }
 
         // 科目 / 账户各占一列：按内容实际宽度判断（面板里用面板宽，
         // 整页时用 contentWidthPx）。两列太窄（<520dp）就退回单列。
@@ -65,89 +71,106 @@ class AccountsPage(
         // 分组行固定在前，其后是可见科目（按自定义顺序），最后是已隐藏科目。
         val subjectList = CategoryOrder.display(accs)
         val accountList = accs.filter { it.isBalanceSide }
+        val subjectCount = subjectList.count { it.leaf }
+        val accountCount = accountList.count { it.leaf }
         if (twoCol) {
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             val left = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             val right = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-            section(left, ctx.txt(L.t("subjects"), TypeRole.BodyLarge.size, c.onSurface, true))
-            subjectHint(left)
-            card(left, subjectList, listOf(AccType.EXPENSE, AccType.INCOME), balances)
-            section(right, ctx.txt(L.t("accounts"), TypeRole.BodyLarge.size, c.onSurface, true))
-            card(right, accountList, listOf(AccType.ASSET, AccType.LIABILITY), balances)
+            section(left, L.t("subjects"), "$subjectCount")
+            left.addView(
+                card(subjectList, listOf(AccType.EXPENSE, AccType.INCOME), balances, L.t("subjects")),
+                LinearLayout.LayoutParams(MATCH, WRAP)
+            )
+            section(right, L.t("accounts"), "$accountCount")
+            right.addView(
+                card(accountList, listOf(AccType.ASSET, AccType.LIABILITY), balances, L.t("accounts")),
+                LinearLayout.LayoutParams(MATCH, WRAP)
+            )
             row.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
                 rightMargin = dp(Space.l)
             })
             row.addView(right, LinearLayout.LayoutParams(0, WRAP, 1f))
-            col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                topMargin = dp(if (col.childCount == 0) 0f else 20f)
-            })
+            col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+            entrance.add(left)
+            entrance.add(right)
+            subjectHint(col, top = Space.s)
         } else {
-            section(col, ctx.txt(L.t("subjects"), TypeRole.BodyLarge.size, c.onSurface, true))
+            section(col, L.t("subjects"), "$subjectCount")
             subjectHint(col)
-            card(col, subjectList, listOf(AccType.EXPENSE, AccType.INCOME), balances)
-            section(col, ctx.txt(L.t("accounts"), TypeRole.BodyLarge.size, c.onSurface, true))
-            card(col, accountList, listOf(AccType.ASSET, AccType.LIABILITY), balances)
+            val subjectCard = card(subjectList, listOf(AccType.EXPENSE, AccType.INCOME), balances, L.t("subjects"))
+            col.addView(subjectCard, LinearLayout.LayoutParams(MATCH, WRAP))
+            entrance.add(subjectCard)
+            section(col, L.t("accounts"), "$accountCount")
+            val accountCard = card(accountList, listOf(AccType.ASSET, AccType.LIABILITY), balances, L.t("accounts"))
+            col.addView(accountCard, LinearLayout.LayoutParams(MATCH, WRAP))
+            entrance.add(accountCard)
         }
 
         // 维度：项目 / 商户。只在凭证的科目腿上引用，不参与余额
-        section(col, ctx.txt(L.t("dimensions"), TypeRole.BodyLarge.size, c.onSurface, true))
-        dimCard(
-            col, L.t("project"),
-            store.allProjects().map { DimRow(it.id, it.name, it.archived) }, isProject = true
-        )
-        dimCard(
-            col, L.t("merchant"),
-            store.allMerchants().map { DimRow(it.id, it.name, it.archived) }, isProject = false
-        )
+        val projects = store.allProjects().map { DimRow(it.id, it.name, it.archived) }
+        val merchants = store.allMerchants().map { DimRow(it.id, it.name, it.archived) }
+        section(col, L.t("dimensions"), "${projects.size + merchants.size}")
+        val projectCard = dimCard(L.t("project"), projects, isProject = true)
+        col.addView(projectCard, LinearLayout.LayoutParams(MATCH, WRAP))
+        entrance.add(projectCard)
+        val merchantCard = dimCard(L.t("merchant"), merchants, isProject = false)
+        col.addView(merchantCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.cardGap) })
+        entrance.add(merchantCard)
 
         // 标签：挂在凭证上（不是分录），可改名、可删除（删除会从所有凭证上摘掉）
-        section(col, ctx.txt(L.t("tags"), TypeRole.BodyLarge.size, c.onSurface, true))
-        tagCard(col)
+        val tags = store.tags()
+        section(col, L.t("tags"), "${tags.size}")
+        val tagBox = tagCard(tags, store.tagUsage())
+        col.addView(tagBox, LinearLayout.LayoutParams(MATCH, WRAP))
+        entrance.add(tagBox)
+
+        animateIn(entrance)
         return sv
     }
 
     /** 标签管理卡片：名字 + 用量，点开改名 / 删除。 */
-    private fun tagCard(parent: LinearLayout) {
-        val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.xs))
-        }
-        val tags = store.tags()
-        val usage = store.tagUsage()
+    private fun tagCard(tags: List<Tag>, usage: Map<Long, Int>): LinearLayout {
+        val box = groupCard()
         if (tags.isEmpty()) {
-            box.addView(
-                ctx.txt(L.t("tags_empty"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                    setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
-                }
-            )
+            box.addView(emptyBlock(L.t("tags_empty")), LinearLayout.LayoutParams(MATCH, WRAP))
         }
         for (t in tags) {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
+                minimumHeight = dp(Size.listRowMin)
+                setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
+                background = ctx.rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
                 isClickable = true
                 setOnClickListener { tagMenu(t, usage[t.id] ?: 0) }
+                with(Components) { pressScale(0.985f) }
             }
+            row.addView(hashOrb(), orbLp(Size.avatar))
             row.addView(
-                ctx.txt("#" + t.name, TypeRole.BodyMedium.size, c.onSurface),
-                LinearLayout.LayoutParams(0, WRAP, 1f)
+                ctx.txt(t.name, TypeRole.BodyLarge.size, c.onSurface),
+                LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                    leftMargin = dp(Space.m)
+                    rightMargin = dp(Space.s)
+                }
             )
             row.addView(
-                ctx.txt(String.format(L.t("tag_count"), usage[t.id] ?: 0), 12f, c.onSurfaceVariant)
+                ctx.txt(String.format(L.t("tag_count"), usage[t.id] ?: 0), TypeRole.BodySmall.size, c.onSurfaceVariant)
             )
-            box.addView(row)
+            box.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = if (box.childCount == 0) 0 else dp(Space.xxs)
+            })
         }
         box.addView(
-            ctx.txt("+ " + L.t("tag_new_short"), TypeRole.BodyMedium.size, c.primary, true).apply {
-                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
-                isClickable = true
-                setOnClickListener { askTagName("", null) }
-            }, LinearLayout.LayoutParams(MATCH, WRAP)
+            actionButton(L.t("tag_new_short"), L.t("tag_new_short"), R.drawable.ic_add) {
+                askTagName("", null)
+            },
+            LinearLayout.LayoutParams(WRAP, WRAP).apply {
+                topMargin = dp(Space.m)
+                leftMargin = dp(Space.xs)
+            }
         )
-        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) })
+        return box
     }
 
     private fun tagMenu(t: Tag, used: Int) {
@@ -192,43 +215,63 @@ class AccountsPage(
     /** 维度行（项目/商户共用）。 */
     private class DimRow(val id: Long, val name: String, val archived: Boolean)
 
-    private fun dimCard(parent: LinearLayout, title: String, rows: List<DimRow>, isProject: Boolean) {
-        val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.xs))
+    private fun dimCard(title: String, rows: List<DimRow>, isProject: Boolean): LinearLayout {
+        val box = groupCard()
+        val accent = if (isProject) c.primary else c.tertiary
+        val head = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(Space.xs), 0, dp(Space.xs), dp(Space.xs))
         }
-        // M3 区块标题（titleSmall / onSurfaceVariant）
+        head.addView(dotOrb(accent), orbLp(Size.iconLarge))
+        head.addView(
+            ctx.txt(title, TypeRole.TitleMedium.size, c.onSurface, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
+        )
+        head.addView(ctx.txt("${rows.size}", TypeRole.BodySmall.size, c.onSurfaceVariant))
+        box.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
+        if (rows.isEmpty()) {
+            box.addView(emptyBlock(""), LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        for (r in rows) {
+            box.addView(
+                dimRow(r, accent, isProject),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) }
+            )
+        }
         box.addView(
-            with(Components) { ctx.m3SectionHeader(title, "", c) }.apply {
-                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.xxs))
+            actionButton(L.t("add"), L.t("add") + " · " + title, R.drawable.ic_add) {
+                askDimName("", isProject, null)
+            },
+            LinearLayout.LayoutParams(WRAP, WRAP).apply {
+                topMargin = dp(Space.m)
+                leftMargin = dp(Space.xs)
             }
         )
-        for (r in rows) box.addView(dimRow(r, isProject))
-        box.addView(
-            ctx.txt("+ " + L.t("add"), TypeRole.BodyMedium.size, c.primary, true).apply {
-                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
-                isClickable = true
-                setOnClickListener { askDimName("", isProject, null) }
-            }, LinearLayout.LayoutParams(MATCH, WRAP)
-        )
-        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) })
+        return box
     }
 
-    private fun dimRow(r: DimRow, isProject: Boolean): LinearLayout {
+    private fun dimRow(r: DimRow, accent: Int, isProject: Boolean): LinearLayout {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
+            minimumHeight = dp(Size.listRowMin)
+            setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
+            background = ctx.rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { dimMenu(r, isProject) }
+            with(Components) { pressScale(0.985f) }
         }
+        row.addView(dotOrb(accent), orbLp(Size.avatar))
         row.addView(
-            ctx.txt(r.name, TypeRole.BodyMedium.size, if (r.archived) c.onSurfaceVariant else c.onSurface),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+            ctx.txt(r.name, TypeRole.BodyLarge.size, if (r.archived) c.onSurfaceVariant else c.onSurface),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                leftMargin = dp(Space.m)
+                rightMargin = dp(Space.s)
+            }
         )
-        if (r.archived) row.addView(ctx.txt(L.t("archived"), TypeRole.BodySmall.size, c.onSurfaceVariant))
+        if (r.archived) row.addView(statusPill(L.t("archived")))
+        row.addView(chevron(), LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)))
         return row
     }
 
@@ -271,76 +314,131 @@ class AccountsPage(
             .show()
     }
 
-    private fun section(parent: LinearLayout, title: View) {
-        parent.addView(title, LinearLayout.LayoutParams(MATCH, WRAP).apply {
-            topMargin = dp(if (parent.childCount == 0) 0f else 20f)
-            bottomMargin = dp(Space.s)
+    private fun section(parent: LinearLayout, title: String, trailing: String = "") {
+        val head = with(Components) { ctx.m3SectionHeader(title, trailing, c) }
+        parent.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            topMargin = dp(if (parent.childCount == 0) 0f else Space.xxl)
+            bottomMargin = dp(Space.m)
         })
     }
 
-    private fun subjectHint(parent: LinearLayout) {
+    private fun subjectHint(parent: LinearLayout, top: Float = 0f) {
         parent.addView(
             ctx.txt(L.t("category_order_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                setPadding(dp(Space.xs), 0, dp(Space.xs), dp(Space.s))
-            }, LinearLayout.LayoutParams(MATCH, WRAP)
+                setPadding(dp(Space.xs), dp(top), dp(Space.xs), 0)
+            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(Space.s) }
         )
     }
 
     private fun card(
-        parent: LinearLayout,
         rows: List<Account>,
         addTypes: List<AccType>,
-        balances: Map<Long, Long>
-    ) {
-        val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.xs))
+        balances: Map<Long, Long>,
+        sectionTitle: String
+    ): LinearLayout {
+        val box = groupCard()
+        if (rows.isEmpty()) {
+            box.addView(emptyBlock(""), LinearLayout.LayoutParams(MATCH, WRAP))
         }
-        for (a in rows) box.addView(row(a, balances))
+        for (a in rows) {
+            val lp = LinearLayout.LayoutParams(MATCH, WRAP)
+            if (a.isGroup) {
+                if (box.childCount > 0) lp.topMargin = dp(Space.s)
+            } else {
+                lp.topMargin = dp(Space.xxs)
+            }
+            box.addView(row(a, balances), lp)
+        }
         box.addView(
-            ctx.txt("+ " + L.t("add"), TypeRole.BodyMedium.size, c.primary, true).apply {
-                setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
-                isClickable = true
-                setOnClickListener { askNewType(addTypes) }
-            }, LinearLayout.LayoutParams(MATCH, WRAP)
+            actionButton(L.t("add"), L.t("add") + " · " + sectionTitle, R.drawable.ic_add) {
+                askNewType(addTypes)
+            },
+            LinearLayout.LayoutParams(WRAP, WRAP).apply {
+                topMargin = dp(Space.m)
+                leftMargin = dp(Space.xs)
+            }
         )
-        parent.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        return box
     }
 
     private fun row(a: Account, balances: Map<Long, Long>): LinearLayout {
+        val accent = accentOf(a)
+        val label = accountLabel(a)
+        if (a.isGroup) {
+            val head = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(Size.touchMin)
+                setPadding(dp(Space.xs), 0, dp(Space.xs), 0)
+                background = ctx.rippleBg(0x00000000, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
+                isClickable = true
+                setOnClickListener { onAccountTap(a) }
+                with(Components) { pressScale(0.98f) }
+            }
+            head.addView(accountOrb(a, accent), orbLp(Size.iconLarge))
+            head.addView(
+                ctx.txt(
+                    label,
+                    TypeRole.TitleMedium.size,
+                    if (a.archived) c.onSurfaceVariant else c.onSurface,
+                    heavy = true
+                ),
+                LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
+            )
+            head.addView(chevron(), LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)))
+            return head
+        }
+
+        val hidden = a.archived
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
+            minimumHeight = dp(Size.listRowMin)
+            setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
+            background = ctx.rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { onAccountTap(a) }
+            with(Components) { pressScale(0.985f) }
         }
-        val indent = if (a.parentId != null) dp(Space.m) else 0
-        val label = accountLabel(a)
-        row.addView(
-            ctx.txt(if (a.isGroup) label + " ·" else label, TypeRole.BodyMedium.size,
-                if (a.archived) c.onSurfaceVariant else c.onSurface),
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = indent }
+        row.addView(accountOrb(a, accent), orbLp(Size.avatar))
+        val mid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        mid.addView(
+            ctx.txt(label, TypeRole.BodyLarge.size, if (hidden) c.onSurfaceVariant else c.onSurface)
         )
-        when {
-            a.archived -> row.addView(
-                ctx.txt(
-                    if (a.isExpenseSide && a.leaf) L.t("category_hidden") else L.t("archived"),
-                    TypeRole.BodySmall.size, c.onSurfaceVariant
-                )
+        if (hidden) {
+            mid.addView(
+                statusPill(if (a.isExpenseSide) L.t("category_hidden") else L.t("archived")),
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(Space.xs) }
             )
-            a.isBalanceSide -> {
-                // 外币账户：金额按账户币种格式化，并在前面标出币种（CNY 的账户不加，免得每行都挂个 ¥）
-                val foreign = a.currency != store.baseCurrency
-                val text = if (foreign) {
-                    Currencies.format(balances[a.id] ?: 0L, a.currency, L.moneyLocale())
-                } else {
-                    money((balances[a.id] ?: 0L) / 100.0)
-                }
-                row.addView(ctx.txt(text, TypeRole.BodySmall.size, c.onSurfaceVariant))
+        }
+        row.addView(
+            mid,
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                leftMargin = dp(Space.m)
+                rightMargin = dp(Space.s)
             }
+        )
+        if (a.isBalanceSide) {
+            // 外币账户：金额按账户币种格式化，并在前面标出币种（CNY 的账户不加，免得每行都挂个 ¥）
+            val foreign = a.currency != store.baseCurrency
+            val text = if (foreign) {
+                Currencies.format(balances[a.id] ?: 0L, a.currency, L.moneyLocale())
+            } else {
+                money((balances[a.id] ?: 0L) / 100.0)
+            }
+            row.addView(
+                ctx.txt(
+                    text,
+                    TypeRole.TitleSmall.size,
+                    if (hidden) c.onSurfaceVariant else c.onSurface,
+                    heavy = true
+                ).apply { gravity = Gravity.END }
+            )
+        } else {
+            row.addView(
+                chevron(),
+                LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply { leftMargin = dp(Space.xs) }
+            )
         }
         return row
     }
@@ -651,66 +749,246 @@ class AccountsPage(
         AccType.EQUITY -> L.t("equity")
     }
 
-    /** 金额输入框（22sp / 500 数字，56dp outlined field）。 */
+    // ---------------------------------------------------------------- M3E 视觉
+
+    /** 28dp 圆角分组卡（surfaceContainerLow，8dp 内衬）；内部放 16dp 圆角的内嵌行。 */
+    private fun groupCard(): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = ctx.roundBg(c.surfaceContainerLow, Shape.XL)
+        setPadding(dp(Space.s), dp(Space.s), dp(Space.s), dp(Space.s))
+    }
+
+    private fun orbLp(sizeDp: Float): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+
+    private fun chevron(): ImageView = ImageView(ctx).apply {
+        setImageResource(R.drawable.ic_chevron_right)
+        setColorFilter(withAlpha(c.onSurfaceVariant, 0.72f))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    private fun statusPill(label: String): TextView =
+        with(Components) { ctx.m3StatusPill(label, c.surfaceContainerHighest, c.onSurfaceVariant) }
+
+    /** 强调色圆点圆盘（小尺寸用于分组头，大尺寸用于行首）。 */
+    private fun dotOrb(accent: Int): FrameLayout {
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(withAlpha(accent, 0.14f), Shape.FULL)
+        }
+        orb.addView(
+            View(ctx).apply { background = ctx.roundBg(accent, Shape.FULL) },
+            FrameLayout.LayoutParams(dp(Size.legendDot), dp(Size.legendDot), Gravity.CENTER)
+        )
+        return orb
+    }
+
+    /** 标签行首的 # 圆盘（tertiaryContainer，跟随动态色）。 */
+    private fun hashOrb(): FrameLayout {
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(c.tertiaryContainer, Shape.FULL)
+        }
+        orb.addView(
+            ctx.txt("#", TypeRole.TitleMedium.size, c.onTertiaryContainer, heavy = true).apply {
+                gravity = Gravity.CENTER
+            },
+            FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER)
+        )
+        return orb
+    }
+
+    /**
+     * 行首圆盘：有内置分类图标的科目用 categoryContainer + filled 图标；
+     * 账户 / 自建科目 / 分组用强调色圆点。隐藏科目换成 outlined 图标 + 灰调。
+     */
+    private fun accountOrb(a: Account, accent: Int): FrameLayout {
+        val iconKey = if (a.leaf && a.isExpenseSide) a.legacyKey else null
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(
+                if (iconKey != null) categoryContainer(ctx, iconKey, c) else withAlpha(accent, 0.14f),
+                Shape.FULL
+            )
+        }
+        if (iconKey != null) {
+            orb.addView(
+                ImageView(ctx).apply {
+                    setImageResource(if (a.archived) categoryIconLineRes(iconKey) else categoryIconRes(iconKey))
+                    setColorFilter(if (a.archived) c.onSurfaceVariant else categoryColor(ctx, iconKey, c))
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                FrameLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall), Gravity.CENTER)
+            )
+        } else {
+            orb.addView(
+                View(ctx).apply {
+                    background = ctx.roundBg(if (a.archived) c.onSurfaceVariant else accent, Shape.FULL)
+                },
+                FrameLayout.LayoutParams(dp(Size.legendDot), dp(Size.legendDot), Gravity.CENTER)
+            )
+        }
+        return orb
+    }
+
+    private fun accentOf(a: Account): Int = when (a.type) {
+        AccType.EXPENSE -> c.primary
+        AccType.INCOME -> c.secondary
+        AccType.ASSET -> c.primary
+        AccType.LIABILITY -> c.tertiary
+        AccType.EQUITY -> c.secondary
+    }
+
+    /** M3E tonal 行动按钮：全圆胶囊 + ic_add（20dp）；contentDescription 带上所属分组。 */
+    private fun actionButton(label: String, desc: String, iconRes: Int, onClick: () -> Unit): LinearLayout =
+        with(Components) {
+            ctx.m3Button(label, Components.ButtonStyle.TONAL, c, iconRes) { onClick() }
+        }.apply {
+            contentDescription = desc
+            (getChildAt(0) as? ImageView)?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            (getChildAt(1) as? TextView)?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+    /** 28dp 空态：品牌水印（低透明度 primary 着色）+ 可选说明，不抢数据行。 */
+    private fun emptyBlock(text: String): LinearLayout {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(Space.l), dp(Space.xl), dp(Space.l), dp(Space.xl))
+        }
+        box.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.brand_minamo_mark)
+                setColorFilter(withAlpha(c.primary, 0.26f))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.brandMark), dp(Size.brandMark))
+        )
+        if (text.isNotEmpty()) {
+            box.addView(
+                ctx.txt(text, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                    gravity = Gravity.CENTER
+                    setLineSpacing(ctx.dpf(Space.xs), 1f)
+                },
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
+            )
+        }
+        return box
+    }
+
+    /** 入场：位移走 spatial 弹簧，透明度走 effects 弹簧；只做少量分组，避免长列表发卡。 */
+    private fun animateIn(views: List<View>) {
+        if (!Motion.enabled(ctx) || views.isEmpty()) return
+        views.forEachIndexed { i, v ->
+            v.alpha = 0f
+            v.translationY = ctx.dpf(Space.l)
+            MotionSpec.runSprings(
+                ctx,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                startDelayMs = (i * STAGGER_STEP_MS).coerceAtMost(STAGGER_CAP_MS)
+            ) { sp, ef ->
+                v.alpha = ef
+                v.translationY = ctx.dpf(Space.l) * (1f - sp)
+            }
+        }
+    }
+
+    /** 金额输入框（M3E 全圆角描边 field，22sp / 500 数字）。 */
     private fun amountInput(signed: Boolean = false): EditText = EditText(ctx).apply {
         var type = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         if (signed) type = type or InputType.TYPE_NUMBER_FLAG_SIGNED
         inputType = type
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22f)
-        typeface = Font.of(ctx, 500)
-        setTextColor(c.onSurface)
-        setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
+        styleField(TypeRole.TitleLarge.size, 500)
         hint = "0.00"
-        background = ctx.outlinedFieldBg(0x00000000, c.outline)
-        minHeight = dp(Size.listRowMin)
-        setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
-        includeFontPadding = false
-        setSingleLine(true)
     }
 
     private fun input(initial: String): EditText = EditText(ctx).apply {
         setText(initial)
         inputType = InputType.TYPE_CLASS_TEXT
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
-        typeface = Font.of(ctx, 400)
-        setTextColor(c.onSurface)
-        background = ctx.outlinedFieldBg(0x00000000, c.outline)
-        minHeight = dp(Size.listRowMin)
-        setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
-        includeFontPadding = false
-        setSingleLine(true)
+        styleField(TypeRole.BodyLarge.size, 400)
         setSelection(text.length)
     }
 
+    /**
+     * M3E 文本域：全圆角（FULL / 28dp）、1dp 描边；聚焦时描边转 primary。
+     * 不再使用基线的 4dp outlinedFieldBg。
+     */
+    private fun EditText.styleField(textSp: Float, weight: Int) {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
+        typeface = Font.of(ctx, weight)
+        setTextColor(c.onSurface)
+        setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
+        background = ctx.roundBg(0x00000000, Shape.FULL, c.outline)
+        minHeight = dp(Size.textField)
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(Space.l), 0, dp(Space.l), 0)
+        includeFontPadding = false
+        setSingleLine(true)
+        defaultFocusHighlightEnabled = false
+        setOnFocusChangeListener { _, focused ->
+            background = ctx.roundBg(0x00000000, Shape.FULL, if (focused) c.primary else c.outline)
+        }
+    }
+
     /** 转账第一步的提示条：显示转出账户，等待第二次点击选定转入账户。 */
-    private fun banner(parent: LinearLayout, from: Account) {
+    private fun banner(parent: LinearLayout, from: Account): LinearLayout {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ctx.roundBg(c.secondaryContainer, Shape.L)
-            setPadding(dp(Space.m), dp(Space.xs), dp(Space.xs), dp(Space.xs))
+            background = ctx.roundBgCorners(
+                c.secondaryContainer,
+                floatArrayOf(Shape.XL, Shape.XL, Shape.S, Shape.XL)
+            )
+            setPadding(dp(Space.l), dp(Space.s), dp(Space.s), dp(Space.s))
         }
-        row.addView(
-            ctx.txt(String.format(L.t("transfer_from"), accountLabel(from)), 13f, c.onSecondaryContainer),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(withAlpha(c.onSecondaryContainer, 0.12f), Shape.FULL)
+        }
+        orb.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ui_accounts)
+                setColorFilter(c.onSecondaryContainer)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon), Gravity.CENTER)
         )
+        row.addView(orb, orbLp(Size.avatar))
         row.addView(
-            ctx.txt(L.t("cancel"), TypeRole.BodySmall.size, c.onSecondaryContainer, true).apply {
-                setPadding(dp(Space.m), dp(Space.s), dp(Space.m), dp(Space.s))
-                background = ctx.rippleBg(
-                    0x00000000, Shape.FULL,
-                    withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
-                )
-                isClickable = true
-                setOnClickListener {
-                    onPendingFrom(null)
-                    onReload()
-                }
+            ctx.txt(
+                String.format(L.t("transfer_from"), accountLabel(from)),
+                TypeRole.BodyMedium.size,
+                c.onSecondaryContainer,
+                medium = true
+            ),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                leftMargin = dp(Space.m)
+                rightMargin = dp(Space.s)
             }
         )
+        val cancel = ctx.txt(L.t("cancel"), TypeRole.LabelLarge.size, c.onSecondaryContainer, heavy = true).apply {
+            gravity = Gravity.CENTER
+            minimumHeight = dp(Size.touchMin)
+            setPadding(dp(Space.m), 0, dp(Space.m), 0)
+            background = ctx.rippleBg(
+                0x00000000, Shape.FULL,
+                withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
+            )
+            isClickable = true
+            setOnClickListener {
+                onPendingFrom(null)
+                onReload()
+            }
+            with(Components) { pressScale(0.97f) }
+        }
+        row.addView(cancel, LinearLayout.LayoutParams(WRAP, WRAP))
         parent.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+        return row
     }
 
     /** 改动后重建整页（管理页数据量小，重建比局部刷新安全）。 */
     private fun reload() = onReload()
+
+    private companion object {
+        /** 入场错峰步长 / 上限（ms）；只是错峰，弹簧本身走 MotionSpec。 */
+        const val STAGGER_STEP_MS = 28L
+        const val STAGGER_CAP_MS = 180L
+    }
 }

@@ -1,14 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 108 108">
+  <!-- Adaptive icon safe-zone check: cyan dashed r=33 (66dp safe circle), red r=36 (launcher crop). -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#7E68C8"/><stop offset="1" stop-color="#4A3283"/>
+      <stop offset="0" stop-color="#4A3AB4"/><stop offset="1" stop-color="#0D6878"/>
     </linearGradient>
   </defs>
   <rect width="108" height="108" fill="url(#bg)"/>
-  <circle cx="54" cy="54" r="28" fill="#EADDFF"/>
-  <g stroke="#21005D" stroke-width="4.6" stroke-linecap="round" fill="none">
-    <path d="M45,43L54,56L63,43"/><path d="M54,56L54,73"/>
-    <path d="M47,61L61,61"/><path d="M47,68L61,68"/>
+  <path d="M-8,72 C18,52 42,96 70,76 C88,63 98,66 116,58 L116,116 L-8,116 Z" fill="#FFFFFF" fill-opacity="0.086"/>
+  <path d="M-8,88 C22,72 48,108 78,90 C96,79 106,82 116,77 L116,116 L-8,116 Z" fill="#FFFFFF" fill-opacity="0.059"/>
+  <circle cx="54" cy="54" r="29.5" fill="#EAF9F5"/>
+  <circle cx="54" cy="42" r="5" fill="#27317D"/>
+  <g stroke="#27317D" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M44,52 Q54,60 64,52"/>
+    <path d="M38.5,62 Q54,73 69.5,62"/>
   </g>
   <circle cx="54" cy="54" r="33" fill="none" stroke="#00E5FF" stroke-width="0.5" stroke-dasharray="2,2"/>
   <circle cx="54" cy="54" r="36" fill="none" stroke="#FF5252" stroke-width="0.5"/>

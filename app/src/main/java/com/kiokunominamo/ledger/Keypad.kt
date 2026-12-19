@@ -1,11 +1,16 @@
 package com.kiokunominamo.ledger
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.GridLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 
 /**
  * 记账页的内置键盘（不弹系统输入法）。
@@ -24,6 +29,10 @@ import android.widget.LinearLayout
  *
  * 键值一律用 ASCII（`*` `/` `-`），显示时才换成排版符号（`×` `÷` `−`）——
  * 计算器和表达式都只认 ASCII。
+ *
+ * 3.57 M3E：按键统一 FULL 胶囊（数字 surfaceContainerHighest / 运算符 secondaryContainer /
+ * `=` primary / C·⌫ surfaceContainerHigh）；高度走 [Size.keyHeight]，字号走 TypeRole；
+ * 按压是 fast spatial 弹簧缩放（0.96 ↔ 1）+ 轻触感；退格长按连删保留。
  */
 class Keypad(
     private val ctx: Context,
@@ -31,45 +40,49 @@ class Keypad(
     private val currency: String,
     private val money: (Double) -> String,
     private val onKey: (String) -> Unit,
+    /**
+     * AmountPad 自带更大的金额读数时置 false：不画键盘顶栏（货币 / 算式 / 结果），只保留按键。
+     * 默认 true，Editor 仍用键盘顶栏显示算式。
+     */
+    private val showHead: Boolean = true,
     private val onCurrency: () -> Unit
 ) {
 
     val view: LinearLayout
-    private val exprView: android.widget.TextView
-    private val resultView: android.widget.TextView
-
-    private val keyH = 50f
+    private val exprView: TextView
+    private val resultView: TextView
+    private val keyH = Size.keyHeight
 
     init {
         view = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.s))
-            background = ctx.roundBg(c.surfaceContainerLow, Shape.L)
+            background = ctx.roundBg(c.surfaceContainerLow, Shape.XL)
         }
 
-        // 顶栏：货币符号 + 算式（靠左），右侧挂「= 结果」；整行高度与按键一致
+        // 顶栏：货币符号 pill + 算式（靠左）+「= 结果」tonal 胶囊；整行 48dp。
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dp(Space.xs), 0, ctx.dp(Space.m), 0)
+            setPadding(ctx.dp(Space.xs), 0, ctx.dp(Space.xs), 0)
         }
-        val coin = ctx.txt(currency, TypeRole.TitleLarge.size, c.primary, true).apply {
-            // 高度是 MATCH_PARENT，不显式居中会贴顶，和右边垂直居中的算式错开
+        val coin = ctx.txt(currency, TypeRole.TitleLarge.size, c.onSecondaryContainer, heavy = true).apply {
+            // 货币按钮 48dp 高（拉满顶栏），不显式居中会贴顶，和右边垂直居中的算式错开
             gravity = Gravity.CENTER
-            setPadding(ctx.dp(Space.s), 0, ctx.dp(Space.s), 0)
-            background = ctx.rippleBg(0x00000000, Shape.S, withAlpha(c.primary, StateLayer.PRESSED))
+            setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), 0)
+            background = ctx.rippleBg(
+                c.secondaryContainer, Shape.FULL,
+                withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
+            )
             isClickable = true
             setOnClickListener { onCurrency() }
+            contentDescription = L.t("currency")
         }
-        coin.contentDescription = L.t("currency")
-        head.addView(
-            coin,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        )
-        exprView = ctx.txt("", TypeRole.TitleLarge.size, c.onSurface, true).apply {
+        head.addView(coin, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.touchMin)))
+        exprView = ctx.txt("", TypeRole.TitleLarge.size, c.onSurface, heavy = true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             maxLines = 1
-            setPadding(ctx.dp(Space.xxs), 0, ctx.dp(Space.s), 0)
+            setPadding(ctx.dp(Space.s), 0, ctx.dp(Space.s), 0)
             // 太长就从左边截：右边是「= 结果」，不能被挤掉
             ellipsize = android.text.TextUtils.TruncateAt.START
         }
@@ -77,15 +90,22 @@ class Keypad(
             exprView,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
         )
-        resultView = ctx.txt("", TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        resultView = ctx.txt("", TypeRole.TitleMedium.size, c.onSecondaryContainer, heavy = true).apply {
+            gravity = Gravity.CENTER
             maxLines = 1
+            background = ctx.roundBg(c.secondaryContainer, Shape.FULL)
+            setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), 0)
         }
         head.addView(
             resultView,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            LinearLayout.LayoutParams(WRAP, ctx.dp(Size.chip))
         )
-        view.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ctx.dp(keyH)))
+        if (showHead) {
+            view.addView(
+                head,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ctx.dp(Size.touchMin))
+            )
+        }
 
         // 键区：GridLayout 保证四列等宽、五行等高，跨两行的 = 也和其它键一样齐
         val grid = GridLayout(ctx).apply {
@@ -110,7 +130,7 @@ class Keypad(
                     GridLayout.spec(col, 1f)
                 ).apply {
                     width = 0
-                    height = ctx.dp(if (rowSpan == 1) keyH else keyH * 2 + 6f)
+                    height = ctx.dp(if (rowSpan == 1) keyH else keyH * 2 + Space.s)
                     setMargins(ctx.dp(Space.xs), ctx.dp(Space.xs), ctx.dp(Space.xs), ctx.dp(Space.xs))
                 }
                 grid.addView(keyView(key), lp)
@@ -127,54 +147,101 @@ class Keypad(
     private fun keyView(key: String): View {
         val digit = key.length == 1 && (key[0].isDigit() || key == ".")
         val primary = key == EQUALS
-        val bg = when {
-            primary -> ctx.rippleBg(c.primary, Shape.M, withAlpha(c.onPrimary, StateLayer.PRESSED))
-            digit -> ctx.rippleBg(c.surfaceContainerHigh, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            else -> ctx.rippleBg(c.surfaceContainer, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+        val operator = key == "/" || key == "*" || key == "-" || key == "+" || key == PAREN
+        val fill = when {
+            primary -> c.primary
+            digit -> c.surfaceContainerHighest
+            operator -> c.secondaryContainer
+            else -> c.surfaceContainerHigh
         }
         val fg = when {
             primary -> c.onPrimary
             digit -> c.onSurface
-            else -> c.primary
+            operator -> c.onSecondaryContainer
+            else -> c.onSurfaceVariant
         }
-        val size = if (key == PAREN) 15f else 20f
-        val v = ctx.txt(glyph(key), size, fg, !digit).apply {
+        // 数字 / 运算符 / = 用 HeadlineSmall(24sp)；C / ⌫ / 括号降一档到 TitleMedium(16sp)。
+        val size = when {
+            key == PAREN || key == CLEAR || key == BACKSPACE -> TypeRole.TitleMedium.size
+            else -> TypeRole.HeadlineSmall.size
+        }
+        val v = ctx.txt(
+            glyph(key), size, fg,
+            medium = key == PAREN, heavy = key != PAREN
+        ).apply {
             gravity = Gravity.CENTER
-            background = bg
+            // M3E 键：全圆胶囊（44dp 高 → 22dp 半圆；= 跨两行是长胶囊）
+            background = ctx.rippleBg(fill, Shape.FULL, withAlpha(fg, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { onKey(key) }
         }
-        if (key == BACKSPACE) makeRepeatable(v) else Unit
+        bindKeyFeedback(v, key)
         return v
     }
 
-    /** 退格支持长按连删：按住 400ms 后每 70ms 删一个，抬手就停。 */
-    private fun makeRepeatable(v: View) {
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    /**
+     * 按压反馈：fast spatial 弹簧缩到 0.96、松手回 1，并给一次轻触感。
+     * 不用 Components.pressScale 是因为 ⌫ 的长按连删要挂在同一条 touch listener 上。
+     */
+    private fun bindKeyFeedback(v: View, key: String) {
+        val repeatable = key == BACKSPACE
+        val handler = Handler(Looper.getMainLooper())
         var tick: Runnable? = null
-        v.setOnLongClickListener {
-            stopRepeat(handler, tick)
-            val r = object : Runnable {
-                override fun run() {
-                    onKey(BACKSPACE)
-                    handler.postDelayed(this, 70)
+        if (repeatable) {
+            v.setOnLongClickListener {
+                stopRepeat(handler, tick)
+                val r = object : Runnable {
+                    override fun run() {
+                        onKey(BACKSPACE)
+                        v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        handler.postDelayed(this, REPEAT_INTERVAL_MS)
+                    }
                 }
+                tick = r
+                handler.postDelayed(r, REPEAT_DELAY_MS)
+                true
             }
-            tick = r
-            handler.postDelayed(r, 400)
-            true
+            // 键盘 / 面板被收走时停掉连删，避免 handler 在已脱离的 view 上继续回调
+            v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) {}
+                override fun onViewDetachedFromWindow(view: View) {
+                    stopRepeat(handler, tick)
+                    tick = null
+                }
+            })
         }
-        v.setOnTouchListener { _, ev ->
+        v.setOnTouchListener { view, ev ->
             when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> stopRepeat(handler, tick.also { tick = null })
+                MotionEvent.ACTION_DOWN -> {
+                    springPress(view, true)
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    springPress(view, false)
+                    if (repeatable) stopRepeat(handler, tick.also { tick = null })
+                }
             }
             false
         }
     }
 
+    /** ViewPropertyAnimator + spring 曲线（等价于 Components.pressScale）：只做 scale。 */
+    private fun springPress(v: View, down: Boolean) {
+        val target = if (down) 0.96f else 1f
+        if (!Motion.enabled(v.context)) {
+            v.scaleX = target
+            v.scaleY = target
+            return
+        }
+        v.animate()
+            .scaleX(target).scaleY(target)
+            .setDuration(MotionSpec.fastSpatialMs(v.context))
+            .setInterpolator(MotionSpec.fastSpatial)
+            .start()
+    }
+
     private fun stopRepeat(
-        handler: android.os.Handler,
+        handler: Handler,
         r: Runnable?
     ) {
         if (r != null) handler.removeCallbacks(r)
@@ -205,6 +272,10 @@ class Keypad(
         const val EQUALS = "="
         /** 括号键：按上下文决定插左括号还是右括号。 */
         const val PAREN = "( )"
+
+        /** 退格长按连删的节奏（行为参数，不是动画时长）。 */
+        private const val REPEAT_DELAY_MS = 400L
+        private const val REPEAT_INTERVAL_MS = 70L
 
         /** ASCII → 排版符号（只影响显示）。 */
         fun glyph(key: String): String = when (key) {

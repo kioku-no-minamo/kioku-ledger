@@ -3,6 +3,7 @@
     <!-- RemoteViews 布局不能引用 Kotlin 的 Tokens.kt；这里是小组件自己的 token 层。 -->
     <dimen name="widget_radius">28dp</dimen>
     <dimen name="widget_padding">16dp</dimen>
+    <dimen name="widget_mark">16dp</dimen>
     <dimen name="widget_gap_small">4dp</dimen>
     <dimen name="widget_gap">8dp</dimen>
     <dimen name="widget_progress_height">6dp</dimen>

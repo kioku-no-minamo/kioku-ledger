@@ -1,0 +1,30 @@
+MINAMO LEDGER — LICENSE NOTICES
+
+Minamo Ledger
+Copyright (c) 2026 kioku-no-minamo (記憶の水面)
+Licensed under the MIT License. See the LICENSE file in the source repository.
+
+— Material Symbols Rounded —
+Copyright Google LLC. Apache License 2.0.
+The app bundles a subset of Material Symbols Rounded (weight 500; FILL=0/1)
+converted to Android vector drawables by tools/fetch_material_icons.py.
+https://github.com/google/material-design-icons
+
+— Roboto —
+Copyright Google LLC. Apache License 2.0.
+Regular / Medium / Bold fonts are bundled under res/font/roboto_*.ttf.
+https://github.com/googlefonts/roboto
+
+— Noto Sans SC / Noto Sans JP —
+Copyright 2014–2021 Adobe (http://www.adobe.com/), with Reserved Font Name
+"Source". Noto is a trademark of Google LLC. Licensed under the SIL Open Font
+License 1.1. Subset for this app's Chinese / Japanese UI.
+https://github.com/notofonts/noto-cjk
+
+— Brand —
+The Minamo Drop mark (bead + two ripples) and launcher icon are original works
+for Minamo Ledger / kioku-no-minamo, licensed under the MIT License.
+
+Full license texts: LICENSE, THIRD_PARTY_NOTICES.md, licenses/Apache-2.0.txt
+and licenses/OFL-1.1.txt in the source repository.
+https://github.com/kioku-no-minamo/minamo-ledger

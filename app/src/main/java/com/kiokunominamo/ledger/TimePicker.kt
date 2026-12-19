@@ -1,26 +1,35 @@
 package com.kiokunominamo.ledger
 
 import android.app.Activity
+import android.text.Editable
+import android.text.InputFilter
+import android.text.InputType
+import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import java.time.LocalTime
 import java.util.Locale
 
 /**
- * 手搓的 Material 3 风格时刻选择器：**两列滚轮**（时 / 分）。
+ * 手搓的 Material 3 Expressive 时刻输入：**两个 28dp 圆角的大号数字框（时 / 分）+ 步进按钮**。
  *
  * 为什么不用框架的 `TimePickerDialog`：跟 `DatePickerDialog` 是同一套旧 Material 灰底方角，
  * 跟运行时算出来的 `Colors` 完全不是一个语言（`DatePicker.kt` 同理）。
  *
- * 为什么不用 M3 的**表盘**（dial）：那是一整套圆形手势 + 指针 + 扇区高亮，
- * 在纯 framework View 里要自己算角度、命中测试和无障碍语义；本 App 的时刻只到分钟、
- * 一天最多选一次，滚轮更直接，也不会在小屏上把对话框撑到半屏以上。
+ * 为什么不沿用旧的两列滚轮：旧实现「点选」而非「滚动吸附」，看着像滚轮却要精确点中，
+ * 无障碍语义也弱。M3E 的时刻输入是两个 tonal 输入块：
+ * - 每块 surfaceContainerHighest + Shape.XL（28dp），上方 LabelMedium 标签、中间 28sp 大数字；
+ * - 数字可直接键盘输入（只允许 2 位，超范围立刻夹到 00–23 / 00–59，失焦补齐两位）；
+ * - 右侧上下 chevron 是 48dp 触摸目标，按 1 递增 / 递减并循环（23→00、59→00）；
+ * - 输入与步进都实时回调 `HH:mm`，初始化完成也会回调一次归一化值（与旧滚轮一致）。
  *
  * 交互：初始值来自已有凭证的 `time_min`，没有就落在**当前时刻**；
- * 点哪一格就选中哪一格（`onChange` 立刻回调，调用方负责更新表单上的文字）。
+ * `onChange` 立刻回调，调用方负责更新表单上的文字。
  */
 class MiniTimePicker(
     private val act: Activity,
@@ -31,8 +40,6 @@ class MiniTimePicker(
 
     private var hour = 0
     private var minute = 0
-    private val hourItems = ArrayList<TextView>()
-    private val minuteItems = ArrayList<TextView>()
 
     init {
         // "HH:mm" → 时 / 分；空串或坏值一律退回「现在」
@@ -41,114 +48,172 @@ class MiniTimePicker(
         minute = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: LocalTime.now().minute
 
         orientation = VERTICAL
-        addView(header(), LayoutParams(MATCH, WRAP))
-        addView(columns(), LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(Space.s) })
+        addView(twoFields(), LayoutParams(MATCH, WRAP))
+        // 与旧滚轮一致：初始化完成就回调一次归一化后的 HH:mm，调用方拿到的 chosen 立即有效。
+        onChange(value())
     }
 
     /** 当前选中的时刻 `HH:mm`。 */
     fun value(): String = String.format(Locale.US, "%02d:%02d", hour, minute)
 
-    private fun header(): View {
-        val row = LinearLayout(act).apply { orientation = HORIZONTAL }
+    private fun twoFields(): View {
+        val row = LinearLayout(act).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         row.addView(
-            act.txt(L.t("hour"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply { gravity = Gravity.CENTER },
+            unitField(L.t("hour"), hour, 23) { hour = it },
             LayoutParams(0, WRAP, 1f)
         )
         row.addView(
-            act.txt(L.t("minute"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply { gravity = Gravity.CENTER },
-            LayoutParams(0, WRAP, 1f)
-        )
-        return row
-    }
-
-    private fun columns(): View {
-        val row = LinearLayout(act).apply { orientation = HORIZONTAL }
-        val heights = act.dp(Size.touchMin) * WHEEL_ROWS
-        row.addView(
-            wheel(0..23, hourItems, heights) { hour = it; sync() },
-            LayoutParams(0, heights, 1f)
-        )
-        row.addView(
-            wheel(0..59, minuteItems, heights) { minute = it; sync() },
-            LayoutParams(0, heights, 1f).apply { marginStart = act.dp(Space.s) }
-        )
-        sync()
-        centerOn(hourItems, hour)
-        centerOn(minuteItems, minute)
-        return row
-    }
-
-    private fun wheel(
-        range: IntRange,
-        sink: MutableList<TextView>,
-        viewport: Int,
-        onPick: (Int) -> Unit
-    ): ScrollView {
-        val list = LinearLayout(act).apply { orientation = VERTICAL }
-        // 上下留白：让第一格与最后一格也能滚到正中，不然选 00 / 59 时永远偏在边上
-        val pad = (viewport - act.dp(Size.touchMin)) / 2
-        list.setPadding(0, pad, 0, pad)
-        for (v in range) {
-            // 只有被点中的那一格回调，滚轮本身不做「滚动即选中」——那需要吸附与惯性判断，
-            // 在 framework View 里做不好就会变成「滑过头就改了值」
-            val item = act.txt(
-                String.format(Locale.US, "%02d", v),
-                TypeRole.BodyLarge.size,
-                c.onSurface
-            ).apply {
+            act.txt(":", TypeRole.TitleLarge.size, c.onSurfaceVariant, heavy = true).apply {
                 gravity = Gravity.CENTER
-                // 单行定高：高度用 token，宽度撑满一列
-                minHeight = act.dp(Size.touchMin)
-                isClickable = true
-                setOnClickListener { onPick(v) }
-                tag = v
+            },
+            LayoutParams(WRAP, WRAP).apply {
+                leftMargin = act.dp(Space.xs)
+                rightMargin = act.dp(Space.xs)
             }
-            sink.add(item)
-            list.addView(item, LayoutParams(MATCH, act.dp(Size.touchMin)))
-        }
-        return ScrollView(act).apply {
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-            addView(list, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
-        }
+        )
+        row.addView(
+            unitField(L.t("minute"), minute, 59) { minute = it },
+            LayoutParams(0, WRAP, 1f)
+        )
+        return row
     }
 
     /**
-     * 选中态与滚动位置都靠「重刷」：24 / 60 个格子足够便宜，
-     * 比在 ScrollView 里维护滚动监听（还会跟用户的手指打架）稳得多。
+     * 一个「时」或「分」的输入块：28dp 圆角 tonal 容器，左边标签 + 大号两位数字，
+     * 右边上下两个 48dp 步进按钮。数字可以直接输入，范围在 afterTextChanged 里夹紧。
      */
-    private fun sync() {
-        paint(hourItems, hour)
-        paint(minuteItems, minute)
-        onChange(value())
-    }
+    private fun unitField(
+        label: String,
+        initialValue: Int,
+        max: Int,
+        onValue: (Int) -> Unit
+    ): LinearLayout {
+        var current = initialValue
+        var syncing = false
+        fun fmt(v: Int): String = String.format(Locale.US, "%02d", v)
 
-    private fun paint(items: List<TextView>, selected: Int) {
-        for (v in items) {
-            val on = (v.tag as Int) == selected
-            v.setTextColor(if (on) c.onPrimaryContainer else c.onSurface)
-            v.typeface = Font.of(act, if (on) 500 else 400)
-            v.background = if (on) {
-                act.roundBg(c.primaryContainer, Shape.M)
-            } else {
-                act.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+        val value = EditText(act).apply {
+            setText(fmt(current))
+            inputType = InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(2))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, TypeRole.HeadlineMedium.size)
+            typeface = Font.of(context, 500)
+            setTextColor(c.onSurface)
+            setHintTextColor(c.onSurfaceVariant)
+            gravity = Gravity.CENTER
+            background = null
+            setPadding(0, 0, 0, 0)
+            includeFontPadding = false
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setSelectAllOnFocus(true)
+            contentDescription = label
+        }
+
+        fun setValue(v: Int) {
+            current = v
+            syncing = true
+            value.setText(fmt(v))
+            value.setSelection(value.text.length)
+            syncing = false
+        }
+
+        fun normalize() {
+            val typed = value.text.toString().trim().toIntOrNull()
+            val v = (typed ?: current).coerceIn(0, max)
+            if (typed == null || typed != v || value.text.toString() != fmt(v)) {
+                setValue(v)
             }
         }
-    }
 
-    private fun centerOn(items: List<TextView>, index: Int) {
-        if (index !in items.indices) return
-        val item = items[index]
-        item.post {
-            val parent = item.parent as? View ?: return@post
-            val scroll = parent.parent as? ScrollView ?: return@post
-            val pad = (scroll.height - item.height) / 2
-            scroll.scrollTo(0, item.top - pad.coerceAtLeast(0))
+        value.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (syncing) return
+                val raw = s?.toString()?.trim().orEmpty()
+                if (raw.isEmpty()) return
+                val n = raw.toIntOrNull() ?: return
+                val v = n.coerceIn(0, max)
+                if (n != v) {
+                    // 超范围（如 29 时 / 75 分）：立刻改写为夹紧后的值，不等失焦。
+                    syncing = true
+                    s?.replace(0, s.length, fmt(v))
+                    syncing = false
+                }
+                if (v != current) {
+                    current = v
+                    onValue(v)
+                }
+            }
+        })
+        value.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) normalize() }
+        value.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                normalize()
+                value.clearFocus()
+                true
+            } else {
+                false
+            }
+        }
+
+        // 步进循环（23→00 / 59→00）；chevron_left 转 90° = 上，chevron_right 转 90° = 下。
+        val up = stepButton(R.drawable.ic_chevron_left, 90f, "+ " + label) {
+            setValue((current + 1) % (max + 1))
+            onValue(current)
+        }
+        val down = stepButton(R.drawable.ic_chevron_right, 90f, "− " + label) {
+            setValue((current - 1 + (max + 1)) % (max + 1))
+            onValue(current)
+        }
+
+        val valueCol = LinearLayout(act).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        valueCol.addView(
+            act.txt(label, TypeRole.LabelMedium.size, c.onSurfaceVariant, medium = true).apply {
+                gravity = Gravity.CENTER
+            }
+        )
+        valueCol.addView(value, LayoutParams(MATCH, WRAP))
+
+        val steps = LinearLayout(act).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER
+        }
+        steps.addView(up, LayoutParams(act.dp(Size.touchMin), act.dp(Size.touchMin)))
+        steps.addView(down, LayoutParams(act.dp(Size.touchMin), act.dp(Size.touchMin)))
+
+        return LinearLayout(act).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = act.roundBg(c.surfaceContainerHighest, Shape.XL, c.outlineVariant)
+            setPadding(
+                act.dp(Space.m), act.dp(Space.s), act.dp(Space.xs), act.dp(Space.s)
+            )
+            addView(valueCol, LayoutParams(0, WRAP, 1f))
+            addView(steps, LayoutParams(WRAP, WRAP).apply { leftMargin = act.dp(Space.xs) })
         }
     }
 
-    private companion object {
-        /** 滚轮可见的行数（5 行 = 240dp，恰好能看清「上下各两格」）。 */
-        const val WHEEL_ROWS = 5
-    }
+    /** 48dp 触摸目标 + 24dp chevron（旋转 90° 指上 / 下）+ r Full ripple + pressScale。 */
+    private fun stepButton(res: Int, degrees: Float, desc: String, action: () -> Unit): ImageView =
+        ImageView(act).apply {
+            setImageResource(res)
+            rotation = degrees
+            setColorFilter(c.onSurfaceVariant)
+            contentDescription = desc
+            val p = act.dp((Size.touchMin - Size.icon) / 2f)
+            setPadding(p, p, p, p)
+            background = act.rippleBg(0x00000000, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+            with(Components) { pressScale(0.92f) }
+        }
 }

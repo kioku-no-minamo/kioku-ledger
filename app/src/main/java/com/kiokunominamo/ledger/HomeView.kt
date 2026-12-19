@@ -1,95 +1,37 @@
 package com.kiokunominamo.ledger
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
-import android.app.Activity
-import android.content.Intent
-import android.content.res.Configuration
-import android.net.Uri
-import android.graphics.RectF
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.os.Build
-import android.os.Bundle
-import android.text.Editable
-import android.text.InputType
+import android.graphics.drawable.Drawable
 import android.text.TextUtils
-import android.text.TextWatcher
 import android.view.Gravity
-import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager
-import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
-import android.widget.Toast
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.YearMonth
 import kotlin.math.abs
 
 /**
- * 首页（3.49 起是真正的页面类）。
+ * 首页（3.49 起是真正的页面类；3.57 按 M3E 重排层级与动效）。
  *
  * 月份 / 筛选 / 选中 / 悬停这些状态仍由 MainActivity 持有（键盘、右栏、切页都要用）；
  * 方法体用 act.run 借用宿主成员，与搬之前的扩展函数一致。
- * 共用的小 helper（monthSwitcher / iconButton / sectionLabel / emptyCard）留在 HomeHelpers.kt。
+ * 共用的小 helper（monthSwitcher / iconButton / emptyCard / autoAmountTxt）留在 HomeHelpers.kt。
+ *
+ * M3E 层级：primaryContainer + 48/48/16/48 的 hero 是首屏唯一最强卡片；收入 / 结余是混入
+ * surfaceContainerHigh 的轻 tonal 支撑块；其余（预算 / 日历 / 最近记录）走 surfaceContainerLow 的
+ * 28dp 分组卡，最近记录内部再按日期分组、16dp 圆角逐行 + 2dp 间隙。
  */
 internal class HomePage(private val act: MainActivity) {
-    fun monthBar(): FrameLayout {
-        act.run {
-        // 换月要丢掉「某一天」——日号只对当前这个月有意义，留着会变成「下个月 6 日」的隐身筛选
-        fun go(delta: Long) {
-            month = month.plusMonths(delta)
-            if (dimFilters.any { it.day != null }) dimFilters = dimFilters.filterNot { it.day != null }
-            showPage(page)
-        }
-        val slot = dp(Size.iconButton)
-        val bar = FrameLayout(this).apply {
-            background = roundBg(0x00000000, Shape.M, c.outlineVariant)
-            setPadding(dp(Space.xs), dp(Space.xs), dp(Space.xs), dp(Space.xs))
-        }
-        bar.addView(
-            iconButton(R.drawable.ic_chevron_left) { go(-1) },
-            FrameLayout.LayoutParams(slot, slot, Gravity.START or Gravity.CENTER_VERTICAL)
-        )
-        bar.addView(
-            txt(L.monthLabel(month), TypeRole.BodyMedium.size, c.onSurface, true).apply {
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                // 两侧各让出「按钮 + 一点」，长月名也不会盖到箭头上
-                setPadding(dp(Size.iconButton), 0, dp(Size.iconButton), 0)
-            },
-            FrameLayout.LayoutParams(MATCH, slot, Gravity.CENTER)
-        )
-        bar.addView(
-            iconButton(R.drawable.ic_chevron_right) { go(1) },
-            FrameLayout.LayoutParams(slot, slot, Gravity.END or Gravity.CENTER_VERTICAL).apply {
-                marginEnd = slot
-            }
-        )
-        bar.addView(
-            iconButton(
-                R.drawable.ic_filter,
-                tint = if (dimFilters.isEmpty()) c.onSurfaceVariant else c.primary
-            ) { openFilterSheet() }.apply {
-                contentDescription = L.t(if (dimFilters.isEmpty()) "dimensions" else "filter_title")
-            },
-            FrameLayout.LayoutParams(slot, slot, Gravity.END or Gravity.CENTER_VERTICAL)
-        )
-        return bar
-        }
-    }
+
+    /** 宽屏选中行尾部的勾选标记（非颜色线索）；刷新选中态时由 [refreshRowPaint] 切换。 */
+    private val rowChecks = HashMap<Long, View>()
+    private var lastCheckSelection = -1L
+    private var checkAnim: ValueAnimator? = null
+    private var paneAnim: ValueAnimator? = null
 
     /** 有筛选才出现的 chip 行：入口已经在月份条上，这里只负责「看得见、点得掉」。 */
     fun filterChipsRow(): View {
@@ -141,6 +83,11 @@ internal class HomePage(private val act: MainActivity) {
         hoveredRows.clear()
         rowOrder.clear()
         rowRecords.clear()
+        rowChecks.clear()
+        checkAnim?.cancel()
+        checkAnim = null
+        paneAnim?.cancel()
+        paneAnim = null
         val (sv, col) = pageScroll()
         // 下滑收起右下角的「+」，上滑或回到顶部再出现，避免挡住列表
         var lastScroll = 0
@@ -155,13 +102,15 @@ internal class HomePage(private val act: MainActivity) {
             // 这里替换了 pageScroll 里挂的监听器，大标题收起要照旧执行
             if (page == buildingPage) applyAppBarHeight(y)
         }
-        // 月份条与筛选入口共用一行（省一整行）；chip 行只在真的有筛选时才出现。
-        // 宽屏时它们属于**左栏的列表**；右栏是选中项的详情（没选中时显示本月概况）。
+        // 宽屏：左栏 = 月份条 + 最近记录；右栏 = 本月概况（hero / tiles / 预算 / 日历）。
         // 窄屏两栏都指向同一个 col，顺序与以前完全一致。
         val wide = isExpandedWindow()
+        splitMode = wide
         val listCol = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
         val overview = if (wide) LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } else col
-        listCol.addView(monthBar(), lpw(top = Space.xs))
+
+        // M3E tonal 月份条（Home 右侧带 56dp 筛选圆钮）；chip 行只在真的有筛选时才出现。
+        listCol.addView(monthSwitcher(showFilter = true), lpw(top = Space.s))
         if (dimFilters.isNotEmpty()) listCol.addView(filterChipsRow(), lpw(top = Space.s))
 
         val exp = store.expenseOf(month, dimWithDay)
@@ -177,54 +126,69 @@ internal class HomePage(private val act: MainActivity) {
         val budgetTotalMinor = meter.limitMinor
         val budgetUsedMinor = meter.usedMinor
 
-        // Hero 卡片：XL(28dp) 圆角 + primaryContainer，数字用 700 字重压住版面。
-        // 内边距 24 → 16：这块是首屏最贵的地方，收的都是白边。
-        // 预算入口从 32dp 的 chip 挪到金额右侧的图标按钮——一个动作不值得占一整行。
-        // 整块可点 = 「只看支出」。选中给 2dp 描边，光靠数字没法表达「我正在筛」。
+        // ---- Hero：本月支出独占 primaryContainer + 非对称 48/48/16/48 大圆角（对仗 Reports hero）----
+        // DisplayMedium 自动缩字金额；预算入口收成 tertiaryContainer 的 56dp 圆钮，既有颜色对比也有 48dp+ 目标。
+        // 整块可点 =「只看支出」；选中时 2dp onPrimaryContainer 描边 + 勾，不能只靠数字表达「正在筛」。
+        val heroSelected = chosenKind == FlowKind.EXPENSE
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = if (chosenKind == FlowKind.EXPENSE) {
-                roundBg(c.primaryContainer, Shape.XL, c.onPrimaryContainer)
-            } else {
-                roundBg(c.primaryContainer, Shape.XL)
-            }
-            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+            background = heroBackground(heroSelected)
+            clipToOutline = true
+            setPadding(dp(Space.xl), dp(Space.xl), dp(Space.xl), dp(Space.xl))
             isClickable = true
             setOnClickListener { toggleKind(FlowKind.EXPENSE) }
+            with(Components) { pressScale(0.985f) }
         }
-        card.addView(txt(expenseLabel(), TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f), true))
-        val amountRow = LinearLayout(this).apply {
+        val heroTop = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        amountRow.addView(
-            txt(money(exp), TypeRole.DisplaySmall.size, c.onPrimaryContainer, heavy = true).apply {
-                setPadding(0, dp(Space.xxs), 0, 0)
+        if (heroSelected) {
+            heroTop.addView(
+                ImageView(this).apply {
+                    setImageResource(R.drawable.ic_check)
+                    setColorFilter(c.onPrimaryContainer)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon)).apply {
+                    rightMargin = dp(Space.xs)
+                }
+            )
+        }
+        heroTop.addView(
+            txt(expenseLabel(), TypeRole.LabelLarge.size, c.onPrimaryContainer, heavy = true).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        amountRow.addView(
-            iconButton(R.drawable.ui_budget, tint = c.onPrimaryContainer) { dialogs.askBudget() }.apply {
+        heroTop.addView(
+            iconButton(R.drawable.ui_budget, tint = c.onTertiaryContainer) { dialogs.askBudget() }.apply {
+                background = rippleBg(
+                    c.tertiaryContainer, Shape.FULL, withAlpha(c.onTertiaryContainer, StateLayer.PRESSED)
+                )
+                val p = dp((Size.heroOrb - Size.icon) / 2f)
+                setPadding(p, p, p, p)
                 contentDescription = L.t(if (budgetTotalMinor > 0) "set_budget" else "budget_hint")
             },
-            LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)).apply {
-                marginStart = dp(Space.s)
+            LinearLayout.LayoutParams(dp(Size.heroOrb), dp(Size.heroOrb)).apply {
+                leftMargin = dp(Space.m)
             }
         )
-        card.addView(amountRow)
-        // 已经设了预算才画进度条；没设的话整张卡就是「一个大数字 + 一个按钮」
+        card.addView(heroTop, LinearLayout.LayoutParams(MATCH, WRAP))
+        card.addView(
+            autoAmountTxt(money(exp), TypeRole.DisplayMedium, 28f, c.onPrimaryContainer),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
+        )
+        // 已经设了预算才画进度条；没设的话整张卡就是「一个大数字 + 一个预算按钮」
         if (budgetTotalMinor > 0) {
             card.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0))
         }
         overview.addView(card, lpw(top = Space.cardGap))
 
-        // 收入 / 结余做成两块 tonal tile：给动态色多两个角色（secondary / tertiary），
-        // 也让 hero 卡片不再塞三行信息。
-        val tiles = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
+        // 收入 / 结余：supporting tonal tile（28dp 圆角）。容器色向 surfaceContainerHigh 收 55%，
+        // 让它们明显轻于 hero，同时保留 secondary / tertiary 两族色相。
+        val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         tiles.addView(
             statTile(
                 incomeLabel(), money(inc), c.secondaryContainer, c.onSecondaryContainer,
@@ -240,7 +204,7 @@ internal class HomePage(private val act: MainActivity) {
                 onClick = { panes.openReports() },
                 chevron = true
             ),
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.s) }
+            LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         overview.addView(tiles, lpw(top = Space.cardGap))
 
@@ -264,31 +228,36 @@ internal class HomePage(private val act: MainActivity) {
             compareByDescending<Record> { it.date }.thenByDescending { it.id }
         )
 
-        // M3 区块标题：titleSmall / onSurfaceVariant，右侧计数用 bodyMedium。
-        // 宽屏时它是右栏的第一块，顶部间距跟左栏的 hero card 对齐（都用 cardGap）。
+        // M3E 区块标题：primary 竖条 + TitleLarge 强调 + 右侧计数；上下留白由这里控制。
         val head = with(Components) { m3SectionHeader(L.t("recent"), "${sorted.size}", c) }
         listCol.addView(
             head,
-            lpw(top = if (wide) Space.s else Space.sectionGap, bottom = Space.xxs)
+            lpw(top = if (wide) Space.s else Space.sectionGap, bottom = Space.xs)
         )
 
         if (sorted.isEmpty()) {
             // 「还没有记录」和「筛选后没剩下」是两件事，别用同一句话搪塞
             val msg = if (dimFilters.isEmpty()) L.t("no_records") else L.t("no_match")
-            listCol.addView(emptyCard(msg), lpw(top = Space.s))
+            listCol.addView(emptyCard(msg), lpw(top = Space.m))
         } else {
+            var firstGroup = true
             for (group in sorted.groupBy { it.date }) {
-                listCol.addView(dayHeader(group.key, group.value), lpw(top = Space.xl, bottom = Space.xxs))
-                for (r in group.value) {
+                // 日期子标题：24dp 与上一组拉开，8dp 贴住自己的行；第一组只留 12dp（接区块标题）。
+                listCol.addView(
+                    dayHeader(group.key, group.value),
+                    lpw(top = if (firstGroup) Space.m else Space.xl, bottom = Space.s)
+                )
+                firstGroup = false
+                group.value.forEachIndexed { i, r ->
                     val row = recordRow(r)
-                    listCol.addView(row, lpw())
+                    // 行与行之间留 2dp：16dp 圆角逐行 + 2dp 间隙，不再是一整片平铺白行。
+                    listCol.addView(row, lpw(top = if (i > 0) Space.xxs else 0f))
                     entrance.add(row)
                     rowOrder.add(r.id)
                     rowRecords[r.id] = r
                 }
             }
         }
-        splitMode = wide
         if (wide) {
             // 右栏：默认「本月概况」，选中一条后换成详情。宽度 380–560dp（内容的 42%）。
             val paneW = minOf(dp(Size.paneMax), maxOf(dp(Size.paneMin), (contentWidthPx() * 0.42f).toInt()))
@@ -313,40 +282,51 @@ internal class HomePage(private val act: MainActivity) {
                 selectedRecord = null
             }
         } else {
-            splitMode = false
             paneHost = null
             overviewPane = null
             selectedEntryId = -1L
             selectedRecord = null
         }
+        // 选中态（含重建后恢复的选中）统一刷一遍：背景 / 悬停 / 勾选。先记下当前态，首帧不做勾选弹入。
+        this@HomePage.lastCheckSelection = selectedEntryId
+        refreshRowPaint()
+
         if (Motion.enabled(this)) {
+            val rise = dpf(Space.m)
             entrance.forEachIndexed { i, row ->
                 row.alpha = 0f
-                row.translationY = dpf(12f)
-                row.animate().alpha(1f).translationY(0f)
-                    .setStartDelay((i * 22L).coerceAtMost(240L))
-                    .setDuration(Motion.scaled(this, Motion.MEDIUM1))
-                    .setInterpolator(Motion.standardDecelerate)
-                    .start()
+                row.translationY = rise
+                // 进入列表：位移走 fast spatial（可轻微 overshoot），透明度走 fast effects。
+                MotionSpec.runSprings(
+                    this,
+                    spatial = M3ESpring.expressiveFastSpatial,
+                    effects = M3ESpring.expressiveFastEffects,
+                    startDelayMs = (i * 22L).coerceAtMost(240L)
+                ) { sp, ef ->
+                    row.alpha = ef
+                    row.translationY = rise * (1f - sp)
+                }
             }
         }
         return sv
         }
     }
 
-    /**
-     * 收入 / 结余的小卡片：L(16dp) 圆角 + tonal 容器色。
-     * 这块存在的意义是让动态色用上 secondary / tertiary 两个角色——
-     * 之前全 App 只有 primary 与 secondary 两族颜色，层级自然拉不开。
-     */
-    /**
-     * 首页的一块 tonal tile。
-     *
-     * - [selected] 用 2dp 描边表示「这条筛选正开着」（不能靠数字表达）；
-     * - [onClick] 非空才可点，交给 `rippleBg` 的状态层；
-     * - [chevron] 给「点进去还有下一页」的入口（结余 → 报表页）。
-     */
     // ---- 宽屏首页：列表 + 详情 ----
+
+    /**
+     * Hero 背景：primaryContainer + 非对称 48/48/16/48 圆角；选中时 2dp onPrimaryContainer 描边。
+     * 用 GradientDrawable（不用 RippleDrawable）保证 clipToOutline 拿到圆角轮廓；按压反馈走 pressScale。
+     */
+    private fun heroBackground(selected: Boolean): Drawable {
+        val radii = floatArrayOf(Shape.XXL, Shape.XXL, Shape.L, Shape.XXL)
+        val fill = act.roundBgCorners(
+            act.c.primaryContainer, radii,
+            if (selected) act.c.onPrimaryContainer else null
+        )
+        if (selected) fill.setStroke(act.dp(Size.hairline * 2), act.c.onPrimaryContainer)
+        return fill
+    }
 
     /** 选中一条：右栏换成详情、行高亮；再点同一条取消。编辑面板开着时不响应。 */
     fun selectEntry(r: Record) {
@@ -377,6 +357,7 @@ internal class HomePage(private val act: MainActivity) {
         val overview = overviewPane ?: return
         host.removeAllViews()
         host.addView(overview, FrameLayout.LayoutParams(MATCH, WRAP))
+        animatePaneIn(overview)
         }
     }
 
@@ -384,28 +365,103 @@ internal class HomePage(private val act: MainActivity) {
         act.run {
         val host = paneHost ?: return
         host.removeAllViews()
-        host.addView(
-            HomeDetail.build(
-                this, c, store, r,
-                onEdit = { panes.openEditor(r, null) },
-                onDelete = { dialogs.confirmDelete(r) },
-                onClose = { clearSelection() }
-            ),
-            FrameLayout.LayoutParams(MATCH, WRAP)
+        val detail = HomeDetail.build(
+            this, c, store, r,
+            onEdit = { panes.openEditor(r, null) },
+            onDelete = { dialogs.confirmDelete(r) },
+            onClose = { clearSelection() }
         )
+        host.addView(detail, FrameLayout.LayoutParams(MATCH, WRAP))
+        animatePaneIn(detail)
         }
     }
 
-    /** 选中态用 secondaryContainer 圆角底；未选中的行保持水波纹。 */
+    /** 右栏内容切换：轻微上移 + 淡入（spatial 快弹簧 / effects 快弹簧，alpha 不过冲）。 */
+    private fun animatePaneIn(v: View) {
+        paneAnim?.cancel()
+        paneAnim = null
+        if (!Motion.enabled(act)) {
+            v.alpha = 1f
+            v.translationY = 0f
+            return
+        }
+        val rise = act.dpf(Space.s)
+        v.alpha = 0f
+        v.translationY = rise
+        paneAnim = MotionSpec.runSprings(
+            act,
+            spatial = M3ESpring.expressiveFastSpatial,
+            effects = M3ESpring.expressiveFastEffects,
+            onEnd = {
+                v.alpha = 1f
+                v.translationY = 0f
+                paneAnim = null
+            }
+        ) { sp, ef ->
+            v.alpha = ef
+            v.translationY = rise * (1f - sp)
+        }
+    }
+
+    /**
+     * 选中态：secondaryContainer + 16dp 圆角底 + 行尾勾选（非颜色线索）；未选中的行是
+     * surfaceContainer 的 16dp 行，保留 ripple 状态层。悬停前景与勾选都在这里统一刷新。
+     */
     fun refreshRowPaint() {
         act.run {
+        val sel = selectedEntryId
+        if (sel != this@HomePage.lastCheckSelection) {
+            checkAnim?.cancel()
+            checkAnim = null
+        }
         for ((id, v) in rowViews) {
-            v.background = if (id == selectedEntryId) {
-                roundBg(c.secondaryContainer, Shape.M)
+            val selected = id == sel
+            v.background = if (selected) {
+                rippleBg(
+                    c.secondaryContainer, Shape.L,
+                    withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
+                )
             } else {
-                rippleBg(0x00000000, 0f, withAlpha(c.onSurface, StateLayer.PRESSED))
+                rippleBg(c.surfaceContainer, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
+            }
+            v.foreground = if (id in hoveredRows && !selected) {
+                roundBg(withAlpha(c.onSurface, 0.06f), Shape.L)
+            } else {
+                null
+            }
+            val check = rowChecks[id] ?: continue
+            check.visibility = if (selected) View.VISIBLE else View.INVISIBLE
+            if (selected && this@HomePage.lastCheckSelection != id) {
+                animateRowCheck(check)
             }
         }
+        this@HomePage.lastCheckSelection = sel
+        }
+    }
+
+    /** 勾选标记弹入：缩放走 fast spatial（可轻微回弹），alpha 走 fast effects。 */
+    private fun animateRowCheck(check: View) {
+        checkAnim?.cancel()
+        checkAnim = null
+        if (!Motion.enabled(act)) {
+            check.scaleX = 1f
+            check.scaleY = 1f
+            check.alpha = 1f
+            return
+        }
+        check.scaleX = 0.6f
+        check.scaleY = 0.6f
+        check.alpha = 0f
+        checkAnim = MotionSpec.runSprings(
+            act,
+            spatial = M3ESpring.expressiveFastSpatial,
+            effects = M3ESpring.expressiveFastEffects,
+            onEnd = { checkAnim = null }
+        ) { sp, ef ->
+            val s = 0.6f + 0.4f * sp
+            check.scaleX = s
+            check.scaleY = s
+            check.alpha = ef
         }
     }
 
@@ -415,13 +471,20 @@ internal class HomePage(private val act: MainActivity) {
         if (hovered) hoveredRows.add(id) else hoveredRows.remove(id)
         val v = rowViews[id] ?: return
         v.foreground = if (hovered && id != selectedEntryId) {
-            roundBg(withAlpha(c.onSurface, 0.06f), Shape.M)
+            roundBg(withAlpha(c.onSurface, 0.06f), Shape.L)
         } else {
             null
         }
         }
     }
 
+    /**
+     * 收入 / 结余的支撑 tonal tile：28dp 圆角；容器色向 surfaceContainerHigh 混 55%（比 hero 轻一档），
+     * 金额用 TitleLarge 自动缩字。
+     * - [selected]：income 的「只看收入」筛选开启时，90% 容器 + 2dp 描边（非颜色线索靠上方 chip 行 + 勾）；
+     * - [onClick] 非空才可点，交给 ripple + pressScale 的 M3E 弹簧反馈；
+     * - [chevron] 给「点进去还有下一页」的入口（结余 → 报表页）。
+     */
     fun statTile(
         label: String,
         value: String,
@@ -432,17 +495,21 @@ internal class HomePage(private val act: MainActivity) {
         chevron: Boolean = false
     ): LinearLayout {
         act.run {
+        val fill = mix(c.surfaceContainerHigh, container, 0.55f)
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = when {
-                selected -> roundBg(container, Shape.L, on)
-                onClick != null -> rippleBg(container, Shape.L, withAlpha(on, StateLayer.PRESSED))
-                else -> roundBg(container, Shape.L)
+                selected -> roundBg(mix(c.surfaceContainerHigh, container, 0.80f), Shape.XL).apply {
+                    setStroke(dp(Size.hairline * 2), on)
+                }
+                onClick != null -> rippleBg(fill, Shape.XL, withAlpha(on, StateLayer.PRESSED))
+                else -> roundBg(fill, Shape.XL)
             }
             setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
             if (onClick != null) {
                 isClickable = true
                 setOnClickListener { onClick() }
+                with(Components) { pressScale(0.97f) }
             }
         }
         val head = LinearLayout(this).apply {
@@ -450,21 +517,27 @@ internal class HomePage(private val act: MainActivity) {
             gravity = Gravity.CENTER_VERTICAL
         }
         head.addView(
-            txt(label, TypeRole.BodySmall.size, withAlpha(on, 0.8f), true),
+            txt(label, TypeRole.LabelMedium.size, withAlpha(on, 0.82f), heavy = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         if (chevron) {
             head.addView(
                 ImageView(this).apply {
                     setImageResource(R.drawable.ic_chevron_right)
-                    setColorFilter(withAlpha(on, 0.8f))
+                    setColorFilter(withAlpha(on, 0.82f))
                 },
-                LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall))
+                LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply {
+                    leftMargin = dp(Space.xs)
+                }
             )
         }
-        v.addView(head)
+        v.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
         v.addView(
-            txt(value, TypeRole.TitleLarge.size, on, heavy = true).apply { setPadding(0, dp(Space.xs), 0, 0) }
+            autoAmountTxt(value, TypeRole.TitleLarge, 16f, on),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) }
         )
         return v
         }
@@ -532,6 +605,7 @@ internal class HomePage(private val act: MainActivity) {
         }
     }
 
+    /** Hero 里的预算进度：预算总额 / 剩余或超支 + 8dp 进度条；整块可点进预算对话框。 */
     fun budgetBlock(exp: Double, total: Double): View {
         act.run {
         val wrap = LinearLayout(this).apply {
@@ -543,17 +617,25 @@ internal class HomePage(private val act: MainActivity) {
         val over = exp > total
         val left = total - exp
 
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         top.addView(
-            txt("${L.t("budget")} ${money(total)}", TypeRole.BodySmall.size, withAlpha(c.onPrimaryContainer, 0.75f)),
+            txt(
+                "${L.t("budget")} ${money(total)}",
+                TypeRole.LabelMedium.size,
+                withAlpha(c.onPrimaryContainer, 0.82f),
+                heavy = true
+            ),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         top.addView(
             txt(
                 "${if (over) L.t("budget_over") else L.t("budget_left")} ${money(abs(left))}",
-                11.5f,
+                TypeRole.LabelMedium.size,
                 if (over) c.error else c.onPrimaryContainer,
-                true
+                heavy = true
             )
         )
         wrap.addView(top)
@@ -570,7 +652,8 @@ internal class HomePage(private val act: MainActivity) {
 
     /**
      * 按科目的预算进度：只有设了科目预算才出现。
-     * 每行 = 科目名 + 已花/额度 + 细进度条（超支整行转 error 色）。
+     * 28dp surfaceContainerLow 外卡 + 16dp surfaceContainerHigh 内嵌面板；
+     * 每行 = 科目名 + 已花/额度 + 细进度条（超支整行金额转 error 色）。
      */
     fun budgetCard(budgets: Map<Long, Long>, spend: Map<Long, Long>): View? {
         act.run {
@@ -580,26 +663,38 @@ internal class HomePage(private val act: MainActivity) {
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, Shape.L)
+            background = roundBg(c.surfaceContainerLow, Shape.XL)
             setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
         }
-        box.addView(sectionLabel(L.t("budget")).apply { setPadding(0, 0, 0, dp(Space.xs)) })
+        box.addView(txt(L.t("budget"), TypeRole.TitleMedium.size, c.onSurface, heavy = true))
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainerHigh, Shape.L)
+            setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
+        }
         for ((accId, limit) in budgets.entries.sortedBy { order[it.key] ?: Int.MAX_VALUE }) {
             val a = accs[accId] ?: continue
             val used = spend[accId] ?: 0L
             val over = used > limit
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(Space.s), 0, dp(Space.s))
+                setPadding(0, dp(Space.m), 0, dp(Space.m))
             }
-            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            line.addView(txt(accountLabel(a), TypeRole.BodyMedium.size, c.onSurface), LinearLayout.LayoutParams(0, WRAP, 1f))
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            line.addView(
+                txt(accountLabel(a), TypeRole.BodyMedium.size, c.onSurface),
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
             line.addView(
                 txt(
                     money(used / 100.0) + " / " + money(limit / 100.0),
-                    12.5f,
+                    TypeRole.LabelMedium.size,
                     if (over) c.error else c.onSurfaceVariant,
-                    true
+                    heavy = true
                 )
             )
             row.addView(line)
@@ -611,8 +706,9 @@ internal class HomePage(private val act: MainActivity) {
                 },
                 LinearLayout.LayoutParams(MATCH, dp(Space.s)).apply { topMargin = dp(Space.s) }
             )
-            box.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+            panel.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
         }
+        box.addView(panel, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
         return box
         }
     }
@@ -631,27 +727,37 @@ internal class HomePage(private val act: MainActivity) {
         val dayExp = list.filter { !it.income }.sumOf { it.amount }
         val dayInc = list.filter { it.income }.sumOf { it.amount }
         val txtRight = if (dayExp > 0) "-" + money(dayExp) else if (dayInc > 0) "+" + money(dayInc) else ""
-        // M3 列表子标题：与区块标题同档（titleSmall / onSurfaceVariant）
+        // 日期子标题：TitleSmall emphasized；当天净额弱一档（BodyMedium medium）。
         v.addView(
-            txt(L.dayLabel(d), TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
+            txt(L.dayLabel(d), TypeRole.TitleSmall.size, c.onSurfaceVariant, heavy = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        v.addView(txt(txtRight, TypeRole.BodyMedium.size, c.onSurfaceVariant))
+        v.addView(
+            txt(txtRight, TypeRole.BodyMedium.size, c.onSurfaceVariant, medium = true).apply {
+                maxLines = 1
+            }
+        )
         return v
         }
     }
 
+    /**
+     * 记录行：surfaceContainer 的 16dp 圆角行，高 ≥72dp；行间 2dp 间隙由调用方加。
+     * 选中（宽屏）→ secondaryContainer + 尾部勾选（非颜色线索，refreshRowPaint 切换）。
+     * 分类徽章仍是 40dp 圆 + filled Rounded 图标；退款 / 折扣用 24dp 状态气泡。
+     */
     fun recordRow(r: Record): LinearLayout {
         act.run {
         val act = this
-        // M3 列表项：**不**给每行套容器，平铺在 surface 上，靠 72dp 行高和留白分隔。
-        // 之前每笔账都是一个圆角卡片，整页像一堆积木叠在一起，视觉上又碎又重。
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = rippleBg(0x00000000, 0f, withAlpha(c.onSurface, StateLayer.PRESSED))
+            background = rippleBg(c.surfaceContainer, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             minimumHeight = dp(Size.listRowTwoLine)
-            setPadding(0, dp(Size.listRowVertical), 0, dp(Size.listRowVertical))
+            setPadding(dp(Space.m), dp(Size.listRowVertical), dp(Space.m), dp(Size.listRowVertical))
             isClickable = true
             // 宽屏：点一行是「选中」，详情进右栏；手机上仍然直接进编辑页
             setOnClickListener { if (splitMode) selectEntry(r) else panes.openEditor(r, this) }
@@ -661,8 +767,8 @@ internal class HomePage(private val act: MainActivity) {
             }
             setOnHoverListener { _, ev ->
                 when (ev.action) {
-                    android.view.MotionEvent.ACTION_HOVER_ENTER -> setRowHover(r.id, true)
-                    android.view.MotionEvent.ACTION_HOVER_EXIT -> setRowHover(r.id, false)
+                    MotionEvent.ACTION_HOVER_ENTER -> setRowHover(r.id, true)
+                    MotionEvent.ACTION_HOVER_EXIT -> setRowHover(r.id, false)
                 }
                 true
             }
@@ -684,13 +790,13 @@ internal class HomePage(private val act: MainActivity) {
             }
         }
         rowViews[r.id] = row
-        if (selectedEntryId == r.id) row.background = roundBg(c.secondaryContainer, Shape.M)
         val cc = categoryColor(this, r.category, c)
         val badge = ImageView(this).apply {
             setImageResource(categoryIconRes(r.category))
             setColorFilter(cc)
             background = roundBg(categoryContainer(act, r.category, c), Shape.FULL)
             setPadding(dp(Space.s), dp(Space.s), dp(Space.s), dp(Space.s))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         row.addView(badge, LinearLayout.LayoutParams(dp(Size.avatar), dp(Size.avatar)))
 
@@ -698,7 +804,8 @@ internal class HomePage(private val act: MainActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(Space.m), 0, dp(Space.s), 0)
         }
-        mid.addView(txt(L.cat(r.category), TypeRole.BodyLarge.size, c.onSurface, true))
+        // Body 的 M3E emphasized 是 500（medium = true）；heavy 只用于 <22sp 的 label / title 角色。
+        mid.addView(txt(L.cat(r.category), TypeRole.BodyLarge.size, c.onSurface, medium = true))
         // 第二行：维度 · 标签 · 备注 · 退款标注（都可能为空，拼在一起省一行高度）
         val refunded = refundMarks[r.id] ?: 0L
         val discount = discountMarks[r.id] ?: 0L
@@ -755,15 +862,28 @@ internal class HomePage(private val act: MainActivity) {
         } else {
             (if (r.income) "+" else "-") + money(r.amount)
         }
+        // 金额用 TitleMedium emphasized（700）自动缩字：窄屏 / 长金额不换行。
         row.addView(
-            txt(
+            autoAmountTxt(
                 shown,
-                16f,
-                if (r.income) c.tertiary else c.onSurface,
-                medium = true,
-                heavy = true
+                TypeRole.TitleMedium,
+                12f,
+                if (r.income) c.tertiary else c.onSurface
             )
         )
+        if (splitMode) {
+            // 选中行尾部的勾：非颜色线索；未选中时 INVISIBLE 占位，避免选中时整行横向跳动。
+            val check = ImageView(this).apply {
+                setImageResource(R.drawable.ic_check)
+                setColorFilter(c.onSecondaryContainer)
+                visibility = View.INVISIBLE
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            rowChecks[r.id] = check
+            row.addView(check, LinearLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon)).apply {
+                leftMargin = dp(Space.s)
+            })
+        }
         return row
         }
     }

@@ -2,12 +2,14 @@ package com.kiokunominamo.ledger
 
 import android.app.Activity
 import android.content.Context
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Toast
 import java.time.LocalDate
@@ -43,7 +45,9 @@ object MoreSheet {
 
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = ctx.roundBgCorners(c.surfaceContainerLow, floatArrayOf(28f, 28f, 0f, 0f))
+            background = ctx.roundBgCorners(
+                c.surfaceContainerLow, floatArrayOf(Shape.XL, Shape.XL, 0f, 0f)
+            )
         }
 
         panel.addView(
@@ -55,12 +59,24 @@ object MoreSheet {
                 topMargin = ctx.dp(Space.m)
             }
         )
-        panel.addView(
-            ctx.txt(L.t("more_title"), TypeRole.TitleLarge.size, c.onSurface),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply {
-                leftMargin = ctx.dp(Space.xl); rightMargin = ctx.dp(Space.xl); topMargin = ctx.dp(Space.l)
+        // 标题行：TitleLarge 500 + 48dp 关闭按钮（contentDescription = a11y_close）
+        val titleRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(
+            ctx.txt(L.t("more_title"), TypeRole.TitleLarge.size, c.onSurface, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = ctx.dp(Space.xl) }
+        )
+        titleRow.addView(
+            overlayIconButton(ctx, c, R.drawable.ic_close, L.t("a11y_close")) { dismiss() },
+            LinearLayout.LayoutParams(ctx.dp(Size.touchMin), ctx.dp(Size.touchMin)).apply {
+                rightMargin = ctx.dp(Space.s)
             }
         )
+        panel.addView(titleRow, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            topMargin = ctx.dp(Space.s)
+        })
         panel.addView(
             ctx.txt(L.t("more_hint"), TypeRole.BodyMedium.size, c.onSurfaceVariant),
             LinearLayout.LayoutParams(MATCH, WRAP).apply {
@@ -73,29 +89,118 @@ object MoreSheet {
         val rows = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(
-                ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.xl) + navInset
+                ctx.dp(Space.s), ctx.dp(Space.m), ctx.dp(Space.s), ctx.dp(Space.xl) + navInset
             )
         }
         panel.addView(rows, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        with(Components) {
-            rows.addView(ctx.m3ListItem(
-                L.t("transfer"), L.t("more_transfer_hint"), c.onSurface, c.onSurfaceVariant, c
-            ) { dismiss(); transferFlow(act, c, store, onDone) })
-            rows.addView(ctx.m3ListItem(
-                L.t("more_contacts"),
-                String.format(L.t("more_contacts_hint"), money(owe), money(recv)),
-                c.onSurface, c.onSurfaceVariant, c
-            ) { dismiss(); contactFlow(act, c, store, onDone) })
-            rows.addView(ctx.m3ListItem(
-                L.t("more_reimb"), L.t("more_reimb_hint"), c.onSurface, c.onSurfaceVariant, c
-            ) { dismiss(); reimburseFlow(act, c, store, onDone) })
-            rows.addView(ctx.m3ListItem(
-                L.t("opening_balance"), L.t("more_opening_hint"), c.onSurface, c.onSurfaceVariant, c
-            ) { dismiss(); openingFlow(act, c, store, onDone) })
+        // M3E segmented list：行与行 2dp 间隙，每行 16dp 圆角 + 40dp 圆形图标槽
+        // （primary / secondary / tertiary 容器各管一类动作）；标题 TitleMedium 700 + BodySmall 说明。
+        fun addRow(row: LinearLayout) {
+            rows.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = if (rows.childCount == 0) 0 else ctx.dp(Space.xxs)
+            })
         }
+        addRow(actionRow(
+            ctx, c, R.drawable.ui_sync,
+            c.secondaryContainer, c.onSecondaryContainer,
+            L.t("transfer"), L.t("more_transfer_hint")
+        ) { dismiss(); transferFlow(act, c, store, onDone) })
+        addRow(actionRow(
+            ctx, c, R.drawable.ui_link,
+            c.tertiaryContainer, c.onTertiaryContainer,
+            L.t("more_contacts"),
+            String.format(L.t("more_contacts_hint"), money(owe), money(recv))
+        ) { dismiss(); contactFlow(act, c, store, onDone) })
+        addRow(actionRow(
+            ctx, c, R.drawable.ui_history,
+            c.primaryContainer, c.onPrimaryContainer,
+            L.t("more_reimb"), L.t("more_reimb_hint")
+        ) { dismiss(); reimburseFlow(act, c, store, onDone) })
+        addRow(actionRow(
+            ctx, c, R.drawable.ui_balance,
+            c.secondaryContainer, c.onSecondaryContainer,
+            L.t("opening_balance"), L.t("more_opening_hint")
+        ) { dismiss(); openingFlow(act, c, store, onDone) })
 
         BottomSheet.show(act, c, panel)
+    }
+
+    /**
+     * 一行「更多」动作：16dp 圆角 segmented row、40dp 圆形图标槽、TitleMedium 700 标题 +
+     * BodySmall 说明、右侧 chevron；48dp+ 触摸（72dp 双行最小高）+ FULL 胶囊 ripple 的 16dp 版本。
+     */
+    private fun actionRow(
+        ctx: Context,
+        c: Colors,
+        iconRes: Int,
+        iconContainer: Int,
+        iconTint: Int,
+        title: String,
+        supporting: String,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ctx.dp(Size.listRowTwoLine)
+            setPadding(ctx.dp(Space.m), ctx.dp(Space.m), ctx.dp(Space.l), ctx.dp(Space.m))
+            background = ctx.rippleBg(
+                c.surfaceContainerHigh,
+                Shape.L,
+                withAlpha(c.onSurface, StateLayer.PRESSED)
+            )
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+        with(Components) { row.pressScale(0.98f) }
+
+        val well = FrameLayout(ctx).apply {
+            background = ctx.roundBg(iconContainer, Shape.FULL)
+        }
+        well.addView(
+            ImageView(ctx).apply {
+                setImageResource(iconRes)
+                setColorFilter(iconTint)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(ctx.dp(Size.icon), ctx.dp(Size.icon), Gravity.CENTER)
+        )
+        row.addView(
+            well,
+            LinearLayout.LayoutParams(ctx.dp(Size.avatar), ctx.dp(Size.avatar)).apply {
+                rightMargin = ctx.dp(Space.m)
+            }
+        )
+
+        val textCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        textCol.addView(
+            ctx.txt(title, TypeRole.TitleMedium.size, c.onSurface, heavy = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+        )
+        textCol.addView(
+            ctx.txt(supporting, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setPadding(0, ctx.dp(Space.xxs), 0, 0)
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }
+        )
+        row.addView(textCol, LinearLayout.LayoutParams(0, WRAP, 1f))
+
+        row.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                setColorFilter(c.onSurfaceVariant)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(ctx.dp(Size.icon), ctx.dp(Size.icon)).apply {
+                leftMargin = ctx.dp(Space.s)
+            }
+        )
+        return row
     }
 
     // ---------------------------------------------------------------- 转账

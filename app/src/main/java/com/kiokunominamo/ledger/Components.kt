@@ -2,6 +2,8 @@ package com.kiokunominamo.ledger
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -19,7 +21,7 @@ import android.widget.TextView
 object Components {
 
     /**
-     * M3 Filter chip / Input chip：高 32dp、圆角 8dp、内边距 8/16、labelLarge。
+     * M3E Filter chip / Input chip：高 32dp；**未选 12dp 圆角、选中全圆**（shape 也是状态的一部分）。
      *
      * - `selected = true`：底色 secondaryContainer、无描边、label 用 onSecondaryContainer
      * - `selected = false`：透明底 + 1dp outline 描边
@@ -40,18 +42,19 @@ object Components {
             background = if (selected) {
                 rippleBg(
                     c.secondaryContainer,
-                    Shape.S,
+                    Shape.FULL,
                     withAlpha(c.onSecondaryContainer, StateLayer.PRESSED)
                 )
             } else {
                 rippleOutlineBg(
-                    Shape.S,
+                    Shape.M,
                     withAlpha(c.onSurface, StateLayer.PRESSED),
                     c.outlineVariant
                 )
             }
             isClickable = true
             setOnClickListener { onBody() }
+            pressScale(0.97f)
         }
         val tint = if (selected) c.onSecondaryContainer else c.onSurfaceVariant
 
@@ -68,17 +71,22 @@ object Components {
             )
         }
         chip.addView(
-            txt(label, TypeRole.LabelLarge.size, tint, true),
+            txt(label, TypeRole.LabelLarge.size, tint, heavy = true),
             LinearLayout.LayoutParams(WRAP, WRAP)
         )
         if (onClose != null) {
-            // M3 用 18dp 的关闭图标；项目里没有 ic_close，用文字 ✕ 但按图标尺寸摆放
+            // M3E Rounded close icon（不再用文字 ✕ 冒充图标）。
             chip.addView(
-                txt("✕", TypeRole.BodyLarge.size, tint, true).apply {
-                    gravity = Gravity.CENTER
+                ImageView(this).apply {
+                    setImageResource(R.drawable.ic_close)
+                    setColorFilter(tint)
                     isClickable = true
-                    setPadding(dp(Space.s), 0, dp(Space.xs), 0)
+                    val p = dp(Space.xs)
+                    setPadding(p, p, p, p)
                     setOnClickListener { onClose() }
+                },
+                LinearLayout.LayoutParams(dp(Size.chipIcon + Space.s), dp(Size.chipIcon + Space.s)).apply {
+                    leftMargin = dp(Space.xs)
                 }
             )
         }
@@ -102,7 +110,7 @@ object Components {
             minimumHeight = dp(Size.chip)
             setPadding(dp(Space.m), 0, dp(Space.l), 0)
             background = rippleOutlineBg(
-                Shape.S,
+                Shape.M,
                 withAlpha(contentColor, StateLayer.PRESSED),
                 withAlpha(contentColor, 0.35f)
             )
@@ -120,7 +128,7 @@ object Components {
                 }
             )
         }
-        chip.addView(txt(label, TypeRole.LabelLarge.size, contentColor, true))
+        chip.addView(txt(label, TypeRole.LabelLarge.size, contentColor, heavy = true))
         return chip
     }
 
@@ -203,22 +211,56 @@ object Components {
             when (e.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN ->
                     view.animate().scaleX(pressed).scaleY(pressed)
-                        .setDuration(android.view.ViewConfiguration.getTapTimeout() / 2L)
-                        .setInterpolator(Motion.standardAccelerate).start()
+                        .setDuration(MotionSpec.fastSpatialMs(view.context))
+                        .setInterpolator(MotionSpec.fastSpatial).start()
 
                 android.view.MotionEvent.ACTION_UP,
                 android.view.MotionEvent.ACTION_CANCEL ->
                     view.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(MotionSpec.expressiveMs(view.context))
-                        .setInterpolator(MotionSpec.expressive).start()
+                        .setDuration(MotionSpec.fastSpatialMs(view.context))
+                        .setInterpolator(MotionSpec.fastSpatial).start()
             }
             false
         }
     }
 
     /**
-     * M3 区块标题（section header）：titleSmall 14sp/500 + onSurfaceVariant，
-     * 右侧可带计数/汇总（bodyMedium）。页面里的「最近记录 227」「昨天 -¥136.22」都用它。
+     * M3E 按压：**scale + 真实圆角 morph** 一起走 fast spatial 弹簧。
+     * 仅适用于背景是 [RippleDrawable] 包着 [GradientDrawable] 的容器（FAB / 图标按钮）。
+     * 按下时 L(16) → LPlus(20)，松开回弹；比单纯缩放更像 M3E 的「材质被挤压」。
+     */
+    fun View.pressMorph(
+        radiusFromPx: Float,
+        radiusToPx: Float,
+        pressed: Float = 0.94f
+    ) {
+        val layer = (background as? RippleDrawable)?.getDrawable(0) as? GradientDrawable
+        if (layer == null) {
+            pressScale(pressed)
+            return
+        }
+        fun run(targetScale: Float, targetRadius: Float) {
+            val fromScale = scaleX
+            val fromRadius = layer.cornerRadius
+            MotionSpec.spatial(this.context, M3ESpring.expressiveFastSpatial) { sp ->
+                scaleX = fromScale + (targetScale - fromScale) * sp
+                scaleY = fromScale + (targetScale - fromScale) * sp
+                layer.cornerRadius = fromRadius + (targetRadius - fromRadius) * sp
+            }
+        }
+        setOnTouchListener { view, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> run(pressed, radiusToPx)
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> run(1f, radiusFromPx)
+            }
+            false
+        }
+    }
+
+    /**
+     * M3E editorial section header：primary 竖条（4×20）+ TitleLarge 22sp emphasized（500）
+     * + 右侧可选计数；不再用 14sp 的灰色小标题。页面自己在外面控制上下留白。
      */
     fun Context.m3SectionHeader(
         title: String,
@@ -231,11 +273,19 @@ object Components {
             gravity = Gravity.CENTER_VERTICAL
         }
         row.addView(
-            txt(title, TypeRole.TitleSmall.size, c.onSurfaceVariant, true),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+            View(this).apply { background = roundBg(c.primary, Shape.FULL) },
+            LinearLayout.LayoutParams(dp(Size.sectionMarkW), dp(Size.sectionMarkH))
+        )
+        row.addView(
+            txt(title, TypeRole.TitleLarge.size, c.onSurface, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
         )
         if (trailing.isNotEmpty()) {
-            row.addView(txt(trailing, TypeRole.BodyMedium.size, c.onSurfaceVariant))
+            row.addView(
+                txt(trailing, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                    setPadding(dp(Space.s), 0, 0, 0)
+                }
+            )
         }
         if (leadingAction != null) {
             row.isClickable = true
@@ -251,7 +301,7 @@ object Components {
      * ripple / 状态层——它是标注，不是按钮。
      */
     fun Context.m3StatusPill(label: String, container: Int, on: Int): TextView =
-        txt(label, TypeRole.LabelSmall.size, on, medium = true).apply {
+        txt(label, TypeRole.LabelSmall.size, on, heavy = true).apply {
             gravity = Gravity.CENTER
             background = roundBg(container, Shape.FULL)
             setPadding(dp(Space.s), 0, dp(Space.s), 0)
@@ -260,69 +310,78 @@ object Components {
         }
 
     /**
-     * M3 Segmented button：容器高 40dp、FULL 圆角、1dp outline 描边；
-     * 选中段填 secondaryContainer，并在文字前显示 18dp 勾选图标。
-     * 段之间不画分隔线——靠「选中段圆角收在外侧、其余为直角」表达分界（与编辑器里的三段控件一致）。
+     * M3E **connected button group**（取代基线的 segmented button）：
+     * - 组内 2dp 间隙；外侧两端全圆，接缝处 8dp 内圆角；
+     * - 选中项从「一端圆 / 一端 8dp」morph 成 FULL 胶囊（shape 也是选中状态）；
+     * - 选中 secondaryContainer，未选 surfaceContainerHigh；pressScale 用 fast spatial。
+     *
+     * 用于统计口径、编辑器收支 / 类型切换等「互斥选择」；一次性动作不要用它。
      */
-    fun Context.m3SegmentedButton(
+    fun Context.m3ConnectedButtonGroup(
         labels: List<String>,
         selected: Int,
         c: Colors,
         onPick: (Int) -> Unit
     ): LinearLayout {
-        val r = (Size.button / 2f)
+        val r = Size.button / 2f
         val seg = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = rippleOutlineBg(
-                Shape.FULL,
-                withAlpha(c.onSurface, StateLayer.PRESSED),
-                c.outlineVariant
-            )
+            setPadding(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
         }
         for (i in labels.indices) {
             val on = i == selected
-            val radii = floatArrayOf(
-                if (i == 0) r else 0f,
-                if (i == labels.lastIndex) r else 0f,
-                if (i == labels.lastIndex) r else 0f,
-                if (i == 0) r else 0f
-            )
+            val first = i == 0
+            val last = i == labels.lastIndex
+            val inner = Size.buttonGroupInner
+            val radii = if (on) {
+                floatArrayOf(r, r, r, r)
+            } else {
+                floatArrayOf(
+                    if (first) r else inner,
+                    if (last) r else inner,
+                    if (last) r else inner,
+                    if (first) r else inner
+                )
+            }
+            val fill = if (on) c.secondaryContainer else c.surfaceContainerHigh
+            val fg = if (on) c.onSecondaryContainer else c.onSurfaceVariant
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                background = if (on) roundBgCorners(c.secondaryContainer, radii) else null
+                background = rippleBgCorners(fill, radii, withAlpha(fg, StateLayer.PRESSED))
                 isClickable = true
                 setOnClickListener { onPick(i) }
-            }
-            if (on) {
-                cell.addView(
-                    ImageView(this).apply {
-                        setImageResource(R.drawable.ic_check)
-                        setColorFilter(c.onSecondaryContainer)
-                    },
-                    LinearLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon)).apply {
-                        rightMargin = dp(Space.s)
-                    }
-                )
+                pressScale(0.97f)
             }
             cell.addView(
                 txt(
                     labels[i],
                     TypeRole.LabelLarge.size,
-                    if (on) c.onSecondaryContainer else c.onSurface,
+                    fg,
                     true
                 )
             )
-            seg.addView(cell, LinearLayout.LayoutParams(0, dp(Size.button), 1f))
+            seg.addView(cell, LinearLayout.LayoutParams(0, dp(Size.button), 1f).apply {
+                if (!last) rightMargin = dp(Space.xxs)
+            })
         }
         return seg
     }
+
+    /** 兼容旧调用点；新代码一律用 [m3ConnectedButtonGroup]。 */
+    @Deprecated("Use m3ConnectedButtonGroup — M3E replaces the baseline segmented button")
+    fun Context.m3SegmentedButton(
+        labels: List<String>,
+        selected: Int,
+        c: Colors,
+        onPick: (Int) -> Unit
+    ): LinearLayout = m3ConnectedButtonGroup(labels, selected, c, onPick)
 
     /** 按钮样式：M3 的五种变体里本项目用得上的四种。 */
     enum class ButtonStyle { FILLED, TONAL, OUTLINED, TEXT }
 
     /**
-     * M3 按钮：高 40dp、圆角 FULL、labelLarge、图标 18dp 且与文字间距 8dp。
+     * M3E 按钮：高 40dp、圆角 FULL、labelLarge 700、前置图标 20dp、间距 8dp。
      * 水平内边距：有图标 16dp，纯文字 24dp。
      */
     fun Context.m3Button(
@@ -363,22 +422,22 @@ object Components {
                     setImageResource(iconRes)
                     setColorFilter(fg)
                 },
-                LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply {
+                LinearLayout.LayoutParams(dp(Size.buttonIcon), dp(Size.buttonIcon)).apply {
                     rightMargin = dp(Space.s)
                 }
             )
         }
-        btn.addView(txt(label, TypeRole.LabelLarge.size, fg, true))
+        btn.addView(txt(label, TypeRole.LabelLarge.size, fg, heavy = true))
         return btn
     }
 
     /**
-     * M3 卡片：统一 12dp 圆角 + 16dp 内边距。
+     * M3E 卡片：28dp 圆角 + 16dp 内边距（外层分组卡；内嵌面板用 Shape.L）。12dp 不再是卡片默认值。
      * `fill` 由调用方按层级选 surfaceContainerX（层级见 [Elev]），不再自己调圆角。
      */
     fun Context.m3Card(fill: Int): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = roundBg(fill, Shape.M)
+        background = roundBg(fill, Shape.XL)
         setPadding(dp(Space.card), dp(Space.card), dp(Space.card), dp(Space.card))
     }
 }

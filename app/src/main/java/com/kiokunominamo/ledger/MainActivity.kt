@@ -76,6 +76,10 @@ class MainActivity : Activity() {
     internal val navIcons = ArrayList<ImageView>()
     internal val navLabels = ArrayList<TextView>()
     internal var navSel = -1
+    /** M3E 弹簧动画持有者：新的过渡开始前 cancel 掉旧的，避免两条 spring 抢同一属性。 */
+    private var navMotion: ValueAnimator? = null
+    private var fabMotion: ValueAnimator? = null
+    private var pillMotion: ValueAnimator? = null
 
     internal var editId: Long = -1L
     /** 编辑页是否正在显示。page 是在过渡动画结束时才置 3 的，动画中途按返回会误判成首页。 */
@@ -526,7 +530,7 @@ class MainActivity : Activity() {
         val bar = FrameLayout(this)
         bar.setBackgroundColor(c.surface)
 
-        // 展开态标题：DisplaySmall 36sp + Bold，字距收紧——这是"力量感"的来源
+        // 展开态标题：DisplaySmall 36sp；M3E emphasized 字重 500，字距收紧。
         abBig = txt("", TypeRole.DisplaySmall.size, c.onSurface, heavy = true).apply {
             letterSpacing = -0.5f / 36f
             includeFontPadding = false
@@ -545,7 +549,7 @@ class MainActivity : Activity() {
             bottomMargin = dp(Space.xl)
         })
 
-        abSub = txt("", TypeRole.BodyMedium.size, c.onSurfaceVariant)
+        abSub = txt("", TypeRole.TitleMedium.size, c.onSurfaceVariant, medium = true)
         bar.addView(abSub, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.START).apply {
             bottomMargin = dp(Space.l)
         })
@@ -578,14 +582,15 @@ class MainActivity : Activity() {
             appBar.alpha = 1f
             return
         }
-        val ms = Motion.scaled(this, Motion.SHORT4)
         if (visible) {
             appBar.visibility = View.VISIBLE
             appBar.alpha = 1f
         } else {
-            appBar.animate().alpha(0f).setDuration(ms).withEndAction {
-                if (page == 3) appBar.visibility = View.GONE
-            }.start()
+            appBar.animate().alpha(0f)
+                .setDuration(MotionSpec.fastEffectsMs(this))
+                .setInterpolator(MotionSpec.fastEffects)
+                .withEndAction { if (page == 3) appBar.visibility = View.GONE }
+                .start()
         }
     }
 
@@ -606,6 +611,8 @@ class MainActivity : Activity() {
         // 中间最多差 16dp，且那一段是同样的 surface 底色，看不出来
         val range = dpf(AB_COLLAPSE_SCROLL)
         val t = if (range <= 0f) 1f else (scrollY / range).coerceIn(0f, 1f)
+        // M3E scrolled top app bar：滚动后容器从 surface 过渡到 surfaceContainer。
+        appBar.setBackgroundColor(mix(c.surface, c.surfaceContainer, t))
         val lp = appBar.layoutParams
         // 栏高 = 内容高度 + 状态栏 inset：否则收起后 64dp 里只剩 16dp，标题会被裁掉
         lp.height = dp(abExpanded - (abExpanded - AB_COLLAPSED) * t) + statusInset
@@ -623,6 +630,8 @@ class MainActivity : Activity() {
      */
     internal fun setNavVisible(visible: Boolean) {
         nav.animate().cancel()
+        navMotion?.cancel()
+        navMotion = null
         if (!Motion.enabled(this)) {
             nav.visibility = if (visible) View.VISIBLE else View.GONE
             nav.alpha = 1f
@@ -630,40 +639,50 @@ class MainActivity : Activity() {
             nav.translationX = 0f
             return
         }
-        val ms = Motion.scaled(this, Motion.MEDIUM2)
         val off = if (railMode) dpf(Size.railWidth) else (if (nav.height > 0) nav.height.toFloat() else dpf(72f))
         if (visible) {
             // 已经在位就不要重复播入场动画（每次 showPage 都会调到这里）
             if (nav.visibility == View.VISIBLE && nav.translationY == 0f && nav.translationX == 0f) return
             nav.visibility = View.VISIBLE
             nav.alpha = 0f
-            if (railMode) {
-                nav.translationX = -off
-                nav.animate().alpha(1f).translationX(0f).setDuration(ms)
-                    .setInterpolator(Motion.emphasizedDecelerate).start()
-            } else {
-                nav.translationY = off
-                nav.animate().alpha(1f).translationY(0f).setDuration(ms)
-                    .setInterpolator(Motion.emphasizedDecelerate).start()
+            if (railMode) nav.translationX = -off else nav.translationY = off
+            navMotion = MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveDefaultSpatial,
+                effects = M3ESpring.expressiveDefaultEffects,
+                onEnd = { navMotion = null }
+            ) { sp, ef ->
+                if (railMode) nav.translationX = -off * (1f - sp) else nav.translationY = off * (1f - sp)
+                nav.alpha = ef
             }
         } else {
-            if (railMode) {
-                nav.animate().alpha(0f).translationX(-off).setDuration(ms)
-                    .setInterpolator(Motion.emphasizedAccelerate)
-                    .withEndAction { nav.visibility = View.GONE }
-                    .start()
-            } else {
-                nav.animate().alpha(0f).translationY(off).setDuration(ms)
-                    .setInterpolator(Motion.emphasizedAccelerate)
-                    .withEndAction { nav.visibility = View.GONE }
-                    .start()
+            val fromX = nav.translationX
+            val fromY = nav.translationY
+            val fromAlpha = nav.alpha
+            val target = if (railMode) -off else off
+            navMotion = MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
+                    navMotion = null
+                    if (!visible) nav.visibility = View.GONE
+                }
+            ) { sp, ef ->
+                if (railMode) nav.translationX = fromX + (target - fromX) * sp
+                else nav.translationY = fromY + (target - fromY) * sp
+                nav.alpha = fromAlpha * (1f - ef)
             }
         }
     }
 
     /** 四个顶层目的地：图标与文案（导航条 / 导航轨共用）。 */
     internal val NAV_ICONS = intArrayOf(
-        R.drawable.ic_home, R.drawable.ic_stats, R.drawable.ui_balance, R.drawable.ic_settings
+        R.drawable.ic_home, R.drawable.ic_stats, R.drawable.ic_reports, R.drawable.ic_settings
+    )
+    /** M3E：选中态用 Material Symbols Rounded 的 filled 变体，不靠换色硬撑。 */
+    internal val NAV_ICONS_FILLED = intArrayOf(
+        R.drawable.ic_home_fill, R.drawable.ic_stats_fill, R.drawable.ic_reports_fill, R.drawable.ic_settings_fill
     )
     internal val NAV_KEYS = arrayOf("tab_home", "tab_stats", "tab_report", "tab_settings")
 
@@ -688,13 +707,17 @@ class MainActivity : Activity() {
                 if (page == NAV_PAGES[i]) {
                     val pill = navPills.getOrNull(i)
                     if (pill != null && Motion.enabled(this@MainActivity)) {
-                        pill.animate().cancel()
+                        pillMotion?.cancel()
                         pill.scaleX = 0.88f
                         pill.scaleY = 0.88f
-                        pill.animate().scaleX(1f).scaleY(1f)
-                            .setDuration(Motion.scaled(this@MainActivity, Motion.SHORT4))
-                            .setInterpolator(Motion.emphasizedDecelerate)
-                            .start()
+                        pillMotion = MotionSpec.spatial(
+                            this@MainActivity,
+                            M3ESpring.expressiveFastSpatial,
+                            onEnd = { pillMotion = null }
+                        ) { sp ->
+                            pill.scaleX = 0.88f + 0.12f * sp
+                            pill.scaleY = 0.88f + 0.12f * sp
+                        }
                     }
                     return@setOnClickListener
                 }
@@ -771,13 +794,36 @@ class MainActivity : Activity() {
         if (fab.visibility != View.VISIBLE) return
         val dy = fab.height.toFloat() + dp(Space.xl)
         fab.animate().cancel()
-        fab.animate()
-            .translationY(if (hidden) dy else 0f)
-            .alpha(if (hidden) 0f else 1f)
-            .setDuration(if (hidden) MotionSpec.stateMs(this) else MotionSpec.pageInMs(this))
-            .setInterpolator(if (hidden) MotionSpec.exit else MotionSpec.enter)
-            .withEndAction { fab.isClickable = !fabHiddenByScroll }
-            .start()
+        fabMotion?.cancel()
+        val fromY = fab.translationY
+        val fromAlpha = fab.alpha
+        fabMotion = if (hidden) {
+            MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
+                    fabMotion = null
+                    fab.isClickable = !fabHiddenByScroll
+                }
+            ) { sp, ef ->
+                fab.translationY = fromY + (dy - fromY) * sp
+                fab.alpha = fromAlpha * (1f - ef)
+            }
+        } else {
+            MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveDefaultSpatial,
+                effects = M3ESpring.expressiveDefaultEffects,
+                onEnd = {
+                    fabMotion = null
+                    fab.isClickable = !fabHiddenByScroll
+                }
+            ) { sp, ef ->
+                fab.translationY = fromY * (1f - sp)
+                fab.alpha = fromAlpha + (1f - fromAlpha) * ef
+            }
+        }
     }
 
     /** 复位到「可见」状态（切页或重建时用）。 */
@@ -787,6 +833,8 @@ class MainActivity : Activity() {
         if (transforming) return
         fabHiddenByScroll = false
         fab.animate().cancel()
+        fabMotion?.cancel()
+        fabMotion = null
         fab.translationY = 0f
         fab.alpha = 1f
         fab.isClickable = true
@@ -800,6 +848,7 @@ class MainActivity : Activity() {
         background = rippleBg(c.primaryContainer, Shape.L, withAlpha(c.onPrimaryContainer, StateLayer.PRESSED))
         elevation = dpf(3f)
         isClickable = true
+        contentDescription = L.t("new_entry")
         setOnClickListener { panes.openEditor(null) }
         // 长按 → 「更多」面板：转账 / 往来 / 报销 / 期初。
         // 不占底栏（保持 4 个 tab），也不改交易类型，只是把非常规记录收进一个入口。
@@ -807,8 +856,8 @@ class MainActivity : Activity() {
             MoreSheet.show(this@MainActivity, c, store) { showPage(page) }
             true
         }
-        // 按下反馈统一走 pressScale，别在页面里另写一套时长/曲线
-        with(Components) { pressScale() }
+        // M3E 按压：scale + corner-radius morph（16 → 20dp），fast spatial 弹簧
+        with(Components) { pressMorph(dpf(Shape.L), dpf(Shape.LPlus)) }
     }
 
     internal fun updateNav() {
@@ -823,16 +872,26 @@ class MainActivity : Activity() {
             val sel = i == hi
             navPills[i].background =
                 if (sel) roundBg(c.secondaryContainer, Shape.FULL) else null
+            navIcons[i].setImageResource(if (sel) NAV_ICONS_FILLED[i] else NAV_ICONS[i])
             navIcons[i].setColorFilter(if (sel) c.onSecondaryContainer else c.onSurfaceVariant)
             if (sel && navSel != hi && Motion.enabled(this)) {
+                pillMotion?.cancel()
                 navPills[i].scaleX = 0.6f
                 navPills[i].scaleY = 0.6f
                 navPills[i].alpha = 0.4f
-                navPills[i].animate().scaleX(1f).scaleY(1f).alpha(1f)
-                    .setDuration(MotionSpec.stateMs(this))
-                    .setInterpolator(MotionSpec.enter).start()
+                pillMotion = MotionSpec.runSprings(
+                    this,
+                    spatial = M3ESpring.expressiveFastSpatial,
+                    effects = M3ESpring.expressiveFastEffects,
+                    onEnd = { pillMotion = null }
+                ) { sp, ef ->
+                    navPills[i].scaleX = 0.6f + 0.4f * sp
+                    navPills[i].scaleY = 0.6f + 0.4f * sp
+                    navPills[i].alpha = 0.4f + 0.6f * ef
+                }
             }
-            navLabels[i].setTextColor(if (sel) c.onSurface else c.onSurfaceVariant)
+            // M3E navigation bar：active label 改用 secondary（基线 M3 是 onSurface）。
+            navLabels[i].setTextColor(if (sel) c.secondary else c.onSurfaceVariant)
         }
         navSel = hi
     }
@@ -966,52 +1025,62 @@ class MainActivity : Activity() {
         fun fadeAppBarIn(delayMs: Long) {
             appBar.animate().alpha(1f)
                 .setStartDelay(delayMs)
-                .setDuration(Motion.scaled(this, Motion.MEDIUM2))
-                .setInterpolator(Motion.standardDecelerate).start()
+                .setDuration(MotionSpec.defaultEffectsMs(this))
+                .setInterpolator(MotionSpec.defaultEffects).start()
         }
 
         when (anim) {
-            // 淡出 90ms → 新页淡入并从 92% 放大（M3 fade through）
+            // M3E fade-through：旧页 alpha 走 fast effects；新页 alpha 走 default effects，
+            // scale 走 default spatial（轻微过冲）。不再共用一条曲线、不再写死 90/40ms。
             PageAnim.FADE_THROUGH -> {
-                val outMs = MotionSpec.pageOutMs(this)
+                val outMs = MotionSpec.fastEffectsMs(this)
                 fadeAppBarIn(outMs)
                 old.animate().alpha(0f).setDuration(outMs)
-                    .setInterpolator(MotionSpec.pageOut).start()
+                    .setInterpolator(MotionSpec.fastEffects).start()
                 v.alpha = 0f
                 v.scaleX = 0.92f
                 v.scaleY = 0.92f
                 host.addView(v, pageParams(p))
-                v.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .setStartDelay(outMs)
-                    .setDuration(MotionSpec.pageInMs(this))
-                    .setInterpolator(MotionSpec.pageIn).start()
+                MotionSpec.runSprings(
+                    this,
+                    spatial = M3ESpring.expressiveDefaultSpatial,
+                    effects = M3ESpring.expressiveDefaultEffects,
+                    startDelayMs = outMs
+                ) { sp, ef ->
+                    v.alpha = ef
+                    val s = 0.92f + 0.08f * sp
+                    v.scaleX = s
+                    v.scaleY = s
+                }
                 host.postDelayed({
                     if (old.parent === host) host.removeView(old)
-                }, outMs + Motion.scaled(this, 40))
+                }, outMs + MotionSpec.defaultSpatialMs(this) + 40L)
             }
 
-            // 新页从右侧 24dp 进入，旧页向左退 16dp（M3 shared axis X）
+            // M3E shared-axis X：旧页退 16dp（fast spatial）+ alpha 淡出（fast effects），
+            // 新页从 24dp 进（default spatial，带轻微回弹）；新页要有不透明底盖住旧页。
             PageAnim.SLIDE_FORWARD, PageAnim.SLIDE_BACK -> {
                 fadeAppBarIn(0L)
                 val dir = if (anim == PageAnim.SLIDE_FORWARD) 1f else -1f
-                old.animate()
-                    .alpha(0f)
-                    .translationX(-dir * dpf(16f))
-                    .setDuration(Motion.scaled(this, Motion.MEDIUM1))
-                    .setInterpolator(Motion.emphasizedAccelerate).start()
-                // 两页在滑动过程中会重叠：新页必须有**不透明底**，否则旧页的文字会透过来
-                // （设置 → 备份 / 汇率 时就是两页的字叠成一团，像加载卡住）。
-                // 所以新页只做位移、不再淡入；底色铺 surface，盖住旧页。
+                val exitDx = dir * dpf(16f)
+                MotionSpec.runSprings(
+                    this,
+                    spatial = M3ESpring.expressiveFastSpatial,
+                    effects = M3ESpring.expressiveFastEffects
+                ) { sp, ef ->
+                    old.alpha = 1f - ef
+                    old.translationX = -exitDx * sp
+                }
                 v.setBackgroundColor(c.surface)
-                v.translationX = dir * dpf(24f)
+                val enterDx = dir * dpf(24f)
+                v.translationX = enterDx
                 host.addView(v, pageParams(p))
-                v.animate()
-                    .translationX(0f)
-                    .setDuration(Motion.scaled(this, Motion.MEDIUM2))
-                    .setInterpolator(Motion.emphasizedDecelerate).start()
+                MotionSpec.spatial(this, M3ESpring.expressiveDefaultSpatial) { sp ->
+                    v.translationX = enterDx * (1f - sp)
+                }
                 host.postDelayed({
                     if (old.parent === host) host.removeView(old)
-                }, Motion.scaled(this, Motion.MEDIUM1) + Motion.scaled(this, 40))
+                }, MotionSpec.fastSpatialMs(this) + 40L)
             }
 
             PageAnim.NONE -> Unit
@@ -1019,6 +1088,9 @@ class MainActivity : Activity() {
     }
 
     internal var transforming = false
+    /** 上次 container transform 的起点矩形（host 坐标）；关闭时回到同一个记录行 / FAB。 */
+    private var lastMorphRect: RectF? = null
+    private var lastMorphRadius = 0f
 
     /**
      * Container transform：目标内容按**最终尺寸**布局，被一个可动画的圆角矩形裁切着露出来。
@@ -1029,12 +1101,14 @@ class MainActivity : Activity() {
      * 与"缩放一个色块"的做法相比：没有非等比缩放导致的圆角变形，内容从第一帧就参与裁切。
      */
     /**
-     * 编辑页 ↔ 首页的过渡。
+     * 编辑页 ↔ 首页的 **M3E container transform**（3.57 起接回 [MorphContainer]）。
      *
-     * 之前用自绘 MorphContainer + 手算矩形做「收进按钮」，需要把 FAB 的窗口坐标换算到
-     * host 坐标系，实测落点会偏出一个 bottomMargin，改了几轮都没收敛。现在改成直接用
-     * View 自己的变换：以 FAB 中心为 pivot，把整页缩放成按钮大小再淡出/淡入，
-     * 坐标全部交给框架，不再有手算矩形的空间。
+     * 目标页按最终尺寸布局，被 `MorphContainer` 的圆角裁剪矩形从来源（FAB 或记录行）展开到全屏；
+     * 关闭时反向收回到保存的起点。矩形 / 圆角走 default spatial 弹簧（轻微过冲），
+     * 内容与 FAB 的 alpha 走 effects 弹簧（不过冲）。
+     *
+     * 首帧的 `setMorph` 必须在 `addView` 之前设置，避免整页闪一帧；来源坐标用
+     * `getLocationInWindow` 转 host 坐标，并 clamp 到 host 内。
      */
     internal fun containerTransform(origin: View?, closing: Boolean, prepare: () -> Unit) {
         if (transforming) return
@@ -1047,54 +1121,60 @@ class MainActivity : Activity() {
             return
         }
 
-        // 目标：FAB 的中心与它相对整屏的缩放比例
-        val fl = IntArray(2)
-        fab.getLocationInWindow(fl)
         val hl = IntArray(2)
         host.getLocationInWindow(hl)
-        val cx = fl[0] - hl[0] + fab.width / 2f
-        val cy = fl[1] - hl[1] + fab.height / 2f
-        val sX = fab.width / hostW
-        val sY = fab.height / hostH
+        fun rectInHost(v: View?): RectF? {
+            if (v == null || v.width <= 0 || v.height <= 0) return null
+            val loc = IntArray(2)
+            v.getLocationInWindow(loc)
+            val r = RectF(
+                (loc[0] - hl[0]).toFloat(),
+                (loc[1] - hl[1]).toFloat(),
+                (loc[0] - hl[0] + v.width).toFloat(),
+                (loc[1] - hl[1] + v.height).toFloat()
+            )
+            r.left = r.left.coerceIn(0f, hostW)
+            r.top = r.top.coerceIn(0f, hostH)
+            r.right = r.right.coerceIn(0f, hostW)
+            r.bottom = r.bottom.coerceIn(0f, hostH)
+            return if (r.width() > 1f && r.height() > 1f) r else null
+        }
+        val fabRect = rectInHost(fab) ?: RectF(hostW - dpf(Size.fab + Space.l), hostH - dpf(Size.fabBottomMargin + Size.fab), hostW - dpf(Space.l), hostH - dpf(Size.fabBottomMargin))
+        val fullRect = RectF(0f, 0f, hostW, hostH)
 
         prepare()
         if (!closing) setNavVisible(false)
         transforming = true
         val params = FrameLayout.LayoutParams(MATCH, MATCH)
+        val morph = MorphContainer(this)
+        val editor: View
 
         if (closing) {
-            val editor = if (host.childCount > 0) host.getChildAt(0) else null
-            if (editor == null) {
+            val current = if (host.childCount > 0) host.getChildAt(0) else null
+            if (current == null) {
                 transforming = false
                 showPage(0, PageAnim.SLIDE_BACK)
                 return
             }
+            editor = current
             host.removeAllViews()
             host.addView(buildPage(0), pageParams(0))
             editor.setBackgroundColor(c.surface)
-            host.addView(editor, params)
-            editor.pivotX = cx
-            editor.pivotY = cy
+            morph.addView(editor, params)
+            val target = lastMorphRect?.let { RectF(it) } ?: fabRect
+            val targetRadius = if (lastMorphRect != null) lastMorphRadius else dpf(Shape.L)
+            morph.setMorph(fullRect, 0f, c.surface)
+            host.addView(morph, params)
             fab.visibility = View.VISIBLE
             fab.alpha = 0f
 
-            val anim = ValueAnimator.ofFloat(0f, 1f)
-            anim.duration = MotionSpec.containerMs(this)
-            anim.interpolator = MotionSpec.enter
-            anim.addUpdateListener {
-                val t = it.animatedValue as Float
-                // 85% 时已经缩到按钮大小，之后停住等按钮淡入
-                val pt = (t / 0.85f).coerceIn(0f, 1f)
-                editor.scaleX = 1f + (sX - 1f) * pt
-                editor.scaleY = 1f + (sY - 1f) * pt
-                editor.alpha = 1f - ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
-                fab.alpha = ((t - 0.8f) / 0.2f).coerceIn(0f, 1f)
-            }
-            anim.addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    host.removeView(editor)
-                    editor.scaleX = 1f
-                    editor.scaleY = 1f
+            MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveDefaultSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
+                    morph.removeAllViews()
+                    host.removeView(morph)
                     editor.alpha = 1f
                     fab.alpha = 1f
                     setNavVisible(true)
@@ -1102,44 +1182,45 @@ class MainActivity : Activity() {
                     fab.visibility = View.VISIBLE
                     updateNav()
                     transforming = false
+                    lastMorphRect = null
                     // 收尾必须复位 FAB 的滚动位移：关闭编辑页这条分支**不走 showPage**，
                     // 进来前首页如果被滚动过（FAB 已下滑收起，translationY = 高度+24），
                     // 返回后 FAB 会停在底栏上、正好盖住第 4 个 tab（设置）。
                     resetFabScroll()
                 }
-            })
-            anim.start()
+            ) { sp, ef ->
+                val r = RectF(
+                    fullRect.left + (target.left - fullRect.left) * sp,
+                    fullRect.top + (target.top - fullRect.top) * sp,
+                    fullRect.right + (target.right - fullRect.right) * sp,
+                    fullRect.bottom + (target.bottom - fullRect.bottom) * sp
+                )
+                val rad = (targetRadius * sp).coerceAtLeast(0f)
+                morph.setMorph(r, rad, c.surface)
+                editor.alpha = 1f - ef
+                fab.alpha = ef
+            }
         } else {
             setNavVisible(false)
-            val editor = buildPage(3)
-            // 编辑页这次是叠在首页之上做缩放，页面本身没有底色，必须补一个不透明背景，
-            // 否则过渡结束后首页会从下面透出来。
+            editor = buildPage(3)
             editor.setBackgroundColor(c.surface)
-            host.addView(editor, params)
-            editor.pivotX = cx
-            editor.pivotY = cy
-            editor.scaleX = sX
-            editor.scaleY = sY
+            val start = rectInHost(origin) ?: fabRect
+            lastMorphRect = RectF(start)
+            lastMorphRadius = dpf(Shape.L)
+            morph.addView(editor, params)
+            morph.setMorph(RectF(start), lastMorphRadius, c.surface)
+            host.addView(morph, params)
             editor.alpha = 0f
             fab.alpha = 1f
 
-            val anim = ValueAnimator.ofFloat(0f, 1f)
-            anim.duration = MotionSpec.containerMs(this)
-            anim.interpolator = MotionSpec.enter
-            anim.addUpdateListener {
-                val t = it.animatedValue as Float
-                val pt = ((t - 0.1f) / 0.9f).coerceIn(0f, 1f)
-                editor.scaleX = sX + (1f - sX) * pt
-                editor.scaleY = sY + (1f - sY) * pt
-                editor.alpha = (pt * 1.15f).coerceIn(0f, 1f)
-                fab.alpha = 1f - (t / 0.25f).coerceIn(0f, 1f)
-            }
-            anim.addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    editor.scaleX = 1f
-                    editor.scaleY = 1f
+            MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveDefaultSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
                     editor.alpha = 1f
-                    // 动画期间首页还垫在下面，收尾时摘掉，避免残留 + 透底
+                    // 动画期间首页还垫在下面；收尾把 editor 从 morph 里摘出来，清宿主后直接挂最终页。
+                    morph.removeAllViews()
                     host.removeAllViews()
                     host.addView(editor, params)
                     page = destPage
@@ -1147,8 +1228,18 @@ class MainActivity : Activity() {
                     updateNav()
                     transforming = false
                 }
-            })
-            anim.start()
+            ) { sp, ef ->
+                val r = RectF(
+                    start.left + (fullRect.left - start.left) * sp,
+                    start.top + (fullRect.top - start.top) * sp,
+                    start.right + (fullRect.right - start.right) * sp,
+                    start.bottom + (fullRect.bottom - start.bottom) * sp
+                )
+                val rad = (lastMorphRadius * (1f - sp)).coerceAtLeast(0f)
+                morph.setMorph(r, rad, c.surface)
+                editor.alpha = ef
+                fab.alpha = 1f - ef
+            }
         }
     }
     override fun onBackPressed() {

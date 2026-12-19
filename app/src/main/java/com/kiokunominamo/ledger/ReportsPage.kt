@@ -147,7 +147,7 @@ class ReportsPage(
         val vouchersTile = actionTile(
             L.t("vouchers"),
             String.format(L.t("vouchers_count"), voucherCount),
-            R.drawable.ui_history,
+            R.drawable.ui_vouchers,
             c.secondaryContainer,
             c.onSecondaryContainer
         ) { onVouchers() }
@@ -228,10 +228,11 @@ class ReportsPage(
         }
         orb.addView(
             ImageView(ctx).apply {
-                setImageResource(R.drawable.ui_balance)
+                // 品牌细节：报表 hero 用 Minamo Drop（bead + 双涟漪），不用通用天平。
+                setImageResource(R.drawable.brand_minamo_mark)
                 setColorFilter(c.onTertiaryContainer)
             },
-            FrameLayout.LayoutParams(dp(Size.icon), dp(Size.icon), Gravity.CENTER)
+            FrameLayout.LayoutParams(dp(Size.icon + Space.m), dp(Size.icon + Space.m), Gravity.CENTER)
         )
         top.addView(orb, LinearLayout.LayoutParams(dp(Size.heroOrb), dp(Size.heroOrb)))
         body.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -388,7 +389,7 @@ class ReportsPage(
         }
         row.addView(
             ImageView(ctx).apply {
-                setImageResource(if (ok) R.drawable.ic_check else R.drawable.ui_error)
+                setImageResource(if (ok) R.drawable.ui_check_circle_fill else R.drawable.ui_error_fill)
                 setColorFilter(color)
             },
             LinearLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon)).apply {

@@ -129,7 +129,13 @@ internal class MainDialogs(private val act: MainActivity) {
         }
     }
 
-    /** 对话框里的输入框：填充式（filled）圆角，不要系统那条下划线。 */
+    /**
+     * 对话框里的输入框：M3E 全圆角（FULL）填充式，不要系统那条下划线。
+     *
+     * 背景用 [overlayFieldBg]：surfaceContainerHighest 底色 + outlineVariant 描边，
+     * 聚焦时描边切到 primary；44/48 的大圆角由 Shape.FULL 表达，不再用 4dp 的
+     * 基线 outlined field。
+     */
     fun fieldInput(
         initial: String,
         numeric: Boolean = true,
@@ -144,14 +150,16 @@ internal class MainDialogs(private val act: MainActivity) {
             else -> InputType.TYPE_CLASS_TEXT
         }
         setHint(hint)
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TypeRole.BodyLarge.size)
         typeface = Font.of(context, 400)
+        letterSpacing = TypeRole.BodyLarge.letter / TypeRole.BodyLarge.size
         setTextColor(c.onSurface)
-        setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
-        background = outlinedFieldBg(0x00000000, c.outline)
-        // M3 outlined text field：56dp 高、16dp 内边距
+        setHintTextColor(withAlpha(c.onSurfaceVariant, 0.7f))
+        background = overlayFieldBg(c)
+        // M3E 文本输入：56dp 高、16dp 水平内边距、FULL 胶囊
         minHeight = dp(Size.textField)
-        setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        setPadding(dp(Space.l), 0, dp(Space.l), 0)
         includeFontPadding = false
         setSingleLine(true)
         setSelection(text.length)
@@ -328,13 +336,15 @@ internal class MainDialogs(private val act: MainActivity) {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            head.addView(txt("v" + e.version, TypeRole.BodyMedium.size, c.onSurface, true))
+            head.addView(txt("v" + e.version, TypeRole.TitleMedium.size, c.onSurface, heavy = true))
             head.addView(txt("   " + e.date, TypeRole.BodySmall.size, c.onSurfaceVariant))
             if (idx == 0) {
                 head.addView(
-                    txt("NEW", TypeRole.LabelSmall.size, c.onPrimary, true).apply {
+                    txt("NEW", TypeRole.LabelSmall.size, c.onPrimary, heavy = true).apply {
                         setPadding(dp(Space.s), dp(Space.xxs), dp(Space.s), dp(Space.xxs))
-                        background = roundBg(c.primary, 9f)
+                        background = roundBg(c.primary, Shape.FULL)
+                        gravity = Gravity.CENTER
+                        minHeight = dp(Size.pill)
                     },
                     LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(Space.s) }
                 )
@@ -352,7 +362,7 @@ internal class MainDialogs(private val act: MainActivity) {
                 )
                 row.addView(
                     txt(item.text(), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                        setLineSpacing(dpf(3f), 1f)
+                        setLineSpacing(dpf(Space.xs), 1f)
                     },
                     LinearLayout.LayoutParams(0, WRAP, 1f)
                 )
@@ -370,6 +380,33 @@ internal class MainDialogs(private val act: MainActivity) {
         }
     }
 
+    /**
+     * 开源许可：整份 `res/raw/third_party_notices.txt` 放进对话框的可滚动正文。
+     * 版式与更新日志一致（BodySmall / onSurfaceVariant），不重排原文的换行。
+     */
+    fun showLicenses() {
+        act.run {
+            val notice = try {
+                resources.openRawResource(R.raw.third_party_notices).bufferedReader().use { it.readText() }
+            } catch (e: Exception) {
+                ""
+            }
+            val body = txt(notice, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setLineSpacing(dpf(Space.xs), 1f)
+                setTextIsSelectable(true)
+                setPadding(dp(Space.s), 0, dp(Space.s), 0)
+            }
+            val scroller = ScrollView(this).apply {
+                addView(body, ViewGroup.LayoutParams(MATCH, WRAP))
+            }
+            MdDialog(this, c)
+                .title(L.t("licenses"))
+                .content(scroller, 360f)
+                .positive(L.t("close")) { }
+                .show()
+        }
+    }
+
     // ---------------------------------------------------------------- csv
 
     // ---------------------------------------------------------------- webdav
@@ -380,7 +417,7 @@ internal class MainDialogs(private val act: MainActivity) {
         val urlField = fieldInput(store.davUrl, numeric = false, hint = "https://host/dav/minamo-ledger.json")
         val userField = fieldInput(store.davUser, numeric = false, hint = L.t("dav_user"))
         val passField = fieldInput(store.davPass, numeric = false, password = true, hint = L.t("dav_pass"))
-        box.addView(urlField, lpw(bottom = 4f))
+        box.addView(urlField, lpw(bottom = Space.xs))
         // 地址要填到「文件」而不是目录：同步就是把整个 bundle 上传到这个 URL
         box.addView(
             txt(L.t("dav_url_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
@@ -388,7 +425,7 @@ internal class MainDialogs(private val act: MainActivity) {
             },
             lpw()
         )
-        box.addView(userField, lpw(bottom = 8f))
+        box.addView(userField, lpw(bottom = Space.s))
         box.addView(passField)
         MdDialog(this, c)
             .title(L.t("dav_section"))

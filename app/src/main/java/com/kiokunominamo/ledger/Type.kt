@@ -23,6 +23,19 @@ enum class TypeRole(val size: Float, val line: Float, val medium: Boolean, val l
     LabelMedium(12f, 16f, true, 0.5f),
     LabelSmall(11f, 16f, true, 0.5f);
 
+    /**
+     * M3 Expressive 的 emphasized 字重（3.57 起 `heavy = true` 走这个规则，而不是一律 700）。
+     *
+     * 因为 `txt()` 历史上接收的是 Float 字号（`snap()` 会把 14sp 的 LabelLarge 吸成
+     * BodyMedium、16sp 的 TitleMedium 吸成 BodyLarge，丢掉角色 identity），这里按
+     * 字号阈值判断：**≥22sp（Display / Headline / TitleLarge）→ 500**；
+     * **<22sp（TitleMedium / TitleSmall / Label* / 强调数字）→ 700**。
+     * Body 的 emphasized（500）用 `medium = true` 表达（M3E 的 body emphasized 正好是 500）。
+     *
+     * 参考 M3E emphasized roles；本地字体只有 400 / 500 / 700 三档。
+     */
+    fun emphasizedWeight(): Int = if (size >= 22f) 500 else 700
+
     companion object {
         fun snap(sizeSp: Float): TypeRole = when {
             sizeSp < 11.25f -> LabelSmall      // 9, 11

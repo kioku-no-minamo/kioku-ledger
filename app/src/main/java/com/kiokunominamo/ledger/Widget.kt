@@ -191,6 +191,7 @@ internal object WidgetUpdater {
 
         rv.setTextViewText(R.id.widget_brand, L.t("app_name"))
         rv.setTextColor(R.id.widget_brand, c.onSurfaceVariant)
+        rv.setInt(R.id.widget_mark, "setColorFilter", c.primary)
         rv.setTextViewText(R.id.widget_month, monthText)
         rv.setTextColor(R.id.widget_month, c.onSurfaceVariant)
         rv.setTextViewText(R.id.widget_expense_label, L.t("expense_month"))

@@ -406,7 +406,8 @@ function Check-Recurring {
     # 先拉回页顶，避免上一步（多账本）留下的滚动位置。
     Scroll-Up 2
     Tap-Text "周期记账"
-    Tap-Text "+ 新增"
+    # 3.57 起新增动作用 m3Button(TONAL, ic_add) + label「新增」，不再有文字前缀「+ 」。
+    Tap-Text "新增"
     # 金额字段是只读的，点一下才弹内置键盘
     $field = Wait-EditText -skip 1
     if (-not $field) { throw "周期规则对话框没有金额输入框" }

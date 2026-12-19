@@ -2,12 +2,16 @@ package com.kiokunominamo.ledger
 
 import android.app.Activity
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import java.time.Instant
 import java.time.LocalDate
@@ -44,7 +48,7 @@ class RatesPage(
                 dp(Space.page),
                 if (inPane) dp(Space.m) else ctx.pageTopInsetPx(),
                 dp(Space.page),
-                if (inPane) dp(Space.xl) else ctx.pageBottomInsetPx()
+                if (inPane) dp(Size.paneBottomInset) else ctx.pageBottomInsetPx()
             )
         }
         val sv = ScrollView(ctx).apply {
@@ -59,57 +63,37 @@ class RatesPage(
 
         val base = store.baseCurrency
         val rows = store.rateRows()
-
-        // 说明放在最上面一张「无底色」的卡片里：这一页的所有数字都靠它解释，
-        // 折叠进对话框就没人看了
-        val intro = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
-        }
-        intro.addView(
-            ctx.txt(L.t("rates_intro"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                setLineSpacing(ctx.dpf(3f), 1f)
-            }
-        )
-        intro.addView(
-            ctx.txt(
-                String.format(L.t("rates_base_note"), base + " · " + Currencies.symbol(base)),
-                TypeRole.BodySmall.size,
-                withAlpha(c.onSurfaceVariant, 0.75f)
-            ).apply { setPadding(0, dp(Space.s), 0, 0) }
-        )
-        // 缺汇率的凭证不会进报表（约定「不按 1.0 兜底」），所以在这里点名。
         val missing = store.missingRateEntries()
-        if (missing > 0) {
-            intro.addView(
-                ctx.txt(
-                    String.format(L.t("rates_missing_entries"), missing),
-                    TypeRole.BodySmall.size,
-                    c.error
-                ).apply { setPadding(0, dp(Space.s), 0, 0) }
-            )
-        }
-        col.addView(intro, LinearLayout.LayoutParams(MATCH, WRAP))
+        val entrance = ArrayList<View>()
 
-        // 一张卡装所有外币：这是同一张表，不该按币种拆成一堆卡片
-        val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(Space.l), dp(Space.s), dp(Space.l), dp(Space.s))
+        // 缺汇率的凭证不会进报表（约定「不按 1.0 兜底」），所以在这里点名。
+        // 这是这一页唯一需要立刻行动的状态：tonal tertiaryContainer，而不是红字小注。
+        if (missing > 0) {
+            val banner = missingBanner(missing)
+            col.addView(banner, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                bottomMargin = dp(Space.m)
+            })
+            entrance.add(banner)
         }
-        var first = true
+
+        // 说明组：这一页的所有数字都靠它解释，折叠进对话框就没人看了。
+        val info = infoCard(base)
+        col.addView(info, LinearLayout.LayoutParams(MATCH, WRAP))
+        entrance.add(info)
+
+        val foreign = Currencies.ALL.filter { it.iso != base }
+        val setCount = foreign.count { rows[it.iso] != null }
+        section(col, L.t("rate_label"), "$setCount / ${foreign.size}")
+
+        // 一张 28dp 分组装所有外币：这是同一张表，不该按币种拆成一堆卡片。
+        val box = groupCard()
         for (cur in Currencies.ALL) {
             if (cur.iso == base) continue
-            if (!first) addDivider(box)
-            first = false
             val row = rows[cur.iso]
             rateRow(box, cur, row?.first, row?.second)
         }
-        col.addView(
-            box,
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.cardGap) }
-        )
+        col.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        entrance.add(box)
 
         // 批量拉取：一次性按 ECB 参考汇率填满所有外币（需要联网，失败要能说清原因）
         val actions = LinearLayout(ctx).apply {
@@ -129,7 +113,7 @@ class RatesPage(
             onReload()
         }
         val fetchBtn = with(Components) {
-            ctx.m3Button(L.t("rates_fetch"), Components.ButtonStyle.TONAL, c) {
+            ctx.m3Button(L.t("rates_fetch"), Components.ButtonStyle.TONAL, c, R.drawable.ui_sync) {
                 if (fetching) return@m3Button
                 val cached = store.cachedRates(base)
                 val now = System.currentTimeMillis()
@@ -167,18 +151,110 @@ class RatesPage(
         }
         actions.addView(fetchBtn, LinearLayout.LayoutParams(WRAP, WRAP))
         col.addView(actions, LinearLayout.LayoutParams(MATCH, WRAP))
+        entrance.add(fetchBtn)
         col.addView(
             ctx.txt(L.t("rates_fetch_hint"), TypeRole.BodySmall.size, withAlpha(c.onSurfaceVariant, 0.8f))
-                .apply { setPadding(dp(Space.l), dp(Space.s), dp(Space.l), 0) },
+                .apply { setPadding(dp(Space.xs), dp(Space.s), dp(Space.xs), 0) },
             LinearLayout.LayoutParams(MATCH, WRAP)
         )
+        animateIn(entrance)
         return sv
     }
 
+    // ---------------------------------------------------------------- M3E 方块
+
+    /** 缺汇率 tonal 提醒：tertiaryContainer + 非对称大圆角 + 信息圆盘。 */
+    private fun missingBanner(missing: Int): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ctx.roundBgCorners(
+                c.tertiaryContainer,
+                floatArrayOf(Shape.XL, Shape.XL, Shape.S, Shape.XL)
+            )
+            setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
+        }
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(withAlpha(c.onTertiaryContainer, 0.12f), Shape.FULL)
+        }
+        orb.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ui_info_fill)
+                setColorFilter(c.onTertiaryContainer)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall), Gravity.CENTER)
+        )
+        row.addView(orb, LinearLayout.LayoutParams(dp(Size.avatar), dp(Size.avatar)))
+        row.addView(
+            ctx.txt(
+                String.format(L.t("rates_missing_entries"), missing),
+                TypeRole.BodyMedium.size,
+                c.onTertiaryContainer,
+                medium = true
+            ),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
+        )
+        return row
+    }
+
+    /** 28dp 信息组：intro 说明（正文 14sp）+ 下沉的本位币提示条。 */
+    private fun infoCard(base: String): LinearLayout {
+        val card = groupCard(Space.l)
+        val top = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(c.primaryContainer, Shape.FULL)
+        }
+        orb.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ui_info)
+                setColorFilter(c.onPrimaryContainer)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(dp(Size.chipIcon), dp(Size.chipIcon), Gravity.CENTER)
+        )
+        top.addView(orb, LinearLayout.LayoutParams(dp(Size.avatar), dp(Size.avatar)))
+        top.addView(
+            ctx.txt(L.t("rates_intro"), TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                setLineSpacing(ctx.dpf(Space.xs), 1f)
+                setPadding(0, dp(Space.xxs), 0, 0)
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
+        )
+        card.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val note = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
+            setPadding(dp(Space.m), dp(Space.s), dp(Space.m), dp(Space.s))
+        }
+        note.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ui_currency)
+                setColorFilter(c.onSurfaceVariant)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply { rightMargin = dp(Space.s) }
+        )
+        note.addView(
+            ctx.txt(
+                String.format(L.t("rates_base_note"), base + " · " + Currencies.symbol(base)),
+                TypeRole.BodySmall.size,
+                c.onSurface
+            ),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        card.addView(note, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
+        return card
+    }
+
     /**
-     * 一行：左边「USD · $」+ 上次更新时间，右边是当前汇率。
-     * 没用 Components.m3ListItem：那个要么把次要文字放右边（跟汇率撞车），
-     * 要么干脆不给右边的值，两行 + 右侧数值的组合它表达不了。
+     * 内嵌 16dp 圆角行：币种圆盘 + 「USD · $」+ 更新时间 / 未设置胶囊 + 汇率 + 清除按钮。
+     * 点行 = 编辑，点垃圾桶 = 清除（带确认）。
      */
     private fun rateRow(
         parent: LinearLayout,
@@ -186,37 +262,101 @@ class RatesPage(
         rateMicro: Long?,
         updatedAt: Long?
     ) {
+        val set = rateMicro != null
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(Size.listRowTwoLine)
-            setPadding(dp(Space.l), dp(Size.listRowVertical), dp(Space.l), dp(Size.listRowVertical))
-            background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            setPadding(dp(Space.m), dp(Space.xs), if (set) dp(Space.xxs) else dp(Space.m), dp(Space.xs))
+            background = ctx.rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { askRate(cur) }
+            with(Components) { pressScale(0.985f) }
         }
-        val left = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        left.addView(ctx.txt("${cur.iso} · ${cur.symbol}", TypeRole.BodyLarge.size, c.onSurface))
-        val sub = if (rateMicro == null) {
-            L.t("rates_unset")
-        } else {
-            String.format(L.t("rates_updated"), L.dateShort(dateOf(updatedAt)))
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(if (set) c.secondaryContainer else c.surfaceContainerHighest, Shape.FULL)
         }
-        left.addView(
-            ctx.txt(sub, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
-                setPadding(0, dp(Space.xxs), 0, 0)
-            }
+        orb.addView(
+            ctx.txt(
+                cur.symbol,
+                TypeRole.LabelLarge.size,
+                if (set) c.onSecondaryContainer else c.onSurfaceVariant,
+                heavy = true
+            ).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                includeFontPadding = false
+            },
+            FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER)
         )
-        row.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(orb, LinearLayout.LayoutParams(dp(Size.avatar), dp(Size.avatar)))
+
+        val left = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        left.addView(ctx.txt("${cur.iso} · ${cur.symbol}", TypeRole.TitleMedium.size, c.onSurface, heavy = true))
+        if (set) {
+            left.addView(
+                ctx.txt(
+                    String.format(L.t("rates_updated"), L.dateShort(dateOf(updatedAt))),
+                    TypeRole.BodySmall.size,
+                    c.onSurfaceVariant
+                ),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) }
+            )
+        } else {
+            left.addView(
+                statusPill(L.t("rates_unset")),
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(Space.xs) }
+            )
+        }
+        row.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+            leftMargin = dp(Space.m)
+            rightMargin = dp(Space.xs)
+        })
         row.addView(
             ctx.txt(
-                if (rateMicro == null) "—" else Currencies.symbol(store.baseCurrency) + rateLabel(rateMicro),
-                TypeRole.BodyLarge.size,
-                if (rateMicro == null) c.onSurfaceVariant else c.onSurface,
-                rateMicro != null
-            ).apply { setPadding(dp(Space.s), 0, 0, 0) }
+                if (rateMicro != null) Currencies.symbol(store.baseCurrency) + rateLabel(rateMicro) else "—",
+                TypeRole.TitleMedium.size,
+                if (set) c.onSurface else c.onSurfaceVariant,
+                heavy = set
+            ).apply { gravity = Gravity.END }
         )
-        parent.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+        if (set) {
+            row.addView(
+                iconButton(
+                    R.drawable.ui_delete,
+                    L.t("delete") + " " + cur.iso,
+                    withAlpha(c.onSurfaceVariant, 0.9f)
+                ) { confirmClearRate(cur) },
+                LinearLayout.LayoutParams(dp(Size.touchMin), dp(Size.touchMin)).apply { leftMargin = dp(Space.xs) }
+            )
+        }
+        parent.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) })
+    }
+
+    /** 48dp 图标按钮：清除某币种汇率（带 contentDescription 与确认框）。 */
+    private fun iconButton(iconRes: Int, desc: String, tint: Int, onClick: () -> Unit): ImageView =
+        ImageView(ctx).apply {
+            setImageResource(iconRes)
+            setColorFilter(tint)
+            contentDescription = desc
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.m))
+            background = ctx.rippleBg(0x00000000, Shape.FULL, withAlpha(tint, StateLayer.PRESSED))
+            setOnClickListener { onClick() }
+            with(Components) { pressScale(0.92f) }
+        }
+
+    private fun confirmClearRate(cur: Currency) {
+        MdDialog(act, c)
+            .title(L.t("delete") + " · " + cur.iso)
+            .body(L.t("rates_clear_hint"))
+            .negative(L.t("cancel"))
+            .positive(L.t("delete"), c.error) {
+                store.clearRate(cur.iso)
+                onReload()
+            }
+            .show()
     }
 
     /** 手工填/清除一条汇率。留空保存 = 删除（不按 1.0 兜底，缺就得显式缺着）。 */
@@ -233,28 +373,41 @@ class RatesPage(
                 ctx.txt(
                     String.format(L.t("rates_history"), history.size),
                     TypeRole.LabelMedium.size,
-                    c.onSurfaceVariant
-                ).apply { setPadding(0, dp(Space.m), 0, dp(Space.xxs)) },
+                    c.onSurfaceVariant,
+                    heavy = true
+                ).apply { setPadding(dp(Space.xs), dp(Space.m), 0, dp(Space.xs)) },
                 LinearLayout.LayoutParams(MATCH, WRAP)
             )
-            for (pt in history) {
+            val panel = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                background = ctx.roundBg(c.surfaceContainerHighest, Shape.L)
+                setPadding(dp(Space.xs), dp(Space.xs), dp(Space.xs), dp(Space.xs))
+            }
+            history.forEachIndexed { i, pt ->
                 val line = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(Space.xs), 0, dp(Space.xs))
-                    background = ctx.rippleBg(0x00000000, Shape.S, withAlpha(c.onSurface, StateLayer.PRESSED))
+                    minimumHeight = dp(Size.touchMin)
+                    setPadding(dp(Space.m), 0, dp(Space.m), 0)
+                    background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
                     isClickable = true
-                    setOnClickListener { input.setText(exactRateText(pt.rateMicro)) }
+                    setOnClickListener {
+                        input.setText(exactRateText(pt.rateMicro))
+                        input.setSelection(input.text.length)
+                    }
                 }
                 line.addView(
-                    ctx.txt(rateLabel(pt.rateMicro), TypeRole.BodyMedium.size, c.onSurface),
+                    ctx.txt(rateLabel(pt.rateMicro), TypeRole.BodyMedium.size, c.onSurface, medium = true),
                     LinearLayout.LayoutParams(0, WRAP, 1f)
                 )
                 line.addView(
                     ctx.txt(L.dateShort(dateOf(pt.at)), TypeRole.BodySmall.size, c.onSurfaceVariant)
                 )
-                content.addView(line, LinearLayout.LayoutParams(MATCH, WRAP))
+                panel.addView(line, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    if (i > 0) topMargin = dp(Space.xxs)
+                })
             }
+            content.addView(panel, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         MdDialog(act, c)
             .title(String.format(L.t("rate_title"), cur.symbol, Currencies.symbol(base)))
@@ -287,29 +440,58 @@ class RatesPage(
         setText(initial)
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         setHint(if (jpyLike) "0.0475" else "7.1000")
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
-        typeface = Font.of(ctx, 400)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, TypeRole.TitleLarge.size)
+        typeface = Font.of(ctx, 500)
         setTextColor(c.onSurface)
         setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
-        background = ctx.outlinedFieldBg(0x00000000, c.outline)
+        background = ctx.roundBg(0x00000000, Shape.FULL, c.outline)
         minHeight = dp(Size.textField)
-        setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(Space.l), 0, dp(Space.l), 0)
         includeFontPadding = false
         setSingleLine(true)
+        defaultFocusHighlightEnabled = false
+        setOnFocusChangeListener { _, focused ->
+            background = ctx.roundBg(0x00000000, Shape.FULL, if (focused) c.primary else c.outline)
+        }
         setSelection(text.length)
     }
 
-    /**
-     * 行间分隔线缩进到**文字左沿**：这一页的行没有前置图标，所以缩进是 16dp
-     * （行内边距），而不是设置页那边的 56dp（图标 24 + 间隔 16 + 内边距 16）。
-     */
-    private fun addDivider(parent: LinearLayout) {
-        parent.addView(
-            View(ctx).apply {
-                background = android.graphics.drawable.ColorDrawable(withAlpha(c.outlineVariant, 0.6f))
-            },
-            LinearLayout.LayoutParams(MATCH, dp(Size.hairline)).apply { marginStart = dp(Space.l) }
-        )
+    // ---------------------------------------------------------------- 小组件
+
+    private fun groupCard(pad: Float = Space.s): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = ctx.roundBg(c.surfaceContainerLow, Shape.XL)
+        setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+    }
+
+    private fun section(parent: LinearLayout, title: String, trailing: String) {
+        val head = with(Components) { ctx.m3SectionHeader(title, trailing, c) }
+        parent.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            topMargin = dp(if (parent.childCount == 0) 0f else Space.xxl)
+            bottomMargin = dp(Space.m)
+        })
+    }
+
+    private fun statusPill(label: String): TextView =
+        with(Components) { ctx.m3StatusPill(label, c.surfaceContainerHighest, c.onSurfaceVariant) }
+
+    /** 入场：位移走 spatial 弹簧，透明度走 effects 弹簧（只做 4 个区块，成本固定）。 */
+    private fun animateIn(views: List<View>) {
+        if (!Motion.enabled(ctx) || views.isEmpty()) return
+        views.forEachIndexed { i, v ->
+            v.alpha = 0f
+            v.translationY = ctx.dpf(Space.l)
+            MotionSpec.runSprings(
+                ctx,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                startDelayMs = (i * STAGGER_STEP_MS).coerceAtMost(STAGGER_CAP_MS)
+            ) { sp, ef ->
+                v.alpha = ef
+                v.translationY = ctx.dpf(Space.l) * (1f - sp)
+            }
+        }
     }
 
     /**
@@ -345,5 +527,7 @@ class RatesPage(
     private companion object {
         /** 批量拉取缓存的保质期：6 小时内不再打网络（ECB 参考价一天只更新一次）。 */
         const val CACHE_TTL_MS = 6L * 60 * 60 * 1000
+        const val STAGGER_STEP_MS = 28L
+        const val STAGGER_CAP_MS = 120L
     }
 }

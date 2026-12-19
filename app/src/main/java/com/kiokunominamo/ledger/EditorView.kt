@@ -4,18 +4,22 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -46,6 +50,20 @@ import kotlin.math.abs
 internal class EditorPage(private val act: MainActivity) {
     /** 编辑页当前那次构建的滚动容器（换账户 / 改类型会重建，这里跟着换）。 */
     private var editorScroll: ScrollView? = null
+    /** 当前这次构建的 connected group：选中切换原地做 shape / color spring，不重建视图。 */
+    private var heroSeg: HeroSegGroup? = null
+    /** 分类 chip 缓存：分类集合没变时只切换选中态（原地 morph），变了才重建格子。 */
+    private var catChipGrid: LinearLayout? = null
+    private val catChips = ArrayList<ChoiceChip>()
+    private var catIds: List<Long> = emptyList()
+    /** 原价 / 外币参考值这类行内 disclosure 的 spring 持有者。 */
+    private val revealAnims = HashMap<View, ValueAnimator?>()
+    private val revealWant = HashMap<View, Boolean>()
+    /** 键盘高度 spring 的持有者（新的过渡开始前 cancel 旧的）。 */
+    private var keypadAnim: ValueAnimator? = null
+    /** 备注字段聚焦描边进度（0 = outlineVariant，1 = primary）。 */
+    private var noteFocus = 0f
+    private var noteFocusAnim: ValueAnimator? = null
 
     /**
      * 系统输入法弹出、宿主把底部让给 IME 之后调用：把滚动区滚到底，
@@ -72,6 +90,31 @@ internal class EditorPage(private val act: MainActivity) {
         val (sv, col) = pageScroll()
         editorScroll = sv
 
+        // 每次重建都是新视图：先取消上一轮还在跑的 spring、清掉旧引用，避免回调写到已脱离的 view。
+        keypadAnim?.cancel()
+        keypadAnim = null
+        noteFocusAnim?.cancel()
+        noteFocusAnim = null
+        revealAnims.values.forEach { it?.cancel() }
+        revealAnims.clear()
+        revealWant.clear()
+        heroSeg = null
+        keypad = null
+        keypadFullHeight = 0
+        amountValueView = null
+        origPriceView = null
+        baseHintView = null
+        dateValue = null
+        timeValue = null
+        discountLabel = null
+        feeLabel = null
+        segExpense = null
+        segIncome = null
+        segTransfer = null
+        catGrid = null
+        noteFocus = 0f
+
+        // 顶栏：48dp tonal 返回按钮 + TitleLarge 500 标题（M3E 顶栏标题用 500，不压 700）
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -79,92 +122,209 @@ internal class EditorPage(private val act: MainActivity) {
         val back = ImageView(this).apply {
             setImageResource(R.drawable.ic_back)
             setColorFilter(c.onSurface)
-            // M3 icon button：24dp 图标 + 40dp 容器（padding = (40-24)/2）
-            val p = dp((Size.iconButton - Size.icon) / 2f)
+            // M3E 图标按钮：48dp 触摸目标（24dp 图标 + 12dp 内边距），tonal 圆底
+            val p = dp(Space.m)
             setPadding(p, p, p, p)
-            background = rippleBg(c.surfaceContainer, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
+            background = rippleBg(c.surfaceContainerHigh, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
+            contentDescription = L.t("a11y_close")
             setOnClickListener { panes.closeEditor() }
             with(Components) { pressScale() }
         }
-        head.addView(back, LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton)))
+        head.addView(back, LinearLayout.LayoutParams(dp(Size.touchMin), dp(Size.touchMin)))
         head.addView(
-            // M3 top app bar 标题 = titleLarge(22sp)
             txt(
                 if (editId >= 0) L.t("edit_entry") else L.t("new_entry"),
                 TypeRole.TitleLarge.size,
-                c.onSurface
+                c.onSurface,
+                heavy = true
             ).apply { setPadding(dp(Space.m), 0, 0, 0) }
         )
         col.addView(head)
 
-        // 金额区：只显示结果（算式在底部键盘的顶栏里）。点它可把键盘调出来
+        // ---------------- Hero：金额 + 收支/转账 connected group ----------------
+        // 全屏唯一 primaryContainer hero，非对称 48/48/16/48；点它把内置键盘调出来。
         val amountCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
+            background = rippleBgCorners(
+                c.primaryContainer,
+                floatArrayOf(Shape.XXL, Shape.XXL, Shape.L, Shape.XXL),
+                withAlpha(c.onPrimaryContainer, StateLayer.PRESSED)
+            )
+            clipToOutline = true
+            setPadding(dp(Space.xl), dp(Space.l), dp(Space.xl), dp(Space.l))
+            isClickable = true
         }
-        amountCard.addView(txt(L.t("amount"), TypeRole.BodySmall.size, c.onSurfaceVariant))
-        // 实付靠左，右侧跟一行小字「Orig price: ¥原价」（原价 = 实付 + 折扣）
-        val amountLine = LinearLayout(this).apply {
+        val heroTop = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.BOTTOM
-            setPadding(0, dp(Space.xs), 0, 0)
+            gravity = Gravity.CENTER_VERTICAL
         }
-        val amountValue = txt("", TypeRole.HeadlineLarge.size, c.onSurface, true).apply {
+        heroTop.addView(
+            txt(L.t("amount"), TypeRole.LabelLarge.size, c.onPrimaryContainer, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        // 品牌母题 Minamo Drop：hero 右上角的 tertiaryContainer 圆盘（与 Reports hero 同一语言）
+        val orb = FrameLayout(this).apply {
+            background = roundBg(c.tertiaryContainer, Shape.FULL)
+        }
+        orb.addView(
+            ImageView(this).apply {
+                setImageResource(R.drawable.brand_minamo_mark)
+                setColorFilter(c.onTertiaryContainer)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(dp(Size.icon), dp(Size.icon), Gravity.CENTER)
+        )
+        heroTop.addView(orb, LinearLayout.LayoutParams(dp(Size.actionIconOrb), dp(Size.actionIconOrb)))
+        amountCard.addView(heroTop, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        // 大金额：DisplayMedium(45sp) 封顶、按宽度自动缩字；长算式不会撑破 hero。
+        val amountValue = txt("", TypeRole.DisplayMedium.size, c.onPrimaryContainer, heavy = true).apply {
             gravity = Gravity.START
             maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setAutoSizeTextTypeUniformWithPresetSizes(
+                (22..TypeRole.DisplayMedium.size.toInt()).toList().toIntArray(),
+                TypedValue.COMPLEX_UNIT_SP
+            )
         }
         amountValueView = amountValue
-        amountLine.addView(amountValue, LinearLayout.LayoutParams(WRAP, WRAP))
-        val origPrice = txt("", TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-            setPadding(dp(Space.s), 0, 0, dp(Space.xs))
+        amountCard.addView(
+            amountValue,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) }
+        )
+        // 原价 = 实付 + 折扣：有折扣才出现；显隐走 effects(alpha) + spatial(translation)
+        val origPrice = txt(
+            "", TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.78f), medium = true
+        ).apply {
             visibility = View.GONE
+            alpha = 0f
+            translationY = -dp(Space.s).toFloat()
         }
         origPriceView = origPrice
-        amountLine.addView(origPrice, LinearLayout.LayoutParams(WRAP, WRAP))
-        amountCard.addView(amountLine, LinearLayout.LayoutParams(MATCH, WRAP))
-        // 外币凭证：金额区下面补一行折成本位币的参考值（列表里不显示 ≈，只在这看）
-        val baseHint = txt("", TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-            setPadding(0, dp(Space.xs), 0, 0)
+        amountCard.addView(origPrice, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) })
+        // 外币凭证：金额区下面补一行折成本位币的参考值 / 缺汇率提示
+        val baseHint = txt(
+            "", TypeRole.BodyMedium.size, withAlpha(c.onPrimaryContainer, 0.82f), medium = true
+        ).apply {
             visibility = View.GONE
+            alpha = 0f
+            translationY = -dp(Space.s).toFloat()
         }
         baseHintView = baseHint
-        amountCard.addView(baseHint, LinearLayout.LayoutParams(MATCH, WRAP))
-        col.addView(amountCard, lpw(top = 14f))
+        amountCard.addView(baseHint, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) })
 
-        // 汇率行：只在账户币种 != 本位币时出现。手工填、记住上次
+        // 收支 / 转账：M3E connected button group（本地实现，选中时原地 morph 成胶囊）
+        amountCard.addView(
+            segControl(),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.l) }
+        )
+        col.addView(amountCard, lpw(top = Space.m))
+
+        // 汇率行：只在账户币种 != 本位币时出现，紧跟金额（外币记账先看到它）。手工填、记住上次
         if (draftIsForeign()) {
+            val rateValue = rowValue(rateText(), c.onSurface)
             col.addView(
-                dimensionRow(L.t("rate_label"), rateText()) { askRate() },
+                insetRow(L.t("rate_label"), rateValue) { askRate() },
                 LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
             )
         }
 
-        // 折扣：只记录、不参与分录；金额栏用它显示原价
-        val discountCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
+        // ---------------- Details：分类 / 账户 / 维度 ----------------
+        // 分类：M3E filter chip 网格（未选 12dp outline + 线图标；选中 FULL + secondaryContainer + filled 图标）
+        if (!draftTransfer) {
+            col.addView(sectionHeader(L.t("category")), lpw(top = Space.xl))
+            val catCard = groupCard()
+            catGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            catCard.addView(catGrid, LinearLayout.LayoutParams(MATCH, WRAP))
+            col.addView(catCard, lpw(top = Space.s))
+            refreshCats()
         }
-        val dLabel = txt("", TypeRole.BodyMedium.size, c.onSurface)
-        discountLabel = dLabel
-        discountCard.addView(pickRow(L.t("discount"), dLabel) { askDiscount() })
-        if (!draftTransfer) col.addView(discountCard, lpw(top = 12f))
 
-        // 退款：单独一张凭证，关联回这条记录（只有编辑已有记录时才有）
-        if (editId >= 0) {
-            val refundCard = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = roundBg(c.surfaceContainer, Shape.M)
-                setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
+        // 账户（复式的贷方落点）：支出从哪个账户扣、收入进哪个账户；转账是 From → To
+        col.addView(
+            sectionHeader(if (draftTransfer) L.t("transfer") else L.t("account")),
+            lpw(top = Space.xl)
+        )
+        val payCard = groupCard()
+        if (draftTransfer) {
+            payCard.addView(subLabel(L.t("transfer_from_short")), LinearLayout.LayoutParams(MATCH, WRAP))
+            payCard.addView(accountRow(), lpw(top = Space.xs))
+            payCard.addView(
+                cardDivider(),
+                LinearLayout.LayoutParams(MATCH, dp(Size.hairline)).apply {
+                    topMargin = dp(Space.m)
+                    bottomMargin = dp(Space.m)
+                }
+            )
+            payCard.addView(subLabel(L.t("transfer_to_short")), LinearLayout.LayoutParams(MATCH, WRAP))
+            payCard.addView(toAccountRow(), lpw(top = Space.xs))
+
+            // 提现手续费：只在「微信/支付宝 → 银行卡」时出现；不填就按 0.1%（微信最低 ¥0.01、支付宝最低 ¥0.10）
+            val fromAcc = store.accountMap()[draftAccountId]
+            val toAcc = store.accountMap()[draftToAccountId]
+            val hasFee = fromAcc != null && toAcc != null &&
+                Ledger.withdrawalFee(fromAcc, toAcc, feeBase()) > 0L
+            if (hasFee) {
+                val fl = rowValue("", c.onSurfaceVariant)
+                feeLabel = fl
+                payCard.addView(insetRow(L.t("fee"), fl) { askFee() }, lpw(top = Space.s))
             }
-            val rLabel = txt("", TypeRole.BodyMedium.size, c.onSurface)
-            val refunded = store.refundedOf(editId)
-            rLabel.text = if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else L.t("none")
-            rLabel.setTextColor(if (refunded > 0) c.primary else c.onSurfaceVariant)
-            refundCard.addView(
-                pickRow(L.t("refund"), rLabel) {
+        } else {
+            payCard.addView(accountRow(), LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        col.addView(payCard, lpw(top = Space.s))
+        if (draftTransfer && feeLabel != null) refreshFeeLabel()
+
+        // 维度（项目 / 商户 / 标签）：可空，不影响凭证平衡；项目/商户只挂在科目腿（转账不显示）
+        col.addView(sectionHeader(L.t("dimensions")), lpw(top = Space.xl))
+        val dimCard = groupCard()
+        if (!draftTransfer) {
+            dimCard.addView(dimensionRow(L.t("project"), dimensionName(true)) { askDimension(true) })
+            dimCard.addView(rowGap())
+            dimCard.addView(dimensionRow(L.t("merchant"), dimensionName(false)) { askDimension(false) })
+            dimCard.addView(rowGap())
+        }
+        dimCard.addView(dimensionRow(L.t("tags"), tagDraftLabel()) { askTags() })
+        col.addView(dimCard, lpw(top = Space.s))
+
+        // ---------------- Meta：日期 · 时刻 / 折扣 · 退款 ----------------
+        col.addView(sectionHeader(L.t("date") + " · " + L.t("time")), lpw(top = Space.xl))
+        val whenCard = groupCard()
+        val dv = rowValue(L.dayLabel(draftDate), c.onSurface)
+        dateValue = dv
+        whenCard.addView(insetRow(L.t("date"), dv) { pickDate() })
+        whenCard.addView(rowGap())
+        // 时刻：可选。没设时显示「不记时刻」，点进去默认落在当前时间（不是零点）
+        val tv = rowValue(timeLabel(), if (draftTime.isEmpty()) c.onSurfaceVariant else c.onSurface)
+        timeValue = tv
+        whenCard.addView(insetRow(L.t("time"), tv) { pickTime() })
+        col.addView(whenCard, lpw(top = Space.s))
+
+        // 折扣 / 退款：可选调整放一组（折扣只记录、不参与分录；退款是独立凭证，只有编辑已有记录时才有）
+        val hasDiscount = !draftTransfer
+        val hasRefund = editId >= 0
+        if (hasDiscount || hasRefund) {
+            col.addView(sectionHeader(L.t("more_title")), lpw(top = Space.xl))
+            val moreCard = groupCard()
+            if (hasDiscount) {
+                val dLabel = rowValue(
+                    if (draftDiscount > 0) {
+                        money(draftDiscount / 100.0) + if (draftDiscountNote.isNotEmpty()) " · " + draftDiscountNote else ""
+                    } else L.t("none"),
+                    if (draftDiscount > 0) c.onSurface else c.onSurfaceVariant
+                )
+                discountLabel = dLabel
+                moreCard.addView(insetRow(L.t("discount"), dLabel) { askDiscount() })
+                if (hasRefund) moreCard.addView(rowGap())
+            }
+            if (hasRefund) {
+                val refunded = store.refundedOf(editId)
+                val rLabel = rowValue(
+                    if (refunded > 0) String.format(L.t("refunded"), money(refunded / 100.0)) else L.t("none"),
+                    if (refunded > 0) c.primary else c.onSurfaceVariant
+                )
+                moreCard.addView(insetRow(L.t("refund"), rLabel) {
                     if (refunded > 0) {
                         MdDialog(this, c)
                             .title(L.t("refund"))
@@ -182,157 +342,28 @@ internal class EditorPage(private val act: MainActivity) {
                     } else {
                         askRefund()
                     }
-                }
-            )
-            col.addView(refundCard, lpw(top = 12f))
-        }
-        dLabel.text = if (draftDiscount > 0) {
-            money(draftDiscount / 100.0) + if (draftDiscountNote.isNotEmpty()) " · " + draftDiscountNote else ""
-        } else L.t("none")
-        dLabel.setTextColor(if (draftDiscount > 0) c.onSurface else c.onSurfaceVariant)
-
-        // 类型
-        col.addView(segControl(), lpw(top = Space.m, height = dp(Size.button)))
-
-        // 分类
-        val catCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.s))
-        }
-        catCard.addView(txt(L.t("category"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply { setPadding(dp(Space.s), 0, 0, 0) })
-        catGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(Space.s), 0, 0) }
-        catCard.addView(catGrid, LinearLayout.LayoutParams(MATCH, WRAP))
-        refreshCats()
-        if (!draftTransfer) col.addView(catCard, lpw(top = 12f))
-
-        // 账户（复式的贷方落点）：支出从哪个账户扣、收入进哪个账户
-        val payCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.s))
-        }
-        payCard.addView(
-            txt(if (draftTransfer) L.t("transfer_from_short") else L.t("account"), TypeRole.BodySmall.size, c.onSurfaceVariant)
-                .apply { setPadding(dp(Space.s), 0, 0, 0) }
-        )
-        payCard.addView(accountRow(), lpw(top = 8f))
-        if (draftTransfer) {
-            payCard.addView(
-                View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-                LinearLayout.LayoutParams(MATCH, dp(Size.hairline)).apply { topMargin = dp(Space.s) }
-            )
-            payCard.addView(
-                txt(L.t("transfer_to_short"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                    setPadding(dp(Space.s), dp(Space.s), 0, 0)
-                }
-            )
-            payCard.addView(toAccountRow(), lpw(top = 8f))
-        }
-        col.addView(payCard, lpw(top = 12f))
-
-        // 提现手续费：只在「微信/支付宝 → 银行卡」时出现；不填就按 0.1%（微信最低 ¥0.01、支付宝最低 ¥0.10）
-        if (draftTransfer) {
-            val fromAcc = store.accountMap()[draftAccountId]
-            val toAcc = store.accountMap()[draftToAccountId]
-            val hasFee = fromAcc != null && toAcc != null &&
-                Ledger.withdrawalFee(fromAcc, toAcc, feeBase()) > 0L
-            if (hasFee) {
-                val feeCard = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    background = roundBg(c.surfaceContainer, Shape.M)
-                    setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
-                }
-                val fl = txt("", TypeRole.BodyMedium.size, c.onSurface)
-                feeLabel = fl
-                feeCard.addView(pickRow(L.t("fee"), fl) { askFee() })
-                col.addView(feeCard, lpw(top = 12f))
-                refreshFeeLabel()
-            } else {
-                feeLabel = null
+                })
             }
+            col.addView(moreCard, lpw(top = Space.s))
         }
 
-        // 维度（项目 / 商户）：可空，不影响凭证平衡；只在科目那条腿上
-        val dimCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(Space.m), dp(Space.xs), dp(Space.m), dp(Space.xs))
-        }
-        // 项目/商户挂在**科目腿**上；转账没有科目，选了也会被丢掉，所以转账模式下不显示
-        if (!draftTransfer) {
-            dimCard.addView(dimensionRow(L.t("project"), dimensionName(true)) { askDimension(true) })
-            dimCard.addView(
-                View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-                LinearLayout.LayoutParams(MATCH, dp(Size.hairline))
-            )
-            dimCard.addView(dimensionRow(L.t("merchant"), dimensionName(false)) { askDimension(false) })
-            dimCard.addView(
-                View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-                LinearLayout.LayoutParams(MATCH, dp(Size.hairline))
-            )
-        }
-        dimCard.addView(dimensionRow(L.t("tags"), tagDraftLabel()) { askTags() })
-        col.addView(dimCard, lpw(top = 12f))
-
-        // 日期 + 备注
-        val metaCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundBg(c.surfaceContainer, Shape.M)
-            setPadding(dp(Space.l), dp(Space.s), dp(Space.l), dp(Space.m))
-        }
-        val dateRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
-            isClickable = true
-            setOnClickListener { pickDate() }
-        }
-        dateRow.addView(txt(L.t("date"), TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
-        dateValue = txt(L.dayLabel(draftDate), TypeRole.BodyMedium.size, c.onSurface)
-        dateRow.addView(dateValue)
-        metaCard.addView(dateRow)
-        metaCard.addView(View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-            LinearLayout.LayoutParams(MATCH, dp(Size.hairline)))
-
-        // 时刻：可选。没设时显示「不记时刻」，点进去默认落在当前时间（不是零点）
-        val timeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
-            background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            isClickable = true
-            setOnClickListener { pickTime() }
-        }
-        timeRow.addView(txt(L.t("time"), TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
-        timeValue = txt(timeLabel(), TypeRole.BodyMedium.size, if (draftTime.isEmpty()) c.onSurfaceVariant else c.onSurface)
-        timeRow.addView(timeValue)
-        timeRow.addView(
-            ImageView(this).apply {
-                setImageResource(R.drawable.ic_chevron_right)
-                setColorFilter(c.onSurfaceVariant)
-            },
-            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Space.l)).apply { leftMargin = dp(Space.s) }
-        )
-        metaCard.addView(timeRow)
-        metaCard.addView(View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.5f)) },
-            LinearLayout.LayoutParams(MATCH, dp(Size.hairline)))
-
+        // ---------------- Note：M3E full-round（28dp）字段，聚焦描边走 effects spring ----------------
+        col.addView(sectionHeader(L.t("note")), lpw(top = Space.xl))
+        val noteBg = roundBg(c.surfaceContainerHigh, Shape.XL, c.outlineVariant)
         val note = EditText(this).apply {
             setText(draftNote)
             hint = L.t("note_hint")
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, TypeRole.BodyLarge.size)
             typeface = Font.of(context, 400)
             setTextColor(c.onSurface)
-            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
-            background = null
+            setHintTextColor(withAlpha(c.onSurfaceVariant, 0.7f))
+            background = noteBg
             includeFontPadding = false
             maxLines = 12
-            minLines = 1
+            minLines = 2
+            gravity = Gravity.TOP or Gravity.START
             isVerticalScrollBarEnabled = true
-            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
-            // 备注要打中文，还是走系统输入法；此时把内置键盘让开，免得两套键盘叠在一起
-            setOnFocusChangeListener { _, hasFocus -> setKeypadShown(!hasFocus) }
+            setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, count: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, count: Int) {}
@@ -341,35 +372,46 @@ internal class EditorPage(private val act: MainActivity) {
                 }
             })
         }
-        metaCard.addView(note, LinearLayout.LayoutParams(MATCH, WRAP))
-        col.addView(metaCard, lpw(top = 12f))
+        // 备注要打中文，还是走系统输入法；此时把内置键盘让开，免得两套键盘叠在一起
+        note.setOnFocusChangeListener { _, hasFocus ->
+            setKeypadShown(!hasFocus)
+            animateFieldStroke(note, noteBg, hasFocus)
+        }
+        col.addView(note, lpw(top = Space.s))
 
         // 点金额区把键盘调出来（按过 = 之后键盘是收起的；备注用系统输入法后也能靠这个手势回来）
-        amountCard.isClickable = true
         amountCard.setOnClickListener {
             note.clearFocus()
             hideKeyboard()
             setKeypadShown(true)
         }
 
-        // 保存
-        col.addView(saveButton(), LinearLayout.LayoutParams(MATCH, dp(Size.button)).apply { topMargin = dp(Space.xl) })
-
+        // 动作：都走 m3Button 工厂（LabelLarge 700 / pill / pressScale），48dp 触摸高度
+        col.addView(saveButton(), LinearLayout.LayoutParams(MATCH, dp(Size.touchMin)).apply { topMargin = dp(Space.xl) })
         if (editId >= 0) {
-            col.addView(
-                txt(L.t("delete"), TypeRole.BodyMedium.size, c.error, true).apply {
-                    gravity = Gravity.CENTER
-                    isClickable = true
-                    setPadding(0, dp(Space.l), 0, dp(Space.s))
-                    setOnClickListener { dialogs.confirmDeleteById(editId) }
+            val del = with(Components) {
+                act.m3Button(L.t("delete"), Components.ButtonStyle.TEXT, c, iconRes = R.drawable.ui_delete) {
+                    dialogs.confirmDeleteById(editId)
                 }
-            )
+            }
+            // 破坏性动作保留 text button 的层级，前景 / ripple 换 error 色
+            del.background = rippleBg(0x00000000, Shape.FULL, withAlpha(c.error, StateLayer.PRESSED))
+            for (i in 0 until del.childCount) {
+                when (val child = del.getChildAt(i)) {
+                    is ImageView -> child.setColorFilter(c.error)
+                    is TextView -> child.setTextColor(c.error)
+                }
+            }
+            col.addView(del, LinearLayout.LayoutParams(MATCH, dp(Size.touchMin)).apply { topMargin = dp(Space.xs) })
         }
 
         // 备注用系统输入法时内置键盘让位；点键盘顶栏可把键盘要回来
-        val pad = Keypad(this, c, Currencies.symbol(draftCurrency()), { v -> edMoney(v) }, { key -> onKeypad(key) }) {
-            explainDraftCurrency()
-        }.apply {
+        val pad = Keypad(
+            this, c, Currencies.symbol(draftCurrency()),
+            { v -> edMoney(v) },
+            { key -> onKeypad(key) },
+            onCurrency = { explainDraftCurrency() }
+        ).apply {
             // 手势导航下 systemWindowInsetBottom 常报 0，所以再补一段固定留白，别让最后一排压在手势条上
             view.setPadding(dp(Space.s), dp(Space.xs), dp(Space.s), dp(Space.l) + navInset)
             view.isClickable = true
@@ -391,10 +433,11 @@ internal class EditorPage(private val act: MainActivity) {
             pad.view,
             LinearLayout.LayoutParams(panes.editorWidthPx(), WRAP).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(Space.s)
             }
         )
         // 记下完全展开时的高度：收起动画按 0 ↔ 这个高度 插值
-        pad.view.post { if (keypadFullHeight == 0) keypadFullHeight = pad.view.height }
+        pad.view.post { keypadFullHeight = pad.view.height }
         refreshAmount()
         // 平板上面板由 showEditorPane() 包一层卡片；这里始终返回表单本体
         return root
@@ -499,46 +542,165 @@ internal class EditorPage(private val act: MainActivity) {
      *
      * 之前直接 `visibility = GONE`：整个页面会「跳」一下（滚动区瞬间变高）。
      * 这里按高度做 0 ↔ h 的插值，同时淡出/淡入，收起结束才真正 GONE。
+     * 新的过渡开始前先 cancel 上一条 spring，并从「当前高度」出发，按住 / 快速反复点也不会瞬跳。
      */
     fun setKeypadShown(show: Boolean) {
         act.run {
         val pad = keypadView ?: return
         val target = if (keypadFullHeight > 0) keypadFullHeight else pad.height
+        keypadAnim?.cancel()
+        keypadAnim = null
         if (target <= 0) {
             pad.visibility = if (show) View.VISIBLE else View.GONE
+            pad.alpha = 1f
+            // 首次布局前就被聚焦备注收起时，等它量出高度后补记，后续收起仍能走 spring。
+            if (show) pad.post { if (keypadFullHeight == 0) keypadFullHeight = pad.height }
             return
         }
         val current = if (pad.visibility == View.VISIBLE && pad.height > 0) pad.height else 0
-        if (show && current == target) return
+        if (show && current == target && pad.alpha >= 0.999f) return
         if (!show && current == 0) {
             pad.visibility = View.GONE
             return
         }
         pad.visibility = View.VISIBLE
-        val dur = Motion.scaled(this, if (show) Motion.MEDIUM2 else Motion.SHORT4)
-        val anim = android.animation.ValueAnimator.ofInt(current, if (show) target else 0)
-        anim.duration = dur
-        anim.interpolator = if (show) Motion.emphasizedDecelerate else Motion.emphasizedAccelerate
-        anim.addUpdateListener { a ->
-            val h = a.animatedValue as Int
-            pad.layoutParams = pad.layoutParams.apply { height = h }
-            // 高度在变的同时淡入/淡出：展开 0.25→1，收起 1→0.25
-            pad.alpha = 0.25f + 0.75f * (h.toFloat() / target)
-            pad.requestLayout()
-        }
-        anim.addListener(object : android.animation.AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: android.animation.Animator) {
-                if (!show) {
+        // M3E：高度是 spatial 弹簧（允许极轻微过冲，clamp 到 target）；alpha 是 effects 弹簧（不过冲）。
+        if (show) {
+            keypadAnim = MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveDefaultSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
+                    keypadAnim = null
+                    pad.alpha = 1f
+                    pad.layoutParams = pad.layoutParams.apply { height = target }
+                    pad.requestLayout()
+                }
+            ) { sp, ef ->
+                val h = (current + (target - current) * sp).toInt().coerceIn(0, target)
+                pad.layoutParams = pad.layoutParams.apply { height = h }
+                pad.alpha = 0.25f + 0.75f * ef
+                pad.requestLayout()
+            }
+        } else {
+            keypadAnim = MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
+                    keypadAnim = null
                     pad.visibility = View.GONE
                     pad.layoutParams = pad.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
                     pad.alpha = 1f
                     pad.requestLayout()
-                } else {
-                    pad.alpha = 1f
                 }
+            ) { sp, ef ->
+                val h = (current * (1f - sp)).toInt().coerceIn(0, current)
+                pad.layoutParams = pad.layoutParams.apply { height = h }
+                pad.alpha = 1f - 0.75f * ef
+                pad.requestLayout()
             }
-        })
-        anim.start()
+        }
+        }
+    }
+
+    /**
+     * 原价 / 外币参考值的行内 disclosure：显示走 effects(alpha) + spatial(translationY)，
+     * 收起结束才 GONE；目标没变就不打断正在跑的 spring。
+     */
+    private fun reveal(view: View, show: Boolean) {
+        act.run {
+        val want = revealWant[view]
+        if (want == show) {
+            if (show) {
+                if (view.visibility == View.VISIBLE) return
+            } else if (view.visibility != View.VISIBLE) {
+                return
+            }
+        }
+        revealWant[view] = show
+        revealAnims.remove(view)?.cancel()
+        val attached = view.isAttachedToWindow
+        val slide = -dp(Space.s).toFloat()
+        if (show) {
+            val visible = view.visibility == View.VISIBLE
+            view.visibility = View.VISIBLE
+            if (!attached || !Motion.enabled(this)) {
+                view.alpha = 1f
+                view.translationY = 0f
+                return
+            }
+            val fromA = if (visible) view.alpha else 0f
+            val fromY = if (visible) view.translationY else slide
+            view.alpha = fromA
+            view.translationY = fromY
+            revealAnims[view] = MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
+                    revealAnims.remove(view)
+                    view.alpha = 1f
+                    view.translationY = 0f
+                }
+            ) { sp, ef ->
+                view.alpha = fromA + (1f - fromA) * ef
+                view.translationY = fromY * (1f - sp)
+            }
+        } else {
+            if (view.visibility != View.VISIBLE) {
+                view.alpha = 0f
+                view.translationY = slide
+                return
+            }
+            if (!attached || !Motion.enabled(this)) {
+                view.visibility = View.GONE
+                view.alpha = 0f
+                view.translationY = slide
+                return
+            }
+            val fromA = view.alpha
+            val fromY = view.translationY
+            revealAnims[view] = MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
+                    revealAnims.remove(view)
+                    view.visibility = View.GONE
+                    view.alpha = 0f
+                    view.translationY = slide
+                    view.requestLayout()
+                }
+            ) { sp, ef ->
+                view.alpha = fromA * (1f - ef)
+                view.translationY = fromY + slide * sp
+            }
+        }
+        }
+    }
+
+    /** 备注字段聚焦：描边宽度 1 → 2dp、颜色 outlineVariant → primary，走 effects spring。 */
+    private fun animateFieldStroke(note: EditText, bg: GradientDrawable, focused: Boolean) {
+        act.run {
+        val to = if (focused) 1f else 0f
+        noteFocusAnim?.cancel()
+        noteFocusAnim = null
+        if (!Motion.enabled(this)) {
+            noteFocus = to
+            bg.setStroke(dp(Size.hairline * (1f + to)).coerceAtLeast(1), mix(c.outlineVariant, c.primary, to))
+            note.invalidate()
+            return
+        }
+        val from = noteFocus
+        noteFocusAnim = MotionSpec.runSprings(this, effects = M3ESpring.expressiveFastEffects) { _, ef ->
+            noteFocus = from + (to - from) * ef
+            bg.setStroke(
+                dp(Size.hairline * (1f + noteFocus)).coerceAtLeast(1),
+                mix(c.outlineVariant, c.primary, noteFocus)
+            )
+            note.invalidate()
+        }
         }
     }
 
@@ -550,28 +712,28 @@ internal class EditorPage(private val act: MainActivity) {
         val v = Calc.eval(amountText)
         if (v != null && Math.abs(v) > 0) {
             view.text = edMoney(Math.abs(v))
-            view.setTextColor(c.onSurface)
+            view.setTextColor(c.onPrimaryContainer)
         } else {
             view.text = moneyText(0L, Currencies.symbol(draftCurrency()))
-            view.setTextColor(withAlpha(c.onSurfaceVariant, 0.45f))
+            view.setTextColor(withAlpha(c.onPrimaryContainer, 0.45f))
         }
         // 外币：折成本位币的参考值（汇率没填就提示去填）
         baseHintView?.let { hint ->
             val cur = draftCurrency()
             val typed = v != null && Math.abs(v) >= 0.005
             if (cur == store.baseCurrency) {
-                hint.visibility = View.GONE
+                reveal(hint, false)
             } else if (draftRateMicro <= 0L) {
                 // 没填汇率：常驻提示，否则用户不知道为什么会保存失败
-                hint.visibility = View.VISIBLE
                 hint.text = L.t("rate_unset_hint")
+                reveal(hint, true)
             } else if (!typed) {
                 // 金额还是 0：别显示「≈ ¥0.00」，那是噪声
-                hint.visibility = View.GONE
+                reveal(hint, false)
             } else {
                 val base = Ledger.baseOf(Math.round(Math.abs(v!!) * 100), draftRateMicro)
-                hint.visibility = View.VISIBLE
                 hint.text = String.format(L.t("approx_base"), moneyText(base, store.currency))
+                reveal(hint, true)
             }
         }
         if (draftTransfer) refreshFeeLabel()
@@ -580,99 +742,80 @@ internal class EditorPage(private val act: MainActivity) {
         if (draftDiscount > 0) {
             val paid = if (v != null) Math.abs(v) else 0.0
             orig.text = String.format(L.t("orig_price"), money(paid + draftDiscount / 100.0))
-            orig.visibility = View.VISIBLE
+            reveal(orig, true)
         } else {
-            orig.visibility = View.GONE
+            reveal(orig, false)
         }
         }
     }
 
-    fun segControl(): FrameLayout {
+    /** 当前类型对应的 connected group 下标：0 支出 / 1 转账 / 2 收入。 */
+    private fun segIndex(): Int = act.run { if (draftTransfer) 1 else if (draftIncome) 2 else 0 }
+
+    /**
+     * M3E connected button group（支出 / 转账 / 收入），放在 primaryContainer hero 里。
+     * 用本地 [HeroSegGroup] 而不是工厂：hero 的底色是 primaryContainer，选中胶囊取 primary/onPrimary
+     * （未选 = onPrimaryContainer 的状态层），并且选中切换**原地**做 shape + color spring，不重建视图。
+     */
+    fun segControl(): LinearLayout {
         act.run {
-        // M3 segmented button，两处细节决定了它"像不像"：
-        // 1) 选中段的填充必须和描边**贴齐**（不能内缩 1dp）。内缩会让外框的圆弧和
-        //    填充的圆弧变成两道同心弧，中间夹一条白缝——之前就是这里看着怪。
-        // 2) 描边要画在填充**之上**，所以填充贴到边也仍然有清晰的外框。
-        // 段的分界靠"选中段外侧圆角、靠中线一侧直角"来实现，不额外画分隔线。
-        val frame = FrameLayout(this)
-
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val e = txt(L.t("expense"), TypeRole.BodyMedium.size, c.onSurface, true).apply {
-            gravity = Gravity.CENTER
-            isClickable = true
-            setOnClickListener {
-                draftIncome = false
-                draftTransfer = false
-                draftCatId = CategoryOrder.defaultCategory(store.accounts(), AccType.EXPENSE)
-                refreshSeg()
-                refreshCats()
-            }
-        }
-        val i = txt(L.t("income"), TypeRole.BodyMedium.size, c.onSurface, true).apply {
-            gravity = Gravity.CENTER
-            isClickable = true
-            setOnClickListener {
-                draftIncome = true
-                draftTransfer = false
-                draftCatId = CategoryOrder.defaultCategory(store.accounts(), AccType.INCOME)
-                refreshSeg()
-                refreshCats()
-            }
-        }
-        val tr = txt(L.t("transfer"), TypeRole.BodyMedium.size, c.onSurface, true).apply {
-            gravity = Gravity.CENTER
-            isClickable = true
-            setOnClickListener {
-                draftTransfer = true
-                draftIncome = false
-                val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
-                if (accs.none { it.id == draftAccountId }) draftAccountId = accs.firstOrNull()?.id ?: 0L
-                if (accs.none { it.id == draftToAccountId }) {
-                    draftToAccountId = accs.firstOrNull { it.id != draftAccountId }?.id ?: 0L
+        val group = HeroSegGroup(
+            this, c,
+            listOf(L.t("expense"), L.t("transfer"), L.t("income"))
+        ) { i ->
+            if (i != segIndex()) {
+                when (i) {
+                    0 -> {
+                        val wasTransfer = draftTransfer
+                        draftIncome = false
+                        draftTransfer = false
+                        draftCatId = CategoryOrder.defaultCategory(store.accounts(), AccType.EXPENSE)
+                        // 从转账回来要重建：转账版没有分类 / 项目 / 折扣等分组，只刷新 chip 会停在转账布局。
+                        if (wasTransfer) {
+                            showPage(3, PageAnim.NONE)
+                        } else {
+                            refreshSeg()
+                            refreshCats()
+                        }
+                    }
+                    1 -> {
+                        draftTransfer = true
+                        draftIncome = false
+                        val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
+                        if (accs.none { it.id == draftAccountId }) draftAccountId = accs.firstOrNull()?.id ?: 0L
+                        if (accs.none { it.id == draftToAccountId }) {
+                            draftToAccountId = accs.firstOrNull { it.id != draftAccountId }?.id ?: 0L
+                        }
+                        showPage(3, PageAnim.NONE)
+                    }
+                    else -> {
+                        val wasTransfer = draftTransfer
+                        draftIncome = true
+                        draftTransfer = false
+                        draftCatId = CategoryOrder.defaultCategory(store.accounts(), AccType.INCOME)
+                        if (wasTransfer) {
+                            showPage(3, PageAnim.NONE)
+                        } else {
+                            refreshSeg()
+                            refreshCats()
+                        }
+                    }
                 }
-                showPage(3, PageAnim.NONE)
             }
         }
-        segExpense = e
-        segIncome = i
-        segTransfer = tr
-        row.addView(e, LinearLayout.LayoutParams(0, MATCH, 1f))
-        row.addView(tr, LinearLayout.LayoutParams(0, MATCH, 1f))
-        row.addView(i, LinearLayout.LayoutParams(0, MATCH, 1f))
-        frame.addView(row, FrameLayout.LayoutParams(MATCH, MATCH))
-
-        val stroke = View(this).apply {
-            background = roundBg(0x00000000, 20f, c.outline)
-            isClickable = false
-        }
-        frame.addView(stroke, FrameLayout.LayoutParams(MATCH, MATCH))
-
-        refreshSeg()
-        return frame
+        heroSeg = group
+        segExpense = group.cells[0]
+        segTransfer = group.cells[1]
+        segIncome = group.cells[2]
+        group.setSelected(segIndex(), animate = false)
+        return group
         }
     }
 
+    /** 只切 connected group 的选中态（原地 spring）；旧入口名保留，调用点不用动。 */
     fun refreshSeg() {
         act.run {
-        // 圆角与容器同值(20dp)：填充的圆弧和描边的圆弧是同一条线，只差 1dp 描边宽度
-        val left = floatArrayOf(20f, 0f, 0f, 20f)    // TL,TR,BR,BL：靠中线一侧直角
-        val right = floatArrayOf(0f, 20f, 20f, 0f)
-        val plain = floatArrayOf(0f, 0f, 0f, 0f)
-        segExpense?.let {
-            val on = !draftIncome && !draftTransfer
-            it.background = if (on) roundBgCorners(c.secondaryContainer, left) else null
-            it.setTextColor(if (on) c.onSecondaryContainer else c.onSurface)
-        }
-        segTransfer?.let {
-            val on = draftTransfer
-            it.background = if (on) roundBgCorners(c.secondaryContainer, plain) else null
-            it.setTextColor(if (on) c.onSecondaryContainer else c.onSurface)
-        }
-        segIncome?.let {
-            val on = draftIncome && !draftTransfer
-            it.background = if (on) roundBgCorners(c.secondaryContainer, right) else null
-            it.setTextColor(if (on) c.onSecondaryContainer else c.onSurface)
-        }
+        heroSeg?.setSelected(segIndex())
         }
     }
 
@@ -686,21 +829,14 @@ internal class EditorPage(private val act: MainActivity) {
             draftToAccountId = accs.firstOrNull { it.id != draftAccountId }?.id ?: accs.first().id
         }
         for (a in accs) {
-            val on = a.id == draftToAccountId
-            val chip = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                setPadding(dp(Space.m), 0, dp(Space.m), 0)
-                background = if (on) roundBg(c.primaryContainer, Shape.S)
-                else roundBg(0x00000000, Shape.S, c.outlineVariant)
-                isClickable = true
-                setOnClickListener {
+            // 账户 chip 与分类 chip 同一套 M3E 状态语言：未选 12dp outline；选中 FULL + secondaryContainer
+            val chip = ChoiceChip(this, c, accountLabel(a)) {
+                if (a.id != draftToAccountId) {
                     draftToAccountId = a.id
                     showPage(3, PageAnim.NONE)
                 }
             }
-            val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
-            chip.addView(txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
+            chip.setSelectedState(a.id == draftToAccountId, animate = false)
             row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(Size.chip)).apply {
                 setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
             })
@@ -718,21 +854,13 @@ internal class EditorPage(private val act: MainActivity) {
         val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
         if (accs.isNotEmpty() && accs.none { it.id == draftAccountId }) draftAccountId = accs.first().id
         for (a in accs) {
-            val on = a.id == draftAccountId
-            val chip = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                setPadding(dp(Space.m), 0, dp(Space.m), 0)
-                background = if (on) roundBg(c.primaryContainer, Shape.S)
-                else roundBg(0x00000000, Shape.S, c.outlineVariant)
-                isClickable = true
-                setOnClickListener {
+            val chip = ChoiceChip(this, c, accountLabel(a)) {
+                if (a.id != draftAccountId) {
                     draftAccountId = a.id
                     showPage(3, PageAnim.NONE)
                 }
             }
-            val tint = if (on) c.onPrimaryContainer else c.onSurfaceVariant
-            chip.addView(txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on), LinearLayout.LayoutParams(WRAP, WRAP))
+            chip.setSelectedState(a.id == draftAccountId, animate = false)
             row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(Size.chip)).apply {
                 setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
             })
@@ -756,21 +884,73 @@ internal class EditorPage(private val act: MainActivity) {
         }
     }
 
-    /** 一行「标签 + 当前值」，点击开对话框（折扣这类单值行用）。 */
-    fun pickRow(label: String, valueView: TextView, onClick: () -> Unit): LinearLayout {
-        act.run {
+    // ---------------------------------------------------------------- 表单小件
+
+    /** 28dp / surfaceContainerLow 分组卡（M3E 的 details / meta 组壳）。 */
+    private fun groupCard(): LinearLayout = with(Components) {
+        act.m3Card(act.c.surfaceContainerLow)
+    }
+
+    /** 区块标题：primary 4×20 竖条 + TitleLarge 500（Components.m3SectionHeader）。 */
+    private fun sectionHeader(title: String): LinearLayout = with(Components) {
+        act.m3SectionHeader(title, "", act.c)
+    }
+
+    /** 卡片内子标签（From / To）：TitleSmall 强调 500，弱化色。 */
+    private fun subLabel(text: String): TextView = act.run {
+        txt(text, TypeRole.TitleSmall.size, c.onSurfaceVariant, medium = true)
+    }
+
+    /** 行值：BodyLarge 500，右对齐；长值最多两行后省略，行高仍由 48dp 最小触摸目标保底。 */
+    private fun rowValue(text: String, color: Int): TextView = act.run {
+        txt(text, TypeRole.BodyLarge.size, color, medium = true).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+    }
+
+    /** 行间 8dp 间隙（分组卡里的内嵌面板彼此留白，不再用 hairline 切）。 */
+    private fun rowGap(): View = act.run {
+        View(this).apply { layoutParams = LinearLayout.LayoutParams(MATCH, dp(Space.s)) }
+    }
+
+    /** 卡片内分隔（转账 From / To 之间）。 */
+    private fun cardDivider(): View = act.run {
+        View(this).apply { setBackgroundColor(withAlpha(c.outlineVariant, 0.6f)) }
+    }
+
+    /**
+     * 16dp 圆角的行内嵌面板：surfaceContainerHigh + 左标签（BodyMedium）+ 右值（BodyLarge 500）+ chevron。
+     * 48dp 最小触摸高度；值用外层传入的 TextView，方便日期 / 时刻 / 折扣 / 手续费原地刷新。
+     */
+    private fun insetRow(label: String, valueView: TextView, onClick: () -> Unit): LinearLayout = act.run {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
-            background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            minimumHeight = dp(Size.touchMin)
+            setPadding(dp(Space.l), dp(Space.s), dp(Space.m), dp(Space.s))
+            background = rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
             setOnClickListener { onClick() }
         }
-        row.addView(txt(label, TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(valueView)
-        return row
-        }
+        row.addView(
+            txt(label, TypeRole.BodyMedium.size, c.onSurfaceVariant),
+            LinearLayout.LayoutParams(WRAP, WRAP)
+        )
+        row.addView(
+            valueView,
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
+        )
+        row.addView(
+            ImageView(this).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                setColorFilter(c.onSurfaceVariant)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.icon), dp(Size.icon)).apply { leftMargin = dp(Space.xs) }
+        )
+        row
     }
 
     /** 折扣：只记录、不参与分录；填 0 清除。金额输入走内置键盘。 */
@@ -857,24 +1037,8 @@ internal class EditorPage(private val act: MainActivity) {
     /** 维度行：左标签、右当前值 + chevron，点击开选择框。 */
     fun dimensionRow(label: String, value: String, onClick: () -> Unit): LinearLayout {
         act.run {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
-            background = rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-        row.addView(txt(label, TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(txt(value, TypeRole.BodyMedium.size, if (value == L.t("none")) c.onSurfaceVariant else c.onSurface))
-        row.addView(
-            ImageView(this).apply {
-                setImageResource(R.drawable.ic_chevron_right)
-                setColorFilter(c.onSurfaceVariant)
-            },
-            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Space.l)).apply { leftMargin = dp(Space.s) }
-        )
-        return row
+        val valueView = rowValue(value, if (value == L.t("none")) c.onSurfaceVariant else c.onSurface)
+        return insetRow(label, valueView, onClick)
         }
     }
 
@@ -984,71 +1148,50 @@ internal class EditorPage(private val act: MainActivity) {
     fun refreshCats() {
         act.run {
         val grid = catGrid ?: return
-        grid.removeAllViews()
+        if (catChipGrid !== grid) {
+            catChipGrid = grid
+            catChips.clear()
+            catIds = emptyList()
+        }
         val type = if (draftIncome) AccType.INCOME else AccType.EXPENSE
         // 可见科目按自定义顺序；若正在编辑的旧凭证挂在已隐藏的科目上，把它保留在末尾，
         // 避免 refreshCats 把 draftCatId 悄悄改成第一项（保存时就会记错分类）。
         val cats = CategoryOrder.pickerChoices(store.accounts(), type, draftCatId)
         if (cats.isNotEmpty() && cats.none { it.id == draftCatId }) draftCatId = cats.first().id
+        val ids = cats.map { it.id }
+        // 同一组分类：只原地切换选中态（M3E shape/color spring，不重建格子，避免闪动）
+        if (ids == catIds && catChips.size == cats.size) {
+            for (i in cats.indices) catChips[i].setSelectedState(cats[i].id == draftCatId)
+            return
+        }
+        grid.removeAllViews()
+        catChips.clear()
+        catIds = ids
         for (chunk in cats.chunked(3)) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (a in chunk) {
-                row.addView(
-                    catChip(a),
-                    LinearLayout.LayoutParams(0, dp(Size.chip), 1f).apply {
-                        setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
+                val key = a.legacyKey ?: "other"
+                val chip = ChoiceChip(
+                    this, c, accountLabel(a),
+                    iconFilled = categoryIconRes(key),
+                    iconLine = categoryIconLineRes(key)
+                ) {
+                    if (draftCatId != a.id) {
+                        draftCatId = a.id
+                        refreshCats()
                     }
-                )
+                }
+                chip.setSelectedState(a.id == draftCatId, animate = false)
+                catChips.add(chip)
+                row.addView(chip, LinearLayout.LayoutParams(0, dp(Size.chip), 1f).apply {
+                    setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
+                })
             }
             for (k in chunk.size until 3) {
                 row.addView(View(this), LinearLayout.LayoutParams(0, dp(Size.hairline), 1f))
             }
             grid.addView(row)
         }
-        }
-    }
-
-    fun catChip(a: Account): LinearLayout {
-        act.run {
-        val act = this
-        // M3 filter chip：32dp 高、8dp 圆角、1dp outline，选中改用 secondaryContainer
-        // 且去掉描边；标签是 LabelLarge(14/500)，图标 18dp。
-        val on = a.id == draftCatId
-        val key = a.legacyKey ?: "other"
-        val v = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(Space.s), 0, dp(Space.m), 0)
-            background = if (on) roundBg(c.secondaryContainer, Shape.S)
-            else roundBg(0x00000000, Shape.S, c.outlineVariant)
-            isClickable = true
-            setOnClickListener {
-                draftCatId = a.id
-                refreshCats()
-            }
-            if (on && Motion.enabled(act)) {
-                scaleX = 0.94f
-                scaleY = 0.94f
-                animate().scaleX(1f).scaleY(1f)
-                    .setDuration(Motion.scaled(act, Motion.SHORT3))
-                    .setInterpolator(Motion.standardDecelerate).start()
-            }
-        }
-        val tint = if (on) c.onSecondaryContainer else c.onSurfaceVariant
-        val ic = ImageView(this).apply {
-            setImageResource(categoryIconRes(key))
-            setColorFilter(tint)
-        }
-        v.addView(ic, LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)))
-        v.addView(
-            txt(accountLabel(a), TypeRole.BodyMedium.size, tint, on).apply {
-                setPadding(dp(Space.s), 0, 0, 0)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            },
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-        return v
         }
     }
 
@@ -1149,15 +1292,14 @@ internal class EditorPage(private val act: MainActivity) {
         }
     }
 
-    fun saveButton(): TextView {
+    /** 保存：走 m3Button FILLED（LabelLarge 700 / pill / 20dp 图标 / pressScale）。高度由调用点给 48dp。 */
+    fun saveButton(): LinearLayout {
         act.run {
-        val b = txt(L.t("save"), TypeRole.BodyLarge.size, c.onPrimary, true).apply {
-            gravity = Gravity.CENTER
-            background = rippleBg(c.primary, Shape.FULL, withAlpha(c.onPrimary, StateLayer.PRESSED))
-            isClickable = true
-            setOnClickListener { saveEntry() }
+        return with(Components) {
+            act.m3Button(
+                L.t("save"), Components.ButtonStyle.FILLED, c, iconRes = R.drawable.ic_check
+            ) { saveEntry() }
         }
-        return b
         }
     }
 
@@ -1274,4 +1416,278 @@ internal class EditorPage(private val act: MainActivity) {
     }
 
     // ---------------------------------------------------------------- dialogs
+}
+
+/**
+ * 编辑器 hero 里的 M3E connected button group（支出 / 转账 / 收入）。
+ *
+ * 与 [Components.m3ConnectedButtonGroup] 同一套形态语义：组内 2dp 缝、外端全圆、接缝 8dp、
+ * 选中项变 FULL 胶囊。差别是颜色按 primaryContainer hero 的 on 色取（选中 = primary / onPrimary，
+ * 未选 = onPrimaryContainer 8% 状态层），而且选中切换**原地**做 shape / color spring，
+ * 不重建视图 —— 这是 M3E 的 shape morph。
+ */
+private class HeroSegGroup(
+    ctx: Context,
+    private val colors: Colors,
+    labels: List<String>,
+    private val onPick: (Int) -> Unit
+) : LinearLayout(ctx) {
+
+    val cells = ArrayList<TextView>()
+    private val fills = ArrayList<GradientDrawable>()
+    private val ripples = ArrayList<RippleDrawable>()
+    private val anims = arrayOfNulls<ValueAnimator>(labels.size)
+    private val spatialP = FloatArray(labels.size)
+    private val effectsP = FloatArray(labels.size)
+    private val targets = BooleanArray(labels.size)
+    private val baseRadii: List<FloatArray>
+
+    init {
+        orientation = HORIZONTAL
+        setPadding(ctx.dp(Space.xxs), ctx.dp(Space.xxs), ctx.dp(Space.xxs), ctx.dp(Space.xxs))
+        val outer = Size.button / 2f
+        val inner = Size.buttonGroupInner
+        baseRadii = labels.indices.map { i ->
+            when {
+                labels.size == 1 -> floatArrayOf(outer, outer, outer, outer)
+                i == 0 -> floatArrayOf(outer, inner, inner, outer)
+                i == labels.lastIndex -> floatArrayOf(inner, outer, outer, inner)
+                else -> floatArrayOf(inner, inner, inner, inner)
+            }
+        }
+        for (i in labels.indices) {
+            val cell = ctx.txt(labels[i], TypeRole.LabelLarge.size, heroBaseFg(), heavy = true).apply {
+                gravity = Gravity.CENTER
+                isClickable = true
+                setOnClickListener { onPick(i) }
+            }
+            with(Components) { cell.pressScale(0.97f) }
+            val gd = ctx.roundBgCorners(heroBaseFill(), baseRadii[i])
+            val rip = RippleDrawable(
+                ColorStateList.valueOf(withAlpha(colors.onPrimaryContainer, StateLayer.PRESSED)),
+                gd,
+                null
+            )
+            cell.background = rip
+            cells.add(cell)
+            fills.add(gd)
+            ripples.add(rip)
+            addView(cell, LinearLayout.LayoutParams(0, ctx.dp(Size.button), 1f).apply {
+                if (i != labels.lastIndex) rightMargin = ctx.dp(Space.xxs)
+            })
+        }
+    }
+
+    /** 选中 [index]；spatial 动圆角（可过冲），effects 动颜色（不过冲）。 */
+    fun setSelected(index: Int, animate: Boolean = true) {
+        for (i in cells.indices) {
+            val want = i == index
+            val to = if (want) 1f else 0f
+            if (targets[i] == want && (anims[i] != null || (spatialP[i] == to && effectsP[i] == to))) continue
+            targets[i] = want
+            anims[i]?.cancel()
+            anims[i] = null
+            if (!animate || !Motion.enabled(context)) {
+                spatialP[i] = to
+                effectsP[i] = to
+                paintCell(i)
+                continue
+            }
+            val fromS = spatialP[i]
+            val fromE = effectsP[i]
+            anims[i] = MotionSpec.runSprings(
+                context,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = {
+                    anims[i] = null
+                    spatialP[i] = to
+                    effectsP[i] = to
+                    paintCell(i)
+                }
+            ) { sp, ef ->
+                spatialP[i] = fromS + (to - fromS) * sp
+                effectsP[i] = fromE + (to - fromE) * ef
+                paintCell(i)
+            }
+        }
+    }
+
+    private fun heroBaseFill(): Int = withAlpha(colors.onPrimaryContainer, 0.08f)
+    private fun heroBaseFg(): Int = withAlpha(colors.onPrimaryContainer, 0.82f)
+
+    private fun paintCell(i: Int) {
+        val s = spatialP[i].coerceIn(-0.3f, 1.3f)
+        val e = effectsP[i].coerceIn(0f, 1f)
+        val base = baseRadii[i]
+        val full = Size.button / 2f
+        val rad = FloatArray(8) { j ->
+            val k = j / 2
+            context.dpf(base[k] + (full - base[k]) * s)
+        }
+        fills[i].setCornerRadii(rad)
+        fills[i].setColor(blendArgb(heroBaseFill(), colors.primary, e))
+        val fg = blendArgb(heroBaseFg(), colors.onPrimary, e)
+        cells[i].setTextColor(fg)
+        ripples[i].setColor(ColorStateList.valueOf(withAlpha(fg, StateLayer.PRESSED)))
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        for (i in anims.indices) {
+            anims[i]?.cancel()
+            anims[i] = null
+        }
+    }
+}
+
+/**
+ * M3E 选择 chip（分类 / 账户共用；图标可选）。
+ *
+ * - 未选：12dp 圆角 + outlineVariant 1dp 描边 + outlined icon + onSurfaceVariant
+ * - 选中：FULL 胶囊 + secondaryContainer + filled icon + onSecondaryContainer
+ * - 切换：圆角 / 图标 alpha 走 spatial，颜色走 effects；同一颗 chip 原地 morph，不重建。
+ */
+private class ChoiceChip(
+    ctx: Context,
+    private val colors: Colors,
+    label: String,
+    iconFilled: Int? = null,
+    iconLine: Int? = null,
+    onClick: () -> Unit
+) : LinearLayout(ctx) {
+
+    private val labelView: TextView
+    private val iconLineView: ImageView?
+    private val iconFilledView: ImageView?
+    private val bg: GradientDrawable
+    private val ripple: RippleDrawable
+    private var pSpatial = 0f
+    private var pEffects = 0f
+    private var target = false
+    private var anim: ValueAnimator? = null
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER
+        setPadding(ctx.dp(if (iconFilled != null) Space.s else Space.m), 0, ctx.dp(Space.m), 0)
+        isClickable = true
+        setOnClickListener { onClick() }
+        with(Components) { pressScale(0.96f) }
+        bg = ctx.roundBg(0x00000000, Shape.M)
+        ripple = RippleDrawable(
+            ColorStateList.valueOf(withAlpha(colors.onSurface, StateLayer.PRESSED)), bg, null
+        )
+        background = ripple
+        if (iconFilled != null && iconLine != null) {
+            val box = FrameLayout(ctx)
+            val line = ImageView(ctx).apply {
+                setImageResource(iconLine)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val filled = ImageView(ctx).apply {
+                setImageResource(iconFilled)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                alpha = 0f
+            }
+            box.addView(line, FrameLayout.LayoutParams(ctx.dp(Size.chipIcon), ctx.dp(Size.chipIcon), Gravity.CENTER))
+            box.addView(filled, FrameLayout.LayoutParams(ctx.dp(Size.chipIcon), ctx.dp(Size.chipIcon), Gravity.CENTER))
+            addView(box, LinearLayout.LayoutParams(ctx.dp(Size.chipIcon), ctx.dp(Size.chipIcon)).apply {
+                rightMargin = ctx.dp(Space.s)
+            })
+            iconLineView = line
+            iconFilledView = filled
+        } else {
+            iconLineView = null
+            iconFilledView = null
+        }
+        labelView = ctx.txt(label, TypeRole.LabelLarge.size, colors.onSurfaceVariant, heavy = true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        addView(
+            labelView,
+            LinearLayout.LayoutParams(if (iconFilled != null) 0 else WRAP, WRAP, if (iconFilled != null) 1f else 0f)
+        )
+        paint()
+    }
+
+    fun setSelectedState(selected: Boolean, animate: Boolean = true) {
+        val to = if (selected) 1f else 0f
+        if (target == selected && (anim != null || (pSpatial == to && pEffects == to))) return
+        target = selected
+        anim?.cancel()
+        anim = null
+        if (!animate || !Motion.enabled(context)) {
+            pSpatial = to
+            pEffects = to
+            paint()
+            return
+        }
+        val fromS = pSpatial
+        val fromE = pEffects
+        anim = MotionSpec.runSprings(
+            context,
+            spatial = M3ESpring.expressiveFastSpatial,
+            effects = M3ESpring.expressiveFastEffects,
+            onEnd = {
+                anim = null
+                pSpatial = to
+                pEffects = to
+                paint()
+            }
+        ) { sp, ef ->
+            pSpatial = fromS + (to - fromS) * sp
+            pEffects = fromE + (to - fromE) * ef
+            paint()
+        }
+    }
+
+    private fun paint() {
+        val s = pSpatial.coerceIn(-0.25f, 1.3f)
+        val e = pEffects.coerceIn(0f, 1f)
+        val base = Shape.M
+        val full = Size.chip / 2f
+        val rad = base + (full - base) * s
+        bg.setCornerRadii(FloatArray(8) { context.dpf(rad) })
+        bg.setColor(withAlpha(colors.secondaryContainer, e))
+        bg.setStroke(context.dp(Size.hairline).coerceAtLeast(1), withAlpha(colors.outlineVariant, 1f - e))
+        val fg = blendArgb(colors.onSurfaceVariant, colors.onSecondaryContainer, e)
+        labelView.setTextColor(fg)
+        ripple.setColor(ColorStateList.valueOf(withAlpha(fg, StateLayer.PRESSED)))
+        iconLineView?.let {
+            it.setColorFilter(fg)
+            it.alpha = 1f - e
+        }
+        iconFilledView?.let {
+            it.setColorFilter(fg)
+            it.alpha = e
+        }
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        anim?.cancel()
+        anim = null
+    }
+}
+
+/** ARGB 插值（含 alpha）：hero / chip 的填充色在 base 与 selected 之间过渡时用。 */
+private fun blendArgb(a: Int, b: Int, t: Float): Int {
+    val k = t.coerceIn(0f, 1f)
+    val aA = android.graphics.Color.alpha(a)
+    val aR = android.graphics.Color.red(a)
+    val aG = android.graphics.Color.green(a)
+    val aB = android.graphics.Color.blue(a)
+    val bA = android.graphics.Color.alpha(b)
+    val bR = android.graphics.Color.red(b)
+    val bG = android.graphics.Color.green(b)
+    val bB = android.graphics.Color.blue(b)
+    return android.graphics.Color.argb(
+        (aA + (bA - aA) * k).toInt(),
+        (aR + (bR - aR) * k).toInt(),
+        (aG + (bG - aG) * k).toInt(),
+        (aB + (bB - aB) * k).toInt()
+    )
 }

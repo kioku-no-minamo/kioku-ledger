@@ -1162,6 +1162,51 @@ fun main() {
         ok("budget: unset limit is never over", !none.over, none.over.toString())
         ok("budget: unset limit still reports expense", none.expenseMinor == 12000L)
     }
+    // ---- M3 Expressive motion springs（3.57）
+    run {
+        ok(
+            "spring: expressive spatial tokens (ζ / k / settle ms)",
+            M3ESpring.expressiveFastSpatial == SpringSpec(0.6f, 800f, 420L) &&
+                M3ESpring.expressiveDefaultSpatial == SpringSpec(0.8f, 380f, 475L) &&
+                M3ESpring.expressiveSlowSpatial == SpringSpec(0.8f, 200f, 655L)
+        )
+        ok(
+            "spring: effects tokens are critically damped",
+            M3ESpring.expressiveFastEffects.damping == 1f &&
+                M3ESpring.expressiveDefaultEffects.damping == 1f &&
+                M3ESpring.expressiveSlowEffects.damping == 1f &&
+                M3ESpring.expressiveFastEffects.settleMs == 149L &&
+                M3ESpring.expressiveDefaultEffects.settleMs == 230L &&
+                M3ESpring.expressiveSlowEffects.settleMs == 326L
+        )
+        ok(
+            "spring: standard scheme tokens",
+            M3ESpring.standardFastSpatial == SpringSpec(0.9f, 1400f, 229L) &&
+                M3ESpring.standardDefaultSpatial == SpringSpec(0.9f, 700f, 324L) &&
+                M3ESpring.standardSlowSpatial == SpringSpec(0.9f, 300f, 496L)
+        )
+
+        val fast = SpringCurves.of(M3ESpring.expressiveFastSpatial)
+        val def = SpringCurves.of(M3ESpring.expressiveDefaultSpatial)
+        val effects = SpringCurves.of(M3ESpring.expressiveDefaultEffects)
+        ok("spring: starts at 0 and ends at 1", fast.at(0f) == 0f && fast.at(1f) == 1f && effects.at(1f) == 1f)
+        ok("spring: expressive fast spatial overshoots", fast.peak() > 1.05f, "peak=${fast.peak()}")
+        ok(
+            "spring: default spatial overshoots less than fast",
+            def.peak() > 1.005f && def.peak() < fast.peak(),
+            "fast=${fast.peak()} default=${def.peak()}"
+        )
+        ok(
+            "spring: standard spatial is quieter than expressive fast",
+            SpringCurves.of(M3ESpring.standardFastSpatial).peak() < fast.peak()
+        )
+        ok("spring: effects never overshoot", effects.peak() <= 1.0001f, "peak=${effects.peak()}")
+        ok("spring: effects progress at half is substantial", effects.at(0.5f) > 0.8f, effects.at(0.5f).toString())
+        ok("spring: fast spatial settles near 1 before end", fast.at(0.99f) in 0.98f..1.02f, fast.at(0.99f).toString())
+        ok("spring: effects settles near 1 before end", effects.at(0.99f) in 0.98f..1.01f, effects.at(0.99f).toString())
+        ok("spring: monotonic mid-flight for fast spatial before overshoot", fast.at(0.1f) > 0f && fast.at(0.2f) > fast.at(0.1f))
+        ok("spring: curve lookup cached by spec", SpringCurves.of(M3ESpring.expressiveFastSpatial) === fast)
+    }
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

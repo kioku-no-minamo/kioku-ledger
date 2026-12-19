@@ -2,6 +2,7 @@ package com.kiokunominamo.ledger
 
 import android.app.Activity
 import android.content.Context
+import android.animation.ValueAnimator
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -28,6 +29,7 @@ import android.widget.LinearLayout
 object BottomSheet {
 
     private var current: View? = null
+    private var motion: ValueAnimator? = null
 
     fun isShowing(): Boolean = current != null
 
@@ -43,12 +45,21 @@ object BottomSheet {
             return
         }
         val h = if (holder.height > 0) holder.height else holder.measuredHeight
-        holder.animate().translationY(h.toFloat())
-            .setDuration(MotionSpec.stateMs(holder.context))
-            .setInterpolator(MotionSpec.exit)
-            .withEndAction { parent.removeView(v) }
-            .start()
-        scrim.animate().alpha(0f).setDuration(MotionSpec.stateMs(holder.context)).start()
+        motion?.cancel()
+        val fromY = holder.translationY
+        val fromAlpha = scrim.alpha
+        motion = MotionSpec.runSprings(
+            holder.context,
+            spatial = M3ESpring.expressiveFastSpatial,
+            effects = M3ESpring.expressiveFastEffects,
+            onEnd = {
+                motion = null
+                parent.removeView(v)
+            }
+        ) { sp, ef ->
+            holder.translationY = fromY + (h - fromY) * sp
+            scrim.alpha = fromAlpha * (1f - ef)
+        }
     }
 
     /**
@@ -96,10 +107,18 @@ object BottomSheet {
             if (dy > h * 0.25f || vy > 1000f) {
                 dismiss()
             } else {
-                holder.animate().translationY(0f)
-                    .setDuration(MotionSpec.stateMs(act))
-                    .setInterpolator(MotionSpec.enter).start()
-                scrim.animate().alpha(1f).setDuration(MotionSpec.stateMs(act)).start()
+                motion?.cancel()
+                val fromY = holder.translationY
+                val fromAlpha = scrim.alpha
+                motion = MotionSpec.runSprings(
+                    act,
+                    spatial = M3ESpring.expressiveFastSpatial,
+                    effects = M3ESpring.expressiveFastEffects,
+                    onEnd = { motion = null }
+                ) { sp, ef ->
+                    holder.translationY = fromY * (1f - sp)
+                    scrim.alpha = fromAlpha + (1f - fromAlpha) * ef
+                }
             }
         }
 
@@ -107,10 +126,16 @@ object BottomSheet {
         root.addView(overlay)
         current = overlay
 
-        holder.animate().translationY(0f)
-            .setDuration(MotionSpec.pageInMs(act))
-            .setInterpolator(MotionSpec.enter).start()
-        scrim.animate().alpha(1f).setDuration(MotionSpec.stateMs(act)).start()
+        motion?.cancel()
+        motion = MotionSpec.runSprings(
+            act,
+            spatial = M3ESpring.expressiveDefaultSpatial,
+            effects = M3ESpring.expressiveDefaultEffects,
+            onEnd = { motion = null }
+        ) { sp, ef ->
+            holder.translationY = h * (1f - sp)
+            scrim.alpha = ef
+        }
     }
 
     /**
@@ -148,6 +173,8 @@ object BottomSheet {
             tracker?.addMovement(ev)
             when (ev.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
+                    BottomSheet.motion?.cancel()
+                    BottomSheet.motion = null
                     val dy = (ev.rawY - downY).coerceAtLeast(0f)
                     translationY = dy
                     onDrag?.invoke(dy)

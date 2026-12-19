@@ -1,16 +1,18 @@
 package com.kiokunominamo.ledger
 
 import android.app.Activity
-import android.graphics.Typeface
-import android.text.Editable
+import android.animation.ValueAnimator
 import android.text.InputType
-import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import java.time.LocalDate
 
 /**
@@ -42,7 +44,7 @@ class RecurringPage(
                 dp(Space.page),
                 if (inPane) dp(Space.m) else ctx.pageTopInsetPx(),
                 dp(Space.page),
-                if (inPane) dp(Space.xl) else ctx.pageBottomInsetPx()
+                if (inPane) dp(Size.paneBottomInset) else ctx.pageBottomInsetPx()
             )
         }
         val sv = ScrollView(ctx).apply {
@@ -57,62 +59,205 @@ class RecurringPage(
 
         val rules = store.rules()
         val accs = store.accountMap()
+        val entrance = ArrayList<View>()
 
-        val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainer, Shape.L)
-            setPadding(dp(Space.m), dp(Space.s), dp(Space.m), dp(Space.s))
-        }
+        // 页内标题：AppBar 已经写了页名，这里用 M3E editorial section header 给列表一个起点。
+        val head = with(Components) { ctx.m3SectionHeader(L.t("recurring"), "${rules.size}", c) }
+        col.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(Space.m) })
+
+        val box = groupCard()
         if (rules.isEmpty()) {
-            box.addView(
-                ctx.txt(L.t("recurring_empty"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                    setPadding(dp(Space.s), dp(Space.l), dp(Space.s), dp(Space.l))
-                }
-            )
+            val empty = emptyBlock(L.t("recurring_empty"))
+            box.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP))
+            entrance.add(empty)
+        } else {
+            rules.forEachIndexed { i, r ->
+                val itemRow = row(r, accs)
+                box.addView(itemRow, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    if (i > 0) topMargin = dp(Space.xxs)
+                })
+                if (i < ENTRANCE_CAP) entrance.add(itemRow)
+            }
         }
-        for (r in rules) box.addView(row(r, accs))
-        box.addView(
-            ctx.txt("+ " + L.t("add"), TypeRole.BodyMedium.size, c.primary, true).apply {
-                setPadding(dp(Space.s), dp(Space.l), dp(Space.s), dp(Space.l))
-                isClickable = true
-                setOnClickListener { askRule() }
-            }, LinearLayout.LayoutParams(MATCH, WRAP)
-        )
+        val add = actionButton(L.t("add"), L.t("add") + " · " + L.t("recurring")) { askRule() }
+        box.addView(add, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(Space.m) })
+        entrance.add(add)
         col.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
 
         col.addView(
             ctx.txt(L.t("recurring_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                setPadding(dp(Space.s), dp(Space.l), dp(Space.s), 0)
+                setPadding(dp(Space.xs), dp(Space.s), dp(Space.xs), 0)
             }
         )
+        animateIn(entrance)
         return sv
     }
 
     private fun row(r: RecurringRule, accs: Map<Long, Account>): LinearLayout {
+        val active = r.active
+        val cat = accs[r.categoryId]
         val line = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
-            setPadding(dp(Space.s), dp(Space.m), dp(Space.s), dp(Space.m))
+            minimumHeight = dp(Size.listRowTwoLine)
+            background = ctx.rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
+            setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.m))
             isClickable = true
             setOnClickListener { menu(r) }
+            with(Components) { pressScale(0.985f) }
         }
+        line.addView(categoryOrb(cat, !active), LinearLayout.LayoutParams(dp(Size.avatar), dp(Size.avatar)))
         val mid = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, dp(Space.s), 0)
         }
-        mid.addView(ctx.txt(r.name, TypeRole.BodyMedium.size, if (r.active) c.onSurface else c.onSurfaceVariant, true))
-        val cat = store.accountMap()[r.categoryId]?.let { accountLabel(it) } ?: "—"
-        val when2 = scheduleText(r) + " · " + cat
+        val title = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        title.addView(
+            ctx.txt(r.name, TypeRole.TitleMedium.size, if (active) c.onSurface else c.onSurfaceVariant, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        if (!active) {
+            title.addView(pill(L.t("pause")), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(Space.s) })
+        }
+        mid.addView(title, LinearLayout.LayoutParams(MATCH, WRAP))
+        val catName = cat?.let { accountLabel(it) } ?: "—"
+        val when2 = scheduleText(r) + " · " + catName
         val progress = if (r.totalCount > 0) {
-            " · " + r.doneCount + "/" + r.totalCount
+            "${r.doneCount}/${r.totalCount}"
         } else {
-            " · " + L.t("recurring_forever")
+            L.t("recurring_forever")
         }
-        mid.addView(ctx.txt(when2 + progress, TypeRole.BodySmall.size, c.onSurfaceVariant))
-        line.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
-        line.addView(ctx.txt(money(r.amountMinor), TypeRole.BodyMedium.size, c.onSurface, true))
+        mid.addView(
+            ctx.txt(when2, TypeRole.BodyMedium.size, c.onSurfaceVariant),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) }
+        )
+        mid.addView(
+            ctx.txt(progress, TypeRole.BodySmall.size, c.onSurfaceVariant),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xxs) }
+        )
+        line.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+            leftMargin = dp(Space.m)
+            rightMargin = dp(Space.s)
+        })
+        val right = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        right.addView(
+            ctx.txt(
+                money(r.amountMinor),
+                TypeRole.TitleMedium.size,
+                if (active) c.onSurface else c.onSurfaceVariant,
+                heavy = true
+            ).apply { gravity = Gravity.END }
+        )
+        if (active) {
+            right.addView(
+                ctx.txt(L.t("date") + " " + nextDateText(r), TypeRole.BodySmall.size, c.onSurfaceVariant)
+                    .apply { gravity = Gravity.END },
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(Space.xxs) }
+            )
+        }
+        line.addView(right, LinearLayout.LayoutParams(WRAP, WRAP))
         return line
+    }
+
+    // ---------------------------------------------------------------- M3E 视觉
+
+    /** 28dp 圆角分组卡（surfaceContainerLow，8dp 内衬）；内部放 16dp 圆角的内嵌行。 */
+    private fun groupCard(): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = ctx.roundBg(c.surfaceContainerLow, Shape.XL)
+        setPadding(dp(Space.s), dp(Space.s), dp(Space.s), dp(Space.s))
+    }
+
+    private fun pill(label: String): TextView =
+        with(Components) { ctx.m3StatusPill(label, c.surfaceContainerHighest, c.onSurfaceVariant) }
+
+    /** 行首圆盘：分类有内置图标就用 categoryContainer，自建 / 找不到就用周期图标。 */
+    private fun categoryOrb(cat: Account?, muted: Boolean): FrameLayout {
+        val key = cat?.legacyKey
+        val orb = FrameLayout(ctx).apply {
+            background = ctx.roundBg(
+                if (key != null) categoryContainer(ctx, key, c) else c.surfaceContainerHighest,
+                Shape.FULL
+            )
+        }
+        orb.addView(
+            ImageView(ctx).apply {
+                setImageResource(if (key != null) categoryIconRes(key) else R.drawable.ui_recurring)
+                setColorFilter(
+                    when {
+                        muted -> c.onSurfaceVariant
+                        key != null -> categoryColor(ctx, key, c)
+                        else -> c.primary
+                    }
+                )
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall), Gravity.CENTER)
+        )
+        return orb
+    }
+
+    /** 下次到期日：解析失败就原样显示，不让脏数据把整页搞崩。 */
+    private fun nextDateText(r: RecurringRule): String =
+        try {
+            L.dateShort(LocalDate.parse(r.nextDate))
+        } catch (e: Exception) {
+            r.nextDate
+        }
+
+    private fun actionButton(label: String, desc: String, onClick: () -> Unit): LinearLayout =
+        with(Components) {
+            ctx.m3Button(label, Components.ButtonStyle.TONAL, c, R.drawable.ic_add) { onClick() }
+        }.apply {
+            contentDescription = desc
+            (getChildAt(0) as? ImageView)?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            (getChildAt(1) as? TextView)?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+    private fun emptyBlock(text: String): LinearLayout {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(Space.l), dp(Space.xl), dp(Space.l), dp(Space.xl))
+        }
+        box.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.brand_minamo_mark)
+                setColorFilter(withAlpha(c.primary, 0.26f))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.brandMark), dp(Size.brandMark))
+        )
+        box.addView(
+            ctx.txt(text, TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                gravity = Gravity.CENTER
+                setLineSpacing(ctx.dpf(Space.xs), 1f)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
+        )
+        return box
+    }
+
+    private fun animateIn(views: List<View>) {
+        if (!Motion.enabled(ctx) || views.isEmpty()) return
+        views.forEachIndexed { i, v ->
+            v.alpha = 0f
+            v.translationY = ctx.dpf(Space.l)
+            MotionSpec.runSprings(
+                ctx,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                startDelayMs = (i * STAGGER_STEP_MS).coerceAtMost(STAGGER_CAP_MS)
+            ) { sp, ef ->
+                v.alpha = ef
+                v.translationY = ctx.dpf(Space.l) * (1f - sp)
+            }
+        }
     }
 
     /** 一句话描述周期：每月 N 日 / 每周周X / 每年 M 月 D 日。 */
@@ -167,17 +312,19 @@ class RecurringPage(
     private fun askRule(existing: RecurringRule? = null) {
         val inputs = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(Space.s))
         }
         var freq = existing?.freq ?: Recurring.MONTHLY
-        val name = field(L.t("recurring_name"), existing?.name ?: "")
+        val name = field("", existing?.name ?: "")
         // 金额字段改成只读，点击弹内置键盘面板（和其他金额输入一致）
         val amount = field(
-            L.t("amount"),
+            "",
             existing?.let { numText(it.amountMinor / 100.0) } ?: "",
             numeric = true
         ).apply {
             isFocusable = false
             isClickable = true
+            background = ctx.rippleBg(c.surfaceContainerHigh, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             setOnClickListener {
                 val cur = text.toString().trim().toDoubleOrNull()?.let { Math.round(it * 100.0) } ?: 0L
                 AmountPad.show(act, c, store.currency, L.t("amount"), cur) { minor, _ ->
@@ -190,17 +337,46 @@ class RecurringPage(
         val weekdayField = field("", (existing?.weekday ?: 1).toString(), numeric = true)
         val count = field("", (existing?.totalCount ?: 0).toString(), numeric = true)
 
-        val dayLabel = ctx.txt(L.t("recurring_day"), TypeRole.BodySmall.size, c.onSurfaceVariant)
+        val dayLabel = ctx.txt(L.t("recurring_day"), TypeRole.LabelLarge.size, c.onSurfaceVariant, medium = true)
         val dayBox = labeledWith(dayLabel, day)
         val monthBox = labeled(L.t("recurring_month_of_year"), monthField)
         val weekdayBox = labeled(L.t("recurring_weekday"), weekdayField)
-        val freqLabel = ctx.txt("", TypeRole.BodyMedium.size, c.onSurface)
+        val freqLabel = ctx.txt("", TypeRole.TitleSmall.size, c.onSurface, heavy = true)
         val workdayHint = ctx.txt(L.t("recurring_workday_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-            setPadding(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xs))
+            setPadding(dp(Space.xs), dp(Space.xs), dp(Space.xs), 0)
             visibility = View.GONE
         }
 
-        fun refreshFreq() {
+        // 频率切换时，进出场的字段一次性走 spatial / effects 弹簧（尊重 Motion.enabled）。
+        val fieldMotion = HashMap<View, ValueAnimator?>()
+        fun setShown(v: View, shown: Boolean, animate: Boolean) {
+            fieldMotion.remove(v)?.cancel()
+            if (!shown) {
+                v.visibility = View.GONE
+                v.alpha = 1f
+                v.translationY = 0f
+                return
+            }
+            val wasShown = v.visibility == View.VISIBLE
+            v.visibility = View.VISIBLE
+            if (animate && !wasShown && Motion.enabled(ctx)) {
+                v.alpha = 0f
+                v.translationY = -ctx.dpf(Space.s)
+                fieldMotion[v] = MotionSpec.runSprings(
+                    ctx,
+                    spatial = M3ESpring.expressiveFastSpatial,
+                    effects = M3ESpring.expressiveFastEffects
+                ) { sp, ef ->
+                    v.alpha = ef
+                    v.translationY = -ctx.dpf(Space.s) * (1f - sp)
+                }
+            } else {
+                v.alpha = 1f
+                v.translationY = 0f
+            }
+        }
+
+        fun refreshFreq(animate: Boolean = false) {
             freqLabel.text = when (freq) {
                 Recurring.WEEKLY -> L.t("recurring_weekly")
                 Recurring.BIWEEKLY -> L.t("recurring_biweekly")
@@ -209,19 +385,19 @@ class RecurringPage(
                 else -> L.t("recurring_monthly")
             }
             val needsWeekday = freq == Recurring.WEEKLY || freq == Recurring.BIWEEKLY
-            monthBox.visibility = if (freq == Recurring.YEARLY) View.VISIBLE else View.GONE
-            weekdayBox.visibility = if (needsWeekday) View.VISIBLE else View.GONE
+            setShown(monthBox, freq == Recurring.YEARLY, animate)
+            setShown(weekdayBox, needsWeekday, animate)
             // 按工作日不需要填日期（每周一至周五自动排）
-            dayBox.visibility = if (needsWeekday || freq == Recurring.WEEKDAY) View.GONE else View.VISIBLE
+            setShown(dayBox, !(needsWeekday || freq == Recurring.WEEKDAY), animate)
             dayLabel.text =
                 if (freq == Recurring.YEARLY) L.t("recurring_day_short") else L.t("recurring_day")
             // 按工作日会跳过法定节假日、并把调休上班日算作工作日
-            workdayHint.visibility = if (freq == Recurring.WEEKDAY) View.VISIBLE else View.GONE
+            setShown(workdayHint, freq == Recurring.WEEKDAY, animate)
         }
 
-        inputs.addView(name, LinearLayout.LayoutParams(MATCH, dp(Size.fieldCompact)))
+        inputs.addView(labeled(L.t("recurring_name"), name), LinearLayout.LayoutParams(MATCH, WRAP))
         inputs.addView(workdayHint, LinearLayout.LayoutParams(MATCH, WRAP))
-        inputs.addView(amount, LinearLayout.LayoutParams(MATCH, dp(Size.fieldCompact)))
+        inputs.addView(labeled(L.t("amount"), amount), LinearLayout.LayoutParams(MATCH, WRAP))
         inputs.addView(
             pickerRow(
                 L.t("recurring_freq"), freqLabel,
@@ -237,13 +413,14 @@ class RecurringPage(
                     4 -> Recurring.YEARLY
                     else -> Recurring.MONTHLY
                 }
-                refreshFreq()
-            }
+                refreshFreq(animate = true)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
         )
-        inputs.addView(monthBox)
-        inputs.addView(dayBox)
-        inputs.addView(weekdayBox)
-        inputs.addView(labeled(L.t("recurring_count"), count))
+        inputs.addView(monthBox, LinearLayout.LayoutParams(MATCH, WRAP))
+        inputs.addView(dayBox, LinearLayout.LayoutParams(MATCH, WRAP))
+        inputs.addView(weekdayBox, LinearLayout.LayoutParams(MATCH, WRAP))
+        inputs.addView(labeled(L.t("recurring_count"), count), LinearLayout.LayoutParams(MATCH, WRAP))
         refreshFreq()
 
         val all = store.accounts()
@@ -259,8 +436,8 @@ class RecurringPage(
         val balances = all.filter { it.leaf && it.isBalanceSide && !it.archived }
         var catId = existing?.categoryId ?: (expenses.firstOrNull()?.id ?: 0L)
         var accId = existing?.accountId ?: (balances.firstOrNull()?.id ?: 0L)
-        val catLabel = ctx.txt("", TypeRole.BodyMedium.size, c.onSurface)
-        val accLabel = ctx.txt("", TypeRole.BodyMedium.size, c.onSurface)
+        val catLabel = ctx.txt("", TypeRole.TitleSmall.size, c.onSurface, heavy = true)
+        val accLabel = ctx.txt("", TypeRole.TitleSmall.size, c.onSurface, heavy = true)
         fun refresh() {
             catLabel.text = store.accountMap()[catId]?.let { accountLabel(it) } ?: "—"
             accLabel.text = store.accountMap()[accId]?.let { accountLabel(it) } ?: "—"
@@ -270,13 +447,15 @@ class RecurringPage(
             pickerRow(L.t("category"), catLabel, expenses.map { accountLabel(it) }) { i ->
                 catId = expenses[i].id
                 refresh()
-            }
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
         )
         inputs.addView(
             pickerRow(L.t("account"), accLabel, balances.map { accountLabel(it) }) { i ->
                 accId = balances[i].id
                 refresh()
-            }
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
         )
 
         MdDialog(act, c)
@@ -328,19 +507,20 @@ class RecurringPage(
             .show()
     }
 
-    /** 一行「标签 + 当前值」，点了弹出 picker。 */
+    /** 一行「标签 + 当前值」，点了弹出 picker。全圆角 surfaceContainerHigh，与 filled field 同一语言。 */
     private fun pickerRow(
         label: String,
-        valueView: android.widget.TextView,
+        valueView: TextView,
         options: List<String>,
         onPick: (Int) -> Unit
     ): LinearLayout {
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(Space.xs), dp(Space.m), dp(Space.xs), dp(Space.m))
+            minimumHeight = dp(Size.textField)
+            setPadding(dp(Space.l), 0, dp(Space.m), 0)
             isClickable = true
-            background = ctx.rippleBg(0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED))
+            background = ctx.rippleBg(c.surfaceContainerHigh, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED))
             setOnClickListener {
                 MdDialog(act, c)
                     .title(label)
@@ -348,27 +528,40 @@ class RecurringPage(
                     .negative(L.t("cancel"))
                     .show()
             }
+            with(Components) { pressScale(0.985f) }
         }
-        r.addView(ctx.txt(label, TypeRole.BodyMedium.size, c.onSurfaceVariant), LinearLayout.LayoutParams(0, WRAP, 1f))
+        r.addView(
+            ctx.txt(label, TypeRole.LabelLarge.size, c.onSurfaceVariant, medium = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
         r.addView(valueView)
+        r.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                setColorFilter(c.onSurfaceVariant)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply { leftMargin = dp(Space.xs) }
+        )
         return r
     }
 
     /** 小标签 + 输入框（数字框必填默认值，光靠 hint 看不出填的是什么）。 */
     private fun labeled(label: String, fieldView: EditText): LinearLayout =
-        labeledWith(ctx.txt(label, TypeRole.BodySmall.size, c.onSurfaceVariant), fieldView)
+        labeledWith(ctx.txt(label, TypeRole.LabelLarge.size, c.onSurfaceVariant, medium = true), fieldView)
 
     /** 同上，但标签由调用方持有，频率切换时要改字。 */
-    private fun labeledWith(labelView: android.widget.TextView, fieldView: EditText): LinearLayout {
+    private fun labeledWith(labelView: TextView, fieldView: EditText): LinearLayout {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(Space.s), 0, 0)
+            setPadding(0, dp(Space.m), 0, 0)
         }
-        box.addView(labelView.apply { setPadding(dp(Space.xxs), 0, 0, dp(Space.xxs)) })
-        box.addView(fieldView, LinearLayout.LayoutParams(MATCH, dp(Size.touchMin)))
+        box.addView(labelView.apply { setPadding(dp(Space.xs), 0, 0, dp(Space.xs)) })
+        box.addView(fieldView, LinearLayout.LayoutParams(MATCH, WRAP))
         return box
     }
 
+    /** M3E 全圆角 filled field（FULL / 28dp，surfaceContainerHigh），聚焦时换 surfaceContainerHighest + primary 描边。 */
     private fun field(hint: String, initial: String, numeric: Boolean = false): EditText =
         EditText(ctx).apply {
             setText(initial)
@@ -378,13 +571,29 @@ class RecurringPage(
             } else {
                 InputType.TYPE_CLASS_TEXT
             }
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = Font.of(ctx, 400)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, TypeRole.BodyLarge.size)
+            typeface = Font.of(ctx, if (numeric) 500 else 400)
             setTextColor(c.onSurface)
             setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
-            background = ctx.outlinedFieldBg(0x00000000, c.outline)
+            background = ctx.roundBg(c.surfaceContainerHigh, Shape.FULL)
+            minHeight = dp(Size.textField)
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(Space.l), 0, dp(Space.l), 0)
             includeFontPadding = false
             setSingleLine(true)
+            defaultFocusHighlightEnabled = false
+            setOnFocusChangeListener { _, focused ->
+                background = if (focused) {
+                    ctx.roundBg(c.surfaceContainerHighest, Shape.FULL, c.primary)
+                } else {
+                    ctx.roundBg(c.surfaceContainerHigh, Shape.FULL)
+                }
+            }
         }
+
+    private companion object {
+        const val STAGGER_STEP_MS = 24L
+        const val STAGGER_CAP_MS = 180L
+        const val ENTRANCE_CAP = 8
+    }
 }

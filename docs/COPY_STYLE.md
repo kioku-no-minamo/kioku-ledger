@@ -36,8 +36,13 @@
 | 娱乐 / 居家 / 健康 / 学习 | 休闲 / 居住 / 医疗 / 教育 |
 | Fun / Home / Health / Learning | Leisure / Housing / Medical / Education |
 
-英文偏好：`records`（不是 entries 混用）、`configured`、`endpoint`、`retained / remains`、
-`restricted to`。避免 `a tiny…`、`awesome`、`simply`、`just` 这类修饰。
+英文偏好：`configured`、`endpoint`、`retained / remains`、`restricted to`。避免 `a tiny…`、`awesome`、`simply`、`just` 这类修饰。
+
+**record / entry 的分工**（3.57 明确）：
+
+- 单条记录、新建 / 编辑动作：`record`（`New record`、`Edit record`、`%d recurring records posted`）。
+- 凭证流水 / 账簿集合 / 条数统计：`entry / entries`（`Recent entries`、`Vouchers`、`919 entries`、`%d entries need converting`）——这里是会计意义上的「凭证条目」，不是普通记录。
+- 同一句里不要混用；中文一律「记录」，凭证页标题用「凭证流水」。
 
 ## 3. 句式节奏
 
@@ -54,6 +59,10 @@
 - 不卖萌、不用 emoji 充当文案（图标走矢量资源）。
 - 不承诺未实现的能力；不写营销词（`powerful`、`effortless`）。
 - 错误提示陈述事实，不指责用户：`金额无效` / `Invalid amount`。
+- **品牌名不翻译**：`Minamo Ledger`、`minamo-ledger`、`kioku-no-minamo`、`記憶の水面`、`Minamo Drop` 保持原样；
+  拉丁语彩蛋可写 `facies memoriae` 作为释义，但 GitHub 用户名 `kioku-no-minamo` 不改。
+- **法务文本例外**：`LICENSE`、`THIRD_PARTY_NOTICES.md`、`licenses/`、App 内 license 原文是法律声明，
+  不要求去人称 / 四语 / 短句；保持英文原文与版权方 notice。
 
 ---
 
@@ -108,6 +117,6 @@ Data remains on this device. Network access is strictly limited to WebDAV sync a
 
 ## 范围说明
 
-- **历史更新日志**（2.9 及更早）保留原有行文，作为开发记录；**新条目**按本风格撰写。
+- **历史更新日志**（3.56 及更早）保留原有行文，作为开发记录；**3.57 起的新条目**按本风格撰写。
 - 代码注释、README 的技术说明不受此约束（面向开发者，可以口语化）。
 - 拉丁语（彩蛋语言，`LLa.kt`）同样按本规范写：去人称、短句、命令式按钮；术语表见该文件头注释。

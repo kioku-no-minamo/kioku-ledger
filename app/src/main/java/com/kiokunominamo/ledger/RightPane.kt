@@ -44,6 +44,10 @@ import kotlin.math.abs
  * 这里只把“怎么开、开到哪、怎么收”收进一个类。方法体用 act.run 借用宿主的成员，与搬之前的扩展函数一致。
  */
 internal class RightPane(private val act: MainActivity) {
+    /** 二级面板切换 / 下钻 / 回退时的入场 spring（只动 alpha 与 16dp 横移，不碰布局宽度）。 */
+    private var paneMotion: ValueAnimator? = null
+    private var paneAnimateNext = false
+
     fun openEditor(r: Record?, origin: View? = act.fab) {
         act.run {
         editorOpen = true
@@ -237,6 +241,10 @@ internal class RightPane(private val act: MainActivity) {
         val p = secondaryPanePage
         if (p < 0) return
         val old = secondaryPane
+        val animateIn = (old != null || paneAnimateNext) && Motion.enabled(this)
+        paneAnimateNext = false
+        paneMotion?.cancel()
+        paneMotion = null
         secondaryPane = null
         if (old != null && old.parent === host) host.removeView(old)
         val w = if (secondaryPaneW > 0) secondaryPaneW else homePaneWidthPx() + dp(Space.l)
@@ -263,19 +271,38 @@ internal class RightPane(private val act: MainActivity) {
             )
             elevation = dpf(3f)
         }
+        if (animateIn) {
+            // 先设初始态再入栈：第一帧就是 alpha=0 / 右移 16dp，然后 spatial + effects 两条 spring 入场。
+            card.alpha = 0f
+            card.translationX = dpf(Space.l)
+        }
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.s))
+            setPadding(dp(Space.xs), dp(Space.s), dp(Space.xs), dp(Space.xs))
         }
         head.addView(
-            iconButton(R.drawable.ic_back) { closeSecondaryPane(rebuild = true) },
-            LinearLayout.LayoutParams(dp(Size.iconButton), dp(Size.iconButton))
+            // 48dp 触摸目标 + contentDescription 的返回键（从下钻页回到上一级面板）
+            overlayIconButton(this, c, R.drawable.ic_back, L.t("back")) {
+                closeSecondaryPane(rebuild = true)
+            },
+            LinearLayout.LayoutParams(dp(Size.touchMin), dp(Size.touchMin))
         )
         head.addView(
-            txt(secondaryTitle(p), TypeRole.TitleLarge.size, c.onSurface).apply {
+            txt(secondaryTitle(p), TypeRole.TitleLarge.size, c.onSurface, heavy = true).apply {
                 setPadding(dp(Space.m), 0, 0, 0)
-            }
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        head.addView(
+            // 右栏单独的关闭键：清空下钻栈，直接收起整个面板（根层与返回键等价）
+            overlayIconButton(this, c, R.drawable.ic_close, L.t("a11y_close")) {
+                paneTrail.clear()
+                closeSecondaryPane(rebuild = true)
+            },
+            LinearLayout.LayoutParams(dp(Size.touchMin), dp(Size.touchMin))
         )
         card.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
         card.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -287,6 +314,18 @@ internal class RightPane(private val act: MainActivity) {
         )
         secondaryPane = card
         fab.visibility = View.INVISIBLE
+        if (animateIn) {
+            val fromX = dpf(Space.l)
+            paneMotion = MotionSpec.runSprings(
+                this,
+                spatial = M3ESpring.expressiveFastSpatial,
+                effects = M3ESpring.expressiveFastEffects,
+                onEnd = { paneMotion = null }
+            ) { sp, ef ->
+                card.alpha = ef
+                card.translationX = fromX * (1f - sp)
+            }
+        }
         }
     }
 
@@ -305,6 +344,9 @@ internal class RightPane(private val act: MainActivity) {
     fun closeSecondaryPane(rebuild: Boolean) {
         act.run {
         val v = secondaryPane
+        paneMotion?.cancel()
+        paneMotion = null
+        paneAnimateNext = false
         val parent = secondaryPaneParent
         val w = secondaryPaneW
         secondaryPane = null
@@ -326,9 +368,11 @@ internal class RightPane(private val act: MainActivity) {
             if (parent != 0) {
                 Adaptive.reserveWidthDp = (w / resources.displayMetrics.density + 0.5f).toInt()
             }
+            paneAnimateNext = true
             showSecondaryPane()
             return
         }
+        paneAnimateNext = false
         Adaptive.reserveWidthDp = 0
         secondaryPaneParent = 0
         // 首页（parent 0）是 overlay：首页本来就在，不用重建；设置 / 报表要恢复整列宽
