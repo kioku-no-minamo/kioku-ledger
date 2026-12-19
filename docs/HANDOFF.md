@@ -1,4 +1,4 @@
-# 交接（v3.55 · HEAD = tag v3.55）
+# 交接（v3.56 · HEAD = tag v3.56）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,19 +9,20 @@
 ```bash
 cd ~/workspace/minamo-ledger
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.55..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.56..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
 **以命令输出为准，别抄文字里的数字。**
 
-### 3.55（2026-12-19）交接速览
+### 3.56（2026-12-19）交接速览
 
-- 版本 **3.55 / versionCode 69**，tag `v3.55`；项目名 Minamo Ledger，包名 `com.kiokunominamo.ledger`
+- 版本 **3.56 / versionCode 70**，tag `v3.56`；项目名 Minamo Ledger，包名 `com.kiokunominamo.ledger`
 - 本地目录：`D:\Documents\deepseek-harness\default-workspace\minamo-ledger`
-- 今天连发两版：**3.54 桌面小组件**（`LedgerWidgetProvider`，3×2、可缩放、深浅 / 动态色、四语 / 拉丁语、预览图、点击回 App）+ **3.55 科目自定义排序与隐藏**（`AccountsPage` 上移 / 下移 / 隐藏 / 显示；编辑旧凭证保留隐藏科目与付款账户；预算 / 周期选择器跟随顺序；同步 `sortOrder`；schema 仍 14）
-- 手机：3.55 已覆盖安装；3.54 小组件仍在桌面第 5 页作验收样张（用户可自行移除）；真机数据 919 条，自检 22 项 PASS、`visible=919/919`、net=-34823.76（2026-12-19）
-- 测试期间临时加的「餐饮预算 / 隐藏 / 排序 / 编辑」已从备份还原；真机 App 语言写这份时是 **English**（验证脚本需要中文时会临时切换再切回）
+- 今天连发三版：**3.54 桌面小组件** + **3.55 科目自定义排序与隐藏** + **3.56 M3 Expressive 重做 Reports / 设置 → 关于**
+- **3.56 重点**：Reports 从「一串同级标题 + 同款白卡」改成 hero（净资产）→ 两张 tonal 体检卡（试算 / 会计等式）→ 分组大号小计 + 下沉明细（账户余额）→ 两张 tonal 工具卡；关于改成品牌卡，GitHub 与 Changelog 并排为操作按钮，不再显示裸 URL。调研与映射见 `docs/M3E_NOTES.md`
+- 手机：3.56 已覆盖安装；小组件仍在桌面第 5 页作验收样张（用户可自行移除）；真机数据 919 条，无预算 / 无周期规则，自检 22 项 PASS、`visible=919/919`、net=-34823.76（2026-12-19）
+- 真机 App 语言写这份时是 **English**（验证脚本需要中文时会临时切换再切回）；测试期间临时改的预算 / 分类 / 语言均已还原
 - **还没做的事都在 §8**：功能方向只剩 1 项（报表按维度看）+ 已知限制 + 待验的小尾巴
 
 ## 1. 这是什么
@@ -76,10 +77,14 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.55 / versionCode 69`（tag `v3.55`）。本版内容：
+**版本**：`3.56 / versionCode 70`（tag `v3.56`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
+| M3E Reports（3.56） | 主结论净资产占 `primaryContainer` 非对称大圆角 hero（TL/TR/BL 48、BR 16；DisplayMedium 强调字重 + 自动缩字 + tertiaryContainer 圆盘 + 全部校验状态）；试算 / 会计等式改为自带标题和状态的 `secondaryContainer` / `tertiaryContainer` 32dp 体检卡；等式先并排 `Assets−Liabilities = Equity+surplus` 再 2 列小网格；账户余额 = surfaceContainerLow 组卡 + 下沉 surfaceContainerHigh 明细面板（大号小计 + account count + 折算说明）；多币种 / 工具区同套容器 |
+| M3E Tools / 关于（3.56） | 凭证流水 / 回收站收成两张并排 tonal 行动卡（32dp 圆角、圆形图标、计数，回收站为空不可点）；关于 = `surfaceContainerHigh` 品牌卡（ABOUT overline + 可长按版本胶囊 + launcher 图标 + TitleLarge 应用名 + BodyMedium 说明 + Changelog tonal / GitHub outlined 并排按钮 + 开源 caption）；原始 GitHub URL 只进 contentDescription / 失败 toast |
+| M3E tokens / motion（3.56） | `Shape.LPlus 20 / XLPlus 32 / XXL 48`；`Size.heroOrb 56 / actionIconOrb 40 / actionTileMin 128 / brandMark 48 / sectionMarkW/H`；`Motion.expressiveSpatial = OvershootInterpolator(0.9)` + `MotionSpec.expressiveMs`；`m3Button` 与行动卡 `pressScale(0.97)` 弹性按压；成功状态 = on 色 10% 状态层 + 勾，失败才 errorContainer |
+| 真机验证（3.56） | 浅色 / 深色、英文 / 中文 Reports 与 About 截图核对；版本胶囊长按 SelfTest 22 项 PASS；Changelog 打开、GitHub 拉起 GitHub App、Vouchers tile 进入流水页、回收站空态不可点；1216×2640 ColorOS Android 16 |
 | 科目排序 | 账户与科目页：分组行固定在每类前面，可见科目按 `sort_order`，隐藏科目排最后；科目菜单 `上移 / 下移 / 重命名 / 隐藏 / 显示`；隐藏行变暗 + `已隐藏`；同类最后一个可见科目不可隐藏；`Db.setCategoryLayout` 单事务写回连续 rank |
 | 编辑安全（3.55） | 旧凭证若挂在隐藏科目，编辑时把该隐藏科目保留在 chip 行末尾并保持选中；分类从分录真实 `accountId` 读回（自建科目不再塌成 "other"）；付款账户也从分录读回（不再沿用上次草稿把微信改成现金） |
 | 选择器跟随（3.55） | 记账页 chip 按自定义顺序、默认选第一个可见；预算 / 周期选择器按顺序只列可见，但已设预算 / 已有规则挂着的隐藏科目仍保留；首页按科目预算卡片按新顺序；同步 merge 条件加 `sortOrder` |
@@ -89,7 +94,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 | 预算口径共用 | `Ledger.budgetMeter()`（纯函数）+ `BudgetMeter`；首页 hero 与小组件同源：按科目设预算只比较已设预算科目，否则回落旧单一总额；未设额度 `over=false`、比例 0 |
 | 日语旧名修复 | `LJp.kt` 的 `app_name` 从改名遗漏的「コインブック」改为 `Minamo Ledger`（影响 AppBar 与小组件品牌） |
 | 真机验证 | 小组件在 ColorOS 桌面（1216×2640）实放 3×2：未设预算 / 预算 ¥300 剩余 ¥14.31 / 预算 ¥1 超支 ¥284.69 / 拉丁语与中文 / 覆盖安装后残留绑定与点击打开均通过；临时预算已清零还原 |
-| 验证脚本 | `verify_smoke.ps1` 修「自检在页底 → 账本行找不到」、改 `motionevent` 长按；3.54 / 3.55 真机 11/11 PASS。`verify_transfer.ps1` 修 SelfTest 旧日志正则与长按；**未整跑**（见 §8.3） |
+| 验证脚本 | `verify_smoke.ps1` 修「自检在页底 → 账本行找不到」、改 `motionevent` 长按；3.56 起 Reports 入口由「全部凭证」行改成 Tools 的「凭证流水」tile（脚本已同步）；3.54 / 3.55 / 3.56 真机 11/11 PASS。`verify_transfer.ps1` 修 SelfTest 旧日志正则与长按；**未整跑**（见 §8.3） |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -128,9 +133,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 ```
 纯逻辑（kotlinc + java）   297 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0、老格式外币折算）
-                           3.55 实测：visible=919/919 failures=0 OK，net=-34823.76（log tag MinamoLedgerSelfTest）
-check_i18n.py              zh=en=ja=la=364，used=322
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切中文跑，跑完还原 English）
+                           3.56 实测：visible=919/919 failures=0 OK，net=-34823.76（log tag MinamoLedgerSelfTest）
+check_i18n.py              zh=en=ja=la=371，used=325
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.56；App 临时切中文跑，跑完还原 English）
 ```
 
 ## 4. 记账模型（不变量，改任何东西都不能破）
@@ -236,7 +241,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切
 | 键鼠 | 编辑页物理键盘输金额 / 回车 / Esc；宽屏 ↑↓ 靠**焦点导航**换选中（不要拦 DPAD DOWN）；行右键 = 编辑 / 删除 |
 | 配置变更 | `configChanges` 已声明，所以旋转/分屏**不会重建 Activity**：必须在 `onConfigurationChanged` 手动重建骨架，否则停在旧布局 |
 
-## 8. 下一步 / 还没做的事（2026-12-19，v3.55 之后整理）
+## 8. 下一步 / 还没做的事（2026-12-19，v3.56 之后整理）
 
 > 这一节就是给下一手的待办。做完一条就把它删掉 / 标上版本号，别让它变成历史书。
 
@@ -253,6 +258,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切
 - 科目自定义顺序只作用于管理页、记账 / 预算 / 周期选择器、首页按科目预算卡片；统计页分类明细仍按金额降序（有意），报表的全账科目汇总不按自定义顺序排
 - 隐藏的科目在管理页仍然列出（变暗 + `已隐藏`），不能物理删除；有历史 / 预算 / 周期规则引用的科目继续保留这些数据
 - 既有口径：统计页按 `Record.category`（`legacyKey ?: "other"`）聚合，自建科目 / 改名后的科目会归到「其他」；3.55 只在编辑页改为按真实 `accountId` 取回，没有改统计聚合
+- M3E 落地范围：本轮只重做 Reports 与 Settings → About，并新增共享 shape / motion / press tokens；首页、统计、编辑页的旧 M3 版式没有整体迁移。没有 Google Sans Flex / Roboto Flex，也没有 MaterialShapes 多边形与真正的 shape morph（靠非对称圆角 + 状态层 + 轻量 overshoot 近似）
 - 对话框 / 日历是手写组件，没有 Material Components 那套完整无障碍语义
 - 手机横屏（高度 <480dp）时内置键盘占满内容区，按 `=` 收起才看得到表单；平板不受影响
 - `Changelog.kt` 与 `CHANGELOG.md` 是两份独立文案，发版要手动同步
@@ -264,9 +270,10 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切
 
 ### 8.3 待验证 / 小尾巴
 
-- **`tools/verify_smoke.ps1` 已在 3.54 / 3.55 真跑 11/11 PASS**（2026-12-19）：修了 Self-Test 后停在页底导致找不到「账本」、300ms fling 跳过中间行、版本号长按改用 `motionevent`；App 临时切中文验证，跑完切回用户语言（English）。
+- **`tools/verify_smoke.ps1` 已在 3.54 / 3.55 / 3.56 真跑 11/11 PASS**（2026-12-19）：修了 Self-Test 后停在页底导致找不到「账本」、300ms fling 跳过中间行、版本号长按改用 `motionevent`；3.56 把 Reports 入口从「全部凭证」改成 Tools 的「凭证流水」tile；App 临时切中文验证，跑完切回 English。
 - `tools/verify_transfer.ps1` 已修两处已知失效（`PASS entries readable count=` 的新日志、版本号长按 `motionevent`），但**还没在 3.54 / 3.55 整跑**（它会在真实账本里转两笔再反向转回，跑前确认可接受 / 先备份）。
 - 3.55 科目排序 / 隐藏的真机验证覆盖：下移、隐藏、显示、新建时隐藏项不出现且默认顺序生效、编辑旧隐藏科目保留选中、编辑旧记录保留付款账户；测试通过后**从 SQLite 备份恢复了原库**。预算 / 周期挂在隐藏科目上的分支只做了代码走查 + 纯逻辑，未逐一真机点；跨设备同步的 `sortOrder` 只测了 `needsSync` 纯逻辑，未真机双端同步。
+- 3.56 Reports / 关于的真机验证是 1216×2640 竖屏，覆盖浅色 / 深色、英文 / 中文；宽屏 / 右栏面板没有重新截图复验（沿用 3.55 分支，但新工具卡 / 等式对照在 380dp 面板里未真机看过）；日语 / 拉丁语 Reports 只靠四语表齐平，未截图。屏幕阅读器 / 大字模式未验。
 - 小组件每月跨月刷新只验了 `YearMonth.now()` 纯逻辑、30 分钟周期 + App 前后台触发；没有改系统日期做跨月真机试验。Android 8–11 的静态预览 / 静态进度 tint 只做源码与 `aapt2` 校验，真机是 Android 16。
 - UI 文案在拉丁语下也过了一遍：小组件短标签 / 预算行都放得下；中文真机也截图验过。日语 / 普通 Android 11 颜色分支未单独截图。
 - 3.53 的 IME 修复只在**手机竖屏 + 英文**下验过（New record / Edit record 都验了：点备注 → note 与 Save 都在键盘上方）。
@@ -288,10 +295,11 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切
 - **3.53**：改名 Minamo Ledger（`com.kiokunominamo.ledger`）+ Optional note 的 IME 遮挡修复 + 设置 → 关于 GitHub 链接。
 - **3.54**：桌面小组件（本月支出 + 预算进度；`LedgerWidgetProvider`、`budgetMeter` 共用口径、动态色 / 深浅色 / 四语、预览图、后台刷新 / 点击回 App）；修日语旧应用名；修 `verify_smoke.ps1` 并真机 11/11；`verify_transfer.ps1` 正则 / 长按修正（未整跑）。
 - **3.55**：科目自定义排序与隐藏（`CategoryOrder.kt`、`AccountsPage` 菜单 / 分组置前 / 隐藏行、`Db.setCategoryLayout` 单事务、记账 / 预算 / 周期选择器跟随）；编辑旧凭证保留隐藏科目 / 实际分类 / 付款账户；`importBundle` 合并 `sortOrder`；无 schema 变更；纯逻辑 297 项。
+- **3.56**：M3E 重做 Reports（hero → 两张 tonal 体检卡 → 分组余额 → tonal 工具卡）与设置 → 关于（品牌卡 + 并排 Changelog / GitHub 按钮）；`Shape.LPlus/XLPlus/XXL`、`Motion.expressiveSpatial`、`pressScale` 弹性按压；`docs/M3E_NOTES.md`；`verify_smoke.ps1` 同步 Reports 新入口并 11/11。
 
 ### 8.5 如果还想做（低优先，没排期）
 
-- 桌面小组件（3.54）与科目排序 / 隐藏（3.55）都已做完；README Roadmap 只剩「报表按维度看」这个口径待定的点子。
+- 桌面小组件（3.54）、科目排序 / 隐藏（3.55）、M3E Reports / 关于（3.56）都已做完；README Roadmap 只剩「报表按维度看」这个口径待定的点子。若继续推进 M3E：首页 / 统计 / 编辑页的 tonal 层级与按压缩放还没整体重做，旧页与新 Reports 的「expressive 程度」目前不完全一致。
 - 其它：WebDAV 增量 / 冲突提示 UI、release keystore、无障碍语义、小屏横屏的键盘布局。
 
 ## 9. 这个仓库的坑（都踩过）
@@ -508,6 +516,19 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切
 - **真机改数据的自保**：验证排序 / 隐藏前用 root 把 `databases/minamo-ledger.db` 备份到 Termux home；测完 `am force-stop` → 拷回 → 删 `-journal/-wal/-shm` → `chown u0_a508` → 重启 App 验证余额 / 排序还原。App 运行时直接覆盖 DB 会被旧连接写回。
 - **验证坐标**：Accounts 页菜品菜单行高约 149px，可见第一项菜单是 `Move down / Rename / Hide`（无 Move up）；隐藏后在「Expenses」组末尾、变暗并带 `Hidden`；重新 Show 追加到可见末尾，不会回到原位（要恢复原顺序需手动上移或还原备份）。
 
+### M3 Expressive（3.56）
+
+- **先读 `docs/M3E_NOTES.md`**：里面记了查过的官方 M3 页面（Expressive tactics、Typography、Shape、Motion、Usability）与每条原则落到哪个文件。别只把圆角放大就说是 M3E。
+- **层级靠对比，不靠堆标题**：Reports 一屏只留一个 hero（净资产 primaryContainer）；试算 / 会计等式直接做成自带标题+状态的 tonal 卡（secondary / tertiaryContainer），不再各套一个灰色 section 标题。账户区才用大号 section title（primary 竖条 + TitleLarge 700）。新增 / 改页面先问「这一屏的主结论是谁」。
+- **容器关系**：hero = primaryContainer；trial = secondaryContainer；equation = tertiaryContainer；tools = secondaryContainer + tertiaryContainer；账户组 = surfaceContainerLow 外层 + surfaceContainerHigh 明细。状态成功不要用实心 secondaryContainer（跟卡片同色会看不见）——用 on 色 10% 状态层 + 勾；失败才 errorContainer。
+- **形状**：`Shape.LPlus 20 / XLPlus 32 / XXL 48` 是 M3E 扩展（`Palette.kt`）。hero 用 `roundBgCorners` 做非对称：`[XXL, XXL, L, XXL]`（TL/TR/BR/BL）；32 用于体检 / 工具卡，28 用于分组 / 关于卡。`roundBgCorners` 参数顺序是 TL,TR,BR,BL，别写反。hero / About 的 `clipToOutline = true` 才能让圆角裁掉内部图形。
+- **排版**：`txt(..., heavy = true)` = 700，只给 hero 金额、section / card 标题、状态和关键数值；标签用 `medium = true`。金额长数字用 `autoAmount()`（`setAutoSizeTextTypeUniformWithPresetSizes`，API 26+）——**不要**用 `setAutoSizeTextTypeUniformWithConfiguration(minSp: Float, ...)`，它要的是按 unit 换算后的整数，传 Float 编译不过。窄屏 / 大金额已靠它避免换行。
+- **GitHub 入口**：3.56 起 About 是品牌卡，Changelog（tonal）+ GitHub（outlined）并排按钮；不再把 URL 当 settingRow 的 value。URL 只在 contentDescription（「GitHub · https://…」）和启动失败 toast 里。版本号是右上 tonal 胶囊，**长按**仍触发 `SelfTest.run(store)`；别把长按监听搬丢。
+- **按钮 / 工具卡按压**：`m3Button` 与 action tile 用 `pressScale(0.97f)`——`pressScale` 是 `Components` 的成员扩展，在页面里要 `with(Components) { pressScale(...) }`；release 用 `MotionSpec.expressiveMs` + `OvershootInterpolator(0.9f)` 近似 M3E spatial spring，尊重系统动画倍率。不要在页面另写裸 duration。
+- **About 品牌图标**：`ImageView.setImageResource(R.mipmap.ic_launcher)` + `clipToOutline = true` 在 API 26+ 可显示自适应图标；实测 ColorOS 正常。若某 ROM 不渲染 adaptive icon，退回 `ic_launcher_foreground` 画在 primaryContainer 圆块上。
+- **Reports 测试入口已变**：`verify_smoke.ps1` 的 Vouchers 检查从 `Tap-Text "全部凭证"` 改为点 Tools 的 `"凭证流水"` tile（3.56 已同步并 11/11）。再改 Reports 时记得同步脚本。
+- **深色 / 中文核对过**：`cmd uimode night yes` → 截图 → `cmd uimode night no`；中文切回英文后确认 prefs `lang=en`。宽屏 / 右栏未复验，见 §8.3。
+
 ### 文案
 
 - 新增文案必须中 / 英 / 日 / 拉丁四语齐备（`L.kt` zh+en、`LJp.kt` ja、`LLa.kt` la）；
@@ -540,7 +561,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切
 | `HomeView.kt` | `HomePage(act)`：首页（月条 / 筛选 chip / 列表 / 本月概况）、`recordRow`、详情选中模型、悬停、toggleDay / toggleKind（3.49 起独立页面类） |
 | `HomeHelpers.kt` | 首页与统计页共用的小 helper：`monthSwitcher` / `iconButton` / `sectionLabel` / `emptyCard`（MainActivity 扩展） |
 | `StatsView.kt` | `StatsPage(act)`：统计页（口径、环形图、趋势、分类明细）——3.44 起是独立页面类，不再是扩展函数 |
-| `SettingsView.kt` | `SettingsPage(act)`：设置页 + `cardBox` / `cardHeader` / `divider` / `settingRow` / `rateCountText`（3.45 起独立页面类） |
+| `SettingsView.kt` | `SettingsPage(act)`：设置页 + `cardBox` / `cardHeader` / `divider` / `settingRow` / `rateCountText`（3.45 起独立页面类）；3.56 起 About 为 `aboutCard()` 品牌卡（版本胶囊长按自检、Changelog/GitHub 按钮组、`brandMark()`、`openGithub()`） |
 | `RightPane.kt` | `RightPane(act)`：编辑面板与二级页面板的挂载 / 收起 / 宽度、页面工厂（rates / backups / accounts）；3.48 起独立类，MainActivity 里是 `panes` |
 | `EditorView.kt` | `EditorPage(act)`：记账表单、内置键盘、分类 / 账户 / 维度 / 折扣 / 退款 / 标签 / 日期 / 时刻 / 汇率 / 保存（3.50 起独立页面类） |
 | `MainDialogs.kt` | `MainDialogs(act)`：语言 / 本位币 / 预算 / 账本 / fieldInput / 删除确认 / 更新日志 / WebDAV / CSV 导入导出（3.51 起独立类） |
@@ -554,13 +575,13 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切
 | `SproutsCsv.kt` | Sprouts 导出解析（Record / Discount / Refund / TransferRow）；行级 `Currency` / `Currency rate` → 外币纪录 |
 | `Currency.kt` | 9 个币种清单、符号、小数位、按币种格式化（不依赖 `L`，可在纯逻辑测试里跑） |
 | `RateFetch.kt` | 批量拉取汇率（frankfurter.app / ECB，后台线程 + 主线程回调） |
-| `Components.kt` | M3 组件工厂（唯一允许拼 UI 的地方） |
+| `Components.kt` | M3 组件工厂（唯一允许拼 UI 的地方）；3.56 `m3Button` 加 `pressScale(0.97)`；`pressScale` release 改 M3E 弹性回弹 |
 | `L.kt` / `LJp.kt` / `LLa.kt` | 四语文案：zh+en / ja / la（彩蛋） |
-| `Tokens.kt` | `Space` / `Size` / `Elev`（含 rail / 内容列 / 面板宽度） |
-| `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效 |
+| `Tokens.kt` | `Space` / `Size` / `Elev`（含 rail / 内容列 / 面板宽度）；3.56 加 `heroOrb / actionIconOrb / actionTileMin / brandMark / sectionMarkW/H` |
+| `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状（3.56 加 `Shape.LPlus/XLPlus/XXL`）/ 动效（3.56 加 `expressiveSpatial` + `expressiveMs`） |
 | `RatesPage.kt` | 汇率表页（逐币种看 / 改 / 删 / 历史 / 批量拉取 / 缺汇率提示） |
 | `BackupsPage.kt` | 备份与恢复页（快照列表 / 预演 / 恢复 / 手动备份） |
-| `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面（都支持 `build(inPane = true)` 进右栏：小内边距、底边距 96dp；`AccountsPage` 另有 `paneWidthPx` ≥520dp 时两列；3.55 起科目区带排序提示、隐藏标签与 `categoryMenu`，`RecurringPage` 选择器按 `CategoryOrder` 过滤并保留当前隐藏项） |
+| `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面（都支持 `build(inPane = true)` 进右栏：小内边距、底边距 96dp；`AccountsPage` 另有 `paneWidthPx` ≥520dp 时两列；3.55 起科目区带排序提示、隐藏标签与 `categoryMenu`，`RecurringPage` 选择器按 `CategoryOrder` 过滤并保留当前隐藏项）；3.56 起 `ReportsPage` 为 M3E 重写（hero / trialCard / equationCard / accountGroupCard / currencyCard / actionTile / filterBanner；`autoAmount` / `statusInline` / `section`） |
 | `HomeCalendar.kt` | 首页只读月历（日号 + 当天净额，数据来自 `Store.dailyNet`） |
 | `Dialogs.kt` | `MdDialog`（28dp 圆角、24sp 标题、长列表自动滚、`fullscreen()`） |
 | `DatePicker.kt` / `TimePicker.kt` | 手搓的日历 / 时刻选择器（对话框内容，不是 Dialog 本身） |
@@ -571,7 +592,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切
 | `Widget.kt` | 桌面小组件 `LedgerWidgetProvider`：`onUpdate` / options changed / `goAsync` + 单线程队列、`RemoteViews` 构建、`requestRefresh`；布局 / provider 元数据在 `res/layout/widget_ledger.xml`、`res/xml/ledger_widget_info.xml`、`res/values/widget_*.xml` |
 | `tools/LedgerTest.kt` + `tools/test_ledger.ps1` | 纯逻辑断言 297 项（含预算口径 13 项、科目排序 / 隐藏 22 项；Windows 侧脚本要带 `Currency.kt` 与 `CategoryOrder.kt`） |
 | `tools/check_i18n.py` | 四语文案表齐平 + 占位符一致性 |
-| `tools/verify_smoke.ps1` | 真机冒烟 11 项（**前提**：UTF-8 with BOM、App 语言必须中文；3.54 修了设置页滚动定位与长按，3.54 / 3.55 均 11/11） |
+| `tools/verify_smoke.ps1` | 真机冒烟 11 项（**前提**：UTF-8 with BOM、App 语言必须中文；3.54 修了设置页滚动定位与长按，3.56 同步 Reports 的「凭证流水」tile；3.54 / 3.55 / 3.56 均 11/11） |
 | `tools/verify_transfer.ps1` | 真机转账两轮；3.54 修了自检 entries 日志正则与长按（未整跑） |
 
 ## 12. 验收基线（别让这些数字变差）
@@ -579,9 +600,13 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切
 ```
 纯逻辑（kotlinc + java）   297 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
-                           3.55 实测：visible=919/919 failures=0 OK，net=-34823.76
-check_i18n.py              zh=en=ja=la=364，used=322
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；设置页滚动 / 长按已修）
+                           3.56 实测：visible=919/919 failures=0 OK，net=-34823.76
+check_i18n.py              zh=en=ja=la=371，used=325
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.56；设置页滚动 / 长按 + Reports tile 已修）
+3.56 build                  build.ps1 成功（54 源文件 / 169 类 / MinamoLedger-3.56.apk）
+3.56 Reports / About        浅色 / 深色 + 英文 / 中文截图；hero / trial / equation / account groups / By currency / Tools 全链路；
+                           版本胶囊长按 SelfTest 22 项 OK；Changelog 打开、GitHub 拉起 GitHub App、Vouchers tile 进流水、
+                           回收站空态不可点；测试后 App 语言 English、数据 919 / 预算 0 / 规则 0
 3.55 build                  build.ps1 成功（54 源文件 / 169 类 / MinamoLedger-3.55.apk）
 3.55 科目排序 / 隐藏        管理页下移餐饮 → 交通、餐饮…；隐藏 → 变暗带 Hidden；新建默认交通、列表无餐饮；
                            编辑旧餐饮 / 微信记录仍选中两者，保存后 DB 两腿 account 11 + 4、现金余额 -¥149.00 不变；

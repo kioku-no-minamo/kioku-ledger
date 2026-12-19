@@ -169,6 +169,19 @@ object Size {
     /** 图例圆点。 */
     const val legendDot = 9f
 
+    // ---- M3E 报表 / 关于 ----
+    /** 报表 hero 右上角的强调圆盘（内含 24dp 图标）。 */
+    const val heroOrb = 56f
+    /** 报表底部两张工具卡的图标圆盘。 */
+    const val actionIconOrb = 40f
+    /** 报表底部工具卡的最小高度：两列并排时等高、可点。 */
+    const val actionTileMin = 128f
+    /** 设置 → 关于的品牌图标块。 */
+    const val brandMark = 48f
+    /** 报表区块标题前的竖向强调条。 */
+    const val sectionMarkW = 4f
+    const val sectionMarkH = 20f
+
     // ---- 右侧面板 ----
     /** 面板最小 / 最大宽度。 */
     const val paneMin = 380f

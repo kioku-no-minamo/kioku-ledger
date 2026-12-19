@@ -2,6 +2,35 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.56] — 2026-12-19 · versionCode 70
+
+**M3 Expressive 视觉重做**：Reports 的信息层级 + 设置 → 关于的品牌 / GitHub 区。仍然手搓 framework View，不引入 AndroidX / Compose。
+
+### Reports
+- 主结论 **净资产**：`primaryContainer` + 非对称大圆角（TL/TR/BL 48dp、BR 16dp）+ `DisplayMedium` 强调字重大数字（自动缩字）+ `tertiaryContainer` 强调圆盘；底部一行放公式与「全部校验通过 / 需要检查」内联状态
+- **试算平衡** / **会计等式**：不再是「同级 section 标题 + 同款白卡」。二者是自带标题、`secondaryContainer` / `tertiaryContainer` 的 32dp 大圆角体检卡：
+  - 试算平衡先给 Debits / Credits 两列大数字，再给差额条；
+  - 会计等式先给 `Assets − liabilities = Equity + surplus` 的并排对照，再把 6 个明细压成 2 列小网格
+- **账户余额**：`surfaceContainerLow` 外层 + `surfaceContainerHigh` 下沉明细面板；组头 = type 色点 + `TitleMedium` 强调标题 + `HeadlineSmall` 大号小计，下方 account count / 本位币折算说明；组间留白加大
+- **按币种**：沿用同一套下沉面板，不再是孤零零一张白卡
+- **Tools**：原「凭证流水」「回收站」两段标题 + 白卡行收成两张并排 tonal 行动卡（`secondaryContainer` / `tertiaryContainer`、32dp 圆角、圆形图标、计数），回收站为空时只展示状态不可点
+- 筛选提示改成 `tertiaryContainer` tonal banner；区块标题 = primary 竖条 + `TitleLarge` 强调字重
+
+### 设置 → 关于
+- 改为品牌卡：`surfaceContainerHigh` + 28dp 圆角；顶部 `ABOUT` 小标题（primary）+ 版本胶囊（长按仍跑 22 项自检）
+- 品牌行 = 真实 launcher 图标（裁成圆角方块）+ `TitleLarge` 应用名；下方正文改 `BodyMedium`
+- `Changelog`（tonal）与 `GitHub`（outlined）并排成同一组操作按钮；GitHub 不再显示整条 URL，改为一句 caption「Open source · source code & releases」，URL 只留在 accessibility 描述与点击行为里
+
+### 设计系统（M3E）
+- `Shape` 增加 M3E 阶梯：`LPlus 20 / XLPlus 32 / XXL 48`；新增 `Tokens.kt` 的报表 / 关于尺寸 token
+- 新增 `Motion.expressiveSpatial`（轻量 `OvershootInterpolator` 近似 spatial spring）+ `MotionSpec.expressiveMs`；`m3Button` 与新的 tonal 行动卡增加弹性按压缩放（尊重系统动画倍率）
+- 状态胶囊：成功用当前容器文字色的 10% 状态层 + 勾，失败才用 `errorContainer`；取代原来在 tonal 卡上不协调的实心 chip
+- 调研与映射见 `docs/M3E_NOTES.md`；设计来源：[M3 Expressive 官方介绍](https://m3.material.io/blog/building-with-m3-expressive)、[Typography](https://m3.material.io/styles/typography)、[Shape](https://m3.material.io/styles/shape)、[Motion overview](https://m3.material.io/m3/pages/motion-overview/)、[Usability](https://m3.material.io/foundations/usability/overview)
+
+### 验证
+- 纯逻辑断言仍 **297 passed, 0 failed**；四语表 `zh=en=ja=la=371`，`used=325`；SelfTest 22 项 PASS、`visible=919/919`
+- 真机（1216×2640，ColorOS / Android 16）浅色 / 深色、英文 / 中文截图核对；版本胶囊长按自检、Changelog、GitHub（拉起 GitHub App）、Vouchers 工具卡均逐项点过；回收站为空时不可点
+
 ## [3.55] — 2026-12-19 · versionCode 69
 
 **科目自定义排序与隐藏**：不改 schema；复用已有的 `accounts.sort_order` 与 `archived`。顺手修了编辑旧凭证的两个数据正确性问题。

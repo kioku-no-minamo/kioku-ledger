@@ -209,8 +209,8 @@ object Components {
                 android.view.MotionEvent.ACTION_UP,
                 android.view.MotionEvent.ACTION_CANCEL ->
                     view.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(MotionSpec.stateMs(view.context))
-                        .setInterpolator(MotionSpec.enter).start()
+                        .setDuration(MotionSpec.expressiveMs(view.context))
+                        .setInterpolator(MotionSpec.expressive).start()
             }
             false
         }
@@ -355,6 +355,7 @@ object Components {
             }
             isClickable = true
             setOnClickListener { onClick() }
+            pressScale(0.97f)
         }
         if (iconRes != null) {
             btn.addView(

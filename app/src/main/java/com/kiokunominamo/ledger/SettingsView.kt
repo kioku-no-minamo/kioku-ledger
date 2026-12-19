@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 
 /** 项目仓库地址（设置 → 关于 → GitHub）。 */
@@ -97,44 +99,7 @@ internal class SettingsPage(private val act: MainActivity) {
         g4.addView(divider(56f))
         g4.addView(settingRow(L.t("dav_sync_now"), act.dialogs.lastSyncText(), iconRes = R.drawable.ui_sync) { act.dialogs.runSync() })
 
-        val g3 = cardBox()
-        // 版本号挪到标题行右侧：原来卡在卡片底部，孤零零一行、跟谁都不成组。
-        // 长按它跑真机自检（adb logcat -s MinamoLedgerSelfTest），位置换了，手势不变。
-        g3.addView(
-            cardHeader(
-                L.t("about"),
-                trailing = "${L.t("version")} ${AppInfo.versionName(ctx)}",
-                onTrailingLongClick = {
-                    SelfTest.run(store)
-                    act.toast(L.t("saved"))
-                }
-            )
-        )
-        g3.addView(
-            ctx.txt(L.t("about_text"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
-                // 左沿与标题、行图标对齐（卡内边距之外再让 16dp），整张卡只有一条左沿；
-                // 下沿不留白，交给下面那行的 topMargin——两段之间的呼吸要跟 WebDAV 卡的「标题→行」一致
-                setPadding(ctx.dp(Space.l), 0, ctx.dp(Space.l), 0)
-                setLineSpacing(ctx.dpf(4f), 1f)
-            }
-        )
-        // 段落与下面这行之间不再画线：这里的线是「区块分隔」，而上下的行长着行间分隔线，
-        // 同一张卡里两种线并存才显得杂。靠留白分组。
-        g3.addView(
-            settingRow(L.t("changelog"), "", iconRes = R.drawable.ui_history) { act.dialogs.showChangelog() },
-            act.lpw(top = Space.s)
-        )
-        // 项目开在 GitHub 上：点开走系统浏览器；没有浏览器（或没装）就 toast 地址，不崩。
-        g3.addView(
-            settingRow("GitHub", "github.com/kioku-no-minamo/minamo-ledger", iconRes = R.drawable.ui_link) {
-                try {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL)))
-                } catch (e: Exception) {
-                    act.toast(GITHUB_URL)
-                }
-            },
-            act.lpw(top = Space.s)
-        )
+        val g3 = aboutCard()
 
         // 宽屏（≥840dp）：设置页排两列；超宽（≥1200dp）排三列，别让一行拉出 1600dp。
         // 左列是「怎么说 / 怎么记」，中列是「管理 / 同步」，右列是「关于」。
@@ -183,6 +148,120 @@ internal class SettingsPage(private val act: MainActivity) {
             }
         }
         return sv
+    }
+
+    /**
+     * 设置 → 关于：从「一张普通设置卡 + 两行列表项」改成有意图的品牌卡。
+     *
+     * M3E 的做法：大圆角容器（XL）承载品牌；版本号变成可长按的 tonal 胶囊（保留自检入口）；
+     * Changelog / GitHub 收进同一排 tonal / outlined 按钮，不再把长 URL 当成一行设置值；
+     * 下方只用一句「开源仓库 · 源码与版本发布」说明 GitHub 按钮是什么。
+     */
+    private fun aboutCard(): LinearLayout {
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainerHigh, Shape.XL)
+            setPadding(ctx.dp(Space.xl), ctx.dp(Space.l), ctx.dp(Space.xl), ctx.dp(Space.l))
+        }
+
+        // 顶部：About 小标题 + 版本胶囊（长按版本仍跑 22 项真机自检）
+        val top = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(
+            ctx.txt(L.t("about"), TypeRole.LabelMedium.size, c.primary, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        val versionText = "${L.t("version")} ${AppInfo.versionName(ctx)}"
+        val versionPill = ctx.txt(versionText, TypeRole.LabelMedium.size, c.onSecondaryContainer, heavy = true).apply {
+            background = ctx.roundBg(c.secondaryContainer, Shape.FULL)
+            gravity = Gravity.CENTER
+            setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), 0)
+            isClickable = true
+            contentDescription = versionText
+            setOnLongClickListener {
+                SelfTest.run(store)
+                act.toast(L.t("saved"))
+                true
+            }
+        }
+        top.addView(versionPill, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.chip)))
+        card.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        // 品牌行：真实 launcher 图标 + 应用名。不是又一个设置行，而是这张卡的视觉锚点。
+        val brand = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        brand.addView(brandMark(), LinearLayout.LayoutParams(ctx.dp(Size.brandMark), ctx.dp(Size.brandMark)))
+        brand.addView(
+            ctx.txt(L.t("app_name"), TypeRole.TitleLarge.size, c.onSurface, heavy = true),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = ctx.dp(Space.m) }
+        )
+        card.addView(brand, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) })
+
+        card.addView(
+            ctx.txt(L.t("about_text"), TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                setLineSpacing(ctx.dpf(4f), 1f)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
+        )
+
+        // 两个动作放在同一排 tonal / outlined 按钮里：同一层级、同一节奏；不再是一条裸 URL 行。
+        val actions = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val changelog = with(Components) {
+            ctx.m3Button(
+                L.t("changelog"), Components.ButtonStyle.TONAL, c,
+                iconRes = R.drawable.ui_history
+            ) { act.dialogs.showChangelog() }
+        }
+        val github = with(Components) {
+            ctx.m3Button(
+                "GitHub", Components.ButtonStyle.OUTLINED, c,
+                iconRes = R.drawable.ui_link
+            ) { openGithub() }
+        }
+        github.contentDescription = "GitHub · $GITHUB_URL"
+        actions.addView(changelog, LinearLayout.LayoutParams(0, ctx.dp(Size.button), 1f).apply {
+            rightMargin = ctx.dp(Space.s)
+        })
+        actions.addView(github, LinearLayout.LayoutParams(0, ctx.dp(Size.button), 1f))
+        card.addView(actions, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.l) })
+
+        card.addView(
+            ctx.txt(L.t("about_github_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                gravity = Gravity.CENTER
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) }
+        )
+        return card
+    }
+
+    /** 品牌图标块：复用 launcher 自适应图标，裁成大圆角方块（M3E 的 containment）。 */
+    private fun brandMark(): FrameLayout {
+        val mark = FrameLayout(ctx).apply {
+            background = ctx.roundBg(c.primaryContainer, Shape.L)
+            clipToOutline = true
+        }
+        mark.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.mipmap.ic_launcher)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            FrameLayout.LayoutParams(MATCH, MATCH)
+        )
+        return mark
+    }
+
+    /** GitHub 走系统浏览器；没有浏览器 / 启动失败时回落到 toast 完整地址，不崩。 */
+    private fun openGithub() {
+        try {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL)))
+        } catch (e: Exception) {
+            act.toast(GITHUB_URL)
+        }
     }
 
     /** 设置页「汇率」行右侧：`3 / 8` = 已登记币种数 / 外币总数。纯数字，不用翻译。 */

@@ -3,6 +3,7 @@ package com.kiokunominamo.ledger
 import android.content.Context
 import android.provider.Settings
 import android.view.animation.PathInterpolator
+import android.view.animation.OvershootInterpolator
 import android.animation.TimeInterpolator
 
 /**
@@ -24,6 +25,12 @@ object Motion {
     val standard: TimeInterpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
     val standardDecelerate: TimeInterpolator = PathInterpolator(0f, 0f, 0f, 1f)
     val standardAccelerate: TimeInterpolator = PathInterpolator(0.3f, 0f, 1f, 1f)
+
+    /**
+     * M3 Expressive 的 spatial spring 在这里用轻量 overshoot 近似：
+     * 按压回弹时允许极少量过冲（≈1–2%），不引入 androidx.dynamicanimation。
+     */
+    val expressiveSpatial: TimeInterpolator = OvershootInterpolator(0.9f)
 
     // ---- duration (ms) ----
     const val SHORT1 = 50L
@@ -87,8 +94,12 @@ object MotionSpec {
     /** 状态变化（chip 选中、FAB 显隐、导航指示器）。 */
     fun stateMs(ctx: Context): Long = Motion.scaled(ctx, Motion.SHORT4)
 
+    /** M3E 弹性按压回弹（比旧 stateMs 稍长，给 spatial spring 留出 settle 时间）。 */
+    fun expressiveMs(ctx: Context): Long = Motion.scaled(ctx, Motion.MEDIUM2)
+
     val enter: TimeInterpolator get() = Motion.emphasizedDecelerate
     val exit: TimeInterpolator get() = Motion.emphasizedAccelerate
+    val expressive: TimeInterpolator get() = Motion.expressiveSpatial
     val pageOut: TimeInterpolator get() = Motion.standardAccelerate
     val pageIn: TimeInterpolator get() = Motion.standardDecelerate
 }

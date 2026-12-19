@@ -39,7 +39,10 @@ object Shape {
     const val S = 8f       // chip
     const val M = 12f      // 卡片
     const val L = 16f      // FAB
+    const val LPlus = 20f  // M3E large-increased：中型行动卡 / 品牌块
     const val XL = 28f     // 对话框
+    const val XLPlus = 32f // M3E extra-large-increased：健康检查卡 / 工具卡
+    const val XXL = 48f    // M3E extra-extra-large：报表 hero 的非对称大圆角
     const val FULL = 999f  // 胶囊（按钮/导航指示器）
 }
 

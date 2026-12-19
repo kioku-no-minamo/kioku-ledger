@@ -10,7 +10,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.55-6750A4)
+![version](https://img.shields.io/badge/version-3.56-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -30,16 +30,17 @@
 | 数据 | 一键导出 CSV（走系统「保存到」文件选择器，**不需要存储权限**），一键清空 |
 | 导入 | 兼容 Sprouts 的 CSV 导入，自动识别编码/分隔符，按出现次数去重（重复导入幂等） |
 | 同步 | WebDAV 双向同步：按修改时间取新、两边都改过时弹「同步冲突」提示、删除用墓碑（90 天）防旧设备复活，目录缺失自动 MKCOL；服务器地址要填到 bundle 文件（如 `…/dav/minamo-ledger.json`），填目录会 409 |
-| 界面 | Material You 风格：动态取色（Android 12+ 读系统主题色，低版本回退紫色）、圆角卡片、底部导航 + FAB、自动深色模式 |
+| 界面 | Material You / **M3 Expressive** 风格：动态取色（Android 12+ 读系统主题色，低版本回退紫色）、tonal 容器与非对称大圆角、强调排版、底部导航 + FAB、自动深色模式；Reports 与 设置 → 关于 已按 M3E 重做 |
 | 图标 | 自适应图标（adaptive icon）：渐变背景 + 硬币前景；另含 Android 13+ 单色主题图标（monochrome） |
 | 语言 | 中文 / English / 日本語 应用内实时切换（`recreate()` 生效）；另有 **Latina**（拉丁语）作为彩蛋 |
 
 ## 版本记录
 
-当前发布版本 **3.55**（versionCode 69）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.56**（versionCode 70）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.56 | 70 | **M3 Expressive 重做**：Reports 改为 hero → tonal 体检卡 → 分组余额 → tonal 工具卡的层级；关于卡品牌化，GitHub 收入按钮组；新增 M3E shape / 轻量 spring press |
 | 3.55 | 69 | **科目自定义排序与隐藏**：账户与科目页上移 / 下移 / 隐藏 / 显示；编辑旧凭证保留隐藏科目与付款账户；预算 / 周期选择器跟随顺序；同步 `sortOrder`；无 schema 变更 |
 | 3.54 | 68 | **桌面小组件**：本月支出 + 预算进度（3×2 / 可缩放 / 深色与动态取色 / 四语）；与首页共用预算口径；顺手修日语旧应用名「コインブック」 |
 | 3.53 | 67 | **改名 Minamo Ledger**（包名 `com.kiokunominamo.ledger`）+ 修 Optional note 输入法遮住备注 / Save（IME insets 让位 + 自动滚到底）+ 关于页 GitHub 链接 |
@@ -251,6 +252,7 @@ minamo-ledger/
 ├── MinamoLedger-3.0.apk                # 构建产物（文件名跟随 versionName）
 ├── CHANGELOG.md                    # 更新日志（应用内也会显示）
 ├── docs/COPY_STYLE.md              # 文案风格约定（所有用户可见文本）
+├── docs/M3E_NOTES.md               # M3 Expressive 调研 + 项目落地映射
 ├── preview/                        # 图标预览渲染（SVG/PNG，不打进 APK）
 └── app/src/main/
     ├── AndroidManifest.xml
@@ -315,7 +317,7 @@ minamo-ledger/
         └── xml/                    # appwidget-provider 元数据
 ```
 
-代码量约 19220 行（54 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1342 行（只留壳 / 导航 / 生命周期），
+代码量约 19622 行（54 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1342 行（只留壳 / 导航 / 生命周期），
 首页 / 统计 / 设置 / 表单 / 右侧面板 / 对话框各住一个文件（`HomeView` / `StatsView` / `SettingsView` /
 `EditorView` / `RightPane` / `MainDialogs`）；其余页面也已经按文件拆开（`AccountsPage` / `ReportsPage` /
 `RecurringPage` / `VouchersPage`）；
@@ -340,7 +342,7 @@ minamo-ledger/
    - **禁止**在页面里手拼这些组件的形状、内边距与状态层；缺什么就先往工厂里加一个方法，再在页面调用
 4. **颜色 / 圆角 / 状态层 / 动效只允许用既有常量**
    - 颜色：`Colors` 的 15 个角色 + 5 级 surface 容器；混色用 `mix()`、透明度用 `withAlpha()`，**禁止**字面量色值
-   - 圆角：`Shape.XS(4) / S(8) / M(12) / L(16) / XL(28) / FULL`
+   - 圆角：M3 基础 `Shape.XS(4) / S(8) / M(12) / L(16) / XL(28) / FULL` + M3E 扩展 `LPlus(20) / XLPlus(32) / XXL(48)`；先看 `docs/M3E_NOTES.md`
    - 状态层：`StateLayer.PRESSED(0.10) / HOVER(0.08) / FOCUS(0.10) / DRAG(0.16)`
    - 动效：只用 `MotionSpec.*` 三类语义入口 —— 容器变换（`containerMs`）、页面切换（`pageOutMs/pageInMs` + `pageOut/pageIn` 曲线）、状态变化（`stateMs` + `enter/exit`）；**禁止**在新代码里写裸 `300L` 与自定义插值器
 
@@ -431,13 +433,15 @@ python tools/check_i18n.py
 - **字体**：Roboto 400/500 打进 `res/font/`。系统 `sans-serif` 不可靠——这台设备的
   `fonts.xml` 把 sans-serif 指向 ROM 自带的 `SysFont`，跟 Google 手机上的观感差很远。
   缺字（中文）由系统按字形回退，不影响 CJK
-- **字重**：M3 的强调是 **Medium(500)**；700 只在"要被一眼抓住"的地方用（大标题、\n  hero 金额、列表金额）——`txt(..., heavy = true)`，因为 M3 的正文角色里没有 700。\n  其余：只有 Title M/S 与 Label\* 用 500，
-  Display/Headline/Body 一律 400；`txt(..., medium = true)` 就是"比正文强调一档"，
-  没有 700 这个选项（`Font.of()` 只会取到 400 或 500 两档）
+- **字重**：M3 的强调是 **Medium(500)**；M3 Expressive 的 emphasized 样式把标题 / 标签抬到 700、正文抬到 500。
+  项目内置 400 / 500 / 700 三档：`txt(..., medium = true)` = 500，`txt(..., heavy = true)` = 700。
+  Reports / 关于的标题、状态、hero 数字按 M3E 使用 700，正文仍 400；不要全页都在 heavy。
 
-### 形状：5 档
+### 形状：M3 5 档 + M3E 扩展
 
-`Shape.XS(4) / S(8) / M(12) / L(16) / XL(28)`：输入框 4、chip 8、卡片 12、FAB 16、对话框 28。
+`Shape.XS(4) / S(8) / M(12) / L(16) / XL(28)` 是 M3 基础；M3E 再扩 `LPlus(20) / XLPlus(32) / XXL(48)`（见 `Palette.kt`）。
+输入框 4、chip 8、卡片 12、FAB 16、对话框 28；Reports 的 hero 用 `XXL 48` 的非对称四角，体检卡 / 工具卡用 `XLPlus 32`，
+分组卡 / 关于卡用 `XL 28`。**不要把所有卡都改成 48**——M3E 的对比来自大小 / 颜色 / 受控的层级，不是均匀放大。
 
 ### 层次：5 级 surface + 规范状态层
 
@@ -664,6 +668,7 @@ git push termux main --tags                  # 7. Windows 上再同步给设备�
 - 无动态取色的旧系统（Android 11-）只能用种子近似色阶，颜色不会跟随壁纸
 - 桌面小组件走系统 `AppWidgetProvider`：周期刷新最短 30 分钟（跨月最多可能晚约 30 分钟；打开 / 退出 App 会立即刷新）。
   RemoteViews 只能用系统控件，因此小组件字体用系统 `sans-serif`，不从 `Type.kt` / `Components.kt` 取；布局尺寸在 `res/values/widget_dimens.xml`
+- M3 Expressive 先落在 Reports 与 设置 → 关于：没有 Google Sans Flex / Roboto Flex，也没有 MaterialShapes 多边形与真正的 shape morph（用逐角圆角 + 状态层 + 轻量 overshoot 近似）；首页 / 统计 / 编辑页仍以 M3 基础版式为主。调研见 [docs/M3E_NOTES.md](docs/M3E_NOTES.md)
 
 ## Roadmap
 

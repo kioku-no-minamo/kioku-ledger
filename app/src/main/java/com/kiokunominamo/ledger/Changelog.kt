@@ -17,6 +17,21 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.56", "2026-12-19", listOf(
+            i(
+                "报表页按 M3 Expressive 重做：净资产变成非对称大圆角主卡，试算平衡 / 会计等式改成自成一体的 tonal 体检卡，" +
+                    "账户余额用「大号小计 + 下沉明细」分组，凭证与回收站收成两张 tonal 工具卡；设置 → 关于改成品牌卡，" +
+                    "GitHub 不再是突兀的 URL 行，而是和更新日志并排的操作按钮",
+                "Reports redesigned around Material 3 Expressive: net assets is now an asymmetric hero, trial balance and " +
+                    "the accounting equation are self-titled tonal check cards, account balances use bold subtotals with " +
+                    "inset detail panels, and vouchers/recycle bin become tonal action tiles. About is now a brand card, " +
+                    "with GitHub as a deliberate action beside Changelog instead of a stray URL row",
+                "レポート画面を Material 3 Expressive に沿って再設計しました。純資産は非対称の大きな角丸ヒーロー、" +
+                    "試算表と会計等式は独自のトーン付きチェックカード、口座残高は大きな小計＋インセット明細、" +
+                    "仕訳とゴミ箱はトーン付きのアクションダイルに整理。設定 → このアプリはブランドカードになり、" +
+                    "GitHub は更新履歴と並ぶ操作ボタンになりました"
+            )
+        )),
         Entry("3.55", "2026-12-19", listOf(
             i(
                 "科目支持自定义排序与隐藏：在「账户与科目」里上移 / 下移，隐藏只影响选择（历史记录、预算和报表不变）；" +

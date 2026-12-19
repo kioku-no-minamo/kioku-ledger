@@ -431,7 +431,8 @@ function Check-Vouchers {
     Tap-Nav "报表"
     for ($i = 0; $i -lt 3; $i++) { Adb "shell input swipe 600 1900 600 900 300" | Out-Null }
     Start-Sleep -Milliseconds 600
-    Tap-Text "全部凭证"
+    # 3.56 起 Reports 把「凭证流水」/「回收站」收成两张 tonal 工具卡；入口文案是工具卡标题「凭证流水」。
+    Tap-Text "凭证流水"
     Start-Sleep -Seconds 2
     $title = Wait-Text "凭证流水"
     $anyVoucher = Find-Text "*凭证 #*"
