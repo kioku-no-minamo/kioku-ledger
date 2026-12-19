@@ -74,6 +74,9 @@ class MdDialog(private val act: Activity, private val c: Colors) {
     private var positiveLabel: String? = null
     private var positiveColor: Int? = null
     private var onPositive: (() -> Unit)? = null
+    /** 可选：positive 点击前校验；返回 false 时保持对话框打开（用于汇率折算等需要就地报错的表单）。 */
+    private var positiveGuard: (() -> Boolean)? = null
+    private var onDismissAction: (() -> Unit)? = null
     private var negativeLabel: String? = null
     private var dlg: Dialog? = null
     private var rootView: View? = null
@@ -114,6 +117,18 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         positiveLabel = label
         positiveColor = color
         onPositive = action
+        return this
+    }
+
+    /** 给 positive 动作加一道校验；不通过时不关闭对话框，由内容区自己显示错误。 */
+    fun positiveGuard(guard: () -> Boolean): MdDialog {
+        positiveGuard = guard
+        return this
+    }
+
+    /** 对话框彻底关闭后的回调（例如恢复被输入法让位的内置键盘）。 */
+    fun onDismiss(action: () -> Unit): MdDialog {
+        onDismissAction = action
         return this
     }
 
@@ -278,6 +293,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         positiveLabel?.let { label ->
             actions.addView(
                 textButton(label, positiveColor ?: c.primary) {
+                    if (positiveGuard?.invoke() == false) return@textButton
                     onPositive?.invoke()
                     dismissAnimated()
                 },
@@ -325,6 +341,10 @@ class MdDialog(private val act: Activity, private val c: Colors) {
             motion = null
             // 面板挂在这个窗口里，窗口没了它也得一起收，否则 current 会一直挂着
             if (fullscreen) AmountPad.dismiss()
+            onDismissAction?.invoke()
+            // 对话框里的 EditText 关掉后，Activity 窗口可能还留着 IME 的底部 inset；
+            // 强制重发一次 insets，避免重建页面时 host 仍被旧的 IME padding 压扁。
+            try { act.window?.decorView?.requestApplyInsets() } catch (e: Exception) {}
         }
         // 面板在对话框窗口里，返回键先被对话框吃掉；照「先收面板」的规矩拦一道，
         // 否则按返回会把整个表单连同已填内容一起关掉。

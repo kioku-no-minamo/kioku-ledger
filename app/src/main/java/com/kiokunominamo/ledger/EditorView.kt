@@ -64,6 +64,8 @@ internal class EditorPage(private val act: MainActivity) {
     /** 备注字段聚焦描边进度（0 = outlineVariant，1 = primary）。 */
     private var noteFocus = 0f
     private var noteFocusAnim: ValueAnimator? = null
+    /** 汇率行右侧的值：保存汇率后原地更新，不再整页重建（避免 IME 还开着时重建导致布局错位）。 */
+    private var rateValueView: TextView? = null
 
     /**
      * 系统输入法弹出、宿主把底部让给 IME 之后调用：把滚动区滚到底，
@@ -112,6 +114,7 @@ internal class EditorPage(private val act: MainActivity) {
         segIncome = null
         segTransfer = null
         catGrid = null
+        rateValueView = null
         noteFocus = 0f
 
         // 顶栏：48dp tonal 返回按钮 + TitleLarge 500 标题（M3E 顶栏标题用 500，不压 700）
@@ -224,6 +227,7 @@ internal class EditorPage(private val act: MainActivity) {
         // 汇率行：只在账户币种 != 本位币时出现，紧跟金额（外币记账先看到它）。手工填、记住上次
         if (draftIsForeign()) {
             val rateValue = rowValue(rateText(), c.onSurface)
+            rateValueView = rateValue
             col.addView(
                 insetRow(L.t("rate_label"), rateValue) { askRate() },
                 LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) }
@@ -602,6 +606,32 @@ internal class EditorPage(private val act: MainActivity) {
             }
         }
         }
+    }
+
+    /** 当前内置键盘是否真的在屏幕上（收起动画中仍算可见）。 */
+    private fun keypadIsShown(): Boolean = act.keypadView?.visibility == View.VISIBLE
+
+    /**
+     * 打开会弹系统输入法的对话框前，**立刻**让内置键盘让位。
+     *
+     * 不能只用 setKeypadShown(false) 的 420ms 弹簧：对话框与 IME 会先弹出来，两套键盘叠在一起，
+     * 窗口被 IME 顶起后编辑页还会滚到「Save 贴到状态栏」的怪异状态（3.58 用户截图）。
+     * 这里直接 GONE 并复位高度；对话框关闭后按需 restoreKeypadAfterDialog()。
+     */
+    private fun hideKeypadForDialog() {
+        val pad = act.keypadView ?: return
+        keypadAnim?.cancel()
+        keypadAnim = null
+        act.hideKeyboard()
+        pad.visibility = View.GONE
+        pad.layoutParams = pad.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+        pad.alpha = 1f
+        pad.requestLayout()
+    }
+
+    private fun restoreKeypadAfterDialog(wasShown: Boolean) {
+        val pad = act.keypadView ?: return
+        if (wasShown && pad.isAttachedToWindow && pad.visibility != View.VISIBLE) setKeypadShown(true)
     }
 
     /**
@@ -1099,6 +1129,8 @@ internal class EditorPage(private val act: MainActivity) {
                         showPage(3, PageAnim.NONE)
                         open()
                     } else {
+                        // 新建标签要打系统输入法：先收起内置键盘，避免两套键盘同时出现。
+                        hideKeypadForDialog()
                         val input = dialogs.fieldInput("", numeric = false)
                         MdDialog(this, c)
                             .title(L.t("tag_new"))
@@ -1124,6 +1156,8 @@ internal class EditorPage(private val act: MainActivity) {
 
     fun askDimensionName(isProject: Boolean) {
         act.run {
+        val wasPad = keypadIsShown()
+        hideKeypadForDialog()
         val input = dialogs.fieldInput("", numeric = false)
         MdDialog(this, c)
             .title(if (isProject) L.t("project") else L.t("merchant"))
@@ -1139,6 +1173,7 @@ internal class EditorPage(private val act: MainActivity) {
                     }
                 }
             }
+            .onDismiss { restoreKeypadAfterDialog(wasPad) }
             .show()
         input.post { input.requestFocus() }
         }
@@ -1220,6 +1255,8 @@ internal class EditorPage(private val act: MainActivity) {
      */
     fun pickTime() {
         act.run {
+        val wasPad = keypadIsShown()
+        hideKeypadForDialog()
         var chosen = draftTime
         val picker = MiniTimePicker(this, c, draftTime) { v -> chosen = v }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1229,6 +1266,7 @@ internal class EditorPage(private val act: MainActivity) {
             .content(box)
             .negative(L.t("cancel"))
             .positive(L.t("ok")) { applyTime(chosen) }
+            .onDismiss { restoreKeypadAfterDialog(wasPad) }
         if (draftTime.isNotEmpty()) {
             // 已经有值时才给「不记时刻」：新记一笔本来就没值，多一个按钮只会让人犹豫
             box.addView(
@@ -1250,37 +1288,260 @@ internal class EditorPage(private val act: MainActivity) {
     }
 
     /** 把选中的时刻落到表单上（空串 = 不记时刻，用弱化色跟「无」一个口径）。 */
-    /** 汇率：手工填，记住上次；填完重新构建表单让参考值/键盘符号跟上。 */
+    /**
+     * 汇率 / 折算：给两个选项（M3E connected button group）——
+     *  1. 填当前汇率：1 外币 = ? 本位币；下方实时预览「外币金额 → 本位币」。
+     *  2. 填本位币金额：当前外币金额 = ? 本位币；自动反推折算汇率。
+     *
+     * 旧版只有一个「Rate: 1 $ = ? ¥」输入框、且开会话前不收起内置键盘：
+     * 两套键盘 + IME 顶起窗口会让编辑页滚到 Save 贴状态栏，换算还得让用户自己心算。
+     * 现在先 hideKeypadForDialog()，字段 56dp；非法输入用 positiveGuard 留在对话框内报错。
+     */
     fun askRate() {
         act.run {
         val cur = draftCurrency()
-        if (cur == store.baseCurrency) return
-        val initial = if (draftRateMicro > 0L) {
-            String.format(java.util.Locale.US, "%.4f", draftRateMicro / 1_000_000.0)
-        } else {
-            ""
+        val base = store.baseCurrency
+        if (cur == base) return@run
+        val wasPad = keypadIsShown()
+        hideKeypadForDialog()
+
+        val symCur = Currencies.symbol(cur)
+        val symBase = Currencies.symbol(base)
+        val foreignMinor = Calc.eval(amountText)?.let { Math.round(Math.abs(it) * 100.0) } ?: 0L
+        val foreignMajor = foreignMinor / 100.0
+        val baseDecimals = Currencies.decimals(base)
+        val baseScale = Math.pow(10.0, baseDecimals.toDouble())
+        val initialRate = if (draftRateMicro > 0L) draftRateMicro else 0L
+        val us = java.util.Locale.US
+
+        fun rateInputText(micro: Long): String {
+            if (micro <= 0L) return ""
+            return String.format(us, "%.6f", micro / 1_000_000.0).trimEnd('0').trimEnd('.')
         }
-        val input = dialogs.fieldInput(initial, numeric = false, hint = "7.1000")
-        input.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-            android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-        MdDialog(this, c)
-            .title(
-                String.format(
-                    L.t("rate_title"),
-                    Currencies.symbol(cur), Currencies.symbol(store.baseCurrency)
-                )
-            )
-            .content(input)
-            .negative(L.t("cancel"))
-            .positive(L.t("save")) {
-                val v = input.text.toString().trim().toDoubleOrNull()
-                if (v != null && v > 0) {
-                    draftRateMicro = Math.round(v * 1_000_000)
-                    store.setRate(cur, draftRateMicro)
-                    showPage(3, PageAnim.NONE)
+        fun plainBase(minor: Long): String =
+            String.format(us, "%.${baseDecimals}f", minor / baseScale)
+        fun parse(tv: EditText): Double? =
+            tv.text.toString().trim().let { if (it.isEmpty()) null else it.toDoubleOrNull() }
+
+        val initialBase = if (initialRate > 0L && foreignMinor > 0L)
+            plainBase(Ledger.baseOf(foreignMinor, initialRate)) else ""
+        val rateField = dialogs.fieldInput(rateInputText(initialRate), numeric = true, hint = "7.1000")
+        val baseField = dialogs.fieldInput(initialBase, numeric = true, hint = plainBase(0L))
+        var mode = 0 // 0 = 填汇率，1 = 填本位币金额
+        // 用户是否真的改过「本位币金额」：只是切到 mode 1 再切回来时，不应因 2 位小数
+        // 的 base 回算而丢掉 rate 的精度（例如 6.703761 被写成 6.704167）。
+        var baseTouched = false
+        var seedingBase = false
+
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val modeWrap = FrameLayout(this)
+        col.addView(modeWrap, LinearLayout.LayoutParams(MATCH, WRAP))
+        val fieldLabel = txt("", TypeRole.TitleMedium.size, c.onSurface, heavy = true)
+        col.addView(fieldLabel, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.l) })
+        val fieldWrap = FrameLayout(this)
+        fieldWrap.addView(rateField, FrameLayout.LayoutParams(MATCH, WRAP))
+        fieldWrap.addView(baseField, FrameLayout.LayoutParams(MATCH, WRAP))
+        col.addView(fieldWrap, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.s) })
+
+        val resultPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(c.surfaceContainerHigh, Shape.L)
+            setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
+        }
+        val resultMain = txt("", TypeRole.BodyLarge.size, c.onSurface, medium = true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val resultSub = txt("", TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        resultPanel.addView(resultMain, LinearLayout.LayoutParams(MATCH, WRAP))
+        resultPanel.addView(resultSub, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.xs) })
+        col.addView(resultPanel, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(Space.m) })
+
+        fun derivedRateMicro(): Long? {
+            if (mode == 0) {
+                val r = parse(rateField) ?: return null
+                if (!r.isFinite() || r <= 0.0) return null
+                val micro = Math.round(r * 1_000_000.0)
+                return if (micro > 0L) micro else null
+            }
+            if (foreignMinor <= 0L) return null
+            val b = parse(baseField) ?: return null
+            if (!b.isFinite() || b <= 0.0) return null
+            val micro = Math.round(b / foreignMajor * 1_000_000.0)
+            return if (micro > 0L) micro else null
+        }
+
+        fun updateSummary(showError: Boolean = false) {
+            val bad = if (showError) c.error else c.onSurfaceVariant
+            val plain = c.onSurface
+            when (mode) {
+                0 -> {
+                    val r = parse(rateField)
+                    if (r == null || !r.isFinite() || r <= 0.0) {
+                        if (rateField.text.toString().trim().isEmpty() && !showError) {
+                            resultMain.text = "1 ${symCur} = ? ${symBase}"
+                            resultMain.setTextColor(c.onSurfaceVariant)
+                            resultSub.text = L.t("rate_unset_hint")
+                        } else {
+                            resultMain.text = L.t("rate_invalid")
+                            resultMain.setTextColor(bad)
+                            resultSub.text = ""
+                        }
+                    } else if (foreignMinor <= 0L) {
+                        resultMain.text = L.t("rate_enter_amount_first")
+                        resultMain.setTextColor(bad)
+                        resultSub.text = ""
+                    } else {
+                        val micro = Math.round(r * 1_000_000.0)
+                        val baseMinor = Ledger.baseOf(foreignMinor, micro)
+                        resultMain.setTextColor(plain)
+                        resultMain.text = Currencies.format(foreignMinor, cur, L.moneyLocale()) +
+                            " → " + Currencies.format(baseMinor, base, L.moneyLocale())
+                        resultSub.text = "1 ${symCur} = ${rateInputText(micro)} ${symBase}"
+                    }
+                }
+                else -> {
+                    if (foreignMinor <= 0L) {
+                        resultMain.text = L.t("rate_enter_amount_first")
+                        resultMain.setTextColor(bad)
+                        resultSub.text = ""
+                    } else {
+                        val b = parse(baseField)
+                        if (b == null || !b.isFinite() || b <= 0.0) {
+                            if (baseField.text.toString().trim().isEmpty() && !showError) {
+                                resultMain.text = Currencies.format(foreignMinor, cur, L.moneyLocale()) +
+                                    " = ? " + symBase
+                                resultMain.setTextColor(c.onSurfaceVariant)
+                                resultSub.text = L.t("rate_unset_hint")
+                            } else {
+                                resultMain.text = L.t("rate_invalid")
+                                resultMain.setTextColor(bad)
+                                resultSub.text = ""
+                            }
+                        } else {
+                            val micro = Math.round(b / foreignMajor * 1_000_000.0)
+                            val baseMinor = Math.round(b * baseScale)
+                            resultMain.setTextColor(plain)
+                            resultMain.text = String.format(L.t("rate_implied"), symCur, rateInputText(micro), symBase)
+                            resultSub.text = Currencies.format(foreignMinor, cur, L.moneyLocale()) +
+                                " = " + Currencies.format(baseMinor, base, L.moneyLocale())
+                        }
+                    }
                 }
             }
-            .show()
+        }
+
+        // 互相引用：switchMode 调 renderMode；renderMode 的按钮回调用 switchMode。
+        // 局部函数不支持前向引用，所以 renderMode 先声明成 lambda 变量。
+        var renderMode: () -> Unit = {}
+        fun switchMode(next: Int) {
+            if (next == mode) return
+            if (next == 1) {
+                val r = parse(rateField)
+                if (r != null && r.isFinite() && r > 0.0 && foreignMinor > 0L) {
+                    seedingBase = true
+                    baseField.setText(plainBase(Ledger.baseOf(foreignMinor, Math.round(r * 1_000_000.0))))
+                    seedingBase = false
+                    baseTouched = false
+                }
+            } else {
+                if (baseTouched) {
+                    val b = parse(baseField)
+                    if (b != null && b.isFinite() && b > 0.0 && foreignMinor > 0L) {
+                        val micro = Math.round(b / foreignMajor * 1_000_000.0)
+                        if (micro > 0L) rateField.setText(rateInputText(micro))
+                    }
+                }
+            }
+            mode = next
+            renderMode()
+        }
+
+        renderMode = {
+            modeWrap.removeAllViews()
+            val group = with(Components) {
+                m3ConnectedButtonGroup(
+                    listOf(L.t("rate_mode_rate"), L.t("rate_mode_base")), mode, c
+                ) { i -> switchMode(i) }
+            }
+            modeWrap.addView(group, FrameLayout.LayoutParams(MATCH, WRAP))
+            rateField.visibility = if (mode == 0) View.VISIBLE else View.GONE
+            baseField.visibility = if (mode == 1) View.VISIBLE else View.GONE
+            fieldLabel.text = if (mode == 0) {
+                "1 ${symCur} = ? ${symBase}"
+            } else {
+                Currencies.format(foreignMinor, cur, L.moneyLocale()) + " = ? " + symBase
+            }
+            val active = if (mode == 0) rateField else baseField
+            active.post {
+                if (active.isAttachedToWindow) {
+                    active.requestFocus()
+                    active.setSelection(active.text.length)
+                }
+            }
+            updateSummary()
+        }
+
+        rateField.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { if (mode == 0) updateSummary() }
+        })
+        baseField.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (!seedingBase) baseTouched = true
+                if (mode == 1) updateSummary()
+            }
+        })
+
+        renderMode()
+        val md = MdDialog(this, c)
+            .title(L.t("rate_dialog_title"))
+            .content(col, 244f)
+            .negative(L.t("cancel"))
+            .positive(L.t("save")) {
+                val micro = derivedRateMicro() ?: return@positive
+                draftRateMicro = micro
+                store.setRate(cur, micro)
+                // 原地更新汇率行 / 外币参考值，不整页重建：此时对话框还在退场、IME 还没收完，
+                // 这时 showPage 会把新 editor 放进被 IME 压扁的 host（3.58 用户截图里的 Save 贴顶 / 空白）。
+                rateValueView?.text = rateText()
+                refreshAmount()
+            }
+            .positiveGuard {
+                val ok = derivedRateMicro() != null
+                if (!ok) updateSummary(showError = true)
+                ok
+            }
+            .onDismiss { restoreKeypadAfterDialog(wasPad) }
+        val rateDialog = md.show()
+        // 自动聚焦并弹系统输入法（内置键盘已收起）；窗口用 ADJUST_RESIZE，对话框会整体上移。
+        rateDialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        )
+        val active = if (mode == 0) rateField else baseField
+        active.post {
+            if (active.isAttachedToWindow) {
+                active.requestFocus()
+                active.setSelection(active.text.length)
+                // 用户从金额键盘点进汇率：自动弹系统输入法，内置键盘已经让位
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .showSoftInput(active, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+        active.postDelayed({
+            if (active.isAttachedToWindow) {
+                active.requestFocus()
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .showSoftInput(active, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }, 180L)
         }
     }
 

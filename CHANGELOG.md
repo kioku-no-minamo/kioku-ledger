@@ -2,6 +2,28 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.59] — 2026-12-19 · versionCode 73
+
+### 汇率 / 折算对话框重做（Editor）
+- 旧版只有一个 `Rate: 1 $ = ? ¥` 输入框；现在提供两个 M3E connected group 选项：
+  1. **填写汇率**（Enter rate）：`1 $ = ? ¥`，输入后实时预览 `$12.00 → ¥80.45` 与当前汇率；
+  2. **填写本位币金额**（Enter base amount）：`$12.00 = ? ¥`，填本位币总额后自动反推 `折算汇率：1 $ = 8.333333 ¥`。
+- 模式切换会互相换算：从汇率切到本位币用当前外币金额预填；从本位币切回汇率会反推；**只切换不改值不会因 2 位小数回算而丢掉原汇率精度**（6.703761 不会漂成 6.704167）。
+- 输入为空 / 0 / 非法：`MdDialog.positiveGuard` 拦截保存，对话框保持打开并就地显示 `请输入大于 0 的金额`；外币金额为 0 时本位币模式提示先在记账页输入金额（汇率模式仍可只保存汇率）。
+- 新增 6 个四语 key；字段统一 56dp M3E 胶囊字段；打开时自动聚焦并弹系统输入法（`SOFT_INPUT_STATE_ALWAYS_VISIBLE` + `postDelayed showSoftInput`），关闭后恢复之前的内置键盘。
+
+### 编辑页显示 bug（双键盘 / 保存后布局错位）
+- 原因：记账页原本显示内置键盘；打开带 `EditText` 的对话框（汇率 / 新建标签 / 新增项目 / 新增商户 / 时间）时，系统输入法弹出后**两套键盘并存**，窗口被 IME 顶起，编辑页滚到「Save 贴到状态栏、下方大片空白」的怪异状态（用户截图）。保存汇率时还在对话框 + IME 未收完时调用 `showPage(3, NONE)` 整页重建，新 editor 被旧的 IME inset 压扁。
+- 修复：
+  - 新增 `EditorPage.hideKeypadForDialog()`：打开这些对话框前立刻收起内置键盘（取消防抖 / 复位高度 / `hideKeyboard`），并记录是否原本可见；对话框关闭后 `restoreKeypadAfterDialog()` 用 spring 恢复。
+  - 汇率保存改为**原地更新**：只改 `rateValueView` 与 `refreshAmount()`（外币参考值），不整页重建，保留滚动位置 / 分类 / 账户；`rateValueView` 随每次重建重置。
+  - `MdDialog` 关闭后 `requestApplyInsets()` 重发一次 insets，修复标签 / 维度新增后重建时 host 残留 IME padding 的风险。
+  - `pickTime()`、`askDimensionName()`、`askTags()` 新建标签都先让位内置键盘；时间 / 维度取消时恢复键盘。
+  - 真实链路复测：`$12` → USD 账户 → 汇率行 → 弹窗（系统键盘自动出现，内置键盘不再显示）→ 切本位币 → 改 100 → 保存：汇率行原地变 `1 $ = 8.3333 ¥`、hero 变 `≈ ¥100.00`、页面滚动位置不跳；取消后内置键盘恢复；非法输入拦截留在弹窗；新建项目后页面布局正常（无压扁 / 空白）。
+
+### 验证
+- 纯逻辑 310 passed；i18n 四语 389 / used=340；`check_m3e.py` 0/0；SelfTest 22 项、`verify_smoke.ps1` 11/11 PASS（中文跑完恢复 English）；测试用 DB 已还原（919 条 / 无预算 / 无规则 / 原汇率 6.703761）；App 语言恢复 English。
+
 ## [3.58] — 2026-12-19 · versionCode 72
 
 3.57 发布后的两个回归修复。

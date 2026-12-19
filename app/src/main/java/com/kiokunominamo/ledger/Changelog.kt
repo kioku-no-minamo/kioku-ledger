@@ -17,6 +17,31 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.59", "2026-12-19", listOf(
+            i(
+                "汇率对话框重做：现在可以二选一——「填写汇率」或「填写本位币金额」。" +
+                    "填本位币金额会自动反推折算汇率；填汇率会实时预览「外币金额 → 本位币」。" +
+                    "切换选项不会丢掉原有汇率精度，非法输入会在对话框内提示、不关闭",
+                "The exchange-rate dialog now offers two ways to enter it: enter the rate, or enter the base-currency " +
+                    "amount. Entering the base amount derives the implied rate; entering the rate previews the foreign → base " +
+                    "conversion live. Switching modes keeps the original rate precision, and invalid input is shown inline " +
+                    "without closing the dialog",
+                "為替レートのダイアログを作り直しました。「レートを入力」か「基準通貨の金額を入力」を選べます。" +
+                    "基準額を入れると換算レートを自動計算し、レートを入れると外貨→基準通貨をリアルタイム表示。" +
+                    "切り替えても元のレート精度を保ち、不正な入力はダイアログ内に表示して閉じません"
+            ),
+            i(
+                "修好编辑页显示：在记账页打开汇率 / 新建标签 / 新增维度 / 选择时刻时，先收起内置键盘再弹系统输入法，" +
+                    "不再出现「两套键盘 + Save 被顶到状态栏」；保存汇率改为原地更新汇率行与折算参考值，不再整页重建，避免 IME 未收起时的错位",
+                "Fixed the editor display: before a rate / new-tag / new-dimension / time dialog opens, the built-in keypad " +
+                    "now yields to the system IME instead of stacking two keyboards (and pushing Save under the status bar). " +
+                    "Saving a rate updates the rate row and conversion hint in place instead of rebuilding the page while the " +
+                    "IME is still closing",
+                "記帳画面の表示を修正しました。為替レート・新しいタグ・新しい項目・時刻のダイアログを開くときは、" +
+                    "内蔵キーパッドを引っ込めてからシステム入力法を出すようにし、キーボード二重表示と Save が " +
+                    "ステータスバーに押し上げられる問題を解消。レート保存は画面全体を作り直さず、その場で行と換算表示を更新します"
+            )
+        )),
         Entry("3.58", "2026-12-19", listOf(
             i(
                 "修复输入框塌成一条线：新建 / 重命名账本、汇率、周期规则、筛选搜索与账户 / 科目重命名的文本框修复为 56dp 的 M3E 胶囊字段" +

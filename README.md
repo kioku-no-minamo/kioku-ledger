@@ -10,15 +10,19 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.58-6750A4)
+![version](https://img.shields.io/badge/version-3.59-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.58
+## 当前版本 · v3.59
 
-**versionCode 72**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 73**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.59（汇率 / 折算 + 编辑页显示）**
+- **汇率对话框二选一**：`填写汇率`（实时预览 外币 → 本位币）或 `填写本位币金额`（自动反推折算汇率）；切换模式不丢原汇率精度；非法输入在对话框内提示，不关闭。
+- **编辑页双键盘损坏修复**：打开汇率 / 新标签 / 新维度 / 时间对话框前先收起内置键盘，只留系统输入法；保存汇率原地更新汇率行与折算参考值，不再在 IME 未收完时整页重建；对话框关闭后恢复内置键盘与 insets。
 
 **3.58（回归修复）**
 - **输入框塌陷**：`EditText` 先设 `minHeight` 再 `setSingleLine(true)` 会被 `setLines(1)` 重置 → 新建 / 重命名账本、汇率、周期规则、筛选搜索、账户 / 科目重命名的字段统一恢复 56dp M3E 胶囊（顺序改到 `setSingleLine` 之后）。
@@ -32,9 +36,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.58 验证**：纯逻辑 `310 passed, 0 failed`；`check_i18n.py` 四语 `383 / used=334`；`check_m3e.py` 0 failure / 0 warning；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；真机复测 56dp 输入框（`New book…` 167px、FilterSheet 搜索框、周期表单 4 字段）与快速切页矩阵（Reports→Settings、五连点、返回、Accounts 下钻 / 返回）；构建 `55` 源文件 / `183` 类 / `MinamoLedger-3.58.apk`（10,984 KB）。
+**3.59 验证**：纯逻辑 `310 passed, 0 failed`；`check_i18n.py` 四语 `389 / used=340`；`check_m3e.py` 0 failure / 0 warning；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；真机复测汇率弹窗两种模式（$12 → ¥80.45 / ¥100.00 → 8.333333）、非法输入拦截、取消恢复键盘、原地更新后滚动位置保持、新建项目后布局正常；构建 `55` 源文件 / `185` 类 / `MinamoLedger-3.59.apk`（10,992 KB）。
 
-近期版本：`3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
