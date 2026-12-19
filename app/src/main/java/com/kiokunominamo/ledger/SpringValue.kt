@@ -56,6 +56,7 @@ class SpringValue(initial: Float = 0f) {
         spec: SpringSpec,
         target: Float,
         initialVelocity: Float = velocity,
+        startDelayMs: Long = 0L,
         onUpdate: (Float) -> Unit,
         onEnd: (() -> Unit)? = null
     ): ValueAnimator? {
@@ -83,6 +84,7 @@ class SpringValue(initial: Float = 0f) {
         }
         val a = ValueAnimator.ofFloat(0f, 1f)
         a.duration = 30000L
+        if (startDelayMs > 0L) a.startDelay = Motion.scaled(ctx, startDelayMs)
         a.interpolator = LinearInterpolator()
         var finished = false
         a.addUpdateListener { anim ->

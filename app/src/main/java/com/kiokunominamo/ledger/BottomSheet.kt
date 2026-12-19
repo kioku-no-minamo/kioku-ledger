@@ -30,11 +30,14 @@ object BottomSheet {
 
     private var current: View? = null
     private var motion: ValueAnimator? = null
+    /** B：sheet 的位移 / scrim 用带速度的实时弹簧；拖拽释放时把 vy 作为初速度交给它。 */
+    private val ySpring = SpringValue(0f)
+    private val scrimSpring = SpringValue(0f)
 
     fun isShowing(): Boolean = current != null
 
     /** 收起并移除（幂等）。从当前位移滑出，所以拖到一半时也不会「跳回原位再滑走」。 */
-    fun dismiss() {
+    fun dismiss(fromVelocity: Float? = null) {
         val v = current ?: return
         current = null
         val parent = v.parent as? ViewGroup ?: return
@@ -45,21 +48,23 @@ object BottomSheet {
             return
         }
         val h = if (holder.height > 0) holder.height else holder.measuredHeight
-        motion?.cancel()
-        val fromY = holder.translationY
-        val fromAlpha = scrim.alpha
-        motion = MotionSpec.runSprings(
-            holder.context,
-            spatial = M3ESpring.expressiveFastSpatial,
-            effects = M3ESpring.expressiveFastEffects,
+        // SpringValue 保存着当前位置与速度（拖拽/回弹途中也一样）；dismiss 从当前状态继续。
+        var handle: ValueAnimator? = null
+        handle = ySpring.animateTo(
+            holder.context, M3ESpring.expressiveFastSpatial, h.toFloat(),
+            initialVelocity = fromVelocity ?: ySpring.velocity,
+            onUpdate = { holder.translationY = it },
             onEnd = {
-                motion = null
+                if (motion === handle) motion = null
                 parent.removeView(v)
             }
-        ) { sp, ef ->
-            holder.translationY = fromY + (h - fromY) * sp
-            scrim.alpha = fromAlpha * (1f - ef)
-        }
+        )
+        motion = handle
+        scrimSpring.animateTo(
+            holder.context, M3ESpring.expressiveFastEffects, 0f,
+            initialVelocity = fromVelocity?.let { 0f } ?: scrimSpring.velocity,
+            onUpdate = { scrim.alpha = it }
+        )
     }
 
     /**
@@ -101,24 +106,30 @@ object BottomSheet {
         holder.translationY = h.toFloat()
         scrim.alpha = 0f
 
-        holder.onDrag = { dy -> scrim.alpha = (1f - dy / h).coerceIn(0f, 1f) }
+        holder.onDrag = { dy ->
+            scrim.alpha = (1f - dy / h).coerceIn(0f, 1f)
+            // 跟手拖动期间把实时弹簧同步到手指位置（速度由 release 的 vy 显式传入）。
+            ySpring.snap(dy)
+            scrimSpring.snap(scrim.alpha)
+        }
         holder.onRelease = { dy, vy ->
             // 距离过 25% 或者甩得够快（>1000px/s）都收；半屏高的面板单靠比例很难拖到
             if (dy > h * 0.25f || vy > 1000f) {
-                dismiss()
+                dismiss(vy)
             } else {
                 motion?.cancel()
-                val fromY = holder.translationY
-                val fromAlpha = scrim.alpha
-                motion = MotionSpec.runSprings(
-                    act,
-                    spatial = M3ESpring.expressiveFastSpatial,
-                    effects = M3ESpring.expressiveFastEffects,
-                    onEnd = { motion = null }
-                ) { sp, ef ->
-                    holder.translationY = fromY * (1f - sp)
-                    scrim.alpha = fromAlpha + (1f - fromAlpha) * ef
-                }
+                // 回弹保留拖拽速度：vy > 0 是继续向下，会先过冲再弹回 0。
+                var handle: ValueAnimator? = null
+                handle = ySpring.animateTo(
+                    act, M3ESpring.expressiveFastSpatial, 0f, initialVelocity = vy,
+                    onUpdate = { holder.translationY = it },
+                    onEnd = { if (motion === handle) motion = null }
+                )
+                motion = handle
+                scrimSpring.animateTo(
+                    act, M3ESpring.expressiveFastEffects, 1f,
+                    onUpdate = { scrim.alpha = it }
+                )
             }
         }
 
@@ -126,16 +137,19 @@ object BottomSheet {
         root.addView(overlay)
         current = overlay
 
-        motion?.cancel()
-        motion = MotionSpec.runSprings(
-            act,
-            spatial = M3ESpring.expressiveDefaultSpatial,
-            effects = M3ESpring.expressiveDefaultEffects,
-            onEnd = { motion = null }
-        ) { sp, ef ->
-            holder.translationY = h * (1f - sp)
-            scrim.alpha = ef
-        }
+        ySpring.snap(h.toFloat())
+        scrimSpring.snap(0f)
+        var handle: ValueAnimator? = null
+        handle = ySpring.animateTo(
+            act, M3ESpring.expressiveDefaultSpatial, 0f,
+            onUpdate = { holder.translationY = it },
+            onEnd = { if (motion === handle) motion = null }
+        )
+        motion = handle
+        scrimSpring.animateTo(
+            act, M3ESpring.expressiveDefaultEffects, 1f,
+            onUpdate = { scrim.alpha = it }
+        )
     }
 
     /**

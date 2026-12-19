@@ -17,6 +17,37 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.71", "2026-12-19", listOf(
+            i(
+                "B 第二阶段：继续把剩余高频路径迁到 SpringValue（value+velocity 实时弹簧、阈值收敛）。" +
+                    "① 页面 / tab 切换：FADE_THROUGH 的旧页 alpha、新页 alpha+scale、顶栏 alpha，shared-axis 的旧页位移+alpha、新页位移，" +
+                    "全部改为 SpringValue；新增 pageFadeMotion/pageAppBarMotion 并在 cancelPageTransition 一并取消；" +
+                    "② nav indicator：选中 pill 的 scale / alpha 改 SpringValue，切换时复位上一个 pill；" +
+                    "③ BottomSheet：show / dismiss / 跟手回弹改 SpringValue，拖拽 release 把 VelocityTracker 的 vy 作为初速度传入（先过冲再弹回），" +
+                    "onDrag 用 snap 同步位置 / scrim；motion 句柄带 identity 保护",
+                "B phase 2: migrated more high-frequency paths to SpringValue (real-time value+velocity spring, threshold settling): " +
+                    "(1) page/tab transitions — FADE_THROUGH old alpha, new alpha + scale, app bar alpha; shared-axis old translation + alpha " +
+                    "and new translation are all SpringValues; added pageFadeMotion/pageAppBarMotion cancelled in cancelPageTransition; " +
+                    "(2) nav indicator — selected pill scale/alpha as SpringValues, previous pill reset on switch; (3) BottomSheet — show / " +
+                    "dismiss / drag release use SpringValues; drag release passes VelocityTracker's vy as initial velocity (overshoots then " +
+                    "returns), onDrag snaps position/scrim, motion handles are identity-guarded",
+                "B 第 2 段階：残る高頻度経路を SpringValue（value+velocity のリアルタイムスプリング、閾値で収束）へ移行。" +
+                    "① ページ／タブ遷移：FADE_THROUGH の旧 alpha、新 alpha+scale、トップバー alpha、shared-axis の旧 translation+alpha、" +
+                    "新 translation をすべて SpringValue に。pageFadeMotion/pageAppBarMotion を追加し cancelPageTransition で取消。" +
+                    "② nav indicator：選択 pill の scale／alpha を SpringValue に、切替時に前の pill をリセット。" +
+                    "③ BottomSheet：show／dismiss／ドラッグ解放を SpringValue に。ドラッグ解放では VelocityTracker の vy を初速度として渡し" +
+                    "（オーバーシュートして戻る）、onDrag で位置／scrim を snap 同期、motion ハンドルは identity ガード"
+            ),
+            i(
+                "仍未迁移：HomeCalendar 的展开 / 收起（chevron / body / overlay）与 container transform 的进度仍走 runSprings / MotionSpec.spatial；" +
+                    "3.71 完成了页面/tab、nav indicator、BottomSheet（以及 3.70 的 FAB 滚动 / press）迁移，不是整个 motion 系统已迁移完",
+                "Still on runSprings / MotionSpec.spatial: HomeCalendar expand/collapse (chevron / body / overlay) and the container-transform " +
+                    "progress. 3.71 completes page/tab transitions, nav indicator and BottomSheet (plus 3.70's FAB scroll / press); the whole " +
+                    "motion system is not migrated yet",
+                "未移行：HomeCalendar の展開／収納（chevron / body / overlay）と container transform の進捗は runSprings / MotionSpec.spatial のまま。" +
+                    "3.71 でページ／タブ、nav indicator、BottomSheet（および 3.70 の FAB スクロール／押下）の移行が完了。モーション全体の移行完了ではありません"
+            )
+        )),
         Entry("3.70", "2026-12-19", listOf(
             i(
                 "B 第一阶段：新增 SpringValue 实时弹簧（保存 value + velocity，阻尼弹簧带初速度闭式解；" +

@@ -157,7 +157,7 @@
 >
 > **官方时长（3.69）**：`Spring.kt` 的 settleMs 以 M3 Web conversion 表为准：spatial 350/500/650（standard slow 750），effects 150/200/300；阻尼/刚度与 `ExpressiveMotionTokens` 一致。**注意**：`runSprings` 仍是预采样 + 固定 ValueAnimator，中断零速度重启；真正的 value+velocity 状态机/retarget 尚未落地（B 未完成）。
 >
-> **SpringValue（3.70，B 第一阶段）**：`SpringValue.kt` 保存 value+velocity，带初速度阻尼弹簧闭式解，再次 `animateTo` 从当前速度 retarget，阈值收敛（30s 线性钟仅作时间基）。已迁移 FAB 滚动（`fabTySpring`/`fabAlphaSpring`；直接写属性前后要 `snap`）与 pressScale/pressMorph。页面/tab、sheet、日历、nav indicator、container 进度仍旧 `runSprings` —— B 尚未完成。
+> **SpringValue（3.70/3.71，B）**：`SpringValue.kt` 保存 value+velocity，带初速度阻尼弹簧闭式解，再次 `animateTo` 从当前速度 retarget，阈值收敛（30s 线性钟仅作时间基；`startDelayMs` 走 Motion.scaled）。已迁移：FAB 滚动、pressScale/pressMorph（3.70）；页面/tab 切换、nav indicator、BottomSheet（show/dismiss/onRelease 的 vy 初速度，3.71）。**仍未迁移**：HomeCalendar（chevron/body/overlay）与 container transform 进度（仍旧 `runSprings` / `MotionSpec.spatial`）。
 
 ## 9. 页面模板
 

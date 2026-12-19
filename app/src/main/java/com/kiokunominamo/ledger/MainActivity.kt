@@ -85,6 +85,7 @@ class MainActivity : Activity() {
     private val fabTySpring = SpringValue(0f)
     private val fabAlphaSpring = SpringValue(1f)
     private var pillMotion: ValueAnimator? = null
+    private var pillAlphaMotion: ValueAnimator? = null
     /**
      * 页面过渡协调：`pageView` 永远指向**当前展示的那一页**（不是 host.childAt(0)）。
      * 快速连点导航时，host 里可能还留着上一轮的旧页；靠 childAt(0) 会删错页，
@@ -93,6 +94,9 @@ class MainActivity : Activity() {
     private var pageView: View? = null
     private var pageMotion: ValueAnimator? = null
     private var pageExitMotion: ValueAnimator? = null
+    /** 页面过渡里 extra 的两条 alpha 弹簧（新页淡入 / 顶栏淡入），取消时要一起收。 */
+    private var pageFadeMotion: ValueAnimator? = null
+    private var pageAppBarMotion: ValueAnimator? = null
 
     internal var editId: Long = -1L
     /** 编辑页是否正在显示。page 是在过渡动画结束时才置 3 的，动画中途按返回会误判成首页。 */
@@ -886,6 +890,12 @@ class MainActivity : Activity() {
             page in SECONDARY_PAGES -> NAV_PAGES.indexOf(pageOrigin)
             else -> NAV_PAGES.indexOf(page)
         }.coerceAtLeast(0)
+        // 切换 tab 时把旧 pill 复位（旧的弹簧中途被取消后可能停在 0.6 / 0.4）。
+        if (navSel != hi && navSel in navPills.indices) {
+            navPills[navSel].scaleX = 1f
+            navPills[navSel].scaleY = 1f
+            navPills[navSel].alpha = 1f
+        }
         for (i in navPills.indices) {
             val sel = i == hi
             navPills[i].background =
@@ -894,19 +904,27 @@ class MainActivity : Activity() {
             navIcons[i].setColorFilter(if (sel) c.onSecondaryContainer else c.onSurfaceVariant)
             if (sel && navSel != hi && Motion.enabled(this)) {
                 pillMotion?.cancel()
-                navPills[i].scaleX = 0.6f
-                navPills[i].scaleY = 0.6f
-                navPills[i].alpha = 0.4f
-                pillMotion = MotionSpec.runSprings(
-                    this,
-                    spatial = M3ESpring.expressiveFastSpatial,
-                    effects = M3ESpring.expressiveFastEffects,
+                pillAlphaMotion?.cancel()
+                val pill = navPills[i]
+                pill.scaleX = 0.6f
+                pill.scaleY = 0.6f
+                pill.alpha = 0.4f
+                pillMotion = SpringValue(0.6f).animateTo(
+                    this, M3ESpring.expressiveFastSpatial, 1f,
+                    onUpdate = { s ->
+                        pill.scaleX = s
+                        pill.scaleY = s
+                    },
                     onEnd = { pillMotion = null }
-                ) { sp, ef ->
-                    navPills[i].scaleX = 0.6f + 0.4f * sp
-                    navPills[i].scaleY = 0.6f + 0.4f * sp
-                    navPills[i].alpha = 0.4f + 0.6f * ef
-                }
+                )
+                pillAlphaMotion = SpringValue(0.4f).animateTo(
+                    this, M3ESpring.expressiveFastEffects, 1f,
+                    onUpdate = { pill.alpha = it }
+                )
+            } else if (sel && navSel != hi) {
+                navPills[i].scaleX = 1f
+                navPills[i].scaleY = 1f
+                navPills[i].alpha = 1f
             }
             // M3E navigation bar：active label 改用 secondary（基线 M3 是 onSurface）。
             navLabels[i].setTextColor(if (sel) c.secondary else c.onSurfaceVariant)
@@ -994,6 +1012,10 @@ class MainActivity : Activity() {
         pageMotion = null
         pageExitMotion?.cancel()
         pageExitMotion = null
+        pageFadeMotion?.cancel()
+        pageFadeMotion = null
+        pageAppBarMotion?.cancel()
+        pageAppBarMotion = null
         appBar.animate().cancel()
         val keep = pageView
         if (keep != null) {
@@ -1079,10 +1101,12 @@ class MainActivity : Activity() {
         // 所以这里把顶栏一起纳入过渡：先透明，再随新页淡入。
         appBar.alpha = 0f
         fun fadeAppBarIn(delayMs: Long) {
-            appBar.animate().alpha(1f)
-                .setStartDelay(delayMs)
-                .setDuration(MotionSpec.defaultEffectsMs(this))
-                .setInterpolator(MotionSpec.defaultEffects).start()
+            pageAppBarMotion?.cancel()
+            appBar.alpha = 0f
+            pageAppBarMotion = SpringValue(0f).animateTo(
+                this, M3ESpring.expressiveDefaultEffects, 1f, startDelayMs = delayMs,
+                onUpdate = { appBar.alpha = it }
+            )
         }
 
         when (anim) {
@@ -1091,9 +1115,10 @@ class MainActivity : Activity() {
             PageAnim.FADE_THROUGH -> {
                 val outMs = MotionSpec.fastEffectsMs(this)
                 fadeAppBarIn(outMs)
-                pageExitMotion = MotionSpec.effects(this, M3ESpring.expressiveFastEffects) { ef ->
-                    old.alpha = 1f - ef
-                }
+                pageExitMotion = SpringValue(1f).animateTo(
+                    this, M3ESpring.expressiveFastEffects, 0f,
+                    onUpdate = { old.alpha = it }
+                )
                 // 新页也必须有**不透明底**：淡入期间 / 连点切页时，旧页绝不能透出来叠字。
                 v.setBackgroundColor(c.surface)
                 v.alpha = 0f
@@ -1101,21 +1126,23 @@ class MainActivity : Activity() {
                 v.scaleY = 0.92f
                 host.addView(v, pageParams(p))
                 pageView = v
-                pageMotion = MotionSpec.runSprings(
-                    this,
-                    spatial = M3ESpring.expressiveDefaultSpatial,
-                    effects = M3ESpring.expressiveDefaultEffects,
+                pageFadeMotion = SpringValue(0f).animateTo(
+                    this, M3ESpring.expressiveDefaultEffects, 1f,
                     startDelayMs = outMs,
+                    onUpdate = { v.alpha = it }
+                )
+                pageMotion = SpringValue(0.92f).animateTo(
+                    this, M3ESpring.expressiveDefaultSpatial, 1f,
+                    startDelayMs = outMs,
+                    onUpdate = { s ->
+                        v.scaleX = s
+                        v.scaleY = s
+                    },
                     onEnd = {
                         pageMotion = null
                         if (old !== pageView && old.parent === host) host.removeView(old)
                     }
-                ) { sp, ef ->
-                    v.alpha = ef
-                    val s = 0.92f + 0.08f * sp
-                    v.scaleX = s
-                    v.scaleY = s
-                }
+                )
             }
 
             // M3E shared-axis X：旧页退 16dp（fast spatial）+ alpha 淡出（fast effects），
@@ -1124,29 +1151,27 @@ class MainActivity : Activity() {
                 fadeAppBarIn(0L)
                 val dir = if (anim == PageAnim.SLIDE_FORWARD) 1f else -1f
                 val exitDx = dir * dpf(16f)
-                pageExitMotion = MotionSpec.runSprings(
-                    this,
-                    spatial = M3ESpring.expressiveFastSpatial,
-                    effects = M3ESpring.expressiveFastEffects
-                ) { sp, ef ->
-                    old.alpha = 1f - ef
-                    old.translationX = -exitDx * sp
-                }
+                pageExitMotion = SpringValue(0f).animateTo(
+                    this, M3ESpring.expressiveFastSpatial, -exitDx,
+                    onUpdate = { old.translationX = it }
+                )
+                pageFadeMotion = SpringValue(1f).animateTo(
+                    this, M3ESpring.expressiveFastEffects, 0f,
+                    onUpdate = { old.alpha = it }
+                )
                 v.setBackgroundColor(c.surface)
                 val enterDx = dir * dpf(24f)
                 v.translationX = enterDx
                 host.addView(v, pageParams(p))
                 pageView = v
-                pageMotion = MotionSpec.spatial(
-                    this,
-                    M3ESpring.expressiveDefaultSpatial,
+                pageMotion = SpringValue(enterDx).animateTo(
+                    this, M3ESpring.expressiveDefaultSpatial, 0f,
+                    onUpdate = { v.translationX = it },
                     onEnd = {
                         pageMotion = null
                         if (old !== pageView && old.parent === host) host.removeView(old)
                     }
-                ) { sp ->
-                    v.translationX = enterDx * (1f - sp)
-                }
+                )
             }
 
             PageAnim.NONE -> Unit

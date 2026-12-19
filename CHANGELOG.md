@@ -2,6 +2,22 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.71] — 2026-12-19 · versionCode 85
+
+### B 第二阶段：页面 / nav / BottomSheet 迁到 SpringValue
+- 新增 `SpringValue.animateTo(..., startDelayMs)`（`ValueAnimator.startDelay` 仍走 `Motion.scaled`），供依次淡入复用。
+- **页面 / tab 切换**（`MainActivity.showPage`）：
+  - FADE_THROUGH：旧页 alpha 用 fast effects SpringValue → 0；新页 alpha 用 default effects（`startDelayMs=outMs`）、scale 0.92→1 用 default spatial；顶栏 alpha 用 default effects（同 delay）；`fadeAppBarIn` 改为 SpringValue；
+  - shared-axis：旧页 translationX（fast spatial）+ alpha（fast effects）、新页 translationX（default spatial）全部 SpringValue；
+  - 新增 `pageFadeMotion` / `pageAppBarMotion`，`cancelPageTransition` 一并取消；快速连点不会再留下旧的 alpha / appBar 动画。
+- **nav indicator**：`updateNav` 的选中 pill scale（0.6→1，fast spatial）+ alpha（0.4→1，fast effects）改用 SpringValue；切换时把上一个 pill 复位到 1；`pillAlphaMotion` 与 `pillMotion` 一起取消。
+- **BottomSheet**：`show` / `dismiss` / `onRelease` 的 translationY 与 scrim alpha 改 SpringValue；跟手拖拽 `onDrag` 用 `snap` 同步；释放时把 `VelocityTracker` 的 **vy 作为初速度**交给位移弹簧（继续向下会先过冲再弹回），dismiss 也支持从当前速度继续；`motion` 句柄加 identity 保护。
+- **仍未迁移**：HomeCalendar 展开/收起（chevron / body / overlay）与 container transform 的进度仍走 `runSprings` / `MotionSpec.spatial`。
+
+### 验证
+- 真机 English / 深色：连续快速 tab 切换 Home→Stats→Reports→Settings→Home、Reports→Home 后 uiautomator 只显示最终 Home（无旧页残留 / 无 crash）；FAB 长按开 MoreSheet → 拖拽 400px 松手回弹仍在 → 返回两次回 Home；无 AndroidRuntime 错误。
+- 纯逻辑 354 passed；i18n 428/used=380；`check_m3e.py` 0/0；`verify_smoke.ps1` 暂停；构建 60 源文件 / 215 类 / `MinamoLedger-3.71.apk`（尺寸见 README）；数据 919 / 0 / 0 / USD 6.703761 未变，恢复 English / 深色 / Home 顶部。
+
 ## [3.70] — 2026-12-19 · versionCode 84
 
 ### B · SpringValue 实时弹簧 + 首批可中断路径迁移
