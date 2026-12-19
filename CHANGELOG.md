@@ -2,6 +2,29 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.66] — 2026-12-19 · versionCode 80
+
+### 返回落点 stale FAB（主因）
+- 复现：Home 下滑一点让 FAB 收起（`translationY` 201→238px），在它还在滑动时点 FAB → `open origin=RectF(1001, 2418, 1168, 2585)`（`ty=201.38`，比真实 FAB 低 201px）；按返回后动画朝这份 `lastMorphRect` 收拢，**停在 FAB 下方**。前进方向的起点是用户实际点的位置，所以看起来是对的。
+- 原因：3.57 重写 container transform 时把「返回终点」固定为打开时保存的 `lastMorphRect`，丢失了旧版 2.x 的两条修复（`bc58aa9` 对齐真实 FAB、`f8fa1ef` 两方向先复位 FAB 滚动位移）。
+- 修复（`MainActivity`）：
+  - 新增 `lastMorphFromFab`：从 FAB（或 `origin == null` 回退到 FAB）打开时记 true；
+  - `closing` 在 `transforming = true` **之前**先 `resetFabScroll()`（它本来在 transforming 期间会早退），把 FAB 的滚动位移归零；
+  - 终点：`lastMorphFromFab` → 用**当前 live FAB** `rectInHost(fab)`；从记录行打开 → 仍回 `lastMorphRect` 原行矩形；`onEnd` 清 `lastMorphFromFab`。
+- 实测（临时日志，已移除）：`close beforeReset ty=238 hidden=true fabRect=[1001,2455,1168,2622]` → 复位后 `liveFab=[1001,2217,1168,2384]`；stale `saved=[1001,2418,1168,2585]`；`target` 取 `liveFab=[1001,2217,1168,2384]`，正好是 FAB 布局矩形。普通路径（未滚动）`open origin = liveFab = target = [1001,2217,1168,2384]`。从记录行打开 → 仍回原行。
+
+### New Record → Home 返回动画（3.57 弹簧化后回归）
+录屏逐帧定位（`shots/ret.mp4` 修复前 / `shots/ret2.mp4` 修复后；帧图 `ret2-frames-a.png`）：
+- **编辑页提前透明 → Home 重影**：3.57 把 alpha 交给 `expressiveFastEffects`，`editor.alpha = 1 - ef` 在第一帧就开始掉；裁剪矩形还很大时 Home 就从编辑页里面透出来（旧 2.x 的「编辑页透出首页」问题在返回方向重演）。现在编辑页保持 **alpha=1**，只在 spatial 收拢进度 **0.60→1** 的末段淡出。
+- **FAB 抢动画**：`fab.alpha = ef` 让 FAB 一开始就出现，直接浮在编辑页键盘的 `=` 键上（旧 4377208「FAB 抢动画」回归）。现在 FAB 只在 spatial **0.80→1** 才淡入，落位时才长出来。
+- **顶栏提前切走**：`buildPage(0)` 在收拢第一帧就把 AppBar 变成 `Minamo Ledger`，盖住仍在的 `New record` 顶栏（host 之外，不参与裁剪）。现在收拢开始先把 `appBar.alpha = 0f`，spatial **0.25→0.60** 随 `Dec 2026` 一起淡入；`onEnd` 复位 `alpha=1`。
+- **列表重新入场**：morph 底下新建的 Home 会播放列表 stagger（22ms×行 + 上浮 12dp），返回结束后整列记录再淡入/上浮一次。现在 `HomeView` 的行入场加 `&& !transforming`（container 收拢期间给最终态）；普通切页 / 进入 Home 仍保留 stagger。
+- 改动：`MainActivity.containerTransform(closing)` 的 update 用 spatial 进度分三段（editor fade / FAB / AppBar），`onEnd` 复位 appBar；`HomeView` 行入场判断 `transforming`。不新增 key / token。
+
+### 验证
+- 修复前录屏 `ret-f07.png`：Home 文字与编辑页键盘在裁剪矩形里重叠、FAB 已满亮 + `=` 键共存、顶栏已变成 Minamo Ledger；修复后 `ret2-f06.png`：编辑页不透明、顶栏随 Home 淡入、FAB 未出现，`ret2-f10.png`：FAB 仅在裁剪快落到按钮时出现，Home 列表不再重播。
+- 回归：编辑已有记录（点行 → Edit record → 返回）回到 Home 正常；Home → Stats → Home 顶栏与列表 stagger 正常；纯逻辑 **354 passed**；i18n 428/used=380；`check_m3e.py` 0/0；**`verify_smoke.ps1` 按用户要求暂停，未重跑**（3.65 为 11/11）；数据 919 / 0 / 0 / USD 6.703761 不变，恢复 English / 深色 / Home。
+
 ## [3.65] — 2026-12-19 · versionCode 79
 
 ### Hero · 「紧凑左栈 + 右上浮盘」（方案 A）

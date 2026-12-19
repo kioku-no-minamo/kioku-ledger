@@ -17,6 +17,45 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.66", "2026-12-19", listOf(
+            i(
+                "修复返回容器变换落在 stale FAB：打开编辑页时把 FAB 位置存进 lastMorphRect；若当时 FAB 正处于滚动收起的位移（下滑后马上点 FAB），" +
+                    "返回会朝偏下的旧矩形收拢，停在 FAB 下方。现在记录 lastMorphFromFab：关闭前先复位 FAB 的滚动位移，再用当前真实 FAB 矩形作终点；" +
+                    "实测打开 origin y=2418–2585（ty=201）、关闭前 ty=238，旧 saved y=2418–2585，live y=2217–2384 → target y=2217–2384。" +
+                    "从记录行打开的仍回到原行；前进方向仍从实际点击的 FAB 出发",
+                "Fixed the return container transform landing on a stale FAB: opening the editor saved the FAB rect into lastMorphRect; " +
+                    "if the FAB was still translated by the scroll-hide animation (tap it right after scrolling), the return morphed toward " +
+                    "that lower saved rect and stopped below the FAB. lastMorphFromFab now records a FAB origin; before closing we reset the " +
+                    "FAB scroll offset and use the current live FAB rect as the target. Measured: open origin y=2418–2585 (ty=201), " +
+                    "pre-close ty=238, old saved y=2418–2585, live y=2217–2384 → target y=2217–2384. Row-opened edits still return to the " +
+                    "saved row; the forward transform still starts from the FAB as actually tapped",
+                "戻りの container transform が古い FAB 位置に着地する問題を修正：編集ページを開くとき lastMorphRect に FAB の矩形を保存していましたが、" +
+                    "FAB がスクロールで収まる途中（スクロール直後に FAB をタップ）だと、その下寄りの古い矩形へ収縮し FAB の下で止まっていました。" +
+                    "lastMorphFromFab を記録し、閉じる前に FAB のスクロール移動をリセットして現在の FAB の実矩形を終点にします。" +
+                    "実測：開くとき origin y=2418–2585（ty=201）、閉じる前 ty=238、旧 saved y=2418–2585、live y=2217–2384 → target y=2217–2384。" +
+                    "行から開いた編集は従来どおり元の行へ戻り、進む方向は実際にタップした FAB から始まります"
+            ),
+            i(
+                "修复 New Record → Home 的 container transform 时序（3.57 弹簧化后回归）：" +
+                    "① 编辑页收拢期间保持不透明（原来 alpha 用 fast effects 马上变透明，Home 会从裁剪矩形里透出来、重影）；" +
+                    "② FAB 等 spatial 进度 0.80→1 才淡入（原来 fast effects 一开始就出现，浮在编辑页键盘的 = 键上）；" +
+                    "③ Home 顶栏先隐藏，裁剪越过顶栏后再随 spatial 淡入（原来 Minamo Ledger 立刻盖住编辑页的 New record 顶栏）；" +
+                    "④ morph 收拢期间 Home 列表行跳过 stagger 入场，不再返回后整列记录重新淡入上浮",
+                "Fixed the New Record → Home container-transform timing regression from the 3.57 spring rewrite: " +
+                    "(1) the editor stays opaque while it shrinks — its alpha previously used fast effects and turned " +
+                    "transparent immediately, letting Home ghost through the clip rectangle; (2) the FAB now fades in only " +
+                    "at spatial 0.80→1 instead of floating over the editor's = key from the start; (3) the Home app bar starts " +
+                    "hidden and fades with spatial progress once the clip clears the top, rather than Minamo Ledger instantly " +
+                    "covering New record; (4) Home's row stagger entrance is skipped during the morph, so the list no longer " +
+                    "re-fades and rises after returning",
+                "New Record → Home の container transform のタイミングを修正（3.57 のスプリング化で戻った問題）：" +
+                    "① 編集ページは収まる間ずっと不透明のまま（これまでは fast effects ですぐ透明になり、Home がクリップから透けて二重写しに）；" +
+                    "② FAB は spatial 0.80→1 でようやくフェードイン（以前は最初から編集ページの = キーの上に浮いていた）；" +
+                    "③ Home のトップバーは隠しておき、クリップが上を越えてから spatial でフェードイン（Minamo Ledger が " +
+                    "New record をすぐ覆っていた）；④ モーフ収束中は Home の行スタッガー入場をスキップし、戻った後にリストが再び" +
+                    "フェードアップしないようにしました"
+            )
+        )),
         Entry("3.65", "2026-12-19", listOf(
             i(
                 "四个主 hero 改成「紧凑左栈 + 右上浮盘」（Home / Stats / Reports / Backups）：标签 → 8dp → 金额，不再让 56dp 品牌圆盘撑起标签行；圆盘改为浮在右上角（顶 16dp / 右 24dp），标签和金额右侧留 68dp 防撞。" +

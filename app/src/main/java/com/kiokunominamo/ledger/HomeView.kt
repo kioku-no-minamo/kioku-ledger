@@ -298,7 +298,10 @@ internal class HomePage(private val act: MainActivity) {
         this@HomePage.lastCheckSelection = selectedEntryId
         refreshRowPaint()
 
-        if (Motion.enabled(this)) {
+        // 从编辑页 container transform 收回来时，Home 是在动画底下新建的：
+        // 这里的行 stagger 会与收拢动画叠在一起、结束后又「重新入场」一次。
+        // 收尾后 Home 本来就该是稳定页面，所以 morph 收拢期间直接给最终态。
+        if (Motion.enabled(this) && !transforming) {
             val rise = dpf(Space.m)
             entrance.forEachIndexed { i, row ->
                 row.alpha = 0f

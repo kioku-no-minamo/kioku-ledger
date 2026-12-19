@@ -137,13 +137,17 @@
 | BottomSheet 进出 / 回弹 | default / fast spatial（translationY） | default / fast effects（scrim alpha） |
 | Fade-through 页面切换 | default spatial（scale .92→1） | old fast / new default effects；app bar 随 new effects |
 | Shared-axis X 页面切换 | old fast / new default spatial（±16/24dp） | old fast effects；新页必须不透明底 |
-| Container transform（编辑页） | default spatial（裁剪矩形 + 圆角，`MorphContainer`） | fast effects（editor / FAB alpha） |
+| Container transform（编辑页） | default spatial（裁剪矩形 + 圆角，`MorphContainer`）；返回时 editor / FAB / AppBar 的 alpha 按 spatial 进度晚段淡出 / 淡入 | 进入：fast effects 展开 editor；返回不可用 fast effects 从第一帧淡出 editor（会透出 Home） |
 | Keypad 展开 / 收起 | default / fast spatial（height，clamp） | fast effects（alpha） |
 | 列表进入 | fast spatial（translationY 12dp，stagger ≤ 8 行 / 22ms） | fast effects（alpha） |
 | Dialog / 列表项 / chip 选中 | fast spatial（scale / shape） | fast effects（color / alpha） |
 | Charts（如实现 reveal） | default spatial（clamp 0..1） | fast effects |
 
 > Container transform 用 `MorphContainer` 真正裁剪目标页（内容按最终尺寸布局，clip rect 从来源记录行 / FAB 展开到全屏，圆角 16→0）；不是整页缩放。来源坐标用 window→host 换算并 clamp；关闭时回到保存的起点。
+>
+> **返回方向（3.66 修）**：editor 收拢期间保持不透明，spatial **0.60→1** 才淡出；FAB 只在 **0.80→1** 淡入（不能一开始就浮在键盘上）；Home AppBar 在 host 之外，`buildPage(0)` 后先 `alpha=0`，spatial **0.25→0.60** 淡入（`onEnd` 复位 1），否则 `Minamo Ledger` 会立刻盖住 `New record`；`transforming` 期间 `HomeView` 的行 stagger 跳过，避免返回后列表重新入场。用 root `screenrecord` 逐帧看，不要只看结束截图。
+>
+> **返回落点**：FAB 来源别用打开时保存的 `lastMorphRect`（可能带滚动收起位移）。`lastMorphFromFab` 标记来源；`closing` 在 `transforming=true` 前 `resetFabScroll()` 复位位移，终点取 live `rectInHost(fab)`；记录行来源仍回原行。
 
 ## 9. 页面模板
 

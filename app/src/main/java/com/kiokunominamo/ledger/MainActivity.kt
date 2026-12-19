@@ -1152,6 +1152,8 @@ class MainActivity : Activity() {
     /** 上次 container transform 的起点矩形（host 坐标）；关闭时回到同一个记录行 / FAB。 */
     private var lastMorphRect: RectF? = null
     private var lastMorphRadius = 0f
+    /** 上次是从 FAB 打开（而不是某条记录行）：关闭时应落到 **当前** FAB，而不是保存的旧矩形。 */
+    private var lastMorphFromFab = false
 
     /**
      * Container transform：目标内容按**最终尺寸**布局，被一个可动画的圆角矩形裁切着露出来。
@@ -1206,6 +1208,13 @@ class MainActivity : Activity() {
         val fullRect = RectF(0f, 0f, hostW, hostH)
 
         prepare()
+        if (closing) {
+            // 返回前先把 FAB 的滚动收起位移复位。**必须在 transforming = true 之前**：
+            // resetFabScroll() 在 transforming 期间会早退（留给动画收尾），而这里要的是
+            // 「当前真实 FAB 位置」作为落点。否则 Home 下滑过 / FAB 还在下滑时打开 New Record，
+            // 返回会朝旧位移（偏下）收拢，落点停在 FAB 下面。
+            resetFabScroll()
+        }
         if (!closing) setNavVisible(false)
         transforming = true
         val params = FrameLayout.LayoutParams(MATCH, MATCH)
@@ -1220,12 +1229,22 @@ class MainActivity : Activity() {
                 return
             }
             editor = current
+            // 从 FAB 打开的：终点用当前真实 FAB 矩形（刚复位过滚动位移），不用打开时保存的
+            // lastMorphRect —— 它可能包含当时 FAB 的下滑位移 / 旧 inset，是 stale 的。
+            val liveFab = rectInHost(fab) ?: fabRect
             val home = buildPage(0)
             host.removeAllViews()
             host.addView(home, pageParams(0))
+            // 顶栏在 host 之外：buildPage(0) 会立刻把它切成 Home 的「Minamo Ledger」，
+            // 盖住仍在收拢的编辑页标题（New record）。先藏起来，等裁剪矩形越过顶栏后再淡入。
+            appBar.alpha = 0f
             editor.setBackgroundColor(c.surface)
             morph.addView(editor, params)
-            val target = lastMorphRect?.let { RectF(it) } ?: fabRect
+            val target = if (lastMorphFromFab) {
+                RectF(liveFab)
+            } else {
+                lastMorphRect?.let { RectF(it) } ?: RectF(liveFab)
+            }
             val targetRadius = if (lastMorphRect != null) lastMorphRadius else dpf(Shape.L)
             morph.setMorph(fullRect, 0f, c.surface)
             host.addView(morph, params)
@@ -1241,12 +1260,14 @@ class MainActivity : Activity() {
                     host.removeView(morph)
                     editor.alpha = 1f
                     fab.alpha = 1f
+                    appBar.alpha = 1f
                     setNavVisible(true)
                     page = destPage
                     fab.visibility = View.VISIBLE
                     updateNav()
                     transforming = false
                     lastMorphRect = null
+                    lastMorphFromFab = false
                     pageView = home
                     // 收尾必须复位 FAB 的滚动位移：关闭编辑页这条分支**不走 showPage**，
                     // 进来前首页如果被滚动过（FAB 已下滑收起，translationY = 高度+24），
@@ -1262,16 +1283,26 @@ class MainActivity : Activity() {
                 )
                 val rad = (targetRadius * sp).coerceAtLeast(0f)
                 morph.setMorph(r, rad, c.surface)
-                editor.alpha = 1f - ef
-                fab.alpha = ef
+                // 容器收拢期间编辑页必须保持不透明（否则 Home 会从裁剪矩形里透出来，重影），
+                // FAB 也要等裁剪快落位时才出现——不能从第一帧就浮在编辑页键盘上。
+                // 三者都用 spatial 进度做晚段淡入/淡出，而不是 fast effects（太快）。
+                val editorFade = ((sp - 0.60f) / 0.40f).coerceIn(0f, 1f)
+                val fabIn = ((sp - 0.80f) / 0.20f).coerceIn(0f, 1f)
+                val barIn = ((sp - 0.25f) / 0.35f).coerceIn(0f, 1f)
+                editor.alpha = 1f - editorFade
+                fab.alpha = fabIn
+                appBar.alpha = barIn
             }
         } else {
             setNavVisible(false)
             editor = buildPage(3)
             editor.setBackgroundColor(c.surface)
-            val start = rectInHost(origin) ?: fabRect
+            val originRect = rectInHost(origin)
+            val fromFab = originRect == null || origin === fab
+            val start = originRect ?: fabRect
             lastMorphRect = RectF(start)
             lastMorphRadius = dpf(Shape.L)
+            lastMorphFromFab = fromFab
             morph.addView(editor, params)
             morph.setMorph(RectF(start), lastMorphRadius, c.surface)
             host.addView(morph, params)
