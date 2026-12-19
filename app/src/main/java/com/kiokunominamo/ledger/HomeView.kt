@@ -249,13 +249,18 @@ internal class HomePage(private val act: MainActivity) {
             compareByDescending<Record> { it.date }.thenByDescending { it.id }
         )
 
-        // M3E 区块标题：primary 竖条 + TitleLarge 强调 + 右侧计数；上下留白由这里控制。
-        val head = with(Components) {
-            m3SectionHeader(L.t("recent"), "${sorted.size} · ${L.t("scope_home_month")}", c)
-        }
+        // M3E 区块标题：primary 竖条 + TitleLarge 强调。计数口径放在标题下一行左侧：
+        // 右下角 FAB 在标准 / 大字体或窄屏时会压到标题右侧，这里不再和 FAB 抢位置。
+        val head = with(Components) { m3SectionHeader(L.t("recent"), "", c) }
         listCol.addView(
             head,
-            lpw(top = if (wide) Space.s else Space.sectionGap, bottom = Space.xs)
+            lpw(top = if (wide) Space.s else Space.sectionGap)
+        )
+        listCol.addView(
+            txt("${sorted.size} · ${L.t("scope_home_month")}", TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                setPadding(dp(Size.sectionMarkW + Space.m), 0, 0, 0)
+            },
+            lpw(top = Space.xxs, bottom = Space.xs)
         )
 
         if (sorted.isEmpty()) {

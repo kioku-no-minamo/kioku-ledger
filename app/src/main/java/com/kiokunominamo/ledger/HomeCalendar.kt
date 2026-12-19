@@ -343,8 +343,8 @@ class HomeCalendarCard(
         val bottomPad = act.dp(if (hasAmounts) Space.xs else 0f)
         return LinearLayout(act).apply {
             orientation = VERTICAL
-            // Overlay 阶段用于盖住下方展开内容；和 panel 同色，避免透出旧行。
-            setBackgroundColor(c.surfaceContainerHigh)
+            // 不要在这里铺方形底色：panel 自己有 16dp 圆角背景；收起动画期间盖住旧内容的是
+            // renderBody 里的不透明 plate。铺在这里会在 panel 左右内衬为 0 后盖掉圆角。
             setPadding(0, topPad, 0, bottomPad)
             addView(weekHeader(), LayoutParams(MATCH, WRAP))
             addView(

@@ -2,6 +2,22 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.77] — 2026-12-19 · versionCode 91
+
+### 小屏 / 标准字体适配
+- 之前 UI 是按 Small（0.9）字体调的；Standard / Large 下暴露了硬伤：
+  - **日历收起态**：`collapsedContent` 还铺着一层方形 `surfaceContainerHigh` 底色；3.75 把 panel 左右内衬归零后，这层方底盖住 16dp 圆角 → 移除，仅保留动画 overlay 的 `plate` 不透明色板，日历面板恢复圆角。
+  - **Home 计数 / FAB**：`41 · this month` 从「Recent entries」标题右侧改到**标题下一行左侧**（`BodyMedium`，与标题文字左对齐）；右下 FAB 在标准 / 大字体 / 窄屏下不再压住计数。
+  - **New record 分类 chip**：`fontScale > 1.05` 时 3 列改 **2 列**（小字体仍 3 列）；Transport / Shopping / Education 不再显示成 `Trans…` / `Shopp…` / `Educat…`。
+- 按字体倍率实测：0.9（当前 Small）、1.0、1.15、1.3：
+  - 1.15：Home hero / tiles 自动缩字仍单行；日历圆角完整、无裁切；计数在 FAB 安全区；New record 分类全名 2 列、keypad 完整；Stats / Settings 正常；Reports「Accounting equation」标题换两行但不截断。
+  - 1.3：Home hero / tiles / 日历仍完整；FAB 浮动遮挡中段滚动内容仍属正常（可滚动）。
+  - 已恢复设备 `font_scale=0.9`；数据未改。
+
+### 验证
+- 截图：`shots/std-home.png`（1.0 修复前）、`shots/s-stats.png` / `s-reports.png` / `s-settings.png`（1.15 审计）、`shots/edit115.png`（1.15 分类截断，修复前）、`shots/fix115.png` / `fix130.png`（修复后 Home）、`shots/edit115b.png`（1.15 分类 2 列）、`shots/fix09.png`（恢复 0.9）。
+- 纯逻辑 354 passed；i18n 440 / used=387；`check_m3e.py` 0/0；构建 60 源文件 / 217 类 / `MinamoLedger-3.77.apk`（尺寸见 README）；`verify_smoke.ps1` 暂停。
+
 ## [3.76] — 2026-12-19 · versionCode 90
 
 ### FAB 只保留在 Home

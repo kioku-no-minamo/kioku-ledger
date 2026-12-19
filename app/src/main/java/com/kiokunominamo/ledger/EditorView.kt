@@ -1218,7 +1218,10 @@ internal class EditorPage(private val act: MainActivity) {
         grid.removeAllViews()
         catChips.clear()
         catIds = ids
-        for (chunk in cats.chunked(3)) {
+        // 标准 / 大字体下 3 列会把 Transport / Shopping / Education 截成 "Trans…"；
+        // 字体放大时退成 2 列，让每个科目名完整显示（小字体仍保持 3 列密度）。
+        val cols = if (resources.configuration.fontScale > 1.05f) 2 else 3
+        for (chunk in cats.chunked(cols)) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (a in chunk) {
                 val key = a.legacyKey ?: "other"
@@ -1238,7 +1241,7 @@ internal class EditorPage(private val act: MainActivity) {
                     setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
                 })
             }
-            for (k in chunk.size until 3) {
+            for (k in chunk.size until cols) {
                 row.addView(View(this), LinearLayout.LayoutParams(0, dp(Size.hairline), 1f))
             }
             grid.addView(row)

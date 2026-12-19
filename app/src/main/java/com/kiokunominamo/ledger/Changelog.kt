@@ -17,6 +17,41 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.77", "2026-12-19", listOf(
+            i(
+                "小屏 / 标准字体适配（把 Standard、Large 当基线，而不是只按 Small 调版）：" +
+                    "① 日历收起态去掉多余的方形底色——3.75 把 panel 左右内衬归零后，这层方底盖住了 16dp 圆角；" +
+                    "现在只有动画 overlay plate 是不透明色板，日历面板在 0.9 / 1.0 / 1.15 / 1.3 字体下都保持圆角完整；" +
+                    "② Home「Recent entries」计数口径从标题右侧移到标题下一行左侧（41 · this month），右下角 FAB 在标准 / 大字体 / 窄屏下不再压住计数；" +
+                    "③ New record 分类 chip：fontScale > 1.05 时改 2 列（小字体仍 3 列），Transport / Shopping / Education 不再截成 Trans… / Shopp… / Educat…",
+                "Small-screen / standard-font adaptation (treat Standard and Large as the baseline rather than tuning only for Small): " +
+                    "(1) the collapsed calendar had an extra square background — after 3.75 removed the panel's horizontal padding, that square " +
+                    "covered the 16dp rounded corners; now only the animation overlay plate is opaque, and the panel keeps its rounded corners at " +
+                    "0.9 / 1.0 / 1.15 / 1.3 font scales; (2) the Home 'Recent entries' count scope moved from the title's trailing slot to a " +
+                    "left-aligned subline under the title (41 · this month), so the bottom-right FAB no longer covers it at standard / large " +
+                    "fonts or narrow widths; (3) editor category chips switch from 3 to 2 columns when fontScale > 1.05 (still 3 at small), so " +
+                    "Transport / Shopping / Education are no longer ellipsized to Trans… / Shopp… / Educat…",
+                "小画面／標準フォント対応（Small だけでなく Standard・Large を基準に）：① 折りたたみカレンダーの余分な四角い背景を削除—" +
+                    "3.75 で panel の左右パディングを 0 にした後、この四角が 16dp の角丸を覆っていました。アニメーション用の overlay plate だけを" +
+                    "不透明にし、0.9 / 1.0 / 1.15 / 1.3 のフォント倍率で角丸が保たれます。② Home「Recent entries」の件数口径をタイトル右から" +
+                    "タイトル下一行の左寄せ（41 · this month）へ移動し、右下の FAB が標準／大フォントや狭い幅でも件数を隠さないように。" +
+                    "③ New record の分類チップは fontScale > 1.05 で 2 列に（小フォントは 3 列のまま）。Transport／Shopping／Education が" +
+                    "Trans…／Shopp…／Educat… と省略されなくなりました"
+            ),
+            i(
+                "验证：font_scale 1.15 —— Home 日历圆角完整、计数换行显示在 FAB 左侧安全区、hero / tiles 自动缩字仍单行；" +
+                    "New record 分类 2 列全名显示、keypad 完整；Stats / Settings 正常；Reports 标题「Accounting equation」在 1.15 换两行（不截断）。" +
+                    "font_scale 1.3 —— Home hero / tiles / 日历仍完整。已恢复设备 font_scale 0.9（用户 Small）并确认 Home / 日历圆角正常；未改 DB",
+                "Verified at font_scale 1.15: Home calendar rounded corners intact, count sits in the FAB-safe area on its own line, hero/tiles " +
+                    "auto-shrink and stay single-line; New record shows all 2-column category names with a complete keypad; Stats and Settings are " +
+                    "fine; the Reports 'Accounting equation' title wraps to two lines at 1.15 without clipping. At font_scale 1.3, Home hero / tiles / " +
+                    "calendar remain intact. Restored the device's user setting font_scale 0.9 (Small) and confirmed Home / rounded calendar; DB untouched",
+                "font_scale 1.15 で検証：Home カレンダーの角丸が完全、件数は FAB の安全領域に別行で表示、hero／タイルは自動縮字で 1 行のまま。" +
+                    "New record は分類 2 列で全名称表示、キーパッドも完全。Stats／Settings は正常。Reports の「Accounting equation」は 1.15 で 2 行に" +
+                    "折り返すが切れない。font_scale 1.3 でも Home の hero／タイル／カレンダーは崩れない。端末の font_scale 0.9（ユーザーの Small）へ" +
+                    "戻し、Home／カレンダー角丸を確認。DB は未変更"
+            )
+        )),
         Entry("3.76", "2026-12-19", listOf(
             i(
                 "FAB「记一笔」只保留在 Home：之前 showPage 是「除编辑页外全部显示」，所以 Settings、Stats、Reports、" +
