@@ -1097,7 +1097,10 @@ class MainActivity : Activity() {
         if (p != 4) pendingTransferFrom = null
         hideKeyboard()
         val v = buildPage(p)
-        fab.visibility = if (p == 3) View.INVISIBLE else View.VISIBLE
+        // FAB 是 Home 记录流的页面级主操作（记一笔），不是全局悬浮入口：
+        // 只在 Home 显示；Stats / Reports 是阅读分析页，Settings 及其二级页没有创建凭证的上下文
+        // （Accounts / Recurring 等有自己的 Add，避免重复和遮挡列表）。编辑页由 container transform 隐藏。
+        fab.visibility = if (p == 0) View.VISIBLE else View.INVISIBLE
         // 每次重建都复位：新页面滚动位置在顶部，FAB 该出现
         resetFabScroll()
         if (p == 3) setNavVisible(false) else setNavVisible(true)

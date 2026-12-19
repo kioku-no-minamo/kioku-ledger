@@ -10,15 +10,18 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.75-6750A4)
+![version](https://img.shields.io/badge/version-3.76-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.75
+## 当前版本 · v3.76
 
-**versionCode 89**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 90**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.76（FAB 只保留在 Home）**
+- 「记一笔」FAB 不再全局悬浮：只有 Home 显示；Stats / Reports / Settings / Accounts / Recurring / Vouchers / Rates / Backups 均隐藏。Home 滚动收起、container transform、滚动恢复不变。
 
 **3.75（P0 无障碍 + P1 打磨）**
 - 筛选选中态 `isSelected` + 本地化 `stateDescription`（Home hero / Income tile / 日历选日 + 通用 chip / segmented group）；Reports 小字 12sp / 满色，深色实测对比度 7.18 / 5.99 / 5.83:1；Home hero 预算按钮独立 56dp 节点、Reports status 与 48dp chevron 独立节点；取消 3 枚通过胶囊；等式网格收进展开区。
@@ -92,9 +95,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.75 验证**：纯逻辑 `354 passed, 0 failed`；`check_i18n.py` 四语 `440 / used=387`（另有 5 个动态分支 a11y key）；`check_m3e.py` 0/0；真机：Home selected 节点随 hero/Income/day 切换（日期格 149×143px ≈ 50×48dp）；Reports 默认无胶囊/无网格、chevron 48dp + Expand/Collapse 描述、status 独立 focusable、展开后网格 12sp→对比度 5.83:1（Trial 7.18、compare 5.99）；Stats Donut 摘要含 5 分类、Expense records；Settings Rate/Sync 读屏与 Sync 禁用、Export 804 · visible vouchers；无 FATAL；`verify_smoke.ps1` 暂停；构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.75.apk`（11,084 KB）。DB 未变（919 / 0 / 0 / USD 6.703761），恢复深色、English、Home 顶部。
+**3.76 验证**：真机 uiautomator `New record` 节点：Home 1 个；Stats / Reports / Settings 各 0 个；Home FAB → New Record → 返回后 Home 仍有 1 个；无 FATAL；构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.76.apk`（11,084 KB）。DB 未变（919 / 0 / 0 / USD 6.703761），保持深色、English、Home 顶部。
 
-近期版本：`3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

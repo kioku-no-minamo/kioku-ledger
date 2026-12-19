@@ -2,6 +2,14 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.76] — 2026-12-19 · versionCode 90
+
+### FAB 只保留在 Home
+- 之前 `showPage` 的规则是「除编辑页（p==3）外全部显示」，所以 Settings、Stats、Reports、Accounts、Recurring、Vouchers、Rates、Backups 都挂着一个「记一笔」FAB。现在改为 **只在 Home（p==0）显示**。
+- Home 的滚动收起 / 放回、container transform 落回 FAB、`homeScrollY` 恢复不变；其他页面回 Home 即可记一笔。
+- Accounts / Recurring 自带 Add 入口，不再有重复 / 遮挡列表右下角的悬浮按钮；Settings 的偏好、数据、同步区不再被无关的主操作压住。
+- 验证：Home 有 `New record` 节点；Stats / Reports / Settings / Accounts / Rates / Vouchers 均无；Home FAB → New Record → 返回与 entry → Edit → 返回正常；无 FATAL。
+
 ## [3.75] — 2026-12-19 · versionCode 89
 
 ### P0 — 必须

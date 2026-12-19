@@ -17,6 +17,22 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.76", "2026-12-19", listOf(
+            i(
+                "FAB「记一笔」只保留在 Home：之前 showPage 是「除编辑页外全部显示」，所以 Settings、Stats、Reports、" +
+                    "Accounts、Recurring、Vouchers、Rates、Backups 都挂着一个全局 FAB。现在改为只有 Home（p==0）显示；" +
+                    "Home 的滚动收起 / 放回、container transform 返回落回 FAB、homeScrollY 恢复都不变。其他页面回 Home 即可记一笔；" +
+                    "Accounts / Recurring 本身有 Add 入口，不再出现重复或遮挡列表的悬浮按钮。",
+                "The 'New record' FAB now lives on Home only: showPage previously showed it on every page except the editor, so Settings, " +
+                    "Stats, Reports, Accounts, Recurring, Vouchers, Rates and Backups all carried a global FAB. Now only Home (p == 0) shows it; " +
+                    "Home scroll hide/show, container-transform return-to-FAB and homeScrollY restore are unchanged. Other pages return to Home " +
+                    "to add a record; Accounts / Recurring already have their own Add affordances, so no duplicate or list-covering FAB",
+                "「記録する」FAB は Home のみに表示：これまで showPage は編集ページ以外すべてで表示していたため、Settings、Stats、Reports、" +
+                    "Accounts、Recurring、Vouchers、Rates、Backups にもグローバル FAB がありました。p==0 のときだけ表示するよう変更。" +
+                    "Home のスクロール収納／再表示、container transform の FAB への戻り、homeScrollY 復元は維持。他ページからは Home に戻って記録。" +
+                    "Accounts／Recurring には独自の Add があり、重複やリストを覆う FAB はなくなります"
+            )
+        )),
         Entry("3.75", "2026-12-19", listOf(
             i(
                 "P0 无障碍与对比度：① 给 Home hero / Income tile / 日历选日（以及 m3InputChip、m3ConnectedButtonGroup 的期间、图表模式等）" +
