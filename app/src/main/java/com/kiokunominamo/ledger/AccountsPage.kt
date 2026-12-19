@@ -62,13 +62,15 @@ class AccountsPage(
         // 整页时用 contentWidthPx）。两列太窄（<520dp）就退回单列。
         val available = if (inPane && paneWidthPx > 0) paneWidthPx else ctx.contentWidthPx()
         val twoCol = available - 2 * dp(Space.page) >= dp(Adaptive.accountsTwoColMinDp)
-        val subjectList = accs.filter { it.type == AccType.EXPENSE || it.type == AccType.INCOME }
+        // 分组行固定在前，其后是可见科目（按自定义顺序），最后是已隐藏科目。
+        val subjectList = CategoryOrder.display(accs)
         val accountList = accs.filter { it.isBalanceSide }
         if (twoCol) {
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             val left = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             val right = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             section(left, ctx.txt(L.t("subjects"), TypeRole.BodyLarge.size, c.onSurface, true))
+            subjectHint(left)
             card(left, subjectList, listOf(AccType.EXPENSE, AccType.INCOME), balances)
             section(right, ctx.txt(L.t("accounts"), TypeRole.BodyLarge.size, c.onSurface, true))
             card(right, accountList, listOf(AccType.ASSET, AccType.LIABILITY), balances)
@@ -81,6 +83,7 @@ class AccountsPage(
             })
         } else {
             section(col, ctx.txt(L.t("subjects"), TypeRole.BodyLarge.size, c.onSurface, true))
+            subjectHint(col)
             card(col, subjectList, listOf(AccType.EXPENSE, AccType.INCOME), balances)
             section(col, ctx.txt(L.t("accounts"), TypeRole.BodyLarge.size, c.onSurface, true))
             card(col, accountList, listOf(AccType.ASSET, AccType.LIABILITY), balances)
@@ -275,6 +278,14 @@ class AccountsPage(
         })
     }
 
+    private fun subjectHint(parent: LinearLayout) {
+        parent.addView(
+            ctx.txt(L.t("category_order_hint"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setPadding(dp(Space.xs), 0, dp(Space.xs), dp(Space.s))
+            }, LinearLayout.LayoutParams(MATCH, WRAP)
+        )
+    }
+
     private fun card(
         parent: LinearLayout,
         rows: List<Account>,
@@ -314,7 +325,12 @@ class AccountsPage(
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = indent }
         )
         when {
-            a.archived -> row.addView(ctx.txt(L.t("archived"), TypeRole.BodySmall.size, c.onSurfaceVariant))
+            a.archived -> row.addView(
+                ctx.txt(
+                    if (a.isExpenseSide && a.leaf) L.t("category_hidden") else L.t("archived"),
+                    TypeRole.BodySmall.size, c.onSurfaceVariant
+                )
+            )
             a.isBalanceSide -> {
                 // 外币账户：金额按账户币种格式化，并在前面标出币种（CNY 的账户不加，免得每行都挂个 ¥）
                 val foreign = a.currency != store.baseCurrency
@@ -335,6 +351,10 @@ class AccountsPage(
         Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 
     private fun menu(a: Account) {
+        if (a.isExpenseSide && a.leaf) {
+            categoryMenu(a)
+            return
+        }
         // 菜单项与动作一一对应（早期用 offset 推下标，加一项就会错位）
         val items = arrayListOf<String>()
         val actions = arrayListOf<() -> Unit>()
@@ -357,6 +377,41 @@ class AccountsPage(
         items.add(if (a.archived) L.t("restore") else L.t("archive"))
         actions.add {
             store.db.setArchived(a.id, !a.archived)
+            reload()
+        }
+        MdDialog(act, c)
+            .title(accountLabel(a))
+            .items(items, -1) { i -> actions.getOrNull(i)?.invoke() }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
+    /**
+     * 科目菜单：同类内上移 / 下移、重命名、隐藏 / 显示。
+     * 隐藏的科目只能重命名 / 显示；移动只对可见科目开放（隐藏的永远排在最后）。
+     */
+    private fun categoryMenu(a: Account) {
+        val accounts = store.accounts()
+        val active = CategoryOrder.active(accounts, a.type)
+        val idx = active.indexOfFirst { it.id == a.id }
+        val items = arrayListOf<String>()
+        val actions = arrayListOf<() -> Unit>()
+        if (!a.archived) {
+            if (idx > 0) {
+                items.add(L.t("category_move_up"))
+                actions.add { store.moveCategory(a.id, -1); reload() }
+            }
+            if (idx >= 0 && idx < active.lastIndex) {
+                items.add(L.t("category_move_down"))
+                actions.add { store.moveCategory(a.id, 1); reload() }
+            }
+        }
+        items.add(L.t("rename"))
+        actions.add { askRename(a) }
+        items.add(if (a.archived) L.t("category_show") else L.t("category_hide"))
+        actions.add {
+            val ok = store.setCategoryHidden(a.id, !a.archived)
+            if (!ok) toast(L.t("category_keep_one"))
             reload()
         }
         MdDialog(act, c)

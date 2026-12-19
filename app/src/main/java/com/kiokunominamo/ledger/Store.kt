@@ -393,6 +393,35 @@ class Store(ctx: Context) {
 
     fun accountMap(): Map<Long, Account> = accounts().associateBy { it.id }
 
+    // ---------------------------------------------------------------- 科目排序 / 隐藏
+
+    /** 把科目在同类中上移 / 下移一位（只允许可见叶子科目）。 */
+    fun moveCategory(id: Long, delta: Int): Boolean {
+        val accs = accounts()
+        val target = accs.firstOrNull { it.id == id } ?: return false
+        if (!target.leaf || !target.isExpenseSide || target.archived) return false
+        val layout = CategoryOrder.move(accs, target.type, id, delta) ?: return false
+        db.setCategoryLayout(layout.active, layout.hidden)
+        return true
+    }
+
+    /**
+     * 隐藏 / 重新显示一个科目；隐藏只影响选择器，历史 / 预算 / 报表不动。
+     * 返回 false 表示拒绝（同 type 最后一个可见科目不能隐藏）。
+     */
+    fun setCategoryHidden(id: Long, hidden: Boolean): Boolean {
+        val accs = accounts()
+        val target = accs.firstOrNull { it.id == id } ?: return false
+        if (!target.leaf || !target.isExpenseSide) return false
+        val layout = if (hidden) {
+            CategoryOrder.hide(accs, target.type, id)
+        } else {
+            CategoryOrder.show(accs, target.type, id)
+        } ?: return false
+        db.setCategoryLayout(layout.active, layout.hidden)
+        return true
+    }
+
     /** 全部凭证（含红字）。 */
     fun entries(): List<Entry> = db.entries()
 
@@ -1374,7 +1403,7 @@ class Store(ctx: Context) {
                 db.upsertAccount(a)
                 localAcc[id] = a
                 changed++
-            } else if (localAcc[id]!!.name != a.name || localAcc[id]!!.archived != a.archived) {
+            } else if (CategoryOrder.needsSync(localAcc[id]!!, a)) {
                 db.upsertAccount(a)
                 localAcc[id] = a
                 changed++

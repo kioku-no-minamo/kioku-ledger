@@ -437,7 +437,7 @@ internal class EditorPage(private val act: MainActivity) {
         if (income == draftIncome) return
         draftIncome = income
         val type = if (income) AccType.INCOME else AccType.EXPENSE
-        draftCatId = store.accounts().firstOrNull { it.leaf && it.type == type }?.id ?: 0L
+        draftCatId = CategoryOrder.defaultCategory(store.accounts(), type)
         refreshSeg()
         refreshCats()
         }
@@ -603,7 +603,7 @@ internal class EditorPage(private val act: MainActivity) {
             setOnClickListener {
                 draftIncome = false
                 draftTransfer = false
-                draftCatId = store.accounts().firstOrNull { it.leaf && it.type == AccType.EXPENSE }?.id ?: 0L
+                draftCatId = CategoryOrder.defaultCategory(store.accounts(), AccType.EXPENSE)
                 refreshSeg()
                 refreshCats()
             }
@@ -614,7 +614,7 @@ internal class EditorPage(private val act: MainActivity) {
             setOnClickListener {
                 draftIncome = true
                 draftTransfer = false
-                draftCatId = store.accounts().firstOrNull { it.leaf && it.type == AccType.INCOME }?.id ?: 0L
+                draftCatId = CategoryOrder.defaultCategory(store.accounts(), AccType.INCOME)
                 refreshSeg()
                 refreshCats()
             }
@@ -986,7 +986,9 @@ internal class EditorPage(private val act: MainActivity) {
         val grid = catGrid ?: return
         grid.removeAllViews()
         val type = if (draftIncome) AccType.INCOME else AccType.EXPENSE
-        val cats = store.accounts().filter { it.leaf && !it.archived && it.type == type }
+        // 可见科目按自定义顺序；若正在编辑的旧凭证挂在已隐藏的科目上，把它保留在末尾，
+        // 避免 refreshCats 把 draftCatId 悄悄改成第一项（保存时就会记错分类）。
+        val cats = CategoryOrder.pickerChoices(store.accounts(), type, draftCatId)
         if (cats.isNotEmpty() && cats.none { it.id == draftCatId }) draftCatId = cats.first().id
         for (chunk in cats.chunked(3)) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }

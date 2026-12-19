@@ -479,6 +479,42 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         )
     }
 
+    /**
+     * 一次事务写回某个 type 的科目顺序与隐藏位：可见科目排在前（0..n-1），
+     * 隐藏科目接在后面。只动叶子科目；分组行 / 账户行不传进来。
+     */
+    fun setCategoryLayout(activeIds: List<Long>, hiddenIds: List<Long>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val now = System.currentTimeMillis()
+            var rank = 0
+            for (id in activeIds) {
+                db.update(
+                    "accounts",
+                    ContentValues().apply {
+                        put("sort_order", rank++)
+                        put("archived", 0)
+                        put("updated_at", now)
+                    }, "id=? AND deleted=0", arrayOf(id.toString())
+                )
+            }
+            for (id in hiddenIds) {
+                db.update(
+                    "accounts",
+                    ContentValues().apply {
+                        put("sort_order", rank++)
+                        put("archived", 1)
+                        put("updated_at", now)
+                    }, "id=? AND deleted=0", arrayOf(id.toString())
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** 有分录引用时禁止物理删除，只能归档。 */
     fun referenced(id: Long): Boolean = readableDatabase.rawQuery(
         "SELECT 1 FROM postings WHERE account_id=? LIMIT 1", arrayOf(id.toString())

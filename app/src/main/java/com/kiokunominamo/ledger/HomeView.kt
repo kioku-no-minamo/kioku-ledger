@@ -576,6 +576,7 @@ internal class HomePage(private val act: MainActivity) {
         act.run {
         if (budgets.isEmpty()) return null
         val accs = store.accountMap()
+        val order = CategoryOrder.ranks(store.accounts())
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -583,7 +584,7 @@ internal class HomePage(private val act: MainActivity) {
             setPadding(dp(Space.l), dp(Space.l), dp(Space.l), dp(Space.l))
         }
         box.addView(sectionLabel(L.t("budget")).apply { setPadding(0, 0, 0, dp(Space.xs)) })
-        for ((accId, limit) in budgets.entries.sortedBy { it.key }) {
+        for ((accId, limit) in budgets.entries.sortedBy { order[it.key] ?: Int.MAX_VALUE }) {
             val a = accs[accId] ?: continue
             val used = spend[accId] ?: 0L
             val over = used > limit

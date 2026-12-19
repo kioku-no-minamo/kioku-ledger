@@ -31,6 +31,7 @@ $sources = @(
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Money.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Currency.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Holidays.kt"),
+    (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\CategoryOrder.kt"),
     (Join-Path $root "tools\LedgerTest.kt")
 )
 foreach ($s in $sources) { if (-not (Test-Path $s)) { throw "missing source: $s" } }

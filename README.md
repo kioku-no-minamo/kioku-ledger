@@ -10,7 +10,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.54-6750A4)
+![version](https://img.shields.io/badge/version-3.55-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -21,6 +21,7 @@
 | --- | --- |
 | 记账 | 支出 / 收入两种类型，8 个支出分类（餐饮、交通、购物、娱乐、居家、健康、学习、其他）与 4 个收入分类（工资、奖金、理财、其他），金额、日期、**时刻（可选）**、备注齐全 |
 | 管理 | 点记录即可编辑，长按删除，月度切换（‹ ›） |
+| 科目 | 支出 / 收入分类可增删改；**自定义上移 / 下移与隐藏**（隐藏只影响选择，历史 / 预算 / 报表保留；同类至少留一个可见分类） |
 | 非常规记录 | **长按右下角「+」**打开「更多」：转账（账户之间）、往来（借入 / 借出）、报销（从已有支出生成退款）、期初余额；每行显示当前状态（待还 / 待收） |
 | 首页 | 本月支出大字汇总、收入 / 结余、预算进度条（超支变红）、**日历（每天收支净额 + 今天标记，点格子只看那天）**、**点卡片 / tile 只看支出或收入**、按天分组的最近记录 |
 | 桌面小组件 | 3×2 小组件：本月支出 + 预算进度（口径与首页一致）；浅色 / 深色、动态取色、四语跟随 App、可缩放，点按直接回 App；未设预算时显示设置入口 |
@@ -35,10 +36,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.54**（versionCode 68）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.55**（versionCode 69）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.55 | 69 | **科目自定义排序与隐藏**：账户与科目页上移 / 下移 / 隐藏 / 显示；编辑旧凭证保留隐藏科目与付款账户；预算 / 周期选择器跟随顺序；同步 `sortOrder`；无 schema 变更 |
 | 3.54 | 68 | **桌面小组件**：本月支出 + 预算进度（3×2 / 可缩放 / 深色与动态取色 / 四语）；与首页共用预算口径；顺手修日语旧应用名「コインブック」 |
 | 3.53 | 67 | **改名 Minamo Ledger**（包名 `com.kiokunominamo.ledger`）+ 修 Optional note 输入法遮住备注 / Save（IME insets 让位 + 自动滚到底）+ 关于页 GitHub 链接 |
 | 3.52 | 66 | **旧遗留查明**：宽屏模拟下点「全部凭证」没反应是 `wm size` 下系统手势区错位吃触摸，不是 App 的 bug（零代码改动） |
@@ -255,6 +257,7 @@ minamo-ledger/
     ├── java/com/kiokunominamo/ledger/
     │   │   ── 纯逻辑（不依赖 Android，`tools/LedgerTest.kt` 直接跑）
     │   ├── Ledger.kt               # 凭证/分录、平衡校验、转账、期初、退款、试算平衡、周期、筛选匹配
+    │   ├── CategoryOrder.kt         # 科目自定义排序 / 隐藏 / 选择器保留 / 同步判等（纯逻辑）
     │   ├── Vouchers.kt             # 凭证 CSV：导出/回导、RFC4180 切分、账户名→账户索引
     │   ├── SproutsCsv.kt           # Sprouts 格式的读入（Record / Discount / Refund / TransferRow）
     │   ├── Calc.kt                 # 金额输入的四则运算求值
@@ -312,7 +315,7 @@ minamo-ledger/
         └── xml/                    # appwidget-provider 元数据
 ```
 
-代码量约 18940 行（53 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1342 行（只留壳 / 导航 / 生命周期），
+代码量约 19220 行（54 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1342 行（只留壳 / 导航 / 生命周期），
 首页 / 统计 / 设置 / 表单 / 右侧面板 / 对话框各住一个文件（`HomeView` / `StatsView` / `SettingsView` /
 `EditorView` / `RightPane` / `MainDialogs`）；其余页面也已经按文件拆开（`AccountsPage` / `ReportsPage` /
 `RecurringPage` / `VouchersPage`）；
@@ -649,7 +652,7 @@ git push termux main --tags                  # 7. Windows 上再同步给设备�
 ## 已知限制
 
 - 用的是 `~/.android/debug.keystore` 签名，**只能自己装**；要分发需自建 keystore 并妥善保管
-- 科目表可在 App 内增删改名，但还没有自定义排序与图标（分类图标是内置的）
+- 科目表可在 App 内增删改名、自定义排序与隐藏，但图标仍是内置的（分类图标按 `legacyKey`，自建 / 改名后的沿用默认图标）
 - 对话框与日历是手写组件，行为正确但没有 Material Components 那套完整无障碍语义
 - 手机横屏（高度 <480dp）顶栏收成 64dp；记账页的内置键盘会占满内容区，输完金额按 `=` 收起才看得到表单
   （平板高度够，不受影响）
@@ -673,7 +676,7 @@ git push termux main --tags                  # 7. Windows 上再同步给设备�
 - [x] CSV 按凭证导出 / 回导（带 `entryId`，两腿 1 行、多腿 N−1 行）
 - [x] 按标签筛选（3.3：凭证级标签，记账时可打、首页可筛）
 - [x] 桌面小组件（3.54：本月支出 + 预算进度）
-- [ ] 分类自定义排序与隐藏
+- [x] 分类自定义排序与隐藏（3.55：上移 / 下移、隐藏 / 显示、编辑保留隐藏科目、同步 `sortOrder`）
 
 ## License
 

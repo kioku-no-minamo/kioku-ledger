@@ -1,4 +1,4 @@
-# 交接（v3.54 · HEAD = tag v3.54）
+# 交接（v3.55 · HEAD = tag v3.55）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,20 +9,20 @@
 ```bash
 cd ~/workspace/minamo-ledger
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.54..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.55..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
 **以命令输出为准，别抄文字里的数字。**
 
-### 3.54（2026-12-19）交接速览
+### 3.55（2026-12-19）交接速览
 
-- 版本 **3.54 / versionCode 68**，tag `v3.54`；项目名 Minamo Ledger，包名 `com.kiokunominamo.ledger`
+- 版本 **3.55 / versionCode 69**，tag `v3.55`；项目名 Minamo Ledger，包名 `com.kiokunominamo.ledger`
 - 本地目录：`D:\Documents\deepseek-harness\default-workspace\minamo-ledger`
-- **桌面小组件已落地**：`LedgerWidgetProvider`（3×2、可缩放、深浅色 / 动态取色、四语 / 拉丁语、预览图、点击回 App）；真机已放置并验过未设预算 / 正常进度 / 超支 / 拉丁语与中文 / 重建后仍绑定 / 点击打开
-- 手机：3.54 已覆盖安装，自检 22 项 PASS、`visible=919/919`；小组件留在桌面第 5 页作验收样张（用户可自行移除）
-- 真机 App 语言目前是用户设的 **Latina**（彩蛋）；验证脚本要中文时会临时切换，跑完还原
-- **还没做的事都在 §8**：功能方向 2 项（分类自定义排序与隐藏 / 报表按维度看）+ 已知限制 + 待验的小尾巴
+- 今天连发两版：**3.54 桌面小组件**（`LedgerWidgetProvider`，3×2、可缩放、深浅 / 动态色、四语 / 拉丁语、预览图、点击回 App）+ **3.55 科目自定义排序与隐藏**（`AccountsPage` 上移 / 下移 / 隐藏 / 显示；编辑旧凭证保留隐藏科目与付款账户；预算 / 周期选择器跟随顺序；同步 `sortOrder`；schema 仍 14）
+- 手机：3.55 已覆盖安装；3.54 小组件仍在桌面第 5 页作验收样张（用户可自行移除）；真机数据 919 条，自检 22 项 PASS、`visible=919/919`、net=-34823.76（2026-12-19）
+- 测试期间临时加的「餐饮预算 / 隐藏 / 排序 / 编辑」已从备份还原；真机 App 语言写这份时是 **English**（验证脚本需要中文时会临时切换再切回）
+- **还没做的事都在 §8**：功能方向只剩 1 项（报表按维度看）+ 已知限制 + 待验的小尾巴
 
 ## 1. 这是什么
 
@@ -76,16 +76,20 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.54 / versionCode 68`（tag `v3.54`）。本版内容：
+**版本**：`3.55 / versionCode 69`（tag `v3.55`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
+| 科目排序 | 账户与科目页：分组行固定在每类前面，可见科目按 `sort_order`，隐藏科目排最后；科目菜单 `上移 / 下移 / 重命名 / 隐藏 / 显示`；隐藏行变暗 + `已隐藏`；同类最后一个可见科目不可隐藏；`Db.setCategoryLayout` 单事务写回连续 rank |
+| 编辑安全（3.55） | 旧凭证若挂在隐藏科目，编辑时把该隐藏科目保留在 chip 行末尾并保持选中；分类从分录真实 `accountId` 读回（自建科目不再塌成 "other"）；付款账户也从分录读回（不再沿用上次草稿把微信改成现金） |
+| 选择器跟随（3.55） | 记账页 chip 按自定义顺序、默认选第一个可见；预算 / 周期选择器按顺序只列可见，但已设预算 / 已有规则挂着的隐藏科目仍保留；首页按科目预算卡片按新顺序；同步 merge 条件加 `sortOrder` |
+| 真机验证（3.55） | 下移餐饮 → 交通/餐饮…；隐藏餐饮 → 变灰带 Hidden；新建默认交通且列表不含餐饮；编辑旧「餐饮 / 微信」记录仍选中两者，保存后 DB 两腿仍 account 11 + 4、现金未变；测试后恢复原库（919，排序 / 隐藏还原） |
 | 桌面小组件 | `Widget.kt`：`LedgerWidgetProvider` + `RemoteViews`；3×2 / `resizeMode=horizontal\|vertical`、`updatePeriodMillis=30min`、`previewLayout`（31+）+ `previewImage`（26–30）；`onUpdate` / `onAppWidgetOptionsChanged` 用 `goAsync()` + 单线程后台队列，`onResume` / `onStop` 触发刷新；点击用不可变 `PendingIntent` 回 `MainActivity` |
 | 小组件版面 | 品牌 + 月份、本月支出大字（24–36sp 自动缩）、预算行（短标签 Budget / Left / Over）、6dp 进度条；未设预算显示「设置月度预算」；超支进度条 / 文案用 error 色；深浅色、Android 12+ 动态色、四语跟随 App 内语言；整块合并一条 accessibility 摘要 |
 | 预算口径共用 | `Ledger.budgetMeter()`（纯函数）+ `BudgetMeter`；首页 hero 与小组件同源：按科目设预算只比较已设预算科目，否则回落旧单一总额；未设额度 `over=false`、比例 0 |
 | 日语旧名修复 | `LJp.kt` 的 `app_name` 从改名遗漏的「コインブック」改为 `Minamo Ledger`（影响 AppBar 与小组件品牌） |
 | 真机验证 | 小组件在 ColorOS 桌面（1216×2640）实放 3×2：未设预算 / 预算 ¥300 剩余 ¥14.31 / 预算 ¥1 超支 ¥284.69 / 拉丁语与中文 / 覆盖安装后残留绑定与点击打开均通过；临时预算已清零还原 |
-| 验证脚本 | `verify_smoke.ps1` 修「自检在页底 → 账本行找不到」、改 `motionevent` 长按；3.54 真机 11/11 PASS。`verify_transfer.ps1` 修 SelfTest 旧日志正则与长按；**未整跑**（见 §8.3） |
+| 验证脚本 | `verify_smoke.ps1` 修「自检在页底 → 账本行找不到」、改 `motionevent` 长按；3.54 / 3.55 真机 11/11 PASS。`verify_transfer.ps1` 修 SelfTest 旧日志正则与长按；**未整跑**（见 §8.3） |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -122,11 +126,11 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 **测试基线**（§12 有同一份数字，改完请两边一起改）：
 
 ```
-纯逻辑（kotlinc + java）   275 passed, 0 failed
+纯逻辑（kotlinc + java）   297 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0、老格式外币折算）
-                           3.54 实测：visible=919/919 failures=0 OK，net=-34823.76（log tag MinamoLedgerSelfTest）
-check_i18n.py              zh=en=ja=la=357，used=315
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切中文跑，跑完还原 Latina）
+                           3.55 实测：visible=919/919 failures=0 OK，net=-34823.76（log tag MinamoLedgerSelfTest）
+check_i18n.py              zh=en=ja=la=364，used=322
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；App 临时切中文跑，跑完还原 English）
 ```
 
 ## 4. 记账模型（不变量，改任何东西都不能破）
@@ -232,7 +236,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切
 | 键鼠 | 编辑页物理键盘输金额 / 回车 / Esc；宽屏 ↑↓ 靠**焦点导航**换选中（不要拦 DPAD DOWN）；行右键 = 编辑 / 删除 |
 | 配置变更 | `configChanges` 已声明，所以旋转/分屏**不会重建 Activity**：必须在 `onConfigurationChanged` 手动重建骨架，否则停在旧布局 |
 
-## 8. 下一步 / 还没做的事（2026-12-19，v3.54 之后整理）
+## 8. 下一步 / 还没做的事（2026-12-19，v3.55 之后整理）
 
 > 这一节就是给下一手的待办。做完一条就把它删掉 / 标上版本号，别让它变成历史书。
 
@@ -240,13 +244,15 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切
 
 | # | 事 | 现状 / 动手前的提示 |
 | --- | --- | --- |
-| 1 | **分类自定义排序与隐藏** | 没开始。`accounts` 表**已经有 `sort_order`**（新账户默认 99，读出 `ORDER BY type, sort_order, id`），但没有任何 UI 改它；「隐藏」现在只有 `archived`（停用，仍会出现在归档里）。`L.kt` 的 `EXPENSE_CATS` / `INCOME_CATS` 是写死的 key → emoji。要加 UI / 抽取新 schema 前先读 §6。 |
-| 2 | **报表按维度看** | 没开始（不在 README Roadmap 上，是上一手记的点子）。现在 `ReportsPage` 只接首页的 `dimFilters` 筛「凭证数」；净资产 / 试算平衡 / 会计等式是**全账**口径（有意不随维度，见 §4 的「三个数字」）。要做得先定口径——别把全账体检数字改坏。 |
+| 1 | **报表按维度看** | 没开始（不在 README Roadmap 上，是上一手记的点子）。现在 `ReportsPage` 只接首页的 `dimFilters` 筛「凭证数」；净资产 / 试算平衡 / 会计等式是**全账**口径（有意不随维度，见 §4 的「三个数字」）。要做得先定口径——别把全账体检数字改坏。 |
 
 ### 8.2 已知限制 / 技术债（README「已知限制」列的，都还没动）
 
 - 签名用 `~/.android/debug.keystore`（`C:\ProgramData\minamo-ledger-toolchain\keystore`）：**只能自己装**；要分发需自建 keystore
-- 科目表可增删改名，但还没有自定义排序与图标（分类图标是内置的 `cat_*.xml`）
+- 科目表可增删改名、自定义排序与隐藏，但还没有自定义图标（分类图标是内置的 `cat_*.xml`；自建 / 改名后按 `legacyKey ?: "other"` 用默认图标）
+- 科目自定义顺序只作用于管理页、记账 / 预算 / 周期选择器、首页按科目预算卡片；统计页分类明细仍按金额降序（有意），报表的全账科目汇总不按自定义顺序排
+- 隐藏的科目在管理页仍然列出（变暗 + `已隐藏`），不能物理删除；有历史 / 预算 / 周期规则引用的科目继续保留这些数据
+- 既有口径：统计页按 `Record.category`（`legacyKey ?: "other"`）聚合，自建科目 / 改名后的科目会归到「其他」；3.55 只在编辑页改为按真实 `accountId` 取回，没有改统计聚合
 - 对话框 / 日历是手写组件，没有 Material Components 那套完整无障碍语义
 - 手机横屏（高度 <480dp）时内置键盘占满内容区，按 `=` 收起才看得到表单；平板不受影响
 - `Changelog.kt` 与 `CHANGELOG.md` 是两份独立文案，发版要手动同步
@@ -258,10 +264,11 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切
 
 ### 8.3 待验证 / 小尾巴
 
-- **`tools/verify_smoke.ps1` 已在 3.54 真跑 11/11 PASS**（2026-12-19）：修了 Self-Test 后停在页底导致找不到「账本」、300ms fling 跳过中间行、版本号长按改用 `motionevent`；App 临时切中文验证，跑完已还原 Latina。
-- `tools/verify_transfer.ps1` 已修两处已知失效（`PASS entries readable count=` 的新日志、版本号长按 `motionevent`），但**还没在 3.54 整跑**（它会在真实账本里转两笔再反向转回，跑前确认可接受 / 先备份）。
+- **`tools/verify_smoke.ps1` 已在 3.54 / 3.55 真跑 11/11 PASS**（2026-12-19）：修了 Self-Test 后停在页底导致找不到「账本」、300ms fling 跳过中间行、版本号长按改用 `motionevent`；App 临时切中文验证，跑完切回用户语言（English）。
+- `tools/verify_transfer.ps1` 已修两处已知失效（`PASS entries readable count=` 的新日志、版本号长按 `motionevent`），但**还没在 3.54 / 3.55 整跑**（它会在真实账本里转两笔再反向转回，跑前确认可接受 / 先备份）。
+- 3.55 科目排序 / 隐藏的真机验证覆盖：下移、隐藏、显示、新建时隐藏项不出现且默认顺序生效、编辑旧隐藏科目保留选中、编辑旧记录保留付款账户；测试通过后**从 SQLite 备份恢复了原库**。预算 / 周期挂在隐藏科目上的分支只做了代码走查 + 纯逻辑，未逐一真机点；跨设备同步的 `sortOrder` 只测了 `needsSync` 纯逻辑，未真机双端同步。
 - 小组件每月跨月刷新只验了 `YearMonth.now()` 纯逻辑、30 分钟周期 + App 前后台触发；没有改系统日期做跨月真机试验。Android 8–11 的静态预览 / 静态进度 tint 只做源码与 `aapt2` 校验，真机是 Android 16。
-- UI 文案在拉丁语下（用户当前语言）也过了一遍：小组件短标签 / 预算行都放得下；中文真机也截图验过。日语 / 普通 Android 11 颜色分支未单独截图。
+- UI 文案在拉丁语下也过了一遍：小组件短标签 / 预算行都放得下；中文真机也截图验过。日语 / 普通 Android 11 颜色分支未单独截图。
 - 3.53 的 IME 修复只在**手机竖屏 + 英文**下验过（New record / Edit record 都验了：点备注 → note 与 Save 都在键盘上方）。
   宽屏 / 横屏、中文拼音输入法、别的输入法都没验。
 - 手机上旧包 `dev.m.coinbook` 还在（数据是当时的一份拷贝）。新包自检 919/919，旧包可以随时卸载（不影响新包）。
@@ -280,10 +287,11 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切
 - **3.43 的「报表面板点全部凭证没反应」= 不是 App 的 bug**（3.52 查明：`wm size` 模拟宽屏时底部 y ≳ 1255 被 SystemUI 手势区吃了，见 §9「真机自动化」）。
 - **3.53**：改名 Minamo Ledger（`com.kiokunominamo.ledger`）+ Optional note 的 IME 遮挡修复 + 设置 → 关于 GitHub 链接。
 - **3.54**：桌面小组件（本月支出 + 预算进度；`LedgerWidgetProvider`、`budgetMeter` 共用口径、动态色 / 深浅色 / 四语、预览图、后台刷新 / 点击回 App）；修日语旧应用名；修 `verify_smoke.ps1` 并真机 11/11；`verify_transfer.ps1` 正则 / 长按修正（未整跑）。
+- **3.55**：科目自定义排序与隐藏（`CategoryOrder.kt`、`AccountsPage` 菜单 / 分组置前 / 隐藏行、`Db.setCategoryLayout` 单事务、记账 / 预算 / 周期选择器跟随）；编辑旧凭证保留隐藏科目 / 实际分类 / 付款账户；`importBundle` 合并 `sortOrder`；无 schema 变更；纯逻辑 297 项。
 
 ### 8.5 如果还想做（低优先，没排期）
 
-- 桌面小组件已在 3.54 做完；下一块是分类自定义排序与隐藏。
+- 桌面小组件（3.54）与科目排序 / 隐藏（3.55）都已做完；README Roadmap 只剩「报表按维度看」这个口径待定的点子。
 - 其它：WebDAV 增量 / 冲突提示 UI、release keystore、无障碍语义、小屏横屏的键盘布局。
 
 ## 9. 这个仓库的坑（都踩过）
@@ -485,6 +493,21 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切
 - **选择器里的位置**：ColorOS 搜索不索引第三方小组件；要在「小组件 → 全部 → 最底部 # / Home screen widgets → M / Minamo Ledger」里找。
   放置后出现在桌面第 5 页（当时所在页）；桌面 host 会把 widget 内容再内缩，实际卡片约 261×168dp，短标签（Budget / Left / Over）就是按这个宽度定的。
 
+### 科目排序 / 隐藏（3.55）
+
+- **不要加 schema / 新列**：`accounts.sort_order` + `archived` 早就存在；排序用 `CategoryOrder` 纯逻辑算，一次 `Db.setCategoryLayout(activeIds, hiddenIds)` 事务把可见排 0..n-1、隐藏接后面；对科目 `archived` 统一叫「隐藏」，资产 / 负债账户仍是「归档」。
+- **不要把隐藏过滤加到 `Store.accounts()` / `accountMap()`**：历史报表、预算、周期生成、CSV、同步都要看到全部；只有**选择器**用 `CategoryOrder.active` / `pickerChoices` 过滤。`ensureAccount` / Sprouts 导入映射也不动。
+- **分组行固定在前**：种子数据里「支出」`sort_order=3` 夹在叶子中间；`CategoryOrder.display` 按 type 先放 group，再 visible leaves，再 hidden leaves。不要用 `accounts()` 原始顺序直接渲染管理页。
+- **编辑旧凭证的坑（3.55 修）**：
+  - `Record.category` 是 `legacyKey ?: "other"`，**不是** account id：自建科目全塌成 `other`；必须从 `discEntry.postings` 找第一个 `isExpenseSide && type == draft 类型` 的 `accountId`。
+  - 付款 / 收款账户同样要从 `discEntry.postings` 找 `isBalanceSide` 的 `accountId`；旧代码沿用上次草稿的 `draftAccountId`，实测编辑一笔「餐饮 / 微信」会把它改成「餐饮 / 现金」。
+  - `refreshCats` 不能把未知 `draftCatId` 一律改成第一项：用 `pickerChoices(accounts,type,draftCatId)`，把「当前选中的已隐藏旧科目」追加到末尾并保持选中。
+- **最后一项不可隐藏**：`CategoryOrder.hide` 在该 type 仅剩 1 个可见科目时返回 null；`Store.setCategoryHidden` 返回 false，UI toast `category_keep_one`。旧库若本来就全是 archived，不强行恢复。
+- **同步**：`bundleJson` 已写 `sortOrder`；`importBundle` 的账户合并条件必须用 `CategoryOrder.needsSync`（name / archived / sortOrder），否则拖动排序永远同步不过去。账户没有逐字段时间戳，仍是远端覆盖本机、无冲突 UI。
+- **预算 / 周期保留隐藏项**：预算列表 = `active(EXPENSE)` + 有预算的 hidden；周期列表 = `active(EXPENSE)+active(INCOME)` + 当前规则挂着的 hidden；否则改旧预算 / 旧规则时会被迫换科目。
+- **真机改数据的自保**：验证排序 / 隐藏前用 root 把 `databases/minamo-ledger.db` 备份到 Termux home；测完 `am force-stop` → 拷回 → 删 `-journal/-wal/-shm` → `chown u0_a508` → 重启 App 验证余额 / 排序还原。App 运行时直接覆盖 DB 会被旧连接写回。
+- **验证坐标**：Accounts 页菜品菜单行高约 149px，可见第一项菜单是 `Move down / Rename / Hide`（无 Move up）；隐藏后在「Expenses」组末尾、变暗并带 `Hidden`；重新 Show 追加到可见末尾，不会回到原位（要恢复原顺序需手动上移或还原备份）。
+
 ### 文案
 
 - 新增文案必须中 / 英 / 日 / 拉丁四语齐备（`L.kt` zh+en、`LJp.kt` ja、`LLa.kt` la）；
@@ -524,8 +547,9 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切
 | `HomeDetail.kt` | 首页右栏的凭证详情（金额 / 账户 / 商户 / 项目 / 标签 / 备注 / 折扣 + 编辑 / 删除 / 返回）；只读，编辑仍走全屏页 |
 | `Adaptive.kt` | 宽屏断点与尺寸：rail ≥600dp、矮窗口 <480dp、普通页铺满 / 表单 640 / 面板 640、页面留白；`reserveWidthDp` 给右栏面板开时的底页减宽 |
 | `Ledger.kt` | 纯逻辑：凭证构造与校验、复式不变量、退款/手续费、周期、筛选匹配、`convert` / `baseOf` / `origOf` / `relabelEntry`、`budgetMeter`；`SCHEMA` 常量 |
-| `Store.kt` | 数据门面：查询、统计、报表折算（`convertForReport`）、导入（Sprouts / 凭证 CSV）、同步快照、预算、维度、汇率与历史、重标、备份与恢复、本位币切换 |
-| `Db.kt` | SQLite schema 14、迁移、CRUD（含 `rates` / `rate_history`）、`wipeBook` |
+| `CategoryOrder.kt` | 纯逻辑：科目 `active` / `hidden` / `display` / `pickerChoices` / `defaultCategory` / `move` / `hide` / `show` / `ranks` / `needsSync`（3.55） |
+| `Store.kt` | 数据门面：查询、统计、报表折算（`convertForReport`）、导入（Sprouts / 凭证 CSV）、同步快照、预算、维度、汇率与历史、重标、备份与恢复、本位币切换；3.55 加 `moveCategory` / `setCategoryHidden`、同步合并 `sortOrder` |
+| `Db.kt` | SQLite schema 14、迁移、CRUD（含 `rates` / `rate_history`、3.55 `setCategoryLayout` 单事务写排序 / 隐藏）、`wipeBook` |
 | `Vouchers.kt` | 凭证 CSV 导出 / 回导、RFC4180 简化切分、账户名映射、外币列 `Base amount` / `Base currency` |
 | `SproutsCsv.kt` | Sprouts 导出解析（Record / Discount / Refund / TransferRow）；行级 `Currency` / `Currency rate` → 外币纪录 |
 | `Currency.kt` | 9 个币种清单、符号、小数位、按币种格式化（不依赖 `L`，可在纯逻辑测试里跑） |
@@ -536,7 +560,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切
 | `Type.kt` / `Palette.kt` / `Motion.kt` | 字阶 / 颜色与形状 / 动效 |
 | `RatesPage.kt` | 汇率表页（逐币种看 / 改 / 删 / 历史 / 批量拉取 / 缺汇率提示） |
 | `BackupsPage.kt` | 备份与恢复页（快照列表 / 预演 / 恢复 / 手动备份） |
-| `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面（都支持 `build(inPane = true)` 进右栏：小内边距、底边距 96dp；`AccountsPage` 另有 `paneWidthPx` ≥520dp 时两列） |
+| `ReportsPage.kt` / `AccountsPage.kt` / `RecurringPage.kt` / `VouchersPage.kt` | 二级页面（都支持 `build(inPane = true)` 进右栏：小内边距、底边距 96dp；`AccountsPage` 另有 `paneWidthPx` ≥520dp 时两列；3.55 起科目区带排序提示、隐藏标签与 `categoryMenu`，`RecurringPage` 选择器按 `CategoryOrder` 过滤并保留当前隐藏项） |
 | `HomeCalendar.kt` | 首页只读月历（日号 + 当天净额，数据来自 `Store.dailyNet`） |
 | `Dialogs.kt` | `MdDialog`（28dp 圆角、24sp 标题、长列表自动滚、`fullscreen()`） |
 | `DatePicker.kt` / `TimePicker.kt` | 手搓的日历 / 时刻选择器（对话框内容，不是 Dialog 本身） |
@@ -545,19 +569,23 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切
 | `Changelog.kt` | App 内更新日志的文案表（中 / 英 / 日） |
 | `SelfTest.kt` | 真机自检 22 项（不平衡、悬挂引用、导出回导、外币往返、老格式外币折算、汇率表与历史） |
 | `Widget.kt` | 桌面小组件 `LedgerWidgetProvider`：`onUpdate` / options changed / `goAsync` + 单线程队列、`RemoteViews` 构建、`requestRefresh`；布局 / provider 元数据在 `res/layout/widget_ledger.xml`、`res/xml/ledger_widget_info.xml`、`res/values/widget_*.xml` |
-| `tools/LedgerTest.kt` + `tools/test_ledger.ps1` | 纯逻辑断言 275 项（含预算口径 13 项；Windows 侧脚本要带 `Currency.kt`） |
+| `tools/LedgerTest.kt` + `tools/test_ledger.ps1` | 纯逻辑断言 297 项（含预算口径 13 项、科目排序 / 隐藏 22 项；Windows 侧脚本要带 `Currency.kt` 与 `CategoryOrder.kt`） |
 | `tools/check_i18n.py` | 四语文案表齐平 + 占位符一致性 |
-| `tools/verify_smoke.ps1` | 真机冒烟 11 项（**前提**：UTF-8 with BOM、App 语言必须中文；3.54 修了设置页滚动定位与长按，已 11/11） |
+| `tools/verify_smoke.ps1` | 真机冒烟 11 项（**前提**：UTF-8 with BOM、App 语言必须中文；3.54 修了设置页滚动定位与长按，3.54 / 3.55 均 11/11） |
 | `tools/verify_transfer.ps1` | 真机转账两轮；3.54 修了自检 entries 日志正则与长按（未整跑） |
 
 ## 12. 验收基线（别让这些数字变差）
 
 ```
-纯逻辑（kotlinc + java）   275 passed, 0 failed
+纯逻辑（kotlinc + java）   297 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
-                           3.54 实测：visible=919/919 failures=0 OK，net=-34823.76
-check_i18n.py              zh=en=ja=la=357，used=315
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；设置页滚动 / 长按已修）
+                           3.55 实测：visible=919/919 failures=0 OK，net=-34823.76
+check_i18n.py              zh=en=ja=la=364，used=322
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.55；设置页滚动 / 长按已修）
+3.55 build                  build.ps1 成功（54 源文件 / 169 类 / MinamoLedger-3.55.apk）
+3.55 科目排序 / 隐藏        管理页下移餐饮 → 交通、餐饮…；隐藏 → 变暗带 Hidden；新建默认交通、列表无餐饮；
+                           编辑旧餐饮 / 微信记录仍选中两者，保存后 DB 两腿 account 11 + 4、现金余额 -¥149.00 不变；
+                           测试后从备份恢复原库（919、排序 0..7、无隐藏、现金 -¥149.00）
 3.54 build                  build.ps1 成功（53 源文件 / 167 类 / MinamoLedger-3.54.apk，10864 KB）
 3.54 桌面小组件             3×2 真机放置于桌面第 5 页；无预算 → 预算 ¥300（剩 ¥14.31）→ 预算 ¥1（超支 ¥284.69）→ 清零；
                            浅色 / 深色、拉丁语 / 中文、预览图选择器、覆盖安装后仍绑定；点按 → MainActivity；onResume / onStop 各刷新 1 次

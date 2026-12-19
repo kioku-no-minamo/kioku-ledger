@@ -1030,6 +1030,108 @@ fun main() {
         "money japan locale still 2dp", Money.format(100, "¥", java.util.Locale.JAPAN) == "¥1.00",
         Money.format(100, "¥", java.util.Locale.JAPAN)
     )
+    // ---- 科目自定义排序 / 隐藏（3.55；schema 14 的 sort_order + archived 复用）
+    run {
+        fun cat(
+            id: Long, name: String, type: AccType = AccType.EXPENSE,
+            sort: Int = 0, archived: Boolean = false, group: Boolean = false
+        ) = Account(
+            id = id, name = name, type = type, isGroup = group,
+            archived = archived, sortOrder = sort
+        )
+
+        val food = cat(1, "Food", sort = 0)
+        val transport = cat(2, "Transport", sort = 1)
+        val hiddenCat = cat(3, "Old", sort = 2, archived = true)
+        val fresh = cat(4, "Fresh", sort = 99)
+        val expGroup = cat(10, "Expense group", sort = 3, group = true)
+        val salary = cat(20, "Salary", type = AccType.INCOME, sort = 0)
+        val bonus = cat(21, "Bonus", type = AccType.INCOME, sort = 1, archived = true)
+        val incGroup = cat(30, "Income group", type = AccType.INCOME, sort = 4, group = true)
+        val pool = listOf(incGroup, bonus, expGroup, fresh, hiddenCat, salary, transport, food)
+
+        ok(
+            "category: active follows custom order and ignores hidden/group/other type",
+            CategoryOrder.active(pool, AccType.EXPENSE).map { it.id } == listOf(1L, 2L, 4L),
+            CategoryOrder.active(pool, AccType.EXPENSE).map { it.id }.toString()
+        )
+        ok(
+            "category: hidden list ordered separately",
+            CategoryOrder.hidden(pool, AccType.EXPENSE).map { it.id } == listOf(3L),
+            CategoryOrder.hidden(pool, AccType.EXPENSE).map { it.id }.toString()
+        )
+        ok(
+            "category: display pins groups first then active then hidden",
+            CategoryOrder.display(pool).map { it.id } == listOf(10L, 1L, 2L, 4L, 3L, 30L, 20L, 21L),
+            CategoryOrder.display(pool).map { it.id }.toString()
+        )
+        ok(
+            "category: default picks first visible expense",
+            CategoryOrder.defaultCategory(pool, AccType.EXPENSE) == 1L
+        )
+        ok(
+            "category: default picks first visible income",
+            CategoryOrder.defaultCategory(pool, AccType.INCOME) == 20L
+        )
+        ok(
+            "category: picker keeps a selected hidden category at the end",
+            CategoryOrder.pickerChoices(pool, AccType.EXPENSE, 3L).map { it.id } == listOf(1L, 2L, 4L, 3L),
+            CategoryOrder.pickerChoices(pool, AccType.EXPENSE, 3L).map { it.id }.toString()
+        )
+        ok(
+            "category: picker does not append another type's selected category",
+            CategoryOrder.pickerChoices(pool, AccType.EXPENSE, 20L).map { it.id } == listOf(1L, 2L, 4L)
+        )
+        ok(
+            "category: picker with zero selection is just visible",
+            CategoryOrder.pickerChoices(pool, AccType.EXPENSE, 0L).map { it.id } == listOf(1L, 2L, 4L)
+        )
+
+        val moved = CategoryOrder.move(pool, AccType.EXPENSE, 1L, 1)
+        ok(
+            "category: move down swaps with next visible",
+            moved?.active == listOf(2L, 1L, 4L) && moved.hidden == listOf(3L),
+            moved?.toString() ?: "null"
+        )
+        ok("category: move up at top is a no-op", CategoryOrder.move(pool, AccType.EXPENSE, 1L, -1) == null)
+        ok("category: move down at end is a no-op", CategoryOrder.move(pool, AccType.EXPENSE, 4L, 1) == null)
+        ok("category: hidden category cannot be moved", CategoryOrder.move(pool, AccType.EXPENSE, 3L, 1) == null)
+        ok("category: zero delta is a no-op", CategoryOrder.move(pool, AccType.EXPENSE, 2L, 0) == null)
+
+        val hiddenLayout = CategoryOrder.hide(pool, AccType.EXPENSE, 4L)
+        ok(
+            "category: hide removes from active and appends to hidden",
+            hiddenLayout?.active == listOf(1L, 2L) && hiddenLayout.hidden == listOf(3L, 4L),
+            hiddenLayout?.toString() ?: "null"
+        )
+        val onlyOne = listOf(food, transport.copy(archived = true))
+        ok(
+            "category: cannot hide the last visible category",
+            CategoryOrder.hide(onlyOne, AccType.EXPENSE, 1L) == null
+        )
+        val shownLayout = CategoryOrder.show(pool, AccType.EXPENSE, 3L)
+        ok(
+            "category: show appends to the end of active",
+            shownLayout?.active == listOf(1L, 2L, 4L, 3L) && shownLayout.hidden.isEmpty(),
+            shownLayout?.toString() ?: "null"
+        )
+        ok("category: showing an active category is a no-op", CategoryOrder.show(pool, AccType.EXPENSE, 1L) == null)
+
+        val ranks = CategoryOrder.ranks(pool)
+        ok(
+            "category: ranks follow display order",
+            ranks[10L] == 0 && ranks[1L] == 1 && ranks[2L] == 2 && ranks[4L] == 3 && ranks[3L] == 4 &&
+                ranks[30L] == 5 && ranks[20L] == 6,
+            ranks.toString()
+        )
+        ok(
+            "category: sync detects a sortOrder change",
+            CategoryOrder.needsSync(food, food.copy(sortOrder = 5))
+        )
+        ok("category: sync detects an archived change", CategoryOrder.needsSync(food, food.copy(archived = true)))
+        ok("category: sync detects a name change", CategoryOrder.needsSync(food, food.copy(name = "Food 2")))
+        ok("category: sync ignores identical accounts", !CategoryOrder.needsSync(food, food.copy()))
+    }
     // ---- 月度预算口径（首页 hero 与桌面小组件共用）
     run {
         // 没设按科目预算：回落到旧的单一总额，已用 = 当月全部支出。

@@ -165,7 +165,10 @@ internal class MainDialogs(private val act: MainActivity) {
     fun askBudget() {
         act.run {
         val budgets = store.budgetsOf(month)
-        val subjects = store.accounts().filter { it.leaf && it.type == AccType.EXPENSE }
+        val all = store.accounts()
+        // 可见科目按自定义顺序；已经设了预算的隐藏科目也要列出来，否则没法改 / 清零。
+        val subjects = CategoryOrder.active(all, AccType.EXPENSE) +
+            CategoryOrder.hidden(all, AccType.EXPENSE).filter { budgets.containsKey(it.id) }
         if (subjects.isEmpty()) return
         val labels = subjects.map { a ->
             val v = budgets[a.id]

@@ -69,12 +69,27 @@ internal class RightPane(private val act: MainActivity) {
 
         val accs = store.accounts()
         val type = if (draftIncome) AccType.INCOME else AccType.EXPENSE
-        draftCatId = accs.firstOrNull { it.legacyKey == r?.category && it.type == type }?.id
-            ?: accs.firstOrNull { it.leaf && it.type == type }?.id ?: 0L
+        // 用分录真实的 accountId 找分类，不再从 Record.category（legacyKey ?: "other"）反推：
+        // 自建科目会全部塌成 "other"，已隐藏的旧科目也可能被悄悄换成别的分类。
+        val accById = accs.associateBy { it.id }
+        val actualCatId = discEntry?.postings?.firstOrNull {
+            val aa = accById[it.accountId]
+            aa != null && aa.leaf && aa.isExpenseSide && aa.type == type
+        }?.accountId
+        draftCatId = actualCatId ?: CategoryOrder.defaultCategory(accs, type)
+        // 编辑旧凭证时付款 / 收款账户也必须从分录读回；否则沿用草稿里的默认账户，
+        // 原样点 Save 就会把一笔微信支出悄悄挪到现金（3.55 修）。
+        val actualAccId = discEntry?.postings?.firstOrNull {
+            val aa = accById[it.accountId]
+            aa != null && aa.leaf && aa.isBalanceSide
+        }?.accountId
         val cash = accs.firstOrNull { it.name == "现金" && it.leaf }
             ?: accs.firstOrNull { it.type == AccType.ASSET && it.leaf }
-        draftAccountId = if (draftAccountId != 0L && accs.any { it.id == draftAccountId }) draftAccountId
-        else cash?.id ?: 0L
+        draftAccountId = actualAccId ?: if (draftAccountId != 0L && accs.any { it.id == draftAccountId }) {
+            draftAccountId
+        } else {
+            cash?.id ?: 0L
+        }
         // 平板：编辑是贴着右边缘的面板（正好盖住首页右栏），列表继续可见/可滚。
         // 手机仍然是 FAB → 全屏的 container transform。
         if (isExpandedWindow()) {

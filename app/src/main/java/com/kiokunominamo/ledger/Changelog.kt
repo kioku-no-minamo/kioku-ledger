@@ -17,6 +17,19 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.55", "2026-12-19", listOf(
+            i(
+                "科目支持自定义排序与隐藏：在「账户与科目」里上移 / 下移，隐藏只影响选择（历史记录、预算和报表不变）；" +
+                    "编辑旧凭证时保留原来的隐藏科目和付款账户，预算 / 周期选择器也按新顺序显示；顺手修了自建科目编辑时分类回落成「其他」的隐患",
+                "Categories can now be reordered and hidden under Accounts & categories. Hiding only affects pickers — " +
+                    "history, budgets and reports are unchanged. Editing an old entry now keeps its hidden category and " +
+                    "payment account, and the budget/recurring pickers follow the new order. Also fixed custom categories " +
+                    "falling back to “Other” when edited",
+                "科目の並べ替えと非表示に対応しました。「アカウントと科目」で上下に移動でき、非表示は選択肢だけに影響します" +
+                    "（履歴・予算・レポートは変わりません）。過去の仕訳を編集しても非表示の科目と支払口座を保持し、" +
+                    "予算・定期記帳の選択肢も新しい順序に従います。自作科目の編集時に「その他」へ戻ってしまう問題も修正しました"
+            )
+        )),
         Entry("3.54", "2026-12-19", listOf(
             i(
                 "新增桌面小组件：本月支出 + 预算进度（3×2，可缩放，浅色 / 深色与动态取色，四语跟随 App 语言）；" +

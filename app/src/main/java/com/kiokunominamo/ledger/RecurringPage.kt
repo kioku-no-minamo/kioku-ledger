@@ -246,8 +246,17 @@ class RecurringPage(
         inputs.addView(labeled(L.t("recurring_count"), count))
         refreshFreq()
 
-        val expenses = store.accounts().filter { it.leaf && (it.type == AccType.EXPENSE || it.type == AccType.INCOME) }
-        val balances = store.accounts().filter { it.leaf && it.isBalanceSide && !it.archived }
+        val all = store.accounts()
+        val activeCats = CategoryOrder.active(all, AccType.EXPENSE) +
+            CategoryOrder.active(all, AccType.INCOME)
+        // 编辑旧规则时，即使它的科目已隐藏也要保留在选项里；新规则只看到可见科目。
+        val keptCat = existing?.categoryId?.let { id ->
+            if (activeCats.none { it.id == id }) {
+                all.firstOrNull { it.id == id && it.leaf && it.isExpenseSide }
+            } else null
+        }
+        val expenses = if (keptCat != null) activeCats + keptCat else activeCats
+        val balances = all.filter { it.leaf && it.isBalanceSide && !it.archived }
         var catId = existing?.categoryId ?: (expenses.firstOrNull()?.id ?: 0L)
         var accId = existing?.accountId ?: (balances.firstOrNull()?.id ?: 0L)
         val catLabel = ctx.txt("", TypeRole.BodyMedium.size, c.onSurface)
