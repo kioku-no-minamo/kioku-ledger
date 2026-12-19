@@ -195,12 +195,13 @@ object FilterSheet {
             setHintTextColor(withAlpha(c.onSurfaceVariant, 0.7f))
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            minHeight = ctx.dp(Size.textField)
             background = ctx.overlayFieldBg(c, c.surfaceContainerHigh)
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
             setPadding(ctx.dp(Space.l), 0, ctx.dp(Space.l), 0)
             includeFontPadding = false
             isSingleLine = true
+            // isSingleLine=true 会重置 minHeight；高度必须在它之后设置。
+            minHeight = ctx.dp(Size.textField)
         }
         search.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {

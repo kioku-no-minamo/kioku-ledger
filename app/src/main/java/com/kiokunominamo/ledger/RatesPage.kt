@@ -445,11 +445,12 @@ class RatesPage(
         setTextColor(c.onSurface)
         setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
         background = ctx.roundBg(0x00000000, Shape.FULL, c.outline)
-        minHeight = dp(Size.textField)
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(Space.l), 0, dp(Space.l), 0)
         includeFontPadding = false
         setSingleLine(true)
+        // 必须放在 setSingleLine 之后：setLines(1) 会把 minHeight 切回 LINES 模式。
+        minHeight = dp(Size.textField)
         defaultFocusHighlightEnabled = false
         setOnFocusChangeListener { _, focused ->
             background = ctx.roundBg(0x00000000, Shape.FULL, if (focused) c.primary else c.outline)

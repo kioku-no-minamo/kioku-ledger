@@ -1,4 +1,4 @@
-# 交接（v3.57 · M3E 全项目版）
+# 交接（v3.58 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
 > 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
@@ -8,16 +8,16 @@
 
 ```bash
 git log --oneline --decorate -5     # 最新 tag 与 HEAD 应一致
-git describe --tags --always        # 应为 v3.57
+git describe --tags --always        # 应为 v3.58
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
 ```
 
 - 项目：**Minamo Ledger**（`minamo-ledger`），作者 / 版权：**kioku-no-minamo（記憶の水面）**；包名 `com.kiokunominamo.ledger`。
-- 版本：**3.57 / versionCode 71**（tag `v3.57`）。schema **14**；四语（zh / en / ja / la）。
+- 版本：**3.58 / versionCode 72**（tag `v3.58`）。schema **14**；四语（zh / en / ja / la）。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.57 已覆盖安装；桌面第 5 页还留着 3.54 小组件样张。
+- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.58 已覆盖安装；桌面第 5 页还留着 3.54 小组件样张。
 - 还没做的事在 §11。
 
 ## 1. 这是什么
@@ -43,16 +43,16 @@ python tools\check_m3e.py       # M3E 静态守卫
 - 真机自检：设置 → 关于 → **长按版本胶囊** → `adb logcat -d -s MinamoLedgerSelfTest`（22 项）。
 - 截图：`adb shell screencap -p /data/local/tmp/x.png` → pull → scp 到 `shots/`（gitignore）。测试期间改过的预算 / 规则 / 语言要还原；数据操作前先备份 DB（root `su`）。
 
-## 3. 当前基线（2026-12-19 · v3.57 实测）
+## 3. 当前基线（2026-12-19 · v3.58 实测）
 
 - 纯逻辑：**310 passed, 0 failed**（3.56 的 297 + 13 项 SpringCurve：token、过冲 / 不过冲、settle、缓存）。
 - SelfTest（真机）：**22 项 PASS**，schema 14，`visible=919/919`（以测试时数据为准，不写死）。
 - i18n：四语 **`zh=en=ja=la=383`，`used=334`**；3.57 新增 about_credit / settings_group_* / licenses / back / a11y_* / backup_count_one。
 - `check_m3e.py`：hard failures 0，warnings 0。
-- 构建：**55 源文件 / 183 类 / `MinamoLedger-3.57.apk` 10,984 KB**。
+- 构建：**55 源文件 / 183 类 / `MinamoLedger-3.58.apk`**（尺寸以最终构建为准，见 §10）。
 - `verify_smoke.ps1`：**11/11 PASS**（临时中文，跑完切回 English）；3.57 同步了 Reports「凭证流水」与周期「新增」按钮的文本选择器。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
-- 真机截图：`shots/final-357-*.png`（Home / Stats / Reports / About / Editor / Accounts / Backups / Rates / More / Filter / Date / Time / Licenses / dark / 中文）；`preview/icon_*.svg`（Minamo Drop 预览）。
+- 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`（56dp 输入框）、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58 回归）；`preview/icon_*.svg`。
 
 ## 4. 账务模型（不变量；改任何东西都不能破）
 
@@ -121,6 +121,9 @@ python tools\check_m3e.py       # M3E 静态守卫
 
 ## 9. 坑（踩过的）
 
+- **EditText 的 `setSingleLine(true)` 会重置 `minHeight`**（3.58 修）：内部 `setLines(1)` 把 mMinMode 切到 LINES，之前设的 56dp 被丢掉，输入框塌成一行。顺序必须是先 `setSingleLine` / `isSingleLine = true`，**再** `minHeight = dp(Size.textField)`。涉及 `MainDialogs.fieldInput`、`AccountsPage.styleField`、`RatesPage.rateInput`、`RecurringPage.field`、`FilterSheet` 搜索框。改任何单行 EditText 后，用 `uiautomator dump` 看 EditText bounds 是否 167px（56dp @ 1216×2640）；多行备注（Editor / AmountPad）不要加 `setSingleLine`。
+- **页面过渡只能跟踪 `pageView`，不能 `host.getChildAt(0)`**（3.58 修）：过渡期间旧页会延迟到动画 `onEnd` 才移除；若此时再切页，childAt(0) 会拿到更早的旧页，当前页就成了永久僵尸（Reports→Settings 直接叠加）。`showPage` 现在先 `cancelPageTransition()`（取消旧 animator / appBar fade、移除全部非 `pageView` 子视图、复位保留页），`val old = pageView`，移除旧页写进新过渡的 `onEnd`（检查 `old !== pageView`）；fade-through 和 shared-axis 都给新页 `setBackgroundColor(c.surface)`。container transform 也同步维护 `pageView`（开 → editor，关 → 新 home）并在开始时先收页面过渡。
+- **快速连点 / 返回回归**：改页面过渡后必测：Reports→Settings（等 1.5s 后 uiautomator 不应出现 Reports 节点）、Home→Reports→Settings→Home→Stats 五连点、正常返回（Reports→Home）、Settings→Accounts→返回。`MotionSpec.runSprings` 取消时不会调 `onEnd`，清理旧页必须靠 `cancelPageTransition`，不要只依赖回调。
 - **gradle / androidx 一律不加**；没有 `ViewBinding`、没有 `RecyclerView`（列表是 ScrollView 里的 LinearLayout，注意行数多了的性能；首页列表已限制 / 分页由数据层控制）。
 - **`txt()` 的 heavy 按字号阈值**：≥22sp→500，<22sp→700；LabelLarge 14 与 BodyMedium 14 在 `snap()` 后都是 14，所以不要再用 `heavy` 指望去区分 Body 500（用 `medium=true`）。不要在页面里 `Font.of(..., 700)` 绕过（旧 dlg helper 已清理）；`tools/check_m3e.py` 会查裸字号。
 - **Spring 不要用错属性**：alpha 不能用 spatial（会 >1 过冲）；translation/scale/radius 可用 spatial；effects ζ=1。取消动画要 cancel 字段；`runSprings` 被取消不会调 `onEnd`，移除 View 的逻辑不要漏。
@@ -137,7 +140,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-19 · v3.57 实测）
+## 10. 验证基线（2026-12-19 · v3.58 实测）
 
 ```
 纯逻辑                 310 passed, 0 failed（含 SpringCurve 13 项）
@@ -145,8 +148,9 @@ check_i18n.py          zh=en=ja=la=383，used=334
 check_m3e.py           hard failures 0；warnings 0
 SelfTest（真机）       22 项 PASS，schema 14，visible=919/919（测试时数据）
 verify_smoke.ps1       11/11 PASS（临时中文，跑完 English）
-build.ps1              MinamoLedger-3.57.apk；55 源文件 / 183 类 / 10,984 KB
+build.ps1              MinamoLedger-3.58.apk；55 源文件 / 183 类 / 10,984 KB
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
+3.58 回归              输入框 56dp（New book EditText 167px、FilterSheet / 周期表单同）；页面过渡矩阵无残留
 ```
 
 ## 11. 下一步 / 已知差距

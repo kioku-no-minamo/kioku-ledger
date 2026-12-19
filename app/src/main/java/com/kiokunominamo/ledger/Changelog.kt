@@ -17,6 +17,29 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.58", "2026-12-19", listOf(
+            i(
+                "修复输入框塌成一条线：新建 / 重命名账本、汇率、周期规则、筛选搜索与账户 / 科目重命名的文本框修复为 56dp 的 M3E 胶囊字段" +
+                    "（先设 minHeight 再 setSingleLine(true) 会被 setLines(1) 重置，顺序已改）",
+                "Fixed collapsed input fields: New / Rename book, exchange rates, recurring rules, filter search and account / " +
+                    "category rename fields are 56dp M3E pills again. Setting minHeight before setSingleLine(true) got reset " +
+                    "by setLines(1); the ordering is corrected",
+                "入力欄が一行に潰れる不具合を修正しました。新しい帳簿／名前の変更、為替レート、定期記帳、フィルタ検索、" +
+                    "口座・科目の名前変更の入力欄を 56dp の M3E ピルに戻しました（minHeight の後に setSingleLine(true) を呼ぶと " +
+                    "setLines(1) で上書きされるため、順序を修正）"
+            ),
+            i(
+                "修复切页时旧页面残留叠加：页面过渡改为跟踪当前 pageView、新跳转前清理旧动画与旧页，fade-through 新页补上不透明底；" +
+                    "Reports→Settings 以及快速连点多个 tab 都只保留目标页，返回也不再留下僵尸页",
+                "Fixed stale pages piling up during navigation: transitions now track the current pageView, cancel the previous " +
+                    "animation and remove leftover pages before starting a new transition, and fade-through gives the incoming " +
+                    "page an opaque surface. Reports→Settings and rapid tab switching now leave only the target page, and back " +
+                    "navigation no longer leaves zombie pages",
+                "画面切り替え時に古い画面が重なって残る不具合を修正しました。現在の pageView を追跡し、新しい遷移の前に古い " +
+                    "アニメーションと残った画面を片付け、フェードスルーの新しい画面に不透明な背景を付けました。レポート→設定や " +
+                    "タブの素早い連続切り替えでも目的の画面だけが残り、戻る操作でも古い画面が残りません"
+            )
+        )),
         Entry("3.57", "2026-12-19", listOf(
             i(
                 "整个 App 按 M3 Expressive 重构：首页、统计、记账、设置与所有二级页改用同一套设计系统——每屏一个主结论、" +

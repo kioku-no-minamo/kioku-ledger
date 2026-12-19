@@ -80,6 +80,14 @@ class MainActivity : Activity() {
     private var navMotion: ValueAnimator? = null
     private var fabMotion: ValueAnimator? = null
     private var pillMotion: ValueAnimator? = null
+    /**
+     * 页面过渡协调：`pageView` 永远指向**当前展示的那一页**（不是 host.childAt(0)）。
+     * 快速连点导航时，host 里可能还留着上一轮的旧页；靠 childAt(0) 会删错页，
+     * 让真正的当前页永远垫在下面（3.57 的 Reports→Settings 叠加 bug）。
+     */
+    private var pageView: View? = null
+    private var pageMotion: ValueAnimator? = null
+    private var pageExitMotion: ValueAnimator? = null
 
     internal var editId: Long = -1L
     /** 编辑页是否正在显示。page 是在过渡动画结束时才置 3 的，动画中途按返回会误判成首页。 */
@@ -963,6 +971,38 @@ class MainActivity : Activity() {
     /** 正在内部重建底页（openSecondaryPane 里调 showPage(parent)）：此时不要再次按「开面板」处理。 */
     internal var paneOpening = false
 
+    /**
+     * 中止并清理进行中的页面过渡：保留 [pageView]（当前展示页），移除 host 里其它旧页残留，
+     * 复位保留页的 alpha / scale / translation。
+     *
+     * 3.57 的 Reports→Settings 叠加 bug：过渡期间旧页会延迟移除（最长 ~660ms），
+     * 如果这时再切页，`host.getChildAt(0)` 取到的是更早的旧页，真正的当前页反而永远不会被移除。
+     * 之后所有过渡都以 [pageView] 为准，不再靠 child index。
+     */
+    private fun cancelPageTransition() {
+        pageMotion?.cancel()
+        pageMotion = null
+        pageExitMotion?.cancel()
+        pageExitMotion = null
+        appBar.animate().cancel()
+        val keep = pageView
+        if (keep != null) {
+            keep.animate().cancel()
+            keep.alpha = 1f
+            keep.scaleX = 1f
+            keep.scaleY = 1f
+            keep.translationX = 0f
+            keep.translationY = 0f
+        }
+        for (i in host.childCount - 1 downTo 0) {
+            val ch = host.getChildAt(i)
+            if (ch !== keep) {
+                ch.animate().cancel()
+                host.removeViewAt(i)
+            }
+        }
+    }
+
     internal fun showPage(p: Int, anim: PageAnim = PageAnim.NONE) {
         // 平板右栏编辑：表单里改账户/类型会重建编辑页 → 只重建右栏面板，首页不动
         if (p == 3 && editingInPane) {
@@ -998,7 +1038,10 @@ class MainActivity : Activity() {
         }
         // 右栏二级页面板开着时去别的页：先收面板
         if (secondaryPane != null) panes.closeSecondaryPane(rebuild = false)
-        val old = if (host.childCount > 0) host.getChildAt(0) else null
+        // 任何新跳转先收掉上一轮过渡残留，再以真正当前的 pageView 作为 old；
+        // 这样快速连点 Reports → Settings 时，被淡出的永远是 Reports，而不是更早的 Home。
+        cancelPageTransition()
+        val old = pageView ?: if (host.childCount > 0) host.getChildAt(0) else null
         // 只记「顶层 → 二级」这一次跃迁；二级页内部重建（保存后 showPage(4)）不改来源
         if (p in SECONDARY_PAGES && page !in SECONDARY_PAGES) pageOrigin = page
         page = p
@@ -1013,8 +1056,11 @@ class MainActivity : Activity() {
         updateNav()
 
         if (!Motion.enabled(this) || anim == PageAnim.NONE || old == null) {
+            pageMotion = null
+            pageExitMotion = null
             host.removeAllViews()
             host.addView(v, pageParams(p))
+            pageView = v
             return
         }
 
@@ -1035,26 +1081,31 @@ class MainActivity : Activity() {
             PageAnim.FADE_THROUGH -> {
                 val outMs = MotionSpec.fastEffectsMs(this)
                 fadeAppBarIn(outMs)
-                old.animate().alpha(0f).setDuration(outMs)
-                    .setInterpolator(MotionSpec.fastEffects).start()
+                pageExitMotion = MotionSpec.effects(this, M3ESpring.expressiveFastEffects) { ef ->
+                    old.alpha = 1f - ef
+                }
+                // 新页也必须有**不透明底**：淡入期间 / 连点切页时，旧页绝不能透出来叠字。
+                v.setBackgroundColor(c.surface)
                 v.alpha = 0f
                 v.scaleX = 0.92f
                 v.scaleY = 0.92f
                 host.addView(v, pageParams(p))
-                MotionSpec.runSprings(
+                pageView = v
+                pageMotion = MotionSpec.runSprings(
                     this,
                     spatial = M3ESpring.expressiveDefaultSpatial,
                     effects = M3ESpring.expressiveDefaultEffects,
-                    startDelayMs = outMs
+                    startDelayMs = outMs,
+                    onEnd = {
+                        pageMotion = null
+                        if (old !== pageView && old.parent === host) host.removeView(old)
+                    }
                 ) { sp, ef ->
                     v.alpha = ef
                     val s = 0.92f + 0.08f * sp
                     v.scaleX = s
                     v.scaleY = s
                 }
-                host.postDelayed({
-                    if (old.parent === host) host.removeView(old)
-                }, outMs + MotionSpec.defaultSpatialMs(this) + 40L)
             }
 
             // M3E shared-axis X：旧页退 16dp（fast spatial）+ alpha 淡出（fast effects），
@@ -1063,7 +1114,7 @@ class MainActivity : Activity() {
                 fadeAppBarIn(0L)
                 val dir = if (anim == PageAnim.SLIDE_FORWARD) 1f else -1f
                 val exitDx = dir * dpf(16f)
-                MotionSpec.runSprings(
+                pageExitMotion = MotionSpec.runSprings(
                     this,
                     spatial = M3ESpring.expressiveFastSpatial,
                     effects = M3ESpring.expressiveFastEffects
@@ -1075,12 +1126,17 @@ class MainActivity : Activity() {
                 val enterDx = dir * dpf(24f)
                 v.translationX = enterDx
                 host.addView(v, pageParams(p))
-                MotionSpec.spatial(this, M3ESpring.expressiveDefaultSpatial) { sp ->
+                pageView = v
+                pageMotion = MotionSpec.spatial(
+                    this,
+                    M3ESpring.expressiveDefaultSpatial,
+                    onEnd = {
+                        pageMotion = null
+                        if (old !== pageView && old.parent === host) host.removeView(old)
+                    }
+                ) { sp ->
                     v.translationX = enterDx * (1f - sp)
                 }
-                host.postDelayed({
-                    if (old.parent === host) host.removeView(old)
-                }, MotionSpec.fastSpatialMs(this) + 40L)
             }
 
             PageAnim.NONE -> Unit
@@ -1120,6 +1176,8 @@ class MainActivity : Activity() {
             showPage(destPage, if (closing) PageAnim.SLIDE_BACK else PageAnim.SLIDE_FORWARD)
             return
         }
+        // 先把任何尚未收尾的页面过渡收干净（保留当前页；旧页残留全部移除），再做 morph。
+        cancelPageTransition()
 
         val hl = IntArray(2)
         host.getLocationInWindow(hl)
@@ -1150,15 +1208,16 @@ class MainActivity : Activity() {
         val editor: View
 
         if (closing) {
-            val current = if (host.childCount > 0) host.getChildAt(0) else null
+            val current = pageView ?: if (host.childCount > 0) host.getChildAt(0) else null
             if (current == null) {
                 transforming = false
                 showPage(0, PageAnim.SLIDE_BACK)
                 return
             }
             editor = current
+            val home = buildPage(0)
             host.removeAllViews()
-            host.addView(buildPage(0), pageParams(0))
+            host.addView(home, pageParams(0))
             editor.setBackgroundColor(c.surface)
             morph.addView(editor, params)
             val target = lastMorphRect?.let { RectF(it) } ?: fabRect
@@ -1183,6 +1242,7 @@ class MainActivity : Activity() {
                     updateNav()
                     transforming = false
                     lastMorphRect = null
+                    pageView = home
                     // 收尾必须复位 FAB 的滚动位移：关闭编辑页这条分支**不走 showPage**，
                     // 进来前首页如果被滚动过（FAB 已下滑收起，translationY = 高度+24），
                     // 返回后 FAB 会停在底栏上、正好盖住第 4 个 tab（设置）。
@@ -1223,6 +1283,7 @@ class MainActivity : Activity() {
                     morph.removeAllViews()
                     host.removeAllViews()
                     host.addView(editor, params)
+                    pageView = editor
                     page = destPage
                     fab.visibility = View.INVISIBLE
                     updateNav()

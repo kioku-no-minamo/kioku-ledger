@@ -175,6 +175,12 @@ python tools/check_i18n.py      # 四语表齐平 + 占位符
 7. 新文案四语齐？无 you/your、无感叹号、无 emoji 当图标？
 8. 深色 / 浅色都看过了吗？48dp 触摸与 contentDescription？
 
+### 实现陷阱（3.58 回归后补）
+
+- **单行输入框高度**：`EditText` 先设 `minHeight`、再 `setSingleLine(true)` / `isSingleLine = true` 会被内部 `setLines(1)` 重置，56dp 字段会塌成一行。顺序：`setSingleLine` → `minHeight = dp(Size.textField)`；多行备注不要 `setSingleLine`。验证用 uiautomator 看 EditText bounds（1216×2640 上 56dp = 167px）。
+- **页面过渡**：只跟踪 `pageView`，不要 `host.getChildAt(0)`；新跳转先取消旧 animator、移除所有非当前页，旧页在新过渡的 `onEnd` 移除；fade-through 新页也要有不透明 `c.surface` 底。容器过渡同样维护 `pageView`。
+- **M3E 不是“越粗越像”**：`setSingleLine` 这类 framework 行为、旧页叠加这类过渡状态 bug，比圆角大小更影响观感；改完逐页 + 快速切换 + 返回都验一遍。
+
 ## 11. 刻意保留的近似与不引用的部分
 
 - 不引入 AndroidX `EdgeToEdge` / Compose / `androidx.dynamicanimation`；弹簧用闭式阻尼采样实现，够用且能跑纯 JVM 测试。

@@ -322,6 +322,10 @@ function Self-Test {
     Scroll-Down 2
     $ver = Wait-Text "版本 *"
     if (-not $ver) { throw "设置页找不到版本号" }
+    # 两颗 fling 可能还在惯性滚动；等它落定后重新取一次节点中心再长按，否则坐标会落在旧位置。
+    Start-Sleep -Milliseconds 700
+    $ver = Wait-Text "版本 *"
+    if (-not $ver) { throw "设置页找不到版本号（滚动后）" }
     Adb "shell input motionevent DOWN $($ver.X) $($ver.Y)" | Out-Null
     Start-Sleep -Milliseconds 1000
     Adb "shell input motionevent UP $($ver.X) $($ver.Y)" | Out-Null

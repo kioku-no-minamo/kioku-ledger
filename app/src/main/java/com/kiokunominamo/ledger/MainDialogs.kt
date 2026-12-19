@@ -157,11 +157,13 @@ internal class MainDialogs(private val act: MainActivity) {
         setHintTextColor(withAlpha(c.onSurfaceVariant, 0.7f))
         background = overlayFieldBg(c)
         // M3E 文本输入：56dp 高、16dp 水平内边距、FULL 胶囊
-        minHeight = dp(Size.textField)
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         setPadding(dp(Space.l), 0, dp(Space.l), 0)
         includeFontPadding = false
         setSingleLine(true)
+        // 坑：TextView.setSingleLine(true) 内部 setLines(1) 会把 minHeight 切回 LINES 模式，
+        // 之前先设的 56dp 会被丢掉 → 输入框塌成一行（3.57 用户截图）。必须在 setSingleLine 之后设。
+        minHeight = dp(Size.textField)
         setSelection(text.length)
         }
     }

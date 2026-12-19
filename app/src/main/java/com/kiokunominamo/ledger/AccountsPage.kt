@@ -917,11 +917,12 @@ class AccountsPage(
         setTextColor(c.onSurface)
         setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
         background = ctx.roundBg(0x00000000, Shape.FULL, c.outline)
-        minHeight = dp(Size.textField)
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(Space.l), 0, dp(Space.l), 0)
         includeFontPadding = false
         setSingleLine(true)
+        // setSingleLine(true) → setLines(1) 会重置 minHeight；必须在它之后设回 56dp。
+        minHeight = dp(Size.textField)
         defaultFocusHighlightEnabled = false
         setOnFocusChangeListener { _, focused ->
             background = ctx.roundBg(0x00000000, Shape.FULL, if (focused) c.primary else c.outline)

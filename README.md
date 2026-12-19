@@ -10,16 +10,21 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.57-6750A4)
+![version](https://img.shields.io/badge/version-3.58-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.57
+## 当前版本 · v3.58
 
-**versionCode 71**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 72**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
 
+**3.58（回归修复）**
+- **输入框塌陷**：`EditText` 先设 `minHeight` 再 `setSingleLine(true)` 会被 `setLines(1)` 重置 → 新建 / 重命名账本、汇率、周期规则、筛选搜索、账户 / 科目重命名的字段统一恢复 56dp M3E 胶囊（顺序改到 `setSingleLine` 之后）。
+- **切页残留叠加**：页面过渡改跟踪 `pageView`；新跳转前取消旧动画 / 清除非当前页；fade-through 新页补不透明底；旧页由过渡 `onEnd` 移除而不是 `postDelayed`。Reports→Settings 与快速连点多个 tab 只保留目标页，返回也不再留下僵尸页。
+
+**3.57（全项目 M3E + 弹簧动效 + 品牌 + MIT）**
 - **全 App Material 3 Expressive**：统一到一套共享设计系统（hero / tonal 卡 / 28dp 分组 / 嵌面板 / 分段列表 / connected button group / M3E chips / 弹性 press / Rounded 图标）。
 - **动效改为物理弹簧**：新增纯 Kotlin `Spring.kt` + `Motion.kt`；spatial 与 effects 分开驱动，删除旧 cubic-bezier / 固定时长令牌；FAB 按压缩放 + 圆角 morph；页面、Dialog、BottomSheet、keypad、列表、导航、FAB 全部迁移。
 - **图标体系重做**：所有界面图标统一为 **Material Symbols Rounded**（weight 500；选中 / 激活换 `FILL=1`）；修正设置 / 报表里一个图标兼职多个概念的问题；分类 chip 未选 outline、选中 filled。
@@ -27,9 +32,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.57 验证**：纯逻辑 `310 passed, 0 failed`（含 13 项 SpringCurve）；`check_i18n.py` 四语 `383 / used=334`；`check_m3e.py` 0 failure / 0 warning；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；1216×2640 真机英文 / 中文、浅色 / 深色截图核对；构建 `55` 源文件 / `183` 类 / `MinamoLedger-3.57.apk`（10,984 KB）。
+**3.58 验证**：纯逻辑 `310 passed, 0 failed`；`check_i18n.py` 四语 `383 / used=334`；`check_m3e.py` 0 failure / 0 warning；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；真机复测 56dp 输入框（`New book…` 167px、FilterSheet 搜索框、周期表单 4 字段）与快速切页矩阵（Reports→Settings、五连点、返回、Accounts 下钻 / 返回）；构建 `55` 源文件 / `183` 类 / `MinamoLedger-3.58.apk`（10,984 KB）。
 
-近期版本：`3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

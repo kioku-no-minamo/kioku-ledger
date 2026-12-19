@@ -576,11 +576,12 @@ class RecurringPage(
             setTextColor(c.onSurface)
             setHintTextColor(withAlpha(c.onSurfaceVariant, 0.6f))
             background = ctx.roundBg(c.surfaceContainerHigh, Shape.FULL)
-            minHeight = dp(Size.textField)
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(Space.l), 0, dp(Space.l), 0)
             includeFontPadding = false
             setSingleLine(true)
+            // setSingleLine(true) → setLines(1) 会重置 minHeight；必须在之后设回 56dp。
+            minHeight = dp(Size.textField)
             defaultFocusHighlightEnabled = false
             setOnFocusChangeListener { _, focused ->
                 background = if (focused) {

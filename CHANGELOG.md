@@ -2,6 +2,38 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.58] — 2026-12-19 · versionCode 72
+
+3.57 发布后的两个回归修复。
+
+### 输入框高度
+- 修复 “New book…” / “Rename this book…” / 汇率编辑 / 周期规则 / 筛选搜索 / 账户·科目·维度·标签重命名里的输入框塌成一条细线：
+  - 原因：`EditText` 先设 `minHeight = 56dp`，再 `setSingleLine(true)` / `isSingleLine = true`，内部 `setLines(1)` 把 `mMinMode` 切回 LINES，之前的高度被重置（Android TextView 的行为）。
+  - 修复：把 `minHeight = dp(Size.textField)` 移到 `setSingleLine(true)` 之后（`MainDialogs.fieldInput`、`AccountsPage.styleField`、`RatesPage.rateInput`、`RecurringPage.field`、`FilterSheet` 搜索框）；统一为 56dp M3E 胶囊字段。
+  - 真机实测：`New book…` EditText bounds `[142,1276][1073,1443]`（167px ≈ 56dp），FilterSheet 搜索 `[71,1234][1145,1401]`、周期表单 4 个字段均 167px。
+  - 其余多行备注（Editor / AmountPad）本来就不走 `setSingleLine`，保持 auto-size 多行；时间选择器的数字框由容器定高，不受影响。
+
+### 页面过渡残留叠加
+- 症状：从 Reports 切到 Settings（以及其它快速切页）时，Settings 直接叠在 Reports 上；其它页也偶发类似“旧页还在下面”。
+- 原因：页面过渡期间旧页会延迟移除（最长 ~660ms）；过渡中用 `host.getChildAt(0)` 取 “旧页”，快速连点时它其实是更早的旧页，于是真正的当前页永远不会被移除，成为僵尸页。
+- 修复（`MainActivity`）：
+  - 引入 `pageView` 作为唯一“当前展示页”，不再用 child index；新跳转前 `cancelPageTransition()` 取消旧 animator / appBar fade、移除所有非 `pageView` 子视图并复位保留页；
+  - 旧页移除改由新过渡 `runSprings` 的 `onEnd` 驱动（不再 `postDelayed`），被取消的过渡不会误删；
+  - fade-through 也给新页铺 `c.surface` 不透明底（不再只在 shared-axis 铺），杜绝淡入期透出旧页文字；
+  - container transform 也接上 `pageView`（开启 → editor；关闭 → 新 home），并在开始时先清理页面过渡；
+  - `MotionSpec` 旧 `enter/exit/pageOut/pageIn` 时长 API 已不再用于页面切换，全部显式 `M3ESpring`。
+- 回归测试：
+  - Reports→Settings：UI dump 只剩 Settings（`reports=0, settings=3`）；
+  - Settings→Reports→Settings 与 Settings→Reports→Settings→Reports→Settings 连点：只剩最后目标页；
+  - Reports→返回：只剩 Home；
+  - Home→Reports→Settings→Home→Stats 五连点：只剩 Stats；
+  - Settings→Accounts（shared-axis slide）→返回：只剩 Settings，无僵尸 Accounts；截图 `shots/stress.png`。
+- `verify_smoke.ps1`：Self-Test 在滚动后先等 700ms、重新取一次「版本 *」节点中心再长按（两颗 fling 惯性可能让旧坐标落空，属脚本稳定性，不是功能回归）。
+
+### 验证
+- 纯逻辑 310 passed；i18n 383 / used=334；`check_m3e.py` 0/0；构建 55 源文件 / 183 类 / `MinamoLedger-3.58.apk` 10,984 KB。
+- `verify_smoke.ps1` 11/11 PASS（临时中文 → 恢复 English）；SelfTest 22 项 PASS；数据 919 / 预算 0 / 规则 0；English 已恢复。
+
 ## [3.57] — 2026-12-19 · versionCode 71
 
 **全项目 Material 3 Expressive + 物理弹簧动效 + Minamo Drop 品牌 + MIT License。** 仍无 Gradle / AndroidX / Compose；所有界面继续用 framework View 手写。
