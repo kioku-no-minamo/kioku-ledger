@@ -17,6 +17,19 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.61", "2026-12-19", listOf(
+            i(
+                "首页日历收起态的上下留白对齐：没有金额的锚点周不再空占 16dp 金额槽，日号在 40dp 触达格里垂直居中，" +
+                    "上边界→表头、表头→日期、日期→下边界都改为 12dp；有金额的周仍显示金额，上下各留 8dp。两种形态总高同为 84dp",
+                "Balanced the collapsed Home calendar vertically: when the anchor week has no daily amounts, it no longer " +
+                    "reserves an empty 16dp amount slot. The dates center within the 40dp touch cell, giving 12dp above the " +
+                    "weekday header, 12dp between header and dates, and 12dp below the dates. Weeks with amounts keep the " +
+                    "amount row with 8dp top and bottom. Both states are 84dp tall",
+                "ホームのカレンダーを閉じた状態の上下余白を揃えました。金額のない基準週では空の 16dp 金額スロットを" +
+                    "占わず、40dp のタップ領域の中で日付を上下中央に配置。上端→曜日見出し、見出し→日付、日付→下端を" +
+                    "すべて 12dp にしました。金額のある週は金額行を残し上下 8dp。どちらも全体の高さは 84dp です"
+            )
+        )),
         Entry("3.60", "2026-12-19", listOf(
             i(
                 "首页日历收起时补上星期表头（日 / 一 / … / 六），单周不再是一排没有上下文的日期；收起态与展开态用同一套 M3E 容器",

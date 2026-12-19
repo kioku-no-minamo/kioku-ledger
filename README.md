@@ -10,15 +10,18 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.60-6750A4)
+![version](https://img.shields.io/badge/version-3.61-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.60
+## 当前版本 · v3.61
 
-**versionCode 74**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 75**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.61（首页日历留白）**
+- 修正收起态上轻下重：没有金额的锚点周不再空占 16dp 金额槽，日号在 40dp 触达格里垂直居中，「上边界→表头 / 表头→日期 / 日期→下边界」统一 12dp；有金额的周仍显示金额，上下各 8dp；两种形态同为 84dp 高，切换不跳。
 
 **3.60（首页日历）**
 - 收起态补上**星期表头**（Sun…Sat），不再是一排没有上下文的 13…19；外卡 / 内嵌面板 / 本周净额 / 今天强调保持。
@@ -40,9 +43,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.60 验证**：纯逻辑 `310 passed, 0 failed`；`check_i18n.py` 四语 `389 / used=340`；`check_m3e.py` 0 failure / 0 warning；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；`screenrecord` 10fps 逐帧核对展开 / 收起（不透明色板、无重影、无结束跳行）、4 连点稳定；构建 `55` 源文件 / `185` 类 / `MinamoLedger-3.60.apk`（10,996 KB）。
+**3.61 验证**：纯逻辑 `310 passed, 0 failed`；`check_i18n.py` 四语 `389 / used=340`；`check_m3e.py` 0 failure / 0 warning；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；uiautomator 实测无金额周 panel 高 250px=84dp、上 / 表头→日期 / 下三段均 36px=12dp，有金额周上 / 下各 24px=8dp；构建 `55` 源文件 / `185` 类 / `MinamoLedger-3.61.apk`（10,996 KB）。
 
-近期版本：`3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

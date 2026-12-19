@@ -34,6 +34,12 @@ import java.util.Locale
  * 3.60 起收起态也带**星期表头**（Sun…Sat / 周日…周六），不再是一排没有上下文的 13…19 数字；
  * 收起行是「锚点周」，有金额的格子照常显示净额。
  *
+ * 3.61 收起态垂直留白对齐：旧收起面板 80dp 里，上边界→星期表头只有 4dp，日期→下边界却有
+ * 24dp（空着的 16dp 金额槽 + 行底 4dp + 面板底 4dp），上轻下重。现在没有金额的锚点周走
+ * compact 周条：只在 40dp 触达高度里居中画日号（不占金额槽），内容上下各留 8dp，使
+ * 「上边界→表头」「表头→日期」「日期→下边界」都是 12dp；有金额的周仍保留金额槽，内容上下
+ * 各 8dp。两种形态面板总高都是 84dp，月份 / 筛选切换时高度不变。
+ *
  * 动效：箭头旋转走 fast spatial 弹簧；展开时高度走 default spatial 弹簧，内容被裁切 +
  * 轻微下滑 + effects 淡入。
  *
@@ -48,7 +54,8 @@ import java.util.Locale
  * - **日号槽和金额槽都是固定高度**，没有金额的格子也占位。否则「今天没记录」的格子只有
  *   一行、垂直居中，日号会比同一行其它数字低一截，整行看着是歪的。
  * - 金额比日号弱一档（LabelSmall / 11sp），颜色只在有收支时出现，不让红字盖过日号。
- * - 格子高走 [Size.calendarRow]（日号槽 + 金额槽），行与行之间再留 4dp，别在这里写裸尺寸。
+ * - 展开 / 有金额的收起行：格子高走 [Size.calendarRow]（日号槽 + 金额槽），行与行之间再留
+ *   4dp；**没有金额的收起周条**不画金额槽，日号在 40dp 格内垂直居中（触达高度不缩水）。
  *
  * 数据口径：每格是**当天**的净额，所以只跟随**维度**筛选（`DimFilter.isDim`）；
  * 「某一天」「只看收支」这类快速筛选不该把别的格子清零，那是下面列表的事。
@@ -314,12 +321,41 @@ class HomeCalendarCard(
     }
 
     /** 收起态内容：星期表头 + 锚点周（今天 / 选中日所在那一周）。 */
-    private fun collapsedContent(): LinearLayout = LinearLayout(act).apply {
-        orientation = VERTICAL
-        // Overlay 阶段用于盖住下方展开内容；和 panel 同色，避免透出旧行。
-        setBackgroundColor(c.surfaceContainerHigh)
-        addView(weekHeader(), LayoutParams(MATCH, WRAP))
-        addView(rowAt(collapsedRow()), LayoutParams(MATCH, WRAP))
+    private fun collapsedContent(): LinearLayout {
+        val week = collapsedRow()
+        val hasAmounts = collapsedHasAmounts(week)
+        // 两种形态总高都是 84dp：
+        // - 有金额：内容上下各 4dp + 表头 28dp + 日号/金额槽 40dp = 76dp（+ panel 8dp）。
+        //   上边界→表头 8dp，金额槽下沿→下边界 8dp。
+        // - 无金额：内容上 8dp、下 0dp + 表头 28dp + 40dp 格内居中的日号 = 76dp。
+        //   上边界→表头 12dp，表头→日号 12dp，日号→下边界 12dp。
+        // 不要靠只减底部 padding 掩盖：留着空金额槽、只把 panel 底收紧，日期仍会显得靠上。
+        val topPad = act.dp(if (hasAmounts) Space.xs else Space.s)
+        val bottomPad = act.dp(if (hasAmounts) Space.xs else 0f)
+        return LinearLayout(act).apply {
+            orientation = VERTICAL
+            // Overlay 阶段用于盖住下方展开内容；和 panel 同色，避免透出旧行。
+            setBackgroundColor(c.surfaceContainerHigh)
+            setPadding(0, topPad, 0, bottomPad)
+            addView(weekHeader(), LayoutParams(MATCH, WRAP))
+            addView(
+                rowAt(week, showAmounts = hasAmounts, bottomPad = false),
+                LayoutParams(MATCH, WRAP)
+            )
+        }
+    }
+
+    /** 锚点周里有没有任何一天会显示净额；没有就不占 16dp 金额槽，走紧凑周条。 */
+    private fun collapsedHasAmounts(week: Int): Boolean {
+        val first = week * 7 - lead + 1
+        for (i in 0 until 7) {
+            val d = first + i
+            if (d in 1..days) {
+                val v = net[d]
+                if (v != null && v != 0L) return true
+            }
+        }
+        return false
     }
 
     private fun setBodyHeight(h: Int) {
@@ -371,10 +407,14 @@ class HomeCalendarCard(
         else -> moneyText(minor, currency)
     }
 
-    private fun rowAt(week: Int): View {
+    private fun rowAt(
+        week: Int,
+        showAmounts: Boolean = true,
+        bottomPad: Boolean = true
+    ): View {
         val row = LinearLayout(act).apply {
             orientation = HORIZONTAL
-            setPadding(0, 0, 0, act.dp(Space.xs))
+            if (bottomPad) setPadding(0, 0, 0, act.dp(Space.xs))
         }
         var day = week * 7 - lead + 1
         for (col in 0 until 7) {
@@ -384,7 +424,8 @@ class HomeCalendarCard(
                     cellDay,
                     if (cellDay > 0) net[cellDay] else null,
                     cellDay > 0 && isThisMonth && cellDay == today.dayOfMonth,
-                    cellDay > 0 && cellDay == selectedDay
+                    cellDay > 0 && cellDay == selectedDay,
+                    showAmounts
                 ) { onPickDay(cellDay) },
                 LayoutParams(0, act.dp(Size.calendarRow), 1f)
             )
@@ -425,6 +466,7 @@ class HomeCalendarCard(
         minor: Long?,
         today: Boolean,
         selected: Boolean,
+        showAmount: Boolean = true,
         onClick: () -> Unit
     ): View {
         val cell = LinearLayout(act).apply {
@@ -458,16 +500,18 @@ class HomeCalendarCard(
             .apply { gravity = Gravity.CENTER }
         cell.addView(num, LayoutParams(WRAP, act.dp(Size.calendarDay)))
 
-        val amount = act.txt(
-            if (hasData) compact(minor ?: 0L) else "",
-            TypeRole.LabelSmall.size,
-            when {
-                !hasData -> c.onSurfaceVariant
-                (minor ?: 0L) < 0 -> withAlpha(c.error, 0.9f)
-                else -> withAlpha(c.primary, 0.9f)
-            }
-        ).apply { gravity = Gravity.CENTER }
-        cell.addView(amount, LayoutParams(WRAP, act.dp(Size.calendarAmount)))
+        if (showAmount) {
+            val amount = act.txt(
+                if (hasData) compact(minor ?: 0L) else "",
+                TypeRole.LabelSmall.size,
+                when {
+                    !hasData -> c.onSurfaceVariant
+                    (minor ?: 0L) < 0 -> withAlpha(c.error, 0.9f)
+                    else -> withAlpha(c.primary, 0.9f)
+                }
+            ).apply { gravity = Gravity.CENTER }
+            cell.addView(amount, LayoutParams(WRAP, act.dp(Size.calendarAmount)))
+        }
         return cell
     }
 
