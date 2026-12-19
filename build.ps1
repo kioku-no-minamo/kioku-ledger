@@ -47,6 +47,7 @@ $Keystore = Join-Path $Toolchain "keystore\debug.keystore"
 
 $Manifest = Join-Path $Proj "app\src\main\AndroidManifest.xml"
 $ResDir = Join-Path $Proj "app\src\main\res"
+$AssetDir = Join-Path $Proj "app\src\main\assets"
 $SrcDir = Join-Path $Proj "app\src\main\java"
 $Work = Join-Path $Proj "build"
 $MinSdk = 26
@@ -166,6 +167,7 @@ Invoke-Tool -Exe (Join-Path $BT "aapt2.exe") -LogName "aapt2-link" -Arguments @(
     "--min-sdk-version", "$MinSdk",
     "--target-sdk-version", "$TargetSdk",
     "--auto-add-overlay",
+    "-A", ($AssetDir -replace '\\', '/'),
     $resZip
 ) | Out-Null
 
@@ -181,13 +183,21 @@ Invoke-Tool -Exe "javac" -LogName "javac" -Arguments (@(
 
 # ------------------------------------------------------------------ Kotlin
 Write-Step "kotlinc"
-$ktFiles = Get-ChildItem -Recurse -Path $SrcDir -Filter "*.kt" | ForEach-Object { $_.FullName }
+# Pass paths relative to the project and run kotlinc there: with 60+ files the
+# absolute D:\... paths push cmd.exe past its ~8K command-line limit.
+$ktFiles = Get-ChildItem -Recurse -Path $SrcDir -Filter "*.kt" |
+    ForEach-Object { $_.FullName.Substring($Proj.Length + 1) }
 Write-Host "  sources: $($ktFiles.Count) files"
-Invoke-Tool -Exe $Kotlinc -LogName "kotlinc" -Arguments (@(
-        "-jvm-target", "17", "-nowarn",
-        "-classpath", "$Platform;$classesDir;$StdLib",
-        "-d", $classesDir
-    ) + $ktFiles) -EchoOnSuccess | Out-Null
+Push-Location $Proj
+try {
+    Invoke-Tool -Exe $Kotlinc -LogName "kotlinc" -Arguments (@(
+            "-jvm-target", "17", "-nowarn",
+            "-classpath", "$Platform;$classesDir;$StdLib",
+            "-d", $classesDir
+        ) + $ktFiles) -EchoOnSuccess | Out-Null
+} finally {
+    Pop-Location
+}
 
 $mainClass = Join-Path $classesDir "com\kiokunominamo\ledger\MainActivity.class"
 if (-not (Test-Path $mainClass)) { throw "missing MainActivity.class - Kotlin compilation incomplete" }

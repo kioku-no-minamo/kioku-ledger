@@ -1390,6 +1390,58 @@ fun main() {
         ok("spring: monotonic mid-flight for fast spatial before overshoot", fast.at(0.1f) > 0f && fast.at(0.2f) > fast.at(0.1f))
         ok("spring: curve lookup cached by spec", SpringCurves.of(M3ESpring.expressiveFastSpatial) === fast)
     }
+    // ---- dimension search: pinyin / romaji / typo / no-match ranking ----
+    run {
+        val zhFile = java.io.File("app/src/main/assets/dim_zh.tsv")
+        val jaFile = java.io.File("app/src/main/assets/dim_ja.tsv")
+        if (!zhFile.isFile || !jaFile.isFile) {
+            ok("search: reading tables present", false, "run from repo root; missing assets/dim_*.tsv")
+        } else {
+            val tables = ReadingTables.parse(zhFile.readText(), jaFile.readText())
+            ok("search: zh table loaded", tables.zh.size > 7900, "n=${tables.zh.size}")
+            ok("search: ja table loaded", tables.ja.size > 3000, "n=${tables.ja.size}")
+            ok("search: 重 has polyphonic readings", tables.zh['重']?.readings?.contains("chong") == true, tables.zh['重']?.readings.toString())
+            val eng = DimSearchEngine(tables)
+            val zhNames = mutableListOf(
+                "马鞍山市人民医院", "马鞍山市公共交通集团有限责任公司", "青岛云裳羽衣物联科技有限公司",
+                "共享单车", "慈善", "外卖", "阿里云", "重庆小面", "重复测试"
+            )
+            val jaNames = mutableListOf("学校", "東京", "橋", "食べ放題", "ハンバーガー", "ラーメン")
+            val all = zhNames + jaNames + listOf("AI", "trip")
+            val prep = eng.prepare(all)
+            fun top(q: String): String = eng.rank(q, prep).firstOrNull()?.let { all[it.index] } ?: "<none>"
+            ok("search: pinyin full", top("maanshan").startsWith("马鞍山市"), top("maanshan"))
+            ok("search: pinyin initials", top("mass").startsWith("马鞍山市"), top("mass"))
+            ok("search: pinyin partial typo", top("mashan").startsWith("马鞍山市"), top("mashan"))
+            ok("search: pinyin polyphone", top("chongqing") == "重庆小面", top("chongqing"))
+            ok("search: pinyin initials 2", top("qdys") == "青岛云裳羽衣物联科技有限公司", top("qdys"))
+            ok("search: pinyin typo qingdao", top("qingdap") == "青岛云裳羽衣物联科技有限公司", top("qingdap"))
+            ok("search: direct hanzi", top("医院") == "马鞍山市人民医院", top("医院"))
+            ok("search: latin exact", top("ai") == "AI", top("ai"))
+            ok("search: latin prefix", top("tri") == "trip", top("tri"))
+            ok("search: ja gakkou", top("gakkou") == "学校", top("gakkou"))
+            ok("search: ja gakkoo typo", top("gakkoo") == "学校", top("gakkoo"))
+            ok("search: ja toukyou", top("toukyou") == "東京", top("toukyou"))
+            ok("search: ja tokyo", top("tokyo") == "東京", top("tokyo"))
+            ok("search: ja hashi", top("hashi") == "橋", top("hashi"))
+            ok("search: ja kyou", top("kyou") == "橋", top("kyou"))
+            ok("search: ja tabehoudai", top("tabehoudai") == "食べ放題", top("tabehoudai"))
+            ok("search: ja hanbaagaa", top("hanbaagaa") == "ハンバーガー", top("hanbaagaa"))
+            ok("search: ja raamen", top("raamen") == "ラーメン", top("raamen"))
+            ok("search: ja shoku", top("shoku") == "食べ放題", top("shoku"))
+            ok("search: ja direct kana", top("ハンバーガー") == "ハンバーガー", top("ハンバーガー"))
+            ok("search: kana romaji sokuon", KanaRomaji.toRomaji("がっこう") == "gakkou", KanaRomaji.toRomaji("がっこう"))
+            ok("search: normalizeJa", DimSearchEngine.normalizeJa("gakkou") == "kakko", DimSearchEngine.normalizeJa("gakkou"))
+            val noMatch = eng.rank("zzzzzz", prep)
+            ok("search: no-match keeps all names", noMatch.size == all.size, "n=${noMatch.size}")
+            ok("search: no-match sorted by similarity", noMatch.zipWithNext().all { it.first.distance <= it.second.distance }, noMatch.take(3).map { it.distance }.toString())
+            ok("search: no-match has no exact", noMatch.none { it.exact })
+            ok("search: no-match has no good match", noMatch.none { it.good }, noMatch.take(3).map { it.distance }.toString())
+            ok("search: zzzz is not a good match", eng.rank("zzzz", prep).none { it.good })
+            val empty = eng.rank("  ", prep)
+            ok("search: empty query keeps original order", empty.map { it.index } == all.indices.toList())
+        }
+    }
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

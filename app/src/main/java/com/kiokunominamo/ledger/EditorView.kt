@@ -66,6 +66,10 @@ internal class EditorPage(private val act: MainActivity) {
     private var noteFocusAnim: ValueAnimator? = null
     /** 汇率行右侧的值：保存汇率后原地更新，不再整页重建（避免 IME 还开着时重建导致布局错位）。 */
     private var rateValueView: TextView? = null
+    /** 维度行右侧的值：选择后原地更新，不整页重建；滚动位置不跳。 */
+    private var projectValueView: TextView? = null
+    private var merchantValueView: TextView? = null
+    private var tagValueView: TextView? = null
 
     /**
      * 系统输入法弹出、宿主把底部让给 IME 之后调用：把滚动区滚到底，
@@ -115,6 +119,9 @@ internal class EditorPage(private val act: MainActivity) {
         baseHintView = null
         dateValue = null
         timeValue = null
+        projectValueView = null
+        merchantValueView = null
+        tagValueView = null
         discountLabel = null
         feeLabel = null
         segExpense = null
@@ -291,12 +298,30 @@ internal class EditorPage(private val act: MainActivity) {
         col.addView(sectionHeader(L.t("dimensions")), lpw(top = Space.xl))
         val dimCard = groupCard()
         if (!draftTransfer) {
-            dimCard.addView(dimensionRow(L.t("project"), dimensionName(true)) { askDimension(true) })
+            dimCard.addView(
+                dimensionRow(
+                    L.t("project"), dimensionName(true),
+                    onClick = { askDimension(true) },
+                    onValue = { projectValueView = it }
+                )
+            )
             dimCard.addView(rowGap())
-            dimCard.addView(dimensionRow(L.t("merchant"), dimensionName(false)) { askDimension(false) })
+            dimCard.addView(
+                dimensionRow(
+                    L.t("merchant"), dimensionName(false),
+                    onClick = { askDimension(false) },
+                    onValue = { merchantValueView = it }
+                )
+            )
             dimCard.addView(rowGap())
         }
-        dimCard.addView(dimensionRow(L.t("tags"), tagDraftLabel()) { askTags() })
+        dimCard.addView(
+            dimensionRow(
+                L.t("tags"), tagDraftLabel(),
+                onClick = { askTags() },
+                onValue = { tagValueView = it }
+            )
+        )
         col.addView(dimCard, lpw(top = Space.s))
 
         // ---------------- Meta：日期 · 时刻 / 折扣 · 退款 ----------------
@@ -1080,39 +1105,35 @@ internal class EditorPage(private val act: MainActivity) {
         }
     }
 
-    /** 维度行：左标签、右当前值 + chevron，点击开选择框。 */
-    fun dimensionRow(label: String, value: String, onClick: () -> Unit): LinearLayout {
+    /** 维度行：左标签、右当前值 + chevron，点击开选择框；onValue 用于选中后原地刷新。 */
+    fun dimensionRow(
+        label: String,
+        value: String,
+        onValue: ((TextView) -> Unit)? = null,
+        onClick: () -> Unit
+    ): LinearLayout {
         act.run {
         val valueView = rowValue(value, if (value == L.t("none")) c.onSurfaceVariant else c.onSurface)
+        onValue?.invoke(valueView)
         return insetRow(label, valueView, onClick)
         }
     }
 
-    /** 选维度：无 / 已有项 / 新增。 */
-    fun askDimension(isProject: Boolean) {
+    /** 维度行右侧值原地刷新（不重建编辑器，不丢滚动位置）。 */
+    private fun refreshDimensionValue(isProject: Boolean) {
         act.run {
-        val items = arrayListOf(L.t("none"))
-        val ids = arrayListOf<Long?>(null)
-        if (isProject) {
-            for (p in store.projects()) { items.add(p.name); ids.add(p.id) }
-        } else {
-            for (m in store.merchants()) { items.add(m.name); ids.add(m.id) }
+        val v = (if (isProject) projectValueView else merchantValueView) ?: return
+        val text = dimensionName(isProject)
+        v.text = text
+        v.setTextColor(if (text == L.t("none")) c.onSurfaceVariant else c.onSurface)
         }
-        items.add(L.t("add"))
-        ids.add(NEW_DIM)
-        MdDialog(this, c)
-            .title(if (isProject) L.t("project") else L.t("merchant"))
-            .items(items, -1) { i ->
-                val id = ids[i]
-                if (id == NEW_DIM) {
-                    askDimensionName(isProject)
-                } else {
-                    if (isProject) draftProjectId = id else draftMerchantId = id
-                    showPage(3, PageAnim.NONE)
-                }
-            }
-            .negative(L.t("cancel"))
-            .show()
+    }
+
+    private fun refreshTagValue() {
+        act.run {
+        val v = tagValueView ?: return
+        v.text = tagDraftLabel()
+        v.setTextColor(if (draftTagIds.isEmpty()) c.onSurfaceVariant else c.onSurface)
         }
     }
 
@@ -1126,72 +1147,125 @@ internal class EditorPage(private val act: MainActivity) {
     }
 
     /**
-     * 标签多选：每点一次立即改草稿并重开对话框（[MdDialog.items] 是单选语义），
-     * 末尾挂「新建标签」。
+     * 统一维度选择器入口：Project / Merchant 单选，Tags 多选。
+     * 打开前让内置键盘让位（搜索要弹系统 IME）；关闭后在 onDismissed 里恢复。
      */
-    fun askTags() {
+    fun askDimension(isProject: Boolean) {
         act.run {
-        fun open() {
-            val tags = store.tags()
-            val labels = tags.map { (if (it.id in draftTagIds) "☑ " else "☐ ") + it.name }.toMutableList()
-            labels.add("+ " + L.t("tag_new"))
-            MdDialog(this, c)
-                .title(L.t("tags"))
-                .body(L.t("tags_hint"))
-                .items(labels, -1) { i ->
-                    if (i < tags.size) {
-                        val id = tags[i].id
-                        if (!draftTagIds.add(id)) draftTagIds.remove(id)
-                        showPage(3, PageAnim.NONE)
-                        open()
-                    } else {
-                        // 新建标签要打系统输入法：先收起内置键盘，避免两套键盘同时出现。
-                        hideKeypadForDialog()
-                        val input = dialogs.fieldInput("", numeric = false)
-                        MdDialog(this, c)
-                            .title(L.t("tag_new"))
-                            .content(input)
-                            .negative(L.t("cancel"))
-                            .positive(L.t("save")) {
-                                val t = store.tagOf(input.text.toString())
-                                if (t != null) {
-                                    draftTagIds.add(t.id)
-                                    showPage(3, PageAnim.NONE)
-                                }
-                                open()
-                            }
-                            .show()
-                    }
+            val wasPad = keypadIsShown()
+            val keepScroll = editorScroll?.scrollY ?: 0
+            hideKeypadForDialog()
+            val opts = if (isProject) {
+                store.projects().map { DimOption(it.id, it.name) }
+            } else {
+                store.merchants().map { DimOption(it.id, it.name) }
+            }
+            val cur = if (isProject) draftProjectId else draftMerchantId
+            lateinit var picker: DimensionPickerDialog
+            picker = DimensionPickerDialog(
+                act = this,
+                c = c,
+                title = if (isProject) L.t("project") else L.t("merchant"),
+                hint = null,
+                multi = false,
+                initialOptions = opts,
+                initialSelected = if (cur != null) setOf(cur) else emptySet(),
+                onSelectionChanged = {},
+                onSingleSelected = { id ->
+                    if (isProject) draftProjectId = id else draftMerchantId = id
+                    refreshDimensionValue(isProject)
+                },
+                onAddRequested = { q -> askNewDimensionName(isProject, q, picker) },
+                onDismissed = {
+                    currentFocus?.clearFocus()
+                    restoreKeypadAfterDialog(wasPad)
+                    editorScroll?.post { editorScroll?.scrollTo(0, keepScroll) }
+                    refreshDimensionValue(isProject)
                 }
-                .negative(L.t("done"))
-                .show()
-        }
-        open()
+            )
         }
     }
 
-    fun askDimensionName(isProject: Boolean) {
+    /** 标签多选：原地勾选，不重建页面 / 不重开弹窗；Done 或关闭时刷新标签行。 */
+    fun askTags() {
         act.run {
-        val wasPad = keypadIsShown()
-        hideKeypadForDialog()
-        val input = dialogs.fieldInput("", numeric = false)
-        MdDialog(this, c)
-            .title(if (isProject) L.t("project") else L.t("merchant"))
-            .content(input)
-            .negative(L.t("cancel"))
-            .positive(L.t("save")) {
-                val v = input.text.toString().trim()
-                if (v.isNotEmpty()) {
-                    val id = if (isProject) store.db.insertProject(v) else store.db.insertMerchant(v)
-                    if (id > 0L) {
-                        if (isProject) draftProjectId = id else draftMerchantId = id
-                        showPage(3, PageAnim.NONE)
+            val wasPad = keypadIsShown()
+            val keepScroll = editorScroll?.scrollY ?: 0
+            hideKeypadForDialog()
+            lateinit var picker: DimensionPickerDialog
+            picker = DimensionPickerDialog(
+                act = this,
+                c = c,
+                title = L.t("tags"),
+                hint = L.t("tags_hint"),
+                multi = true,
+                initialOptions = store.tags().map { DimOption(it.id, it.name) },
+                initialSelected = draftTagIds.toSet(),
+                onSelectionChanged = { ids ->
+                    draftTagIds.clear()
+                    draftTagIds.addAll(ids)
+                    refreshTagValue()
+                },
+                onSingleSelected = {},
+                onAddRequested = { q -> askNewTag(q, picker) },
+                onDismissed = {
+                    currentFocus?.clearFocus()
+                    restoreKeypadAfterDialog(wasPad)
+                    editorScroll?.post { editorScroll?.scrollTo(0, keepScroll) }
+                    refreshTagValue()
+                }
+            )
+        }
+    }
+
+    /** 在维度选择器上层弹新建输入；保存成功后把新项交给 picker（多选勾上 / 单选选中并关闭）。 */
+    private fun askNewDimensionName(isProject: Boolean, initial: String, picker: DimensionPickerDialog) {
+        act.run {
+            val input = dialogs.fieldInput(initial, numeric = false)
+            MdDialog(this, c)
+                .title(if (isProject) L.t("project") else L.t("merchant"))
+                .content(input)
+                .negative(L.t("cancel"))
+                .positive(L.t("save")) {
+                    val v = input.text.toString().trim()
+                    if (v.isNotEmpty()) {
+                        // 搜索不区分大小写，Add 也按 ignoreCase 复用同名项，避免 "google" 新建出第二个 "Google"。
+                        val match: Pair<Long, String>? = if (isProject) {
+                            store.projects().firstOrNull { it.name.equals(v, ignoreCase = true) }?.let { it.id to it.name }
+                        } else {
+                            store.merchants().firstOrNull { it.name.equals(v, ignoreCase = true) }?.let { it.id to it.name }
+                        }
+                        val id = match?.first ?: if (isProject) store.db.insertProject(v) else store.db.insertMerchant(v)
+                        if (id > 0L) picker.addOption(DimOption(id, match?.second ?: v))
                     }
                 }
+                .show()
+            input.post {
+                input.requestFocus()
+                input.setSelection(input.text.length)
             }
-            .onDismiss { restoreKeypadAfterDialog(wasPad) }
-            .show()
-        input.post { input.requestFocus() }
+        }
+    }
+
+    private fun askNewTag(initial: String, picker: DimensionPickerDialog) {
+        act.run {
+            val input = dialogs.fieldInput(initial, numeric = false)
+            MdDialog(this, c)
+                .title(L.t("tag_new"))
+                .content(input)
+                .negative(L.t("cancel"))
+                .positive(L.t("save")) {
+                    val v = input.text.toString().trim()
+                    if (v.isNotEmpty()) {
+                        val t = store.tags().firstOrNull { it.name.equals(v, ignoreCase = true) } ?: store.tagOf(v)
+                        if (t != null) picker.addOption(DimOption(t.id, t.name))
+                    }
+                }
+                .show()
+            input.post {
+                input.requestFocus()
+                input.setSelection(input.text.length)
+            }
         }
     }
 

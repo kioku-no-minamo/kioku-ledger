@@ -2,6 +2,57 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.82] — 2026-12-20 · versionCode 96
+
+### 统一维度选择器 · 搜索 · 标签原地多选
+
+- **一个对话框管三个维度**：Project / Merchant / Tags 共用 `DimensionPickerDialog`。
+  结构固定为 `搜索 → None → Add → 列表`；None / Add 固定前两项，不随列表滚动。
+  单选（Project / Merchant）点选项 / None 即选中并关闭；标签多选保留 Done。
+- **Add 统一**：标签的 `+ New tag…` 改成同样的 `+ Add`；点 Add 会把当前搜索词
+  预填进新建输入（project / merchant / tag 都是），同名已有项直接复用，不重复建。
+- **标签不再重新加载**：勾选只更新该行 checkbox、`N selected` 计数和编辑页的
+  标签行（`draftTagIds` 就地同步），**不重建编辑页、不重开弹窗**；保留滚动位置、
+  选中的 tag 即使被过滤掉也仍勾着；重新打开时保持选中；None = 清空全部标签；
+  Done / 返回关闭后编辑页滚动位置不跳、焦点不跑到 Note。
+- **搜索**（`SearchCore.kt`，纯 Kotlin）：
+  - 原文直接匹配（中文 / 假名 / 拉丁）＋中文拼音全拼 / 首字母（zh/ch/sh 与首字母
+    都收，`mass`→马鞍山市）；
+  - 日文假名→罗马字、Kanjidic2 per-character on/kun 罗马字；多字用 DP 对齐每个字
+    的读音，支持前缀（`gakkou`/`gakkoo`→学校、`toukyou`/`tokyo`→東京、
+    `tabehoudai`→食べ放題、`hanbaagaa`→ハンバーガー、`raamen`→ラーメン）；
+  - 清浊 / 半浊统一、长音合并、Hepburn 变体统一；typo 与无匹配仍按编辑距离排序，
+    无直接匹配且最小距离 > 1 时显示 `No exact match · closest names`；同分按常用度；
+  - 不自动改写用户输入；None / Add 始终置顶，无匹配也能直接新增；
+  - 搜索聚焦 + 键盘弹起时收起说明文字并把列表压到 14% 屏高，360dp + 1.3、
+    411dp + 1.5 下 Done 仍完整可见。
+- **读音表**（`tools/build_reading_tables.py` → `app/src/main/assets/dim_zh.tsv` /
+  `dim_ja.tsv`）：Kanjidic2（EDRDG，CC BY-SA 4.0）3,120 字 / 11,521 读音；pinyin-data
+  （MIT）7,909 字 / 10,473 读音（8105 常用字 + kHanyuPinyin 多音字）；jieba（MIT）单字
+  频次用于常用度 tie-break。约 202KB raw / 100KB APK 内压缩。来源、哈希、许可与算法
+  见 [docs/READING_TABLES.md](docs/READING_TABLES.md)。
+- **构建**：`build.ps1` 用 `-A` 把 assets 打进 APK；Kotlin 源文件路径改相对路径
+  （63 个文件的绝对路径会超出 cmd.exe 8K 限制）；APK 内 assets 平铺（Windows aapt2
+  子目录会写反斜杠 entry，AssetManager 打不开）。
+- **明确限制**：只做 per-character 读音，**不做日文汉字词 / 店名词级读音**；不收
+  nanori；8105 以外的中文生僻字没有读音，只可原文直接搜。详见 READING_TABLES.md。
+
+### 验证
+- 纯逻辑 **385 passed**（+31 项搜索：拼音全拼 / 首字母 / 多音字 / typo、日语
+  gakkou / gakkoo / toukyou / tokyo / hashi / kyou / taberu / shoku / tabehoudai /
+  hanbaagaa / raamen、direct kana、无匹配 good=false 与按 distance 排序、空 query
+  原序）；i18n **443 / used=389**（新增 `dim_closest`、`dim_selected_count`）；
+  `check_m3e.py` 0/0；**63 源文件 / 235 类 / 11,212 KB**。
+- 真机（411dp 1.0 English）：Project / Merchant / Tags 三个选择器统一布局；mashan
+  → 马鞍山市…、qingdap → 青岛云裳…、zzzz → No exact match + 相似度排序、google →
+  Google；Add 预填（Project mashan / Tag TestTag）与新建 / 同名复用；标签勾选
+  “1 selected → 2 selected → 3 selected” 原地更新、过滤保留勾选、None 清空、重开
+  保持、Done 后编辑页滚动不跳且标签行 `#慈善` 原地更新；临时 project / tag 已从 DB
+  删除（entries 919 / budgets 0 / recurring 0 / tags 5）。
+- 适配：360dp + 1.3（标签弹窗、搜索 + 键盘、Done 完整）与 411dp + 1.5（弹窗、搜索 +
+  键盘、Done 完整）；截图 `shots/audit/*360*`、`*150*`、`pick-*`、`search-mashan3`、
+  `merchant-zzzz`、`tag-*`、`project-*` 等。恢复 476 / 0.9 / 竖屏。
+
 ## [3.81] — 2026-12-19 · versionCode 95
 
 ### 1.5 字体收尾

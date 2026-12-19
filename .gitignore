@@ -9,6 +9,9 @@ preview/*.png
 # ---- 验证截图（装机自测时抓的，不进版本库）----
 shots/
 
+# ---- 读音表原始数据（由 build_reading_tables.py 从公开源下载 / 缓存）----
+tools/data/
+
 # ---- 日志与临时文件 ----
 *.log
 *.swp
