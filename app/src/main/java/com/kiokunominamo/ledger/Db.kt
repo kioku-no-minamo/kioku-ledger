@@ -44,7 +44,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                  parent_id INTEGER, is_group INTEGER NOT NULL DEFAULT 0,
                  archived INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0,
                  sort_order INTEGER NOT NULL DEFAULT 0, legacy_key TEXT, channel TEXT,
-                 currency TEXT NOT NULL DEFAULT 'CNY',
+                 currency TEXT NOT NULL DEFAULT 'CNY', group_key TEXT NOT NULL DEFAULT '',
                  updated_at INTEGER NOT NULL)"""
         )
         db.execSQL(
@@ -74,7 +74,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         createRateTable(db)
         createRateHistoryTable(db)
         seed(db)
-        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", "13") })
+        db.insert("meta", null, ContentValues().apply { put("key", "schema"); put("value", Ledger.SCHEMA.toString()) })
         // 本位币：切它属于后续版本的事，但 v13 起就有这一行，报表按它折算
         db.insert("meta", null, ContentValues().apply { put("key", "base_currency"); put("value", BASE_DEFAULT) })
         db.insert("rates", null, ContentValues().apply {
@@ -268,6 +268,27 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             )
             db.execSQL("UPDATE meta SET value='14' WHERE key='schema'")
         }
+        if (oldV < 15) {
+            // v15：账户分组（只影响记账页账户 chip 的分组展示，不改余额 / 分录 / 报表）。
+            // 明确无歧义的种子账户先给默认组；其余保持 Other，由用户在账户菜单里手动选。
+            db.execSQL("ALTER TABLE accounts ADD COLUMN group_key TEXT NOT NULL DEFAULT ''")
+            val seeds = listOf(
+                "现金" to "cash", "Cash" to "cash",
+                "微信" to "online", "WeChat" to "online",
+                "支付宝" to "online", "Alipay" to "online",
+                "银行卡" to "debit", "Bank card" to "debit",
+                "信用卡" to "credit", "Credit card" to "credit",
+                "Lend" to "receivable", "应收款" to "receivable", "应收" to "receivable",
+                "借入款" to "payable", "Borrow" to "payable", "应付款" to "payable"
+            )
+            for ((name, key) in seeds) {
+                db.execSQL(
+                    "UPDATE accounts SET group_key=? WHERE is_group=0 AND type IN ('ASSET','LIABILITY') AND name=?",
+                    arrayOf(key, name)
+                )
+            }
+            db.execSQL("UPDATE meta SET value='15' WHERE key='schema'")
+        }
     }
 
     // ---------------------------------------------------------------- 币种
@@ -422,7 +443,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     // ---------------------------------------------------------------- accounts
 
     fun accounts(): List<Account> = readableDatabase.rawQuery(
-        "SELECT id,name,type,parent_id,is_group,archived,sort_order,legacy_key,channel,currency FROM accounts " +
+        "SELECT id,name,type,parent_id,is_group,archived,sort_order,legacy_key,channel,currency,group_key FROM accounts " +
             "WHERE deleted=0 ORDER BY type, sort_order, id", null
     ).use { c ->
         val out = ArrayList<Account>(c.count)
@@ -438,7 +459,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                     sortOrder = c.getInt(6),
                     legacyKey = if (c.isNull(7)) null else c.getString(7),
                     channel = if (c.isNull(8)) "" else c.getString(8),
-                    currency = if (c.isNull(9)) BASE_DEFAULT else c.getString(9)
+                    currency = if (c.isNull(9)) BASE_DEFAULT else c.getString(9),
+                    groupKey = if (c.isNull(10)) "" else c.getString(10)
                 )
             )
         }
@@ -447,13 +469,14 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
 
     fun account(id: Long): Account? = accounts().firstOrNull { it.id == id }
 
-    fun insertAccount(name: String, type: AccType, parentId: Long?): Long {
+    fun insertAccount(name: String, type: AccType, parentId: Long?, groupKey: String = ""): Long {
         val cv = ContentValues().apply {
             put("name", name)
             put("type", type.name)
             if (parentId != null) put("parent_id", parentId)
             put("is_group", 0)
             put("sort_order", 99)
+            put("group_key", AccountGroups.normalize(groupKey).takeIf { it != AccountGroups.OTHER } ?: "")
             put("updated_at", System.currentTimeMillis())
         }
         return writableDatabase.insert("accounts", null, cv)
@@ -557,6 +580,19 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         writableDatabase.update(
             "accounts",
             ContentValues().apply { put("channel", channel) },
+            "id=?", arrayOf(id.toString())
+        )
+    }
+
+    /** 账户分组（v3.84）：只影响记账页账户 chip 的分组展示；未知 key 归 Other。 */
+    fun setAccountGroup(id: Long, key: String) {
+        val k = AccountGroups.normalize(key)
+        writableDatabase.update(
+            "accounts",
+            ContentValues().apply {
+                put("group_key", if (k == AccountGroups.OTHER) "" else k)
+                put("updated_at", System.currentTimeMillis())
+            },
             "id=?", arrayOf(id.toString())
         )
     }
@@ -1144,6 +1180,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             put("sort_order", a.sortOrder)
             if (a.legacyKey != null) put("legacy_key", a.legacyKey) else putNull("legacy_key")
             put("currency", a.currency)
+            put("group_key", AccountGroups.normalize(a.groupKey).takeIf { it != AccountGroups.OTHER } ?: "")
             put("updated_at", System.currentTimeMillis())
         }
         if (accounts().any { it.id == a.id }) {

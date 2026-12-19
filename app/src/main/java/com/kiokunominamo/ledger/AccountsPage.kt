@@ -416,6 +416,13 @@ class AccountsPage(
         mid.addView(
             ctx.txt(label, TypeRole.BodyLarge.size, if (hidden) c.onSurfaceVariant else c.onSurface)
         )
+        if (a.isBalanceSide) {
+            mid.addView(
+                ctx.txt(accountGroupLabel(a.groupKey), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                    setPadding(0, dp(Space.xxs), 0, 0)
+                }
+            )
+        }
         if (hidden) {
             mid.addView(
                 statusPill(if (a.isExpenseSide) L.t("category_hidden") else L.t("archived")),
@@ -467,6 +474,10 @@ class AccountsPage(
         // 菜单项与动作一一对应（早期用 offset 推下标，加一项就会错位）
         val items = arrayListOf<String>()
         val actions = arrayListOf<() -> Unit>()
+        if (a.isBalanceSide && a.leaf) {
+            items.add(L.t("acct_group"))
+            actions.add { askGroup(a) }
+        }
         if (a.isBalanceSide && a.leaf && !a.archived) {
             // 渠道：决定提现手续费（微信/支付宝 → 银行卡）是否触发，与账户名无关
             items.add(L.t("channel"))
@@ -627,6 +638,23 @@ class AccountsPage(
             .show()
     }
 
+    /** 账户分组：只影响记账页 Account chip 的分组展示；不碰余额 / 分录 / 报表。 */
+    private fun askGroup(a: Account) {
+        val keys = AccountGroups.ordered
+        val labels = keys.map { accountGroupLabel(it) }
+        val current = AccountGroups.normalize(a.groupKey)
+        MdDialog(act, c)
+            .title(accountLabel(a))
+            .body(L.t("acct_group_hint"))
+            .items(labels, keys.indexOf(current)) { i ->
+                val key = keys.getOrNull(i) ?: return@items
+                store.setAccountGroup(a.id, key)
+                reload()
+            }
+            .negative(L.t("cancel"))
+            .show()
+    }
+
     /** 账户渠道：现金/微信/支付宝/银行卡，用于提现手续费的默认判定。 */
     private fun askChannel(a: Account) {
         val values = listOf("", Ledger.CH_WECHAT, Ledger.CH_ALIPAY, Ledger.CH_BANK)
@@ -738,18 +766,27 @@ class AccountsPage(
 
     private fun askNewName(type: AccType) {
         val input = input("")
-        MdDialog(act, c)
+        var newId = 0L
+        val dlg = MdDialog(act, c)
             .title(typeName(type))
             .content(input)
             .negative(L.t("cancel"))
             .positive(L.t("save")) {
                 val v = input.text.toString().trim()
                 if (v.isNotEmpty()) {
-                    store.db.insertAccount(v, type, null)
-                    reload()
+                    newId = store.db.insertAccount(v, type, null)
                 }
             }
-            .show()
+        // 保存名字后：余额账户立即弹分组选择（选完 reload；取消也保留为 Other）。
+        dlg.onDismiss {
+            if (newId > 0L) {
+                reload()
+                if (type == AccType.ASSET || type == AccType.LIABILITY) {
+                    store.accountMap()[newId]?.let { askGroup(it) }
+                }
+            }
+        }
+        dlg.show()
     }
 
     private fun typeName(t: AccType): String = when (t) {

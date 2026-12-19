@@ -106,6 +106,8 @@ class MainActivity : Activity() {
     internal var draftIncome = false
     internal var draftCatId: Long = 0L
     internal var draftAccountId: Long = 0L
+    /** 记账页 Account chip 的分组 tab（null = 跟随当前选中账户的组）。 */
+    internal var draftAccountGroup: String? = null
     internal var draftDate: LocalDate = LocalDate.now()
     /**
      * 时刻 `HH:mm`；空串 = 不记时刻。

@@ -48,7 +48,13 @@ data class Account(
      * 账户币种（ISO 4217）。资产/负债账户按它显示余额；费用/收入科目恒为本位币。
      * v13 之前没有这个概念，老数据一律 CNY。
      */
-    val currency: String = BASE_DEFAULT
+    val currency: String = BASE_DEFAULT,
+    /**
+     * 账户分组 key（cash / debit / credit / online / receivable / payable / other）。
+     * 仅资产/负债账户使用；只影响记账页的账户 chip 分组与账户列表展示，不影响口径。
+     * v3.84 / schema 15 新增；空串按 other 处理。
+     */
+    val groupKey: String = ""
 ) {
     val leaf: Boolean get() = !isGroup
     val isExpenseSide: Boolean get() = type == AccType.EXPENSE || type == AccType.INCOME
@@ -500,11 +506,14 @@ object Ledger {
      *  10 → 账户渠道属性（accounts.channel）
      *  11 → 记录时刻（entries.time_min，HH:mm）
      *  12 → 折扣备注（entries.discount_note）
+     *  13 → 多币种地基（accounts.currency / entries.base_currency / postings 原币字段 / rates）
+     *  14 → 汇率历史（rate_history）
+     *  15 → 账户分组（accounts.group_key）
      *
      * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
      * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
      */
-    const val SCHEMA = 14
+    const val SCHEMA = 15
     const val MIN_COMPAT = 2
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {

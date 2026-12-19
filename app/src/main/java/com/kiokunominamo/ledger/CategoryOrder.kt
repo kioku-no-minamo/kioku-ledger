@@ -107,5 +107,6 @@ object CategoryOrder {
      * **sortOrder 变化也必须合并**，否则另一台设备拖动排序永远同步不过去。
      */
     fun needsSync(local: Account, remote: Account): Boolean =
-        local.name != remote.name || local.archived != remote.archived || local.sortOrder != remote.sortOrder
+        local.name != remote.name || local.archived != remote.archived || local.sortOrder != remote.sortOrder ||
+            AccountGroups.normalize(local.groupKey) != AccountGroups.normalize(remote.groupKey)
 }

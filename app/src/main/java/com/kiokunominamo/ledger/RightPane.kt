@@ -68,6 +68,7 @@ internal class RightPane(private val act: MainActivity) {
         draftTransfer = false
         draftSplit = false
         draftLegs = emptyList()
+        draftAccountGroup = null
         // 外币：优先用凭证上的汇率快照，否则带出该币种上次手工填的值
         draftRateMicro = discEntry?.postings?.firstOrNull { it.origCurrency.isNotEmpty() }?.rateMicro
             ?: 0L

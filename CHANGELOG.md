@@ -2,6 +2,41 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.84] — 2026-12-20 · versionCode 98 · schema 15
+
+### 账户分组
+
+- **账户新增分组字段** `accounts.group_key`（schema 14 → 15）。固定 6 个常用组 + Other：
+  **Cash / Debit card / Credit card / Online payment / Account receivable / Account payable / Other**。
+- **手动选择**：`Accounts & categories` 点任意资产 / 负债账户 → 菜单第一项 **Account group** → 单选；当前组会高亮。
+  账户列表每行名称下方显示当前组（如 WeChat · Online payment、ICBC · Other）。
+- **新建账户**：保存名字后自动弹出 Account group 选择（选完 reload；取消则账户保留在 Other）。
+- **老库无损迁移**：`ALTER TABLE accounts ADD COLUMN group_key TEXT NOT NULL DEFAULT ''`，只回填明确种子：
+  现金→Cash、微信/支付宝→Online payment、银行卡→Debit card（已归档也保留分组）、信用卡→Credit card、
+  Lend→Account receivable、借入款→Account payable。ICBC / CCB / ICBC Visa* / Home 等保持 Other，由用户手动选；
+  不猜、不改余额 / 分录 / 报表。
+- **New record 的 Account**：存在多个非空组时，显示一行带勾选的分组 tab（`m3InputChip`）＋当前组账户 chip；
+  只有一组（例如全部 Other）时保持原有单行 chips，不增加高度。
+  - 切组 tab 自动选该组第一个账户；切换后**保持编辑页滚动位置**（`rebuildEditorKeepingScroll`），不会刚点完就跳回顶部；
+  - 当前账户所在组默认高亮；手动点账户 chip 仍按原逻辑切换；
+  - **转账 From** 同样分组；**To** 保持原来的平铺 chips（两组分组 tab 会把 To 挤到数字键盘后面），避免回归。
+- **同步 / 备份**：`bundleJson` / `importBundle` / `bundleAccounts` 读写 `groupKey`；`CategoryOrder.needsSync`
+  把分组变化纳入合并判断；旧包缺字段按 `""`（Other）处理。CSV 不变（不含账户定义）。
+- **明确限制**：分组是固定 6 组 + Other，暂不支持用户自定义组名；只用于资产 / 负债叶子账户；Split entry 的账户选择器
+  仍按类型排序、未分组。分组纯展示 / 查找，不参与任何账务口径。
+
+### 验证
+- schema 14 → 15 真机迁移：`entries 919 / tags 5 / merchants 87` 不变；回填结果
+  `3 现金 cash, 4 微信 online, 5 支付宝 online, 6 银行卡 debit(archived), 8 信用卡 credit, 9 借入款 payable, 32 Lend receivable`，
+  其余为空（Other）。
+- 真机 411dp / 0.9 / English：New record Account 分组 tab（Cash / Debit card / Credit card / Online payment /
+  Account receivable / Account payable / Other 横向滚动）、切 Online payment 自动选 WeChat 且保持滚动位置；
+  Accounts & categories 每行显示组名；ICBC → Account group → Debit card 后列表显示 Debit card、New record 出现 Debit card tab；
+  新建余额账户保存后自动弹分组选择、选 Debit card 后 DB group_key=debit；临时账户与测试分组已删除 / 还原（ICBC → Other）。
+- 纯逻辑 **392 passed**（+7：AccountGroups 顺序 / normalize / sync 检测组变化）；i18n **452 / used=398**
+  （+9 个 acct_group*）；`check_m3e.py` 0/0；**64 源文件 / 237 类 / `MinamoLedger-3.84.apk`（11,220 KB）**；
+  设备恢复 476 / 0.9 / 竖屏；DB 919 / 0 / 0 / tags 5 / merchants 87 / 账户 32。
+
 ## [3.83] — 2026-12-20 · versionCode 97
 
 ### New record 两处 UI 修正

@@ -264,7 +264,8 @@ class Store(ctx: Context) {
                     archived = o.optBoolean("archived", false),
                     sortOrder = o.optInt("sortOrder", 0),
                     legacyKey = if (o.has("legacyKey")) o.optString("legacyKey") else null,
-                    currency = o.optString("currency", BASE_DEFAULT)
+                    currency = o.optString("currency", BASE_DEFAULT),
+                    groupKey = o.optString("groupKey", "")
                 )
             )
         }
@@ -870,6 +871,8 @@ class Store(ctx: Context) {
 
     fun setChannel(id: Long, channel: String) = db.setChannel(id, channel)
 
+    fun setAccountGroup(id: Long, key: String) = db.setAccountGroup(id, key)
+
     /** 手续费科目名按当前语言取，建科目时就用对的语言落库。 */
     private val FEE_SUBJECT get() = L.t("fee_subject")
 
@@ -1163,6 +1166,7 @@ class Store(ctx: Context) {
                 put("sortOrder", a.sortOrder)
                 if (a.legacyKey != null) put("legacyKey", a.legacyKey)
                 put("currency", a.currency)
+                put("groupKey", a.groupKey)
             })
         }
         val ent = JSONArray()
@@ -1418,7 +1422,8 @@ class Store(ctx: Context) {
                 sortOrder = o.optInt("sortOrder", 0),
                 legacyKey = if (o.has("legacyKey")) o.optString("legacyKey") else null,
                 // 旧包没有 currency：按本位币处理，正确
-                currency = o.optString("currency", BASE_DEFAULT)
+                currency = o.optString("currency", BASE_DEFAULT),
+                groupKey = o.optString("groupKey", "")
             )
             if (localAcc[id] == null) {
                 db.upsertAccount(a)

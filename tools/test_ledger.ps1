@@ -34,6 +34,7 @@ $sources = @(
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Currency.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Holidays.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\CategoryOrder.kt"),
+    (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\AccountGroups.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Spring.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\SearchCore.kt"),
     (Join-Path $root "tools\LedgerTest.kt")

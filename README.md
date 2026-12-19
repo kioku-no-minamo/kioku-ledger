@@ -10,15 +10,18 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.83-6750A4)
+![version](https://img.shields.io/badge/version-3.84-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.83
+## 当前版本 · v3.84
 
-**versionCode 97**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 98**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.84（账户分组 · schema 15）**
+- 账户可在 `Accounts & categories → 点账户 → Account group` 选择 Cash / Debit card / Credit card / Online payment / Account receivable / Account payable / Other；New record 的 Account 按组 tab 过滤并由组内 chips 选择，切组保持滚动位置；只影响展示，不改余额 / 分录 / 报表。
 
 **3.83（New record 两处 UI 收尾）**
 - Split into multiple legs 改为标题 + 副标题两行，不再把 FX 挤成孤字；Note 的 Optional note 改为 56dp 居中胶囊，提示 / 光标垂直居中，多行仍自动长高（Split entry 同步）。
@@ -116,13 +119,15 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
+**3.84 验证**：schema 14→15 真机迁移（entries 919 / tags 5 / merchants 87 保持）；Account 分组 tab / 切组保持滚动 / 新账户分组弹窗 / 账户菜单与行内组名；ICBC 测试后还原 Other；临时账户已删；392 passed；i18n 452/398；m3e 0/0；64 源文件 / 237 类 / MinamoLedger-3.84.apk（11,220 KB）；设备恢复 476/0.9/竖屏。
+
 **3.83 验证**：411dp 0.9 / 1.5：Split 两行入口、Note 居中胶囊、Split entry 点击 / Note 聚焦 / 多行输入；构建 63 源文件 / 235 类 / MinamoLedger-3.83.apk（11,216 KB）；385 passed；i18n 443/389；m3e 0/0；恢复 476 / 0.9。
 
 **3.82 验证**：385 passed（+31 search）；i18n 443/used 389；m3e 0/0；63 源文件 / 235 类 / MinamoLedger-3.82.apk（11,212 KB）；411dp 1.0 三个 picker + mashan/qingdap/zzzz/google + Add/None/标签原地多选；360dp 1.3 与 411dp 1.5 搜索 + 键盘 Done 完整；恢复 476 / 0.9 / 竖屏；DB 919 / 0 / 0 / USD 6.703761（临时 project/tag 已删）。
 
 **3.80 验证**：360dp density540 1.0/1.3（Home/Stats/Reports/Settings）；914dp expanded 1.0/1.3（Home/Stats/Reports/Settings）；800dp 平板、1280dp wide（含 3 列 Settings）、888×409dp 横屏（1.0 / 1.3）Home；360dp 1.3 Reports 窄屏修复（标题单行、状态第二行）与 hero 公式上下两行；FilterSheet 1.3 短 hint 完整。构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.80.apk`（11,092 KB）；纯逻辑 354 passed；i18n 441 / used=386；m3e 0/0；恢复 wm size reset / density 476 / font 0.9；DB 未变（919 / 0 / 0 / USD 6.703761）。
 
-近期版本：`3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -197,13 +202,14 @@ Windows 默认工具链：`C:\ProgramData\minamo-ledger-toolchain`（`kotlinc` +
 ## 数据与隐私
 
 - 默认完全离线；只有主动配置 WebDAV 同步才联网；Manifest 只申请 `INTERNET`，无存储权限、无统计 / 广告 SDK。
-- 每个账本一个 SQLite 库（`files/books/…` + `files/books.json` 注册表）；schema **14**：
+- 每个账本一个 SQLite 库（`files/books/…` + `files/books.json` 注册表）；schema **15**：
   `meta / accounts / entries / postings / projects / merchants / tags / entry_tags / budgets / recurring_rules / rates / rate_history`。
 - 旧版 `records.json` 首次启动迁移为凭证，保留 `records.v1.json` 快照。
 - 设置（语言、旧预算、WebDAV）在 `SharedPreferences("minamo-ledger")`；密码明文保存（本机私有目录）。
 - **删除 = 红字冲销**：原件保留，回收站可撤回；WebDAV 删除用 90 天墓碑防旧设备复活。
 - **严格复式**：每证 `Σ balanceSign(type)·amount = 0`；`Ledger` 是唯一校验与聚合入口，纯 JVM 可测。
 - **多币种**：每笔凭证保存记账时的本位币、原币金额 / 汇率快照；改汇率不重写历史；报表同时看本位币与账户原币。
+- **账户分组**：资产 / 负债账户可手动归入 Cash / Debit card / Credit card / Online payment / Account receivable / Account payable / Other；New record 的 Account 按组 tab 展示，Accounts & categories 行内显示当前组。只影响展示与查找，不参与余额 / 分录 / 报表口径。
 - **备份**：整本 JSON 本地快照（`files/`，不参与同步）；恢复前自动备份当前状态。
 
 ### CSV
@@ -240,7 +246,7 @@ minamo-ledger/
     │   ├── Tokens.kt / Type.kt / Palette.kt        # 尺寸 / 字阶 / 动态色与形状
     │   ├── Components.kt / Ui.kt                   # 组件工厂 / 通用 View 与自绘图表
     │   ├── Ledger.kt / Vouchers.kt / CategoryOrder.kt / Currency.kt / Holidays.kt   # 纯逻辑
-    │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 14 / WebDAV / 汇率
+    │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 15 / WebDAV / 汇率
     │   ├── HomeView.kt / StatsView.kt / ReportsPage.kt / SettingsView.kt / EditorView.kt
     │   ├── AccountsPage.kt / RecurringPage.kt / VouchersPage.kt / RatesPage.kt / BackupsPage.kt
     │   ├── Dialogs.kt / MainDialogs.kt / DatePicker.kt / TimePicker.kt
@@ -261,6 +267,7 @@ minamo-ledger/
 ## 已知限制
 
 - debug keystore 签名，只适合自用；分发需自建 keystore。
+- 账户分组只有固定的 6 组 + Other，暂不支持自定义组名；只适用于资产 / 负债叶子账户；Split entry 的账户选择器与转账 To 行仍是平铺 chips（To 行是为了避免被数字键盘遮住）。
 - 科目可增删改名 / 排序 / 隐藏，但**自定义科目没有独立图标选择器**：按 `legacyKey`，自建 / 改名后的科目与 `other` 共用图标与分类色；独立图标需要 schema 字段。
 - 对话框 / 日期 / 时间 / 键盘是手写组件：行为完整，但无障碍语义、焦点顺序不如 Material Components 完整；本轮为 FAB / 返回 / 月份等主要图标按钮补了 contentDescription，未做全量 TalkBack 审计。
 - 手机横屏（高度 <480dp）顶栏收成 64dp；编辑页内置键盘占满内容区，输完按 `=` 收起。

@@ -17,6 +17,33 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.84", "2026-12-20", listOf(
+            i(
+                "账户分组（schema 15）：账户新增 group_key —— Cash / Debit card / Credit card / Online payment / " +
+                    "Account receivable / Account payable / Other；在 Accounts & categories 点账户 → Account group 手动选择，新建余额账户保存名字后也会直接弹分组选择；" +
+                    "账户列表每行显示当前组。老库无损迁移：只回填明确种子（现金→Cash、微信/支付宝→Online payment、银行卡→Debit card、信用卡→Credit card、" +
+                    "Lend→Account receivable、借入款→Account payable），ICBC / CCB / ICBC Visa* / Home 等留 Other 由用户手选。" +
+                    "New record 的 Account：超过一个组时显示带勾选的分组 tab，下面显示当前组账户 chip；切组自动选该组第一个账户并保持滚动位置；" +
+                    "转账 From 同样分组，To 保持原来平铺 chips（避免把 To 挤到数字键盘后面）；分组只影响展示 / 查找，不改余额、分录、报表。同步 / 备份 JSON 带 groupKey，needsSync 检测组变化。",
+                "Account groups (schema 15): accounts gain group_key — Cash / Debit card / Credit card / Online payment / " +
+                    "Account receivable / Account payable / Other. Choose it manually via tap account in Accounts & categories → Account group; " +
+                    "creating a balance account now opens the group picker right after saving the name; the account list shows the current group under " +
+                    "each name. Lossless migration backfills only unambiguous seeds (现金→Cash, WeChat/Alipay→Online payment, Bank card→Debit card, " +
+                    "Credit card→Credit card, Lend→Account receivable, 借入款→Account payable); ICBC / CCB / ICBC Visa* / Home stay Other for you to " +
+                    "assign. In New record's Account, more than one group shows a checked group-tab row with the active group's account chips below; " +
+                    "switching groups auto-selects that group's first account and keeps the scroll position. Transfer From is grouped too while To " +
+                    "keeps the original flat chips (so it isn't pushed behind the number pad). Grouping is display/search only — balances, postings " +
+                    "and reports are unchanged. Sync/backup JSON carries groupKey and needsSync detects group changes.",
+                "口座グループ（schema 15）：口座に group_key を追加 — Cash / Debit card / Credit card / Online payment / Account receivable / " +
+                    "Account payable / Other。Accounts & categories で口座をタップ → Account group から手動選択。残高口座を新規作成すると名前保存後に" +
+                    "グループ選択が開き、口座一覧の各行にも現在のグループを表示。旧 DB は無損失で移行し、明確なシードだけを埋めます（現金→Cash、" +
+                    "WeChat/Alipay→Online payment、Bank card→Debit card、Credit card→Credit card、Lend→Account receivable、借入款→Account payable）。" +
+                    "ICBC / CCB / ICBC Visa* / Home は Other のままで手動割り当て。New record の Account はグループが 2 つ以上ならチェック付きの" +
+                    "グループ tab を表示し、下に現在グループの口座 chip を表示。グループを切り替えるとその組の先頭口座を自動選択し、スクロール位置を保持。" +
+                    "振替の From も同様にグループ化し、To は元のフラット chip のまま（数字キーパッドの後ろに押し出さないため）。グループは表示 / 検索用で、" +
+                    "残高・仕訳・レポートは変えません。同期 / バックアップ JSON に groupKey を含め、needsSync はグループ変更も検出します。"
+            )
+        )),
         Entry("3.83", "2026-12-20", listOf(
             i(
                 "New record 两处 UI 收尾：①「Split into multiple legs」原来把「Multi-account · split · FX」放在右侧值里，" +

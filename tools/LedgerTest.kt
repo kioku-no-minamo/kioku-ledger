@@ -1390,6 +1390,23 @@ fun main() {
         ok("spring: monotonic mid-flight for fast spatial before overshoot", fast.at(0.1f) > 0f && fast.at(0.2f) > fast.at(0.1f))
         ok("spring: curve lookup cached by spec", SpringCurves.of(M3ESpring.expressiveFastSpatial) === fast)
     }
+    // ---- account groups (3.84 / schema 15) ----
+    run {
+        ok(
+            "account groups: fixed order",
+            AccountGroups.ordered == listOf("cash", "debit", "credit", "online", "receivable", "payable", "other"),
+            AccountGroups.ordered.toString()
+        )
+        ok("account groups: blank -> other", AccountGroups.normalize("") == "other")
+        ok("account groups: unknown -> other", AccountGroups.normalize("savings-old") == "other")
+        ok("account groups: known kept", AccountGroups.normalize("debit") == "debit" && AccountGroups.rank("debit") == 1)
+        val base = Account(1, "Test bank", AccType.ASSET)
+        val debit = base.copy(groupKey = "debit")
+        ok("account groups: sync sees group change", CategoryOrder.needsSync(base, debit))
+        ok("account groups: sync treats '' and 'other' equal", !CategoryOrder.needsSync(base, base.copy(groupKey = "other")))
+        ok("account groups: default is ungrouped", base.groupKey == "")
+    }
+
     // ---- dimension search: pinyin / romaji / typo / no-match ranking ----
     run {
         val zhFile = java.io.File("app/src/main/assets/dim_zh.tsv")

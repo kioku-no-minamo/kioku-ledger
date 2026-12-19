@@ -888,56 +888,121 @@ internal class EditorPage(private val act: MainActivity) {
         }
     }
 
-    /** 账户 chip 行：资产 / 负债的叶子节点，横向可滚动。 */
-    /** 转账的「转入账户」选择行：与转出行同款 chip，只改 draftToAccountId。 */
-    fun toAccountRow(): HorizontalScrollView {
-        act.run {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
-        if (accs.isNotEmpty() && accs.none { it.id == draftToAccountId }) {
-            draftToAccountId = accs.firstOrNull { it.id != draftAccountId }?.id ?: accs.first().id
-        }
-        for (a in accs) {
-            // 账户 chip 与分类 chip 同一套 M3E 状态语言：未选 12dp outline；选中 FULL + secondaryContainer
-            val chip = ChoiceChip(this, c, accountLabel(a)) {
-                if (a.id != draftToAccountId) {
-                    draftToAccountId = a.id
-                    showPage(3, PageAnim.NONE)
-                }
-            }
-            chip.setSelectedState(a.id == draftToAccountId, animate = false)
-            row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(Size.chip)).apply {
-                setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
-            })
-        }
-        return HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row, ViewGroup.LayoutParams(WRAP, WRAP))
-        }
-        }
+    /** 转账的「转入账户」选择行；与转出行共用 accountSelector，只改 draftToAccountId。 */
+    fun toAccountRow(): View = accountSelector(isTo = true)
+
+    /** 记账页 Account chip 行：按账户分组 tab + 当前组账户 chip；只展示资产 / 负债的叶子。 */
+    fun accountRow(): View = accountSelector(isTo = false)
+
+    /** 记账页因账户 / 分组切换需要重建时，保持当前滚动位置（否则刚点完分组就跳回顶部）。 */
+    private fun rebuildEditorKeepingScroll() {
+        val y = editorScroll?.scrollY ?: 0
+        act.showPage(3, PageAnim.NONE)
+        editorScroll?.post { editorScroll?.scrollTo(0, y) }
     }
 
-    fun accountRow(): HorizontalScrollView {
+    /**
+     * v3.84 账户分组：
+     * - 存在多个非空组时，上面一行分组 tab（m3InputChip，选中打勾），下面一行是当前组的账户 chip；
+     * - 只有一组（包括全是 Other）时保持原来的单行账户 chip，不增加高度；
+     * - 切组 tab 自动选该组第一个可用账户（转账转入行排除转出账户），再点 chip 可换；
+     * - 分组只影响展示 / 查找；draftAccountId、余额、分录口径完全不变。
+     */
+    private fun accountSelector(isTo: Boolean): View {
         act.run {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
-        if (accs.isNotEmpty() && accs.none { it.id == draftAccountId }) draftAccountId = accs.first().id
-        for (a in accs) {
-            val chip = ChoiceChip(this, c, accountLabel(a)) {
-                if (a.id != draftAccountId) {
-                    draftAccountId = a.id
-                    showPage(3, PageAnim.NONE)
+            val accs = store.accounts().filter { it.leaf && !it.archived && it.isBalanceSide }
+            if (isTo) {
+                if (accs.isNotEmpty() && accs.none { it.id == draftToAccountId }) {
+                    draftToAccountId = accs.firstOrNull { it.id != draftAccountId }?.id ?: accs.first().id
                 }
+            } else {
+                if (accs.isNotEmpty() && accs.none { it.id == draftAccountId }) draftAccountId = accs.first().id
             }
-            chip.setSelectedState(a.id == draftAccountId, animate = false)
-            row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(Size.chip)).apply {
-                setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
-            })
-        }
-        return HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row, ViewGroup.LayoutParams(WRAP, WRAP))
-        }
+            val selectedId = if (isTo) draftToAccountId else draftAccountId
+            val selectedGroup = accs.firstOrNull { it.id == selectedId }
+                ?.let { AccountGroups.normalize(it.groupKey) } ?: AccountGroups.OTHER
+            val groups = accs.map { AccountGroups.normalize(it.groupKey) }
+                .distinct().sortedBy { AccountGroups.rank(it) }
+            // 转账的 To 行保持原来的平铺 chips：两组分组 tab 会把 To chips 顶到数字键盘后面。
+            val showGroups = !isTo && groups.size > 1
+            var active = if (showGroups) {
+                draftAccountGroup?.takeIf { it in groups } ?: selectedGroup
+            } else {
+                selectedGroup
+            }
+            if (!isTo) draftAccountGroup = active
+
+            val out = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+            if (showGroups) {
+                val tabRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                for (g in groups) {
+                    val tab = with(Components) {
+                        m3InputChip(
+                            label = accountGroupLabel(g),
+                            selected = g == active,
+                            onBody = {
+                                if (g != active) {
+                                    active = g
+                                    draftAccountGroup = g
+                                    val inGroup = accs.filter { AccountGroups.normalize(it.groupKey) == g }
+                                    val target = inGroup.firstOrNull()
+                                    if (target != null && target.id != selectedId) {
+                                        draftAccountId = target.id
+                                    }
+                                    rebuildEditorKeepingScroll()
+                                }
+                            },
+                            onClose = null,
+                            c = c
+                        )
+                    }
+                    tabRow.addView(tab, LinearLayout.LayoutParams(WRAP, dp(Size.chip)).apply {
+                        setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
+                    })
+                }
+                out.addView(
+                    HorizontalScrollView(this).apply {
+                        isHorizontalScrollBarEnabled = false
+                        addView(tabRow, ViewGroup.LayoutParams(WRAP, WRAP))
+                    },
+                    LinearLayout.LayoutParams(MATCH, WRAP)
+                )
+            }
+
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val shown = if (showGroups) {
+                accs.filter { AccountGroups.normalize(it.groupKey) == active }
+            } else {
+                accs
+            }
+            for (a in shown) {
+                // 账户 chip 与分类 chip 同一套 M3E 状态语言：未选 12dp outline；选中 FULL + secondaryContainer
+                val chip = ChoiceChip(this, c, accountLabel(a)) {
+                    val g = AccountGroups.normalize(a.groupKey)
+                    if (a.id != selectedId) {
+                        if (isTo) {
+                            draftToAccountId = a.id
+                        } else {
+                            draftAccountId = a.id
+                            draftAccountGroup = g
+                        }
+                        rebuildEditorKeepingScroll()
+                    }
+                }
+                chip.setSelectedState(a.id == selectedId, animate = false)
+                row.addView(chip, LinearLayout.LayoutParams(WRAP, dp(Size.chip)).apply {
+                    setMargins(dp(Space.xxs), dp(Space.xxs), dp(Space.xxs), dp(Space.xxs))
+                })
+            }
+            out.addView(
+                HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(row, ViewGroup.LayoutParams(WRAP, WRAP))
+                },
+                LinearLayout.LayoutParams(MATCH, WRAP)
+            )
+            return out
         }
     }
 

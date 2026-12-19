@@ -53,6 +53,17 @@ fun accountLabel(a: Account): String {
     return L.account(a.name)
 }
 
+/** 账户分组（v3.84）的本地化显示名；空串 / 未知 key 都归 Other。 */
+fun accountGroupLabel(key: String?): String = when (AccountGroups.normalize(key)) {
+    AccountGroups.CASH -> L.t("acct_group_cash")
+    AccountGroups.DEBIT -> L.t("acct_group_debit")
+    AccountGroups.CREDIT -> L.t("acct_group_credit")
+    AccountGroups.ONLINE -> L.t("acct_group_online")
+    AccountGroups.RECEIVABLE -> L.t("acct_group_receivable")
+    AccountGroups.PAYABLE -> L.t("acct_group_payable")
+    else -> L.t("acct_group_other")
+}
+
 /**
  * M3 的字体是 Roboto（拉丁）+ Noto Sans SC（中日韩）。只带 400 / 500 两档：
  * M3 里"强调"就是 Medium(500)，没有 Bold——旧代码把 Title/Label 全渲染成 700，
