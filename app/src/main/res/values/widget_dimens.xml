@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- RemoteViews 布局不能引用 Kotlin 的 Tokens.kt；这里是小组件自己的 token 层。 -->
+    <dimen name="widget_radius">28dp</dimen>
+    <dimen name="widget_padding">16dp</dimen>
+    <dimen name="widget_gap_small">4dp</dimen>
+    <dimen name="widget_gap">8dp</dimen>
+    <dimen name="widget_progress_height">6dp</dimen>
+    <dimen name="widget_amount_height">44dp</dimen>
+    <dimen name="widget_text_caption">11sp</dimen>
+    <dimen name="widget_text_label">14sp</dimen>
+    <dimen name="widget_text_amount_min">24sp</dimen>
+    <dimen name="widget_text_amount_max">36sp</dimen>
+    <dimen name="widget_text_budget">11sp</dimen>
+    <dimen name="widget_text_hint">13sp</dimen>
+</resources>

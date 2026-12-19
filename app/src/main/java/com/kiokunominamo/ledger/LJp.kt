@@ -7,7 +7,7 @@ package com.kiokunominamo.ledger
  * ブランド名（Minamo Ledger）と固有名詞（WeChat / Alipay）はそのまま。
  */
 internal val JP: Map<String, String> = mapOf(
-    "app_name" to "コインブック",
+    "app_name" to "Minamo Ledger",
     "tab_home" to "ホーム",
     "tab_stats" to "統計",
     "tab_settings" to "設定",
@@ -19,6 +19,9 @@ internal val JP: Map<String, String> = mapOf(
     "budget_left" to "残り",
     "budget_over" to "予算超過",
     "budget_hint" to "月次予算を設定",
+    "widget_budget" to "予算",
+    "widget_left" to "残り",
+    "widget_over" to "超過",
     "budget_by_subject" to "科目を選び、当月の上限を入力。0 で解除。",
     "budget_carry" to "前月の予算を引き継ぐ…",
     "budget_carried" to "前月の %1\$d 科目の予算を引き継ぎました",

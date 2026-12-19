@@ -1,4 +1,4 @@
-# 交接（v3.53 已发布 · HEAD = v3.53 + HANDOFF 文档提交）
+# 交接（v3.54 · HEAD = tag v3.54）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,20 +9,20 @@
 ```bash
 cd ~/workspace/minamo-ledger
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.53..HEAD       # 0 = 没有未发版提交；现在是 1 = 只是这份 HANDOFF 的文档提交
+git rev-list --count v3.54..HEAD       # 0 = 没有未发版提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
 **以命令输出为准，别抄文字里的数字。**
 
-### 3.53（2026-12-19）交接速览
+### 3.54（2026-12-19）交接速览
 
-- 项目已改名 **Minamo Ledger**：包名 `com.kiokunominamo.ledger`，源码在 `app/src/main/java/com/kiokunominamo/ledger/`
-- 本地目录：`D:\Documents\deepseek-harness\default-workspace\minamo-ledger`（原 `...\coinbook` 已改名。
-  如果某个会话的 cwd 还写着 `coinbook`，那是过期信息 —— 用绝对路径 / `workdir` 参数，别用相对路径）
-- HEAD = `bc2797c` = tag `v3.53`；三个 remote（`aliyun` / `termux` / `github`）都推到了这个提交，GitHub 上 132 个 refs
-- 手机：新包 3.53 已装，账本数据从旧包 `dev.m.coinbook` 用 root 拷过来（919 条，自检 OK）；旧包还留着，可卸载
-- **还没做的事都在 §8**：功能方向 3 项（桌面小组件 / 分类自定义排序与隐藏 / 报表按维度看）+ 已知限制 + 待验的小尾巴
+- 版本 **3.54 / versionCode 68**，tag `v3.54`；项目名 Minamo Ledger，包名 `com.kiokunominamo.ledger`
+- 本地目录：`D:\Documents\deepseek-harness\default-workspace\minamo-ledger`
+- **桌面小组件已落地**：`LedgerWidgetProvider`（3×2、可缩放、深浅色 / 动态取色、四语 / 拉丁语、预览图、点击回 App）；真机已放置并验过未设预算 / 正常进度 / 超支 / 拉丁语与中文 / 重建后仍绑定 / 点击打开
+- 手机：3.54 已覆盖安装，自检 22 项 PASS、`visible=919/919`；小组件留在桌面第 5 页作验收样张（用户可自行移除）
+- 真机 App 语言目前是用户设的 **Latina**（彩蛋）；验证脚本要中文时会临时切换，跑完还原
+- **还没做的事都在 §8**：功能方向 2 项（分类自定义排序与隐藏 / 报表按维度看）+ 已知限制 + 待验的小尾巴
 
 ## 1. 这是什么
 
@@ -76,15 +76,16 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 ## 3. 当前状态
 
-**版本**：`3.53 / versionCode 67`（tag `v3.53`）。本版内容：
+**版本**：`3.54 / versionCode 68`（tag `v3.54`）。本版内容：
 
 | 内容 | 说明 |
 | --- | --- |
-| 改名 Minamo Ledger | 包名 `com.kiokunominamo.ledger`；源码 `app/src/main/java/com/kiokunominamo/ledger/`；app_name `Minamo Ledger`；`Theme.MinamoLedger`；自检 tag `MinamoLedgerSelfTest`；CSV `MinamoLedger_*.csv`；User-Agent `MinamoLedger/...`；APK `MinamoLedger-*.apk`；数据文件 `minamo-ledger.db` / prefs `minamo-ledger`；工具链 `C:\ProgramData\minamo-ledger-toolchain`（`MINAMO_TOOLCHAIN`）；本地目录 / termux remote → `minamo-ledger` |
-| 手机数据迁移 | 旧包 `dev.m.coinbook` → 新包 `com.kiokunominamo.ledger`：root 复制 `coinbook.db`→`minamo-ledger.db`、`coinbook.xml`→`minamo-ledger.xml`、`records*.json` + `files/backup-*.json`，`books.json` 用新包自成的（file 名已是 minamo-ledger.db），chown 给新 uid u0_a508；自检 919/919 通过 |
-| Optional note 的 IME | Android 15+ 强制 edge-to-edge 后 `adjustResize` 不缩窗口；`OnApplyWindowInsetsListener` 现在把 `WindowInsets.Type.ime()` 的高度给 `host` 的底部内边距（API 35+），页面 ScrollView 变矮；IME 刚弹出（0→非 0）时 `editor.scrollToBottom()` 滚到底 → 备注 + Save 都在键盘上方 |
-| 关于页 GitHub | 新行「GitHub · github.com/kioku-no-minamo/minamo-ledger」+ `ui_link` 图标（fetch_material_icons.py 加了 link）；`ACTION_VIEW` 打系统浏览器，异常时 toast 地址 |
-| 文档 | README 已知限制清掉过时项；HANDOFF §5 缺口表清空成「3.47 已补」说明 |
+| 桌面小组件 | `Widget.kt`：`LedgerWidgetProvider` + `RemoteViews`；3×2 / `resizeMode=horizontal\|vertical`、`updatePeriodMillis=30min`、`previewLayout`（31+）+ `previewImage`（26–30）；`onUpdate` / `onAppWidgetOptionsChanged` 用 `goAsync()` + 单线程后台队列，`onResume` / `onStop` 触发刷新；点击用不可变 `PendingIntent` 回 `MainActivity` |
+| 小组件版面 | 品牌 + 月份、本月支出大字（24–36sp 自动缩）、预算行（短标签 Budget / Left / Over）、6dp 进度条；未设预算显示「设置月度预算」；超支进度条 / 文案用 error 色；深浅色、Android 12+ 动态色、四语跟随 App 内语言；整块合并一条 accessibility 摘要 |
+| 预算口径共用 | `Ledger.budgetMeter()`（纯函数）+ `BudgetMeter`；首页 hero 与小组件同源：按科目设预算只比较已设预算科目，否则回落旧单一总额；未设额度 `over=false`、比例 0 |
+| 日语旧名修复 | `LJp.kt` 的 `app_name` 从改名遗漏的「コインブック」改为 `Minamo Ledger`（影响 AppBar 与小组件品牌） |
+| 真机验证 | 小组件在 ColorOS 桌面（1216×2640）实放 3×2：未设预算 / 预算 ¥300 剩余 ¥14.31 / 预算 ¥1 超支 ¥284.69 / 拉丁语与中文 / 覆盖安装后残留绑定与点击打开均通过；临时预算已清零还原 |
+| 验证脚本 | `verify_smoke.ps1` 修「自检在页底 → 账本行找不到」、改 `motionevent` 长按；3.54 真机 11/11 PASS。`verify_transfer.ps1` 修 SelfTest 旧日志正则与长按；**未整跑**（见 §8.3） |
 
 **数据层**：严格复式，SQLite（每本账一个 db 文件），schema **14**：
 
@@ -121,11 +122,11 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 **测试基线**（§12 有同一份数字，改完请两边一起改）：
 
 ```
-纯逻辑（kotlinc + java）   262 passed, 0 failed
+纯逻辑（kotlinc + java）   275 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0、老格式外币折算）
-                           3.53 实测：visible=919/919 failures=0 OK（新 log tag MinamoLedgerSelfTest）
-check_i18n.py              zh=en=ja=la=354，used=311
-verify_smoke.ps1（真机）   11 项 PASS（最近一次 2026-12-12 于 3.32；3.47 之后没重跑，属待验证）
+                           3.54 实测：visible=919/919 failures=0 OK，net=-34823.76（log tag MinamoLedgerSelfTest）
+check_i18n.py              zh=en=ja=la=357，used=315
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；App 临时切中文跑，跑完还原 Latina）
 ```
 
 ## 4. 记账模型（不变量，改任何东西都不能破）
@@ -231,7 +232,7 @@ verify_smoke.ps1（真机）   11 项 PASS（最近一次 2026-12-12 于 3.32；
 | 键鼠 | 编辑页物理键盘输金额 / 回车 / Esc；宽屏 ↑↓ 靠**焦点导航**换选中（不要拦 DPAD DOWN）；行右键 = 编辑 / 删除 |
 | 配置变更 | `configChanges` 已声明，所以旋转/分屏**不会重建 Activity**：必须在 `onConfigurationChanged` 手动重建骨架，否则停在旧布局 |
 
-## 8. 下一步 / 还没做的事（2026-12-19，v3.53 之后整理）
+## 8. 下一步 / 还没做的事（2026-12-19，v3.54 之后整理）
 
 > 这一节就是给下一手的待办。做完一条就把它删掉 / 标上版本号，别让它变成历史书。
 
@@ -239,9 +240,8 @@ verify_smoke.ps1（真机）   11 项 PASS（最近一次 2026-12-12 于 3.32；
 
 | # | 事 | 现状 / 动手前的提示 |
 | --- | --- | --- |
-| 1 | **桌面小组件**（本月支出 + 预算进度） | 没开始。没有 Gradle / AndroidX / Compose，只能用系统 `AppWidgetProvider` + `RemoteViews`：manifest 加 `<receiver>` + `res/xml/appwidget-provider`；`RemoteViews` 只认系统控件（`TextView` / `LinearLayout` 等，不能塞自绘 View）。**别在 `onUpdate` 的主线程读 SQLite**（`Store` 要 `Context`）——认准 `appWidgetId`，后台线程算完再 `updateAppWidget`。数字口径跟首页一致：当月支出 + `budgetTotalOf(month)`；点 widget 用 `PendingIntent` 开 `MainActivity`。 |
-| 2 | **分类自定义排序与隐藏** | 没开始。`accounts` 表**已经有 `sort_order`**（新账户默认 99，读出 `ORDER BY type, sort_order, id`），但没有任何 UI 改它；「隐藏」现在只有 `archived`（停用，仍会出现在归档里）。`L.kt` 的 `EXPENSE_CATS` / `INCOME_CATS` 是写死的 key → emoji。要加 UI / 抽取新 schema 前先读 §6。 |
-| 3 | **报表按维度看** | 没开始（不在 README Roadmap 上，是上一手记的点子）。现在 `ReportsPage` 只接首页的 `dimFilters` 筛「凭证数」；净资产 / 试算平衡 / 会计等式是**全账**口径（有意不随维度，见 §4 的「三个数字」）。要做得先定口径——别把全账体检数字改坏。 |
+| 1 | **分类自定义排序与隐藏** | 没开始。`accounts` 表**已经有 `sort_order`**（新账户默认 99，读出 `ORDER BY type, sort_order, id`），但没有任何 UI 改它；「隐藏」现在只有 `archived`（停用，仍会出现在归档里）。`L.kt` 的 `EXPENSE_CATS` / `INCOME_CATS` 是写死的 key → emoji。要加 UI / 抽取新 schema 前先读 §6。 |
+| 2 | **报表按维度看** | 没开始（不在 README Roadmap 上，是上一手记的点子）。现在 `ReportsPage` 只接首页的 `dimFilters` 筛「凭证数」；净资产 / 试算平衡 / 会计等式是**全账**口径（有意不随维度，见 §4 的「三个数字」）。要做得先定口径——别把全账体检数字改坏。 |
 
 ### 8.2 已知限制 / 技术债（README「已知限制」列的，都还没动）
 
@@ -253,13 +253,15 @@ verify_smoke.ps1（真机）   11 项 PASS（最近一次 2026-12-12 于 3.32；
 - WebDAV：密码明文存 prefs（`minamo-ledger`，仅本机私有目录）；同步整包、无增量；冲突「时间新者胜」，没有逐字段合并 / 冲突提示界面
 - container transform 是自绘：没有跨 Activity 共享元素、没有 elevation 动画；过渡期间点击会被忽略、不能反向打断
 - Android 11- 没有动态取色 → 只能用种子近似色阶
+- 桌面小组件是 `RemoteViews` 静态布局：字体只能系统 `sans-serif`（不能走 `Type.kt` 自定义字体链）；周期刷新最短 30 分钟、跨月可能晚约 30 分钟（`onResume` / `onStop` 会立即补）；最小宽度 250dp（不能缩成 2 列，防止预算行挤坏）；不提供 configuration Activity
 - 还没有 LICENSE（README 结尾建议 MIT）
 
 ### 8.3 待验证 / 小尾巴
 
-- **`tools/verify_smoke.ps1`（11 项）最后一次真跑是 3.32**；之后（3.41 拆分、3.44-3.51 页面类化、3.53 改名）都没重跑。
-  要跑：App 必须切中文（见 §9），adb 在 Termux 里。脚本里的包名 / 文案已随改名换过；跑挂先看文案是否对得上。
-- `tools/verify_transfer.ps1` 同理，3.47+ 没重跑过。
+- **`tools/verify_smoke.ps1` 已在 3.54 真跑 11/11 PASS**（2026-12-19）：修了 Self-Test 后停在页底导致找不到「账本」、300ms fling 跳过中间行、版本号长按改用 `motionevent`；App 临时切中文验证，跑完已还原 Latina。
+- `tools/verify_transfer.ps1` 已修两处已知失效（`PASS entries readable count=` 的新日志、版本号长按 `motionevent`），但**还没在 3.54 整跑**（它会在真实账本里转两笔再反向转回，跑前确认可接受 / 先备份）。
+- 小组件每月跨月刷新只验了 `YearMonth.now()` 纯逻辑、30 分钟周期 + App 前后台触发；没有改系统日期做跨月真机试验。Android 8–11 的静态预览 / 静态进度 tint 只做源码与 `aapt2` 校验，真机是 Android 16。
+- UI 文案在拉丁语下（用户当前语言）也过了一遍：小组件短标签 / 预算行都放得下；中文真机也截图验过。日语 / 普通 Android 11 颜色分支未单独截图。
 - 3.53 的 IME 修复只在**手机竖屏 + 英文**下验过（New record / Edit record 都验了：点备注 → note 与 Save 都在键盘上方）。
   宽屏 / 横屏、中文拼音输入法、别的输入法都没验。
 - 手机上旧包 `dev.m.coinbook` 还在（数据是当时的一份拷贝）。新包自检 919/919，旧包可以随时卸载（不影响新包）。
@@ -277,10 +279,11 @@ verify_smoke.ps1（真机）   11 项 PASS（最近一次 2026-12-12 于 3.32；
   `RateFetch.fetch` 连接异常重试 3 次（400 / 800ms）。
 - **3.43 的「报表面板点全部凭证没反应」= 不是 App 的 bug**（3.52 查明：`wm size` 模拟宽屏时底部 y ≳ 1255 被 SystemUI 手势区吃了，见 §9「真机自动化」）。
 - **3.53**：改名 Minamo Ledger（`com.kiokunominamo.ledger`）+ Optional note 的 IME 遮挡修复 + 设置 → 关于 GitHub 链接。
+- **3.54**：桌面小组件（本月支出 + 预算进度；`LedgerWidgetProvider`、`budgetMeter` 共用口径、动态色 / 深浅色 / 四语、预览图、后台刷新 / 点击回 App）；修日语旧应用名；修 `verify_smoke.ps1` 并真机 11/11；`verify_transfer.ps1` 正则 / 长按修正（未整跑）。
 
 ### 8.5 如果还想做（低优先，没排期）
 
-- 桌面小组件是最「日常能看到」的一块；其次是分类排序。
+- 桌面小组件已在 3.54 做完；下一块是分类自定义排序与隐藏。
 - 其它：WebDAV 增量 / 冲突提示 UI、release keystore、无障碍语义、小屏横屏的键盘布局。
 
 ## 9. 这个仓库的坑（都踩过）
@@ -459,6 +462,29 @@ verify_smoke.ps1（真机）   11 项 PASS（最近一次 2026-12-12 于 3.32；
   Activity 只看得到 UP。做法是让列表行 `isFocusable`，**焦点变化 = 选中**；键盘输入
   （数字 / 回车 / 退格）仍然走 `dispatchKeyEvent`，但要先判断 `currentFocus` 不是 EditText。
 
+### 桌面小组件（3.54）
+
+- **`RemoteViews` 不是普通 View**：只能用系统控件（`FrameLayout` / `LinearLayout` / `TextView` / `ImageView` / `ProgressBar`），
+  不能塞 `BarView`、`Components.kt` 或自绘 View；字体用系统 `sans-serif` / `sans-serif-medium`。
+  尺寸 / 字号 / 预览色住 `res/values/widget_dimens.xml`、`widget_styles.xml`、`widget_colors.xml`（+ `values-night`），是小组件的 token 层；
+  不要在这里写裸 `dp` / `sp` 之外的私有数字。
+- **背景圆角 + 动态色**：`widget_root` 的静态背景（`@color/widget_surface`，给选择器预览）之外，运行时把 `widget_surface`
+  ImageView 设为 visible，用 `setInt(id, "setColorFilter", c.surfaceContainerHigh)` 给纯白圆角 shape 上色。
+  别用 `setInt(id, "setBackgroundColor", …)`：会把圆角 drawable 换掉。
+- **进度条动态 tint 必须 guards**：`RemoteViews.setColorStateList(...)` 是 API 31+；26–30 没有 `setProgressTintList` 便捷 API。
+  所以布局里两条 ProgressBar（正常 `widget_primary` / 超支 `widget_error`，颜色来自 `values-night`），按状态切 visible；
+  API 31+ 再 `setColorStateList(id, "setProgressTintList", …)`，用 AppTheme 动态色覆盖。别照网上「RemoteViews 有 setProgressTintList」改——api 26–30 会崩。
+- **线程**：`onUpdate` / `onAppWidgetOptionsChanged` 用 `goAsync()`；`WidgetUpdater` 是单线程 daemon executor，串行读 `Store`、算完 `updateAppWidget`，
+  `finally` 里 `db.close()` 与 `pending.finish()`。`onResume` / `onStop` 也走同一队列。不要在 provider 主线程碰 SQLite。
+- **口径**：小组件「本月支出」= `store.expenseOf(YearMonth.now())`（整月、不跟筛选）；预算进度 = `budgetMeter(expenseMinor, budgetsOf, subjectSpendOf, legacy)`。
+  按科目预算时 `used` 只算已设预算的科目（与首页 hero 一致），所以可能出现「总支出 > 预算但没超支」——这是按科目预算的既定语义，不是 bug。
+- **生命周期**：`requestRefresh` 查 `AppWidgetManager.getAppWidgetIds`，无 widget 立即 return（onResume 不碰 DB）。`onEnabled` / `onDeleted` 无需状态清理（不按 appWidgetId 存数据）。
+  周期最短 30 分钟（`updatePeriodMillis=1800000`）；跨月精确切换没做 alarm，靠 onResume / onStop + 周期。
+- **预览**：`previewLayout` 是 API 31+；26–30 用 `drawable-nodpi/widget_preview.png`（固定样例 ¥1,234.56 / ¥5,000.00，**绝不能放真实账务数字**）。
+  改布局后可以用临时 `showWhenLocked` Activity 渲染 `RemoteViews.apply` 生成截图（3.54 做过，已删）；发布包不能留这种 Activity。
+- **选择器里的位置**：ColorOS 搜索不索引第三方小组件；要在「小组件 → 全部 → 最底部 # / Home screen widgets → M / Minamo Ledger」里找。
+  放置后出现在桌面第 5 页（当时所在页）；桌面 host 会把 widget 内容再内缩，实际卡片约 261×168dp，短标签（Budget / Left / Over）就是按这个宽度定的。
+
 ### 文案
 
 - 新增文案必须中 / 英 / 日 / 拉丁四语齐备（`L.kt` zh+en、`LJp.kt` ja、`LLa.kt` la）；
@@ -497,7 +523,7 @@ verify_smoke.ps1（真机）   11 项 PASS（最近一次 2026-12-12 于 3.32；
 | `MainDialogs.kt` | `MainDialogs(act)`：语言 / 本位币 / 预算 / 账本 / fieldInput / 删除确认 / 更新日志 / WebDAV / CSV 导入导出（3.51 起独立类） |
 | `HomeDetail.kt` | 首页右栏的凭证详情（金额 / 账户 / 商户 / 项目 / 标签 / 备注 / 折扣 + 编辑 / 删除 / 返回）；只读，编辑仍走全屏页 |
 | `Adaptive.kt` | 宽屏断点与尺寸：rail ≥600dp、矮窗口 <480dp、普通页铺满 / 表单 640 / 面板 640、页面留白；`reserveWidthDp` 给右栏面板开时的底页减宽 |
-| `Ledger.kt` | 纯逻辑：凭证构造与校验、复式不变量、退款/手续费、周期、筛选匹配、`convert` / `baseOf` / `origOf` / `relabelEntry`；`SCHEMA` 常量 |
+| `Ledger.kt` | 纯逻辑：凭证构造与校验、复式不变量、退款/手续费、周期、筛选匹配、`convert` / `baseOf` / `origOf` / `relabelEntry`、`budgetMeter`；`SCHEMA` 常量 |
 | `Store.kt` | 数据门面：查询、统计、报表折算（`convertForReport`）、导入（Sprouts / 凭证 CSV）、同步快照、预算、维度、汇率与历史、重标、备份与恢复、本位币切换 |
 | `Db.kt` | SQLite schema 14、迁移、CRUD（含 `rates` / `rate_history`）、`wipeBook` |
 | `Vouchers.kt` | 凭证 CSV 导出 / 回导、RFC4180 简化切分、账户名映射、外币列 `Base amount` / `Base currency` |
@@ -518,19 +544,24 @@ verify_smoke.ps1（真机）   11 项 PASS（最近一次 2026-12-12 于 3.32；
 | `Sync.kt` | WebDAV（`HttpURLConnection`；MKCOL 走裸 socket 绕开方法白名单） |
 | `Changelog.kt` | App 内更新日志的文案表（中 / 英 / 日） |
 | `SelfTest.kt` | 真机自检 22 项（不平衡、悬挂引用、导出回导、外币往返、老格式外币折算、汇率表与历史） |
-| `tools/LedgerTest.kt` + `tools/test_ledger.ps1` | 纯逻辑断言 262 项（Windows 侧脚本要带 `Currency.kt`） |
+| `Widget.kt` | 桌面小组件 `LedgerWidgetProvider`：`onUpdate` / options changed / `goAsync` + 单线程队列、`RemoteViews` 构建、`requestRefresh`；布局 / provider 元数据在 `res/layout/widget_ledger.xml`、`res/xml/ledger_widget_info.xml`、`res/values/widget_*.xml` |
+| `tools/LedgerTest.kt` + `tools/test_ledger.ps1` | 纯逻辑断言 275 项（含预算口径 13 项；Windows 侧脚本要带 `Currency.kt`） |
 | `tools/check_i18n.py` | 四语文案表齐平 + 占位符一致性 |
-| `tools/verify_smoke.ps1` | 真机冒烟 11 项（**前提**：UTF-8 with BOM、App 语言必须中文） |
+| `tools/verify_smoke.ps1` | 真机冒烟 11 项（**前提**：UTF-8 with BOM、App 语言必须中文；3.54 修了设置页滚动定位与长按，已 11/11） |
+| `tools/verify_transfer.ps1` | 真机转账两轮；3.54 修了自检 entries 日志正则与长按（未整跑） |
 
 ## 12. 验收基线（别让这些数字变差）
 
 ```
-纯逻辑（kotlinc + java）   262 passed, 0 failed
+纯逻辑（kotlinc + java）   275 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
-                           3.53 改名 + 数据迁移后：visible=919/919 failures=0 OK（tag 改成 MinamoLedgerSelfTest）
-check_i18n.py              zh=en=ja=la=354，used=311
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-12，3.32；3.47 之后没重跑）
-3.53 改名后的回归          从新目录 build.ps1 成功（52 源文件 / 158 类 / MinamoLedger-3.53.apk）
+                           3.54 实测：visible=919/919 failures=0 OK，net=-34823.76
+check_i18n.py              zh=en=ja=la=357，used=315
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-19 于 3.54；设置页滚动 / 长按已修）
+3.54 build                  build.ps1 成功（53 源文件 / 167 类 / MinamoLedger-3.54.apk，10864 KB）
+3.54 桌面小组件             3×2 真机放置于桌面第 5 页；无预算 → 预算 ¥300（剩 ¥14.31）→ 预算 ¥1（超支 ¥284.69）→ 清零；
+                           浅色 / 深色、拉丁语 / 中文、预览图选择器、覆盖安装后仍绑定；点按 → MainActivity；onResume / onStop 各刷新 1 次
+3.54 预算口径               纯逻辑 13 项（legacy 回落 / 按科目 / 忽略未设预算科目 / 超支边界 / 比例限幅 / 空额度）；首页与 widget 共用
 3.53 Optional note IME     手机竖屏英文：New record 与 Edit record 点备注 → 键盘上沿 ~1512，note（如 666–792）与 Save（899–1018）在它上方；返回收起后布局正常
 3.53 GitHub 链接           设置 → 关于 → GitHub → 系统「打开 GitHub」→ 浏览器进 kioku-no-minamo/minamo-ledger
 3.53 数据迁移              旧包 dev.m.coinbook → 新包 com.kiokunominamo.ledger（root 拷贝 + 改名 + chown）；首页数字与 919 条自检都一致

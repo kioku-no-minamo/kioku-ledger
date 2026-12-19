@@ -2,4 +2,13 @@
 <resources>
     <!-- Launcher label follows the system language: English by default, 中文 in values-zh. -->
     <string name="app_name">Minamo Ledger</string>
+    <string name="widget_brand">Minamo Ledger</string>
+    <string name="widget_name">Monthly spending</string>
+    <string name="widget_description">This month\'s spending and budget progress</string>
+    <string name="widget_month_placeholder">This month</string>
+    <string name="widget_expense_placeholder">Spending this month</string>
+    <string name="widget_amount_placeholder">—</string>
+    <string name="widget_budget_placeholder">Budget</string>
+    <string name="widget_budget_state_placeholder">Tap to set</string>
+    <string name="widget_budget_unset">No budget set</string>
 </resources>

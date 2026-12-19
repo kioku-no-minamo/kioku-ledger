@@ -323,7 +323,9 @@ function Get-SelfTest {
     if (-not $v) { throw "设置页找不到版本号（自检入口）" }
 
     Adb "logcat -c" | Out-Null
-    Adb "shell input swipe $($v.X) $($v.Y) $($v.X) $($v.Y) 900" | Out-Null
+    Adb "shell input motionevent DOWN $($v.X) $($v.Y)" | Out-Null
+    Start-Sleep -Milliseconds 1000
+    Adb "shell input motionevent UP $($v.X) $($v.Y)" | Out-Null
     Start-Sleep -Seconds 2
     $lines = Adb "logcat -d -s MinamoLedgerSelfTest"
 
@@ -333,7 +335,7 @@ function Get-SelfTest {
     }
     foreach ($l in $lines) {
         if ($l -match 'PASS accounts > 0\s+count=(\d+)') { $r.Accounts = [int]$Matches[1] }
-        if ($l -match 'PASS entries >= 0\s+count=(\d+)') { $r.Entries = [int]$Matches[1] }
+        if ($l -match 'PASS entries (?:>= 0|readable)\s+count=(\d+)') { $r.Entries = [int]$Matches[1] }
         if ($l -match 'net=(-?[0-9.]+) assets=') { $r.Net = [double]$Matches[1] }
         if ($l -match 'visible=(\d+)/(\d+) failures=(\d+)') {
             $r.Visible = [int]$Matches[1]

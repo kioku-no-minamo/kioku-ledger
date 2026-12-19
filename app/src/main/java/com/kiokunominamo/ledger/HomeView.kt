@@ -168,19 +168,14 @@ internal class HomePage(private val act: MainActivity) {
         val inc = store.incomeOf(month, dimWithDay)
 
         // 预算：按科目设了就用「已设科目的额度合计 / 这些科目的已花」，没设过才回落到旧的单一总额。
-        // （用「全月支出 vs 部分科目额度」比会把没设预算的科目也算成超支，看着莫名其妙。）
+        // 口径与桌面小组件共用 budgetMeter，免得两处各算一套后悄悄漂移。
         val budgets = store.budgetsOf(month)
         val budgetSpend = store.subjectSpendOf(month, dimWithDay)
-        val budgetTotalMinor = if (budgets.isEmpty()) {
-            Math.round(store.budget * 100.0)
-        } else {
-            budgets.values.sum()
-        }
-        val budgetUsedMinor = if (budgets.isEmpty()) {
-            Math.round(exp * 100.0)
-        } else {
-            budgets.keys.sumOf { budgetSpend[it] ?: 0L }
-        }
+        val meter = budgetMeter(
+            Math.round(exp * 100.0), budgets, budgetSpend, Math.round(store.budget * 100.0)
+        )
+        val budgetTotalMinor = meter.limitMinor
+        val budgetUsedMinor = meter.usedMinor
 
         // Hero 卡片：XL(28dp) 圆角 + primaryContainer，数字用 700 字重压住版面。
         // 内边距 24 → 16：这块是首屏最贵的地方，收的都是白边。

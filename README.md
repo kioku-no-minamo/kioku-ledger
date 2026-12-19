@@ -10,7 +10,7 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.53-6750A4)
+![version](https://img.shields.io/badge/version-3.54-6750A4)
 ![license](https://img.shields.io/badge/license-TBD-lightgrey)
 
 ---
@@ -23,6 +23,7 @@
 | 管理 | 点记录即可编辑，长按删除，月度切换（‹ ›） |
 | 非常规记录 | **长按右下角「+」**打开「更多」：转账（账户之间）、往来（借入 / 借出）、报销（从已有支出生成退款）、期初余额；每行显示当前状态（待还 / 待收） |
 | 首页 | 本月支出大字汇总、收入 / 结余、预算进度条（超支变红）、**日历（每天收支净额 + 今天标记，点格子只看那天）**、**点卡片 / tile 只看支出或收入**、按天分组的最近记录 |
+| 桌面小组件 | 3×2 小组件：本月支出 + 预算进度（口径与首页一致）；浅色 / 深色、动态取色、四语跟随 App、可缩放，点按直接回 App；未设预算时显示设置入口 |
 | 统计 | 环形占比图（自绘 Canvas）、分类金额与百分比、近 6 个月支出柱状趋势、日均支出与笔数 |
 | 预算 | 每月一个预算额度，进度条 + 剩余/超支提示，填 0 即关闭 |
 | 数据 | 一键导出 CSV（走系统「保存到」文件选择器，**不需要存储权限**），一键清空 |
@@ -34,10 +35,11 @@
 
 ## 版本记录
 
-当前发布版本 **3.53**（versionCode 67）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
+当前发布版本 **3.54**（versionCode 68）。完整记录见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → 更新日志」也能看到。
 
 | 版本 | code | 主要内容 |
 | --- | --- | --- |
+| 3.54 | 68 | **桌面小组件**：本月支出 + 预算进度（3×2 / 可缩放 / 深色与动态取色 / 四语）；与首页共用预算口径；顺手修日语旧应用名「コインブック」 |
 | 3.53 | 67 | **改名 Minamo Ledger**（包名 `com.kiokunominamo.ledger`）+ 修 Optional note 输入法遮住备注 / Save（IME insets 让位 + 自动滚到底）+ 关于页 GitHub 链接 |
 | 3.52 | 66 | **旧遗留查明**：宽屏模拟下点「全部凭证」没反应是 `wm size` 下系统手势区错位吃触摸，不是 App 的 bug（零代码改动） |
 | 3.51 | 65 | **真页面类化收官**：`MainDialogs` 变成独立类；MainActivity 上只剩 4 个共用小 helper（`HomeHelpers.kt`） |
@@ -292,20 +294,25 @@ minamo-ledger/
     │   ├── Sync.kt                 # WebDAV（GET/PUT/裸 socket MKCOL）+ 同步编排与墓碑
     │   ├── Migration.kt            # 1.x records.json → 复式凭证的一次性迁移
     │   ├── SelfTest.kt             # 真机自检（长按设置页版本号，结果进 logcat）
+    │   ├── Widget.kt               # 桌面小组件（AppWidgetProvider + RemoteViews，后台刷新）
     │   ├── AppInfo.kt              # 版本信息（运行时读 PackageManager）
     │   ├── Changelog.kt            # 应用内更新日志（中/英/日）
     │   ├── L.kt                    # 文案表：zh + en
     │   ├── LJp.kt                  # 日本語
     │   └── LLa.kt                  # Latina（彩蛋，缺条目回落英文）
     └── res/
-        ├── drawable/               # 图标（分类图标为 Material Symbols 生成的 vector）
+        ├── drawable/               # 图标（分类图标为 Material Symbols 生成的 vector）+ 小组件底图
+        ├── drawable-nodpi/         # 小组件旧版预览图（Android 8–11 选择器用）
         ├── font/                   # Roboto 400/500/700 + Noto Sans SC 400/500
+        ├── layout/                 # 小组件 RemoteViews 布局（只用系统控件）
         ├── mipmap-anydpi-v26/      # 自适应图标描述（adaptive-icon）
-        ├── values/                 # 浅色主题 + app_name
-        └── values-night/           # 深色主题
+        ├── values/                 # 浅色主题 + app_name + 小组件 token / 预览色
+        ├── values-night/           # 深色主题 + 小组件预览色
+        ├── values-zh/ values-ja/   # 系统语言下的启动器 / 小组件名称
+        └── xml/                    # appwidget-provider 元数据
 ```
 
-代码量约 19930 行（52 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1342 行（只留壳 / 导航 / 生命周期），
+代码量约 18940 行（53 个 Kotlin 文件）。`MainActivity.kt` 已经拆到 1342 行（只留壳 / 导航 / 生命周期），
 首页 / 统计 / 设置 / 表单 / 右侧面板 / 对话框各住一个文件（`HomeView` / `StatsView` / `SettingsView` /
 `EditorView` / `RightPane` / `MainDialogs`）；其余页面也已经按文件拆开（`AccountsPage` / `ReportsPage` /
 `RecurringPage` / `VouchersPage`）；
@@ -652,6 +659,8 @@ git push termux main --tags                  # 7. Windows 上再同步给设备�
 - container transform 是自绘实现（路径裁切），已无非等比失真；但仍不等同 Compose 的完整实现：
   没有跨 Activity 共享元素、没有 elevation 动画；过渡期间的点击会被忽略（未实现可反向打断）
 - 无动态取色的旧系统（Android 11-）只能用种子近似色阶，颜色不会跟随壁纸
+- 桌面小组件走系统 `AppWidgetProvider`：周期刷新最短 30 分钟（跨月最多可能晚约 30 分钟；打开 / 退出 App 会立即刷新）。
+  RemoteViews 只能用系统控件，因此小组件字体用系统 `sans-serif`，不从 `Type.kt` / `Components.kt` 取；布局尺寸在 `res/values/widget_dimens.xml`
 
 ## Roadmap
 
@@ -663,8 +672,8 @@ git push termux main --tags                  # 7. Windows 上再同步给设备�
 - [x] 记账页自绘数字键盘（3.4：算式输入、四则运算与括号）
 - [x] CSV 按凭证导出 / 回导（带 `entryId`，两腿 1 行、多腿 N−1 行）
 - [x] 按标签筛选（3.3：凭证级标签，记账时可打、首页可筛）
+- [x] 桌面小组件（3.54：本月支出 + 预算进度）
 - [ ] 分类自定义排序与隐藏
-- [ ] 桌面小组件（本月支出 + 预算进度）
 
 ## License
 

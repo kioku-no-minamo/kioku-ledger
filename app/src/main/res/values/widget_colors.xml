@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Fallback palette for the widget preview / API 26-30. On API 31+ the provider
+      tints the surface, text and progress bar at runtime with AppTheme colors.
+    -->
+    <color name="widget_surface">#ECE6F0</color>
+    <color name="widget_on_surface">#1D1B20</color>
+    <color name="widget_on_surface_variant">#49454F</color>
+    <color name="widget_primary">#6750A4</color>
+    <color name="widget_error">#B3261E</color>
+    <color name="widget_track">#3349454F</color>
+</resources>

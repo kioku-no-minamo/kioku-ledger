@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">今月の支出</string>
+    <string name="widget_description">今月の支出と予算の進捗</string>
+    <string name="widget_month_placeholder">今月</string>
+    <string name="widget_expense_placeholder">今月の支出</string>
+    <string name="widget_budget_placeholder">予算</string>
+    <string name="widget_budget_state_placeholder">タップして設定</string>
+    <string name="widget_budget_unset">予算が未設定です</string>
+</resources>

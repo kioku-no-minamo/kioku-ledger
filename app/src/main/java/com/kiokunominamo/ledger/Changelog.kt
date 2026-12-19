@@ -17,6 +17,18 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.54", "2026-12-19", listOf(
+            i(
+                "新增桌面小组件：本月支出 + 预算进度（3×2，可缩放，浅色 / 深色与动态取色，四语跟随 App 语言）；" +
+                    "与首页共用同一套预算口径，点小组件直接回 App；顺手修了日语界面仍显示旧应用名「コインブック」的遗留",
+                "New home-screen widget: this month's spending and budget progress (3×2, resizable, light/dark " +
+                    "with dynamic color, all four app languages). It shares the home screen's budget logic and " +
+                    "opens the app on tap. Also fixed the Japanese UI still showing the old app name after the rename",
+                "ホーム画面ウィジェットを追加：今月の支出と予算の進捗（3×2・サイズ変更可・ライト／ダークと " +
+                    "ダイナミックカラー対応・アプリの 4 言語に追従）。ホーム画面と同じ予算計算を使い、タップで " +
+                    "アプリを開きます。日本語 UI に残っていた旧アプリ名「コインブック」も修正しました"
+            )
+        )),
         Entry("3.53", "2026-12-19", listOf(
             i(
                 "项目改名为 Minamo Ledger（包名 com.kiokunominamo.ledger）；修好点 Optional note 时输入法盖住备注和 Save 的毛病；" +

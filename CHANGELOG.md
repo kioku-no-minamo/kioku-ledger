@@ -2,6 +2,23 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.54] — 2026-12-19 · versionCode 68
+
+**桌面小组件**：本月支出 + 预算进度；顺手修了日语界面遗留的旧应用名。
+
+### 桌面小组件（`LedgerWidgetProvider`）
+- 3×2 默认尺寸（`minWidth 250dp / minHeight 150dp`），可横向 / 纵向缩放；`RemoteViews` 只用系统控件（`TextView` / `LinearLayout` / `ImageView` / `ProgressBar`），不引入 Gradle / AndroidX / Compose
+- 标准 AppWidget 入口：`AndroidManifest.xml` 的 `<receiver>` + `res/xml/ledger_widget_info.xml`；支持 30 分钟周期刷新、放置 / 缩放 / 重启后更新；Android 12+ 用 `previewLayout`，Android 8–11 用随包 `previewImage`（固定样例预览，不含真实账务数据）
+- 版面：品牌 + 月份、本月支出大字（随宽度自动缩字号）、预算合计 / 剩余或超支、进度条；未设预算时显示「设置月度预算」入口；超支时进度条与文案转 error 色
+- 颜色跟 `AppTheme`：Android 12+ 动态取色（surface / 文字 / 进度条），Android 8–11 用兜底 M3 色；深浅色跟随系统；四语跟 App 内语言（含拉丁语彩蛋）
+- 数据口径：抽 `Ledger.budgetMeter()` 纯函数，首页 hero 与小组件共用——按科目设预算时只比较已设预算的科目，未设时回落旧单一月度总额；当月支出仍取整月 `expenseOf`
+- 刷新：`goAsync()` + 单线程后台队列（不阻塞主线程、不并发读库），`onResume` / `onStop` 触发刷新；`Migration.run` 加同步锁，避免首次迁移与小组件后台刷新并发重复导入
+- 点击整块小组件用不可变 `PendingIntent` 打开 `MainActivity`；Accessibility 合并为一句金额 / 预算摘要
+
+### 遗留修复
+- 日语 `app_name` 还是改名前的「コインブック」→ `Minamo Ledger`（3.53 全局改名漏掉的这一处，已同步 AppBar 与小组件品牌）
+- 新增 13 条纯逻辑断言覆盖预算口径（空额度、按科目、超支边界、比例限幅）；总数 262 → 275
+
 ## [3.53] — 2026-12-19 · versionCode 67
 
 项目改名 **Minamo Ledger**（minamo-ledger，包名 `com.kiokunominamo.ledger`）；修了备注输入法遮住备注与 Save 的 bug；About 里加了 GitHub 链接。

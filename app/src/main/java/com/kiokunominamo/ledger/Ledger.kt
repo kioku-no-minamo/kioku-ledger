@@ -55,6 +55,47 @@ data class Account(
     val isBalanceSide: Boolean get() = type == AccType.ASSET || type == AccType.LIABILITY
 }
 
+/**
+ * 某个月的预算进度（分）。首页 hero 与桌面小组件共用同一套口径：
+ * - 按科目设过预算：额度 = 这些科目的额度之和，已用 = **只算这些科目**的支出
+ *   （没设预算的科目花再多也不该算成超支）；
+ * - 一个科目都没设：回落到旧的单一月度总额，已用 = 当月全部支出。
+ */
+data class BudgetMeter(
+    val limitMinor: Long,
+    val usedMinor: Long,
+    /** 当月全部支出（分），用于小组件「本月支出」大字；与预算口径可能不同。 */
+    val expenseMinor: Long
+) {
+    /** 没设额度不算超支；即使已用 > 0，也只是「未设预算」。 */
+    val over: Boolean get() = limitMinor > 0L && usedMinor > limitMinor
+    val remainingMinor: Long get() = kotlin.math.abs(limitMinor - usedMinor)
+    /** 进度条比例，限幅在 0..1；额度未设（≤0）时为 0。 */
+    val ratio: Float
+        get() = if (limitMinor > 0L) (usedMinor.toFloat() / limitMinor.toFloat()).coerceIn(0f, 1f) else 0f
+}
+
+/**
+ * 预算口径的唯一计算入口。
+ *
+ * @param budgets 该月按科目设的预算；为空表示走旧的单一总额。
+ * @param spend 该月各科目发生额（分）。
+ * @param legacyBudgetMinor 旧设置里的单一月度预算（分）。
+ */
+fun budgetMeter(
+    expenseMinor: Long,
+    budgets: Map<Long, Long>,
+    spend: Map<Long, Long>,
+    legacyBudgetMinor: Long
+): BudgetMeter {
+    if (budgets.isEmpty()) {
+        return BudgetMeter(legacyBudgetMinor.coerceAtLeast(0L), expenseMinor, expenseMinor)
+    }
+    val total = budgets.values.sum()
+    val used = budgets.keys.sumOf { spend[it] ?: 0L }
+    return BudgetMeter(total, used, expenseMinor)
+}
+
 data class Posting(
     val accountId: Long,
     /** **记账本位币**金额（分）。平衡校验与所有报表只认这个。 */

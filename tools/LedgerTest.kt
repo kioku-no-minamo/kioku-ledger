@@ -1030,6 +1030,36 @@ fun main() {
         "money japan locale still 2dp", Money.format(100, "¥", java.util.Locale.JAPAN) == "¥1.00",
         Money.format(100, "¥", java.util.Locale.JAPAN)
     )
+    // ---- 月度预算口径（首页 hero 与桌面小组件共用）
+    run {
+        // 没设按科目预算：回落到旧的单一总额，已用 = 当月全部支出。
+        val legacy = budgetMeter(123400L, emptyMap(), mapOf(1L to 99999L), 200000L)
+        ok("budget: legacy fallback uses whole-month spending", legacy.usedMinor == 123400L, legacy.usedMinor.toString())
+        ok("budget: legacy fallback uses legacy total", legacy.limitMinor == 200000L, legacy.limitMinor.toString())
+        ok("budget: under limit is not over", !legacy.over && legacy.remainingMinor == 76600L)
+        ok("budget: legacy ratio", legacy.ratio == 0.617f, legacy.ratio.toString())
+
+        // 按科目预算：只统计设了预算的科目，未设预算的科目支出不把进度顶成超支。
+        val perSubject = budgetMeter(
+            154999L,
+            mapOf(1L to 30000L, 2L to 20000L),
+            mapOf(1L to 10000L, 2L to 45000L, 3L to 99999L),
+            999999L
+        )
+        ok("budget: per-subject total sums limits", perSubject.limitMinor == 50000L, perSubject.limitMinor.toString())
+        ok("budget: per-subject used ignores unbudgeted category", perSubject.usedMinor == 55000L, perSubject.usedMinor.toString())
+        ok("budget: over flags only budgeted spend", perSubject.over && perSubject.remainingMinor == 5000L)
+        ok("budget: ratio is clamped to 1", perSubject.ratio == 1f, perSubject.ratio.toString())
+        ok("budget: expense keeps whole-month total", perSubject.expenseMinor == 154999L, perSubject.expenseMinor.toString())
+
+        val exact = budgetMeter(30000L, mapOf(1L to 30000L), mapOf(1L to 30000L), 0L)
+        ok("budget: spending exactly the limit is not over", !exact.over && exact.remainingMinor == 0L)
+
+        val none = budgetMeter(12000L, emptyMap(), emptyMap(), 0L)
+        ok("budget: unset limit means zero ratio", none.limitMinor == 0L && none.ratio == 0f)
+        ok("budget: unset limit is never over", !none.over, none.over.toString())
+        ok("budget: unset limit still reports expense", none.expenseMinor == 12000L)
+    }
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

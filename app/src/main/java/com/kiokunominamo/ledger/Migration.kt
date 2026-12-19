@@ -40,6 +40,11 @@ object Migration {
         prefs(ctx).edit().putString(MARK, value).apply()
     }
 
+    /**
+     * 加类锁：Activity 启动与桌面小组件后台刷新可能同时触发首次迁移，
+     * 而「已迁移」标记是在整批写入之后才落的，两个线程并发会把旧记录导两遍。
+     */
+    @Synchronized
     fun run(ctx: Context, db: Db): Result? {
         if (!needed(ctx)) return null
         // 兼容旧版本：它把标记写在这本书的 meta 表里。读到就把它搬到全局，别再导一遍。

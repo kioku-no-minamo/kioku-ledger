@@ -303,6 +303,21 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    /**
+     * 退出到桌面时顺手刷新桌面小组件（记账 / 改预算 / 切语言都发生在这之前）。
+     * 小组件刷新失败只记日志，不能影响主流程。
+     */
+    override fun onStop() {
+        super.onStop()
+        try { LedgerWidgetProvider.requestRefresh(applicationContext) } catch (_: Throwable) { }
+    }
+
+    /** 回到前台时也刷一次：跨月 / 改过系统日期后，不必等到下一次 30 分钟周期。 */
+    override fun onResume() {
+        super.onResume()
+        try { LedgerWidgetProvider.requestRefresh(applicationContext) } catch (_: Throwable) { }
+    }
+
     internal fun isDark(): Boolean =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES

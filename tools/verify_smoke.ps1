@@ -263,6 +263,19 @@ function Scroll-Up([int]$times = 1) {
     }
 }
 
+# 设置页越来越长，300ms 的 fling 会直接滚到底、跳过中间的「账本」；这里先回页顶，
+# 再用 600ms 的小步滑动找目标行。
+function Scroll-To-Text([string]$pattern, [int]$max = 8) {
+    Scroll-Up 3
+    for ($i = 0; $i -lt $max; $i++) {
+        $hit = Find-Text $pattern
+        if ($hit) { return $hit }
+        Adb "shell input swipe 600 1900 600 1250 600" | Out-Null
+        Start-Sleep -Milliseconds 500
+    }
+    return $null
+}
+
 function Restart-App {
     Wake-Screen
     Adb "shell am force-stop $Package" | Out-Null
@@ -309,7 +322,9 @@ function Self-Test {
     Scroll-Down 2
     $ver = Wait-Text "版本 *"
     if (-not $ver) { throw "设置页找不到版本号" }
-    Adb "shell input swipe $($ver.X) $($ver.Y) $($ver.X) $($ver.Y) 900" | Out-Null
+    Adb "shell input motionevent DOWN $($ver.X) $($ver.Y)" | Out-Null
+    Start-Sleep -Milliseconds 1000
+    Adb "shell input motionevent UP $($ver.X) $($ver.Y)" | Out-Null
     Start-Sleep -Seconds 2
     $log = (Adb "logcat -d -s MinamoLedgerSelfTest") -join "`n"
     $fails = ([regex]::Matches($log, "FAIL ")).Count
@@ -319,12 +334,13 @@ function Self-Test {
     Check "自检无 FAIL" ($fails -eq 0 -and $pass -ge 10) "pass=$pass fail=$fails"
     Check "自检打印账本摘要" ([bool]($summary -match "schema=\d+")) "$summary"
     Check "自检报告可见凭证" ([bool]($visible -match "failures=0")) "$visible"
+    # 自检在设置页底部；回首页，让下一项可以从页顶重新找「账本」。
+    Tap-Nav "首页"
 }
 
 function Check-Books {
     Tap-Nav "设置"
-    Scroll-Down 1
-    $row = Wait-Text "账本"
+    $row = Scroll-To-Text "账本"
     if (-not $row) { throw "设置页找不到账本" }
     $before = $row.Text
     Tap-Node $row
@@ -348,8 +364,7 @@ function Check-Books {
     Check "新账本是空账" ($sum.Expense -eq "¥0.00" -and $sum.Count -eq "0") "exp=$($sum.Expense) count=$($sum.Count)"
 
     Tap-Nav "设置"
-    Scroll-Down 1
-    $row = Wait-Text "smoke*"
+    $row = Scroll-To-Text "smoke*"
     if (-not $row) { throw "账本行没显示 smoke" }
     Tap-Node $row
     Tap-Text "删除当前账本*"

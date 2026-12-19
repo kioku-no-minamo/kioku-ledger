@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_surface_bg"
+    android:clickable="true"
+    android:contentDescription="@string/widget_description"
+    android:focusable="true">
+
+    <!-- Runtime tint layer: tinted with AppTheme surfaceContainerHigh; hidden in preview. -->
+    <ImageView
+        android:id="@+id/widget_surface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_surface"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:importantForAccessibility="noHideDescendants"
+        android:orientation="vertical"
+        android:padding="@dimen/widget_padding">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_brand"
+                style="@style/WidgetLedger.Caption"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_brand" />
+
+            <TextView
+                android:id="@+id/widget_month"
+                style="@style/WidgetLedger.Caption"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/widget_gap"
+                android:maxLines="1"
+                android:text="@string/widget_month_placeholder" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_expense_label"
+            style="@style/WidgetLedger.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/widget_gap_small"
+            android:maxLines="1"
+            android:text="@string/widget_expense_placeholder" />
+
+        <TextView
+            android:id="@+id/widget_expense"
+            style="@style/WidgetLedger.Amount"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_amount_height"
+            android:autoSizeMaxTextSize="@dimen/widget_text_amount_max"
+            android:autoSizeMinTextSize="@dimen/widget_text_amount_min"
+            android:autoSizeStepGranularity="2sp"
+            android:autoSizeTextType="uniform"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/widget_amount_placeholder" />
+
+        <LinearLayout
+            android:id="@+id/widget_budget_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/widget_gap"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_budget_total"
+                style="@style/WidgetLedger.Budget"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_budget_placeholder" />
+
+            <TextView
+                android:id="@+id/widget_budget_state"
+                style="@style/WidgetLedger.BudgetState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/widget_gap"
+                android:maxLines="1"
+                android:text="@string/widget_budget_state_placeholder" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_progress_height"
+            android:layout_marginTop="@dimen/widget_gap_small"
+            android:importantForAccessibility="no"
+            android:max="100"
+            android:progress="0"
+            android:progressBackgroundTint="@color/widget_track"
+            android:progressTint="@color/widget_primary" />
+
+        <ProgressBar
+            android:id="@+id/widget_progress_over"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/widget_progress_height"
+            android:layout_marginTop="@dimen/widget_gap_small"
+            android:importantForAccessibility="no"
+            android:max="100"
+            android:progress="0"
+            android:progressBackgroundTint="@color/widget_track"
+            android:progressTint="@color/widget_error"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/widget_budget_none"
+            style="@style/WidgetLedger.Hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/widget_gap"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/widget_budget_unset"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>
