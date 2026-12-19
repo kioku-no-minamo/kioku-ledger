@@ -1,4 +1,4 @@
-# 交接（v3.66 · M3E 全项目版）
+# 交接（v3.67 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
 > 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
@@ -8,16 +8,16 @@
 
 ```bash
 git log --oneline --decorate -5     # 最新 tag 与 HEAD 应一致
-git describe --tags --always        # 应为 v3.66
+git describe --tags --always        # 应为 v3.67
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
 ```
 
 - 项目：**Minamo Ledger**（`minamo-ledger`），作者 / 版权：**kioku-no-minamo（記憶の水面）**；包名 `com.kiokunominamo.ledger`。
-- 版本：**3.66 / versionCode 80**（tag `v3.66`）。schema **14**；四语（zh / en / ja / la）。
+- 版本：**3.67 / versionCode 81**（tag `v3.67`）。schema **14**；四语（zh / en / ja / la）。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.66 已覆盖安装；深色 / 当前；桌面第 5 页还留着 3.54 小组件样张。
+- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.67 已覆盖安装；深色 / 当前；桌面第 5 页还留着 3.54 小组件样张。
 - 还没做的事在 §11。
 
 ## 1. 这是什么
@@ -49,10 +49,10 @@ python tools\check_m3e.py       # M3E 静态守卫
 - SelfTest（真机）：**22 项 PASS**，schema 14，`visible=919/919`（以测试时数据为准，不写死）。
 - i18n：四语 **`zh=en=ja=la=428`，`used=380`**；3.62 新增 23 个 split_*；3.63 新增 16 个 stats_*（more charts / tabs / 四图标题描述 / empty / less·more）。
 - `check_m3e.py`：hard failures 0，warnings 0。
-- 构建：**59 源文件 / 212 类 / `MinamoLedger-3.66.apk`**（尺寸见 §10）。
+- 构建：**59 源文件 / 212 类 / `MinamoLedger-3.67.apk`**（尺寸见 §10）。
 - `verify_smoke.ps1`：**11/11 PASS**（临时中文，跑完切回 English）；3.57 同步了 Reports「凭证流水」与周期「新增」按钮的文本选择器。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
-- 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）+ `shots/home-compact.png`（3.65 Home 紧凑栈）、`stats-compact.png`、`reports-compact.png`、`backups-compact.png`；`chord-total.png`（3.64 Chord Total 胶囊）；`ret.mp4` / `ret-f07.png`（3.66 修复前返回重影）与 `ret2.mp4` / `ret2-f06.png` / `ret2-f10.png` / `ret2-frames-a.png`（3.66 修复后）；`preview/icon_*.svg`。
+- 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）+ `shots/home-compact.png`（3.65 Home 紧凑栈）、`stats-compact.png`、`reports-compact.png`、`backups-compact.png`；`chord-total.png`（3.64 Chord Total 胶囊）；`ret.mp4` / `ret-f07.png`（3.66 修复前返回重影）与 `ret2.mp4` / `ret2-f06.png` / `ret2-f10.png` / `ret2-frames-a.png`（3.66 修复后）；`ret5.mp4` / `ret5-f14.png`（3.67 修复前：黑块停 FAB 下方）、用户截图 `user-return-ghost.jpg`、`ret6.mp4` / `ret6-f10.png` / `ret6-f20.png` / `ret6-f28.png`（坐标修复后普通路径）、`ret7.mp4` / `ret7-f20.png`（坐标修复后 stale 路径）；`preview/icon_*.svg`。
 
 ## 4. 账务模型（不变量；改任何东西都不能破）
 
@@ -136,6 +136,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **页面过渡只能跟踪 `pageView`，不能 `host.getChildAt(0)`**（3.58 修）：过渡期间旧页会延迟到动画 `onEnd` 才移除；若此时再切页，childAt(0) 会拿到更早的旧页，当前页就成了永久僵尸（Reports→Settings 直接叠加）。`showPage` 现在先 `cancelPageTransition()`（取消旧 animator / appBar fade、移除全部非 `pageView` 子视图、复位保留页），`val old = pageView`，移除旧页写进新过渡的 `onEnd`（检查 `old !== pageView`）；fade-through 和 shared-axis 都给新页 `setBackgroundColor(c.surface)`。container transform 也同步维护 `pageView`（开 → editor，关 → 新 home）并在开始时先收页面过渡。
 - **container transform 返回时序别用 fast effects**（3.66 修，3.57 弹簧化回归）：返回时 `editor.alpha = 1 - ef`（fast effects）会在一开始就透明，Home 从裁剪矩形里透出重影；`fab.alpha = ef` 让 FAB 一开始就浮在键盘 `=` 上；`buildPage(0)` 还会立刻把 AppBar 切成 `Minamo Ledger` 盖住 `New record`；底下的新 Home 会重播列表 stagger。现在：editor 保持不透明，只在 **spatial 0.60→1** 淡出；FAB 在 **0.80→1** 淡入；`appBar.alpha=0` 后在 **0.25→0.60** 淡入（`onEnd` 复位 1）；`HomeView` 行入场判断 `&& !transforming`。改返回动画时用 `su -c "screenrecord ..."`（adb shell 直接写 `/data/local/tmp` 会 Permission denied；root 录完 `su -c cp` 到 Termux home 再 pull）逐帧核对，别只看结束截图。
 - **container transform 返回落点别用保存的 `lastMorphRect`**（3.66 修，旧 2.x `bc58aa9`/`f8fa1ef` 回归）：打开时 saved rect 可能带 FAB 的滚动收起 `translationY`（下滑后立刻点 FAB：open origin y=2418–2585、ty=201；关前 ty=238），返回朝它收拢会停在 FAB 下方。现在 `lastMorphFromFab` 标记 FAB 来源；`closing` 在 `transforming=true` **前**调 `resetFabScroll()`（否则会早退），终点用 live `rectInHost(fab)`（实测 2217–2384 = FAB 布局矩形）；记录行来源仍回 saved row；`onEnd` 清标记。改动画后按「下滑让 FAB 收起 → 立刻点 FAB → 返回」造 stale 情形，并看日志 `open origin/ty` 与 `close saved/live/target`。
+- **MorphContainer 的坐标空间要减 host padding**（3.67 修，3.57 重写回归）：`host` 是 FrameLayout，有 `paddingTop = 状态栏 inset`（本机 ~135px / 45dp；rail 还有 paddingLeft）。`MorphContainer` 是 host 子视图，`(0,0)` 在 host 内容区左上角；`rectInHost()` 返回 host 窗口坐标，直接 `morph.setMorph(rect)` 会把整个裁剪矩形下移一个状态栏高度——返回最后的黑底停在 FAB 下方（FAB y=2217–2384 → 画面 y≈2352–2519），前进起点也偏下。修法：`padL=host.paddingLeft; padT=host.paddingTop; fullRect=(-padL,-padT,hostW-padL,hostH-padT)`；target/start 在 setMorph 前 `offset(-padL,-padT)`；`lastMorphRect` 仍存 host 坐标（关闭时再转 local）。用录屏看 FAB 下方有没有黑块（不要只看日志坐标，两者都在 host 空间时无法暴露这个偏移）；普通与 stale 路径都要看。
 - **快速连点 / 返回回归**：改页面过渡后必测：Reports→Settings（等 1.5s 后 uiautomator 不应出现 Reports 节点）、Home→Reports→Settings→Home→Stats 五连点、正常返回（Reports→Home）、Settings→Accounts→返回。`MotionSpec.runSprings` 取消时不会调 `onEnd`，清理旧页必须靠 `cancelPageTransition`，不要只依赖回调。
 - **gradle / androidx 一律不加**；没有 `ViewBinding`、没有 `RecyclerView`（列表是 ScrollView 里的 LinearLayout，注意行数多了的性能；首页列表已限制 / 分页由数据层控制）。
 - **`txt()` 的 heavy 按字号阈值**：≥22sp→500，<22sp→700；LabelLarge 14 与 BodyMedium 14 在 `snap()` 后都是 14，所以不要再用 `heavy` 指望去区分 Body 500（用 `medium=true`）。不要在页面里 `Font.of(..., 700)` 绕过（旧 dlg helper 已清理）；`tools/check_m3e.py` 会查裸字号。
@@ -153,7 +154,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-19 · v3.66 实测）
+## 10. 验证基线（2026-12-19 · v3.67 实测）
 
 ```
 纯逻辑                 354 passed, 0 failed（StatsCharts 10 项 + SplitLedger 34 项 + SpringCurve 13 项）
@@ -161,7 +162,7 @@ check_i18n.py          zh=en=ja=la=428，used=380
 check_m3e.py           hard failures 0；warnings 0
 SelfTest（真机）       22 项 PASS，schema 14，visible=919/919（测试时数据）
 verify_smoke.ps1       11/11 PASS（临时中文，跑完 English）
-build.ps1              MinamoLedger-3.66.apk；59 源文件 / 212 类 / 11,052 KB
+build.ps1              MinamoLedger-3.67.apk；59 源文件 / 212 类 / 11,056 KB
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
 3.58 回归              输入框 56dp（New book EditText 167px、FilterSheet / 周期表单同）；页面过渡矩阵无残留
 3.59 回归              汇率弹窗两模式（$12→¥80.45 / ¥100→8.333333）；非法输入留窗；取消恢复键盘；原地更新保持滚动位置；新建项目后不压扁
@@ -172,6 +173,7 @@ build.ps1              MinamoLedger-3.66.apk；59 源文件 / 212 类 / 11,052 K
 3.64 回归              Home 标签距卡顶 36dp（原 44）、hero 142dp，orb / label / amount 屏幕位置 ±1px 不动；Chord 无圆心遮挡、Total ¥1.1k 在标题行胶囊；Stats / Reports / Backups 恢复原布局；smoke 11/11
 3.65 回归              四主 hero 紧凑左栈：Home 101dp / 标签顶 16dp / 标签→金额 8dp / 金额底 24dp；orb 56dp 右上 16/24dp；选择态、预算圆钮、budgetBlock；Stats 日期 + 面板、Reports chip 行、Backups 账本行无碰撞；smoke 11/11
 3.66 回归              stale FAB：open origin y=2418–2585 (ty=201)、关前 ty=238、saved 2418–2585、live/target 2217–2384；普通路径 origin=live=target 2217–2384；screenrecord 返回帧：editor 不透明到 spatial 0.60、FAB 0.80 才出现、AppBar 0.25→0.60 淡入、Home 行不再 stagger；编辑行返回、Home→Stats→Home；smoke 按要求暂停
+3.67 回归              MorphContainer 坐标 -host.paddingTop：ret6 普通 / ret7 stale 两路返回最后一帧 FAB 下方无黑块；ret6-f10 裁剪围绕 FAB 收缩、ret6-f20/f28 干净；修复前 ret5-f14/f20 黑块停 FAB 下一个状态栏高度（~135px）；smoke 暂停
 ```
 
 ## 11. 下一步 / 已知差距

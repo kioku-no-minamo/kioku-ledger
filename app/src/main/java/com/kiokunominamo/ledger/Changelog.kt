@@ -17,6 +17,27 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.67", "2026-12-19", listOf(
+            i(
+                "真正修复返回落点偏移：MorphContainer 是 host 的子视图，而 host 顶 padding = 状态栏 inset（本机约 135px）；" +
+                    "rectInHost() 算的是 host 窗口坐标，直接喂给 setMorph 会让整个裁剪矩形下移一个状态栏高度——返回最后的黑块停在 FAB 下方" +
+                    "（FAB y=2217–2384，黑块 y≈2352–2519），前进起点也同样偏下。现在按 host.paddingLeft/Top 把 fullRect / start / target " +
+                    "换算成 MorphContainer 本地坐标再 setMorph（target host y=2217–2384 映射回屏幕即 2217–2384），前进 / 返回两个方向一起修；" +
+                    "轨道模式的 rail 左 padding 同样减掉。保留 3.66 的 live FAB 落点与返回时序",
+                "Actually fixed the return landing offset: MorphContainer is a child of host, and host's top padding is the status-bar inset " +
+                    "(about 135px here), while rectInHost() returns host-window coordinates. Feeding those straight into setMorph shifted every " +
+                    "clip rect down by one status bar — the final return black plate sat below the FAB (FAB y=2217–2384, plate y≈2352–2519), " +
+                    "and the forward origin was equally low. fullRect / start / target are now converted into MorphContainer-local coordinates " +
+                    "by subtracting host.paddingLeft/Top before setMorph (host target y=2217–2384 lands at screen y=2217–2384); both directions " +
+                    "are fixed, and the rail's left padding is subtracted too. The 3.66 live-FAB target and return timing stay",
+                "戻りの着地ずれを本当に修正：MorphContainer は host の子で、host の上 padding はステータスバーの inset（この端末で約 135px）。" +
+                    "rectInHost() は host ウィンドウ座標を返すのに、そのまま setMorph に渡していたため、クリップ矩形全体がステータスバー1つ分" +
+                    "下へずれていました——返りの最後の黒い板は FAB の下（FAB y=2217–2384、板 y≈2352–2519）に止まり、進む方向の起点も" +
+                    "同じだけ下がっていました。fullRect / start / target を host.paddingLeft/Top で MorphContainer ローカル座標へ直してから" +
+                    "setMorph します（host の target y=2217–2384 が画面上でも 2217–2384）。進む・戻る両方向を修正し、レールの左 padding も" +
+                    "差し引きます。3.66 の live FAB 着地点と戻りのタイミングは維持しています"
+            )
+        )),
         Entry("3.66", "2026-12-19", listOf(
             i(
                 "修复返回容器变换落在 stale FAB：打开编辑页时把 FAB 位置存进 lastMorphRect；若当时 FAB 正处于滚动收起的位移（下滑后马上点 FAB），" +

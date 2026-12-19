@@ -148,6 +148,8 @@
 > **返回方向（3.66 修）**：editor 收拢期间保持不透明，spatial **0.60→1** 才淡出；FAB 只在 **0.80→1** 淡入（不能一开始就浮在键盘上）；Home AppBar 在 host 之外，`buildPage(0)` 后先 `alpha=0`，spatial **0.25→0.60** 淡入（`onEnd` 复位 1），否则 `Minamo Ledger` 会立刻盖住 `New record`；`transforming` 期间 `HomeView` 的行 stagger 跳过，避免返回后列表重新入场。用 root `screenrecord` 逐帧看，不要只看结束截图。
 >
 > **返回落点**：FAB 来源别用打开时保存的 `lastMorphRect`（可能带滚动收起位移）。`lastMorphFromFab` 标记来源；`closing` 在 `transforming=true` 前 `resetFabScroll()` 复位位移，终点取 live `rectInHost(fab)`；记录行来源仍回原行。
+>
+> **坐标空间（3.67 修）**：`MorphContainer` 是 `host` 的子视图，`host` 有 `paddingTop=状态栏 inset`（本机 ~135px，rail 还有 left padding）；`rectInHost()` 是 host 窗口坐标。`morph.setMorph` 前必须减 `host.paddingLeft/Top`（`fullRect` 也要用 local 的 `(-padL,-padT,hostW-padL,hostH-padT)`），否则整张裁剪矩形下移一个状态栏高度，返回黑底停在 FAB 下方。日志里的 rect 都在 host 空间、看着对齐也可能画面偏；必须录屏看 FAB 下方是否有黑块。
 
 ## 9. 页面模板
 

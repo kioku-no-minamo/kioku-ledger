@@ -1205,7 +1205,14 @@ class MainActivity : Activity() {
             return if (r.width() > 1f && r.height() > 1f) r else null
         }
         val fabRect = rectInHost(fab) ?: RectF(hostW - dpf(Size.fab + Space.l), hostH - dpf(Size.fabBottomMargin + Size.fab), hostW - dpf(Space.l), hostH - dpf(Size.fabBottomMargin))
-        val fullRect = RectF(0f, 0f, hostW, hostH)
+        // host 有 padding（顶 = 状态栏 inset；轨道模式左侧 = rail；IME = 底部）。MorphContainer
+        // 是 host 的子视图，它的 (0,0) 在 host **内容区**左上角，而 rectInHost() 得到的是
+        // 相对 host 窗口左上角的坐标。所以喂给 setMorph 的矩形必须先减去 paddingLeft/Top，
+        // 否则整体向下偏移一个状态栏高度（1216×2640 上 ~135px）—— 返回动画就会收在 FAB 下方，
+        // 黑块底边正好比 FAB 低一个 status inset；前进的起点同样偏下。
+        val padL = host.paddingLeft.toFloat()
+        val padT = host.paddingTop.toFloat()
+        val fullRect = RectF(-padL, -padT, hostW - padL, hostH - padT)
 
         prepare()
         if (closing) {
@@ -1240,11 +1247,12 @@ class MainActivity : Activity() {
             appBar.alpha = 0f
             editor.setBackgroundColor(c.surface)
             morph.addView(editor, params)
-            val target = if (lastMorphFromFab) {
+            val targetHost = if (lastMorphFromFab) {
                 RectF(liveFab)
             } else {
                 lastMorphRect?.let { RectF(it) } ?: RectF(liveFab)
             }
+            val target = RectF(targetHost).apply { offset(-padL, -padT) }
             val targetRadius = if (lastMorphRect != null) lastMorphRadius else dpf(Shape.L)
             morph.setMorph(fullRect, 0f, c.surface)
             host.addView(morph, params)
@@ -1299,10 +1307,11 @@ class MainActivity : Activity() {
             editor.setBackgroundColor(c.surface)
             val originRect = rectInHost(origin)
             val fromFab = originRect == null || origin === fab
-            val start = originRect ?: fabRect
-            lastMorphRect = RectF(start)
+            val startHost = originRect ?: fabRect
+            lastMorphRect = RectF(startHost)
             lastMorphRadius = dpf(Shape.L)
             lastMorphFromFab = fromFab
+            val start = RectF(startHost).apply { offset(-padL, -padT) }
             morph.addView(editor, params)
             morph.setMorph(RectF(start), lastMorphRadius, c.surface)
             host.addView(morph, params)

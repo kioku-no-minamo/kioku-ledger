@@ -2,6 +2,27 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.67] — 2026-12-19 · versionCode 81
+
+### 返回落点偏移的真因：MorphContainer 坐标空间 vs host padding
+用户截图里 FAB 下方那块黑色圆角就是收拢动画最后的 `MorphContainer` 黑底（`c.surface`），不是 FAB 阴影。3.66 修了 stale `lastMorphRect`，但仍没修到它：
+- `host` 是 `FrameLayout`，有 **top padding = 状态栏 inset**（本机约 **135px / 45dp**；rail 模式还带 left padding）。`MorphContainer` 作为 host 的子视图，它的 `(0,0)` 在 **host 内容区左上角**（窗口 y≈135）。
+- `rectInHost()` 返回的是相对 **host 窗口左上角** 的坐标。直接 `morph.setMorph(rect)` 等于把整张裁剪矩形往右下偏一个 padding。
+- 实测：FAB 窗口矩形 `y=2217–2384`，返回目标也确实是 `2217–2384`（3.66 的 live FAB 生效），但喂给 setMorph 后画在窗口 `y≈2352–2519` —— 底边比 FAB 低约 135px，正是截图黑块；前进起点同样偏下（只是展开时不易察觉）。
+- 修复（`MainActivity.containerTransform`）：
+  - 取 `padL = host.paddingLeft`、`padT = host.paddingTop`；
+  - `fullRect` 改为 local 坐标 `(-padL, -padT, hostW-padL, hostH-padT)`；
+  - 关闭目标 `target = targetHost.offset(-padL, -padT)`，打开起点 `start = startHost.offset(-padL, -padT)`；`lastMorphRect` 仍存 host 坐标供记录行返回复用；插值、圆角、`onEnd` 不变。
+  - 前进 / 返回两个方向同时修正；rail 的左侧 padding 一并抵消；host 底部 IME padding 不影响原点。
+- 验证录屏（修复后，English / 深色 / 1216×2640）：
+  - 普通路径 `shots/ret6.mp4`：`ret6-f20.png` / `ret6-f28.png` 中 FAB 下方不再有黑块；黑底裁剪从全屏收敛到 FAB 本体（`ret6-f10.png` 还在围绕 FAB 收缩），之后才显示底栏。
+  - stale 路径（下滑让 FAB 收起 → 立刻点 FAB）`shots/ret7.mp4`：`ret7-f20.png` 同样无残留黑块，FAB 落点正确。
+  - 对照修复前 `shots/ret5.mp4` / `ret5-f14.png`、`ret5-f20.png`、用户截图 `shots/user-return-ghost.jpg`：黑块稳定停在 FAB 下方一个状态栏高度，直到 onEnd 才消失。
+- 保留 3.66 的 live FAB 落点（`lastMorphFromFab` + 关前 `resetFabScroll`）与返回时序修正（editor 不透明收拢 / FAB 晚淡入 / AppBar 淡入 / Home 行不重播）。
+
+### 验证
+- 纯逻辑 **354 passed**；i18n **428 / used=380**；`check_m3e.py` 0/0；`verify_smoke.ps1` 按要求暂停未重跑；构建 59 源文件 / 212 类 / `MinamoLedger-3.67.apk` 11,056 KB；数据 919 / 0 / 0 / USD 6.703761 未变，恢复 English / 深色 / Home。
+
 ## [3.66] — 2026-12-19 · versionCode 80
 
 ### 返回落点 stale FAB（主因）
