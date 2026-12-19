@@ -1349,24 +1349,24 @@ fun main() {
     run {
         ok(
             "spring: expressive spatial tokens (ζ / k / settle ms)",
-            M3ESpring.expressiveFastSpatial == SpringSpec(0.6f, 800f, 420L) &&
-                M3ESpring.expressiveDefaultSpatial == SpringSpec(0.8f, 380f, 475L) &&
-                M3ESpring.expressiveSlowSpatial == SpringSpec(0.8f, 200f, 655L)
+            M3ESpring.expressiveFastSpatial == SpringSpec(0.6f, 800f, 350L) &&
+                M3ESpring.expressiveDefaultSpatial == SpringSpec(0.8f, 380f, 500L) &&
+                M3ESpring.expressiveSlowSpatial == SpringSpec(0.8f, 200f, 650L)
         )
         ok(
             "spring: effects tokens are critically damped",
             M3ESpring.expressiveFastEffects.damping == 1f &&
                 M3ESpring.expressiveDefaultEffects.damping == 1f &&
                 M3ESpring.expressiveSlowEffects.damping == 1f &&
-                M3ESpring.expressiveFastEffects.settleMs == 149L &&
-                M3ESpring.expressiveDefaultEffects.settleMs == 230L &&
-                M3ESpring.expressiveSlowEffects.settleMs == 326L
+                M3ESpring.expressiveFastEffects.settleMs == 150L &&
+                M3ESpring.expressiveDefaultEffects.settleMs == 200L &&
+                M3ESpring.expressiveSlowEffects.settleMs == 300L
         )
         ok(
             "spring: standard scheme tokens",
-            M3ESpring.standardFastSpatial == SpringSpec(0.9f, 1400f, 229L) &&
-                M3ESpring.standardDefaultSpatial == SpringSpec(0.9f, 700f, 324L) &&
-                M3ESpring.standardSlowSpatial == SpringSpec(0.9f, 300f, 496L)
+            M3ESpring.standardFastSpatial == SpringSpec(0.9f, 1400f, 350L) &&
+                M3ESpring.standardDefaultSpatial == SpringSpec(0.9f, 700f, 500L) &&
+                M3ESpring.standardSlowSpatial == SpringSpec(0.9f, 300f, 750L)
         )
 
         val fast = SpringCurves.of(M3ESpring.expressiveFastSpatial)

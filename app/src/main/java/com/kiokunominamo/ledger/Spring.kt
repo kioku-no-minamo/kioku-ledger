@@ -19,8 +19,11 @@ import kotlin.math.sqrt
  * | default-effects           | 1 / 1600         | 1 / 1600       |
  * | slow-effects              | 1 / 800          | 1 / 800        |
  *
- * ζ = damping ratio（1 = 不 overshoot），k = stiffness，mass = 1。`settleMs` 是 Compose
- * 对这组参数的 settle 估计；我们把位移曲线按 1ms 采样，导出到 [SpringCurve] 给
+ * ζ = damping ratio（1 = 不 overshoot），k = stiffness，mass = 1；这两组数值与
+ * AndroidX `ExpressiveMotionTokens` / `StandardMotionTokens` 一致。
+ * `settleMs` 取 M3 官方 Web conversion table 的近似时长（不是自估）：
+ * expressive/standard spatial fast / default / slow = 350 / 500 / 650（standard slow 750）ms；
+ * effects = 150 / 200 / 300 ms。我们把位移曲线按 1ms 采样，导出到 [SpringCurve] 给
  * framework `ValueAnimator` / `ViewPropertyAnimator` 使用。
  *
  * **spatial 弹簧可以过冲**（位置 / 大小 / 缩放 / 旋转 / 圆角 / 形状），
@@ -30,20 +33,20 @@ import kotlin.math.sqrt
 object M3ESpring {
 
     // ---- Expressive（默认 scheme；hero / 关键交互） ----
-    val expressiveFastSpatial = SpringSpec(0.6f, 800f, 420L)
-    val expressiveDefaultSpatial = SpringSpec(0.8f, 380f, 475L)
-    val expressiveSlowSpatial = SpringSpec(0.8f, 200f, 655L)
-    val expressiveFastEffects = SpringSpec(1f, 3800f, 149L)
-    val expressiveDefaultEffects = SpringSpec(1f, 1600f, 230L)
-    val expressiveSlowEffects = SpringSpec(1f, 800f, 326L)
+    val expressiveFastSpatial = SpringSpec(0.6f, 800f, 350L)
+    val expressiveDefaultSpatial = SpringSpec(0.8f, 380f, 500L)
+    val expressiveSlowSpatial = SpringSpec(0.8f, 200f, 650L)
+    val expressiveFastEffects = SpringSpec(1f, 3800f, 150L)
+    val expressiveDefaultEffects = SpringSpec(1f, 1600f, 200L)
+    val expressiveSlowEffects = SpringSpec(1f, 800f, 300L)
 
     // ---- Standard（安静 scheme；低频 / 低强调状态） ----
-    val standardFastSpatial = SpringSpec(0.9f, 1400f, 229L)
-    val standardDefaultSpatial = SpringSpec(0.9f, 700f, 324L)
-    val standardSlowSpatial = SpringSpec(0.9f, 300f, 496L)
-    val standardFastEffects = SpringSpec(1f, 3800f, 149L)
-    val standardDefaultEffects = SpringSpec(1f, 1600f, 230L)
-    val standardSlowEffects = SpringSpec(1f, 800f, 326L)
+    val standardFastSpatial = SpringSpec(0.9f, 1400f, 350L)
+    val standardDefaultSpatial = SpringSpec(0.9f, 700f, 500L)
+    val standardSlowSpatial = SpringSpec(0.9f, 300f, 750L)
+    val standardFastEffects = SpringSpec(1f, 3800f, 150L)
+    val standardDefaultEffects = SpringSpec(1f, 1600f, 200L)
+    val standardSlowEffects = SpringSpec(1f, 800f, 300L)
 }
 
 data class SpringSpec(

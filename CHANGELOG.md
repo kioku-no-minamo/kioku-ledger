@@ -2,6 +2,26 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.69] — 2026-12-19 · versionCode 83
+
+### A · container transform 收尾：不再以空板结束
+- 3.68 的最后一帧黑矩形根因：返回容器里只有 editor；`editor.alpha` 到 0 后 `MorphContainer` 仍画着不透明的 `c.surface`，直到 `onEnd` 才移除。
+- 现在打开一条记录行时先 `snapshotRow(origin)` 抓下这一行的 Bitmap；返回时把它作为 **incoming 内容**贴在目标矩形（`lastMorphRect` 换算到 local）上，位于 editor 下方。editor 保持不透明到 **spatial 0.78→1** 才淡出，露出的就是那行本身；`onEnd` 再移除 morph（此时 `home` 背后那行与 snapshot 一致）。
+- 没有行快照的路径（FAB 打开 New Record）：整块 morph 在 `0.92→1` 淡出交回 FAB；`fabIn` / `barIn` 仍由 spatial 进度控制。
+- 已保留 3.66–3.68：live FAB 落点、`lastMorphRect` 减 `host.paddingLeft/Top`、`homeScrollY` 恢复 + FAB 收起、记录行返回回原行。
+
+### B · 官方弹簧时长校准（stateful replay 仍待下一阶段）
+- 对照 M3 官方 Web conversion 表调整 `Spring.kt`：
+  - expressive spatial fast / default / slow = **350 / 500 / 650ms**；standard = 350 / 500 / 750ms；
+  - effects fast / default / slow = **150 / 200 / 300ms**（两 scheme 相同）。
+  - 阻尼 / 刚度与 AndroidX `ExpressiveMotionTokens` 一致（0.6/800、0.8/380、0.8/200；effects 1/3800、1/1600、1/800），不变。
+  - 相应更新 `tools/LedgerTest.kt` 的 SpringSpec 断言。
+- **未完成的部分（如实记录）**：`runSprings` 仍是把物理响应预采样进固定 `ValueAnimator` 的实现，中断时从零速度重启；"value + velocity 实时状态机 / retarget / 关键路径迁移" 尚未落地。3.69 只做了 A + token 校准 + 官方曲线对齐，不能称为完整 B。
+
+### 验证
+- 真机 English / 深色 / 1216×2640：`shots/ret9.mp4`（点第一条 entry → Edit record → 返回）逐帧：`ret9-f10.png` 编辑页/键盘淡出中、`ret9-f12.png` 目标行快照与 Home 重合、`ret9-f14.png` / `ret9-f20.png` 完全回到 Home；末段不再出现黑矩形；`ret9-frames.png` 为 98–145 帧总览。
+- 纯逻辑 `354 passed`（含更新后的 spring token 断言）；i18n `428 / used=380`；`check_m3e.py` 0/0；`verify_smoke.ps1` 按要求暂停；构建 59 源文件 / 213 类 / `MinamoLedger-3.69.apk`（尺寸见 README）。
+
 ## [3.68] — 2026-12-19 · versionCode 82
 
 ### 编辑一条 entry 再返回：落点回到那一行 + 恢复滚动位置

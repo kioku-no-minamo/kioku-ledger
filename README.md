@@ -10,15 +10,19 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.68-6750A4)
+![version](https://img.shields.io/badge/version-3.69-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.68
+## 当前版本 · v3.69
 
-**versionCode 82**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 83**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.69（container transform 收尾 + 官方弹簧时长）**
+- 返回容器加入**目标行快照**作为 incoming 内容，编辑页到 spatial 0.78→1 才淡出；末段不再出现 `c.surface` 的纯黑矩形，FAB 路径整块 morph 淡出交回 FAB。
+- 按 M3 官方 Web conversion 表校准 spring 时长：spatial 350/500/650（standard slow 750）、effects 150/200/300。**B 的 value+velocity 实时状态机尚未实现**（当前仍是预采样曲线 + 固定 ValueAnimator）。
 
 **3.68（编辑 entry 返回）**
 - 点列表里任意一条 entry 进 `Edit record` 再返回：**落点回到被点的那一行**（不再是第一条），并**恢复打开前的滚动位置**；AppBar 收起高度、FAB 收起态一起恢复，不重播列表 stagger。
@@ -69,9 +73,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.68 验证**：纯逻辑 `354 passed, 0 failed`；`check_i18n.py` 四语 `428 / used=380`；`check_m3e.py` 0 failure / 0 warning；真机滚动到 Recent entries（`Recent entries` y=316，第一行 y=556，第二行 y=776–880）→ 点第二行 → Edit record → 返回：dump 的 y 完全一致；`shots/ret8.mp4` / `ret8-f20.png` / `ret8-f26.png` 显示 morph 收拢到第二行，AppBar 收起、FAB 隐藏、底栏正常；`verify_smoke.ps1` 按用户要求暂停，未重跑；构建 `59` 源文件 / `213` 类 / `MinamoLedger-3.68.apk`（11,056 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English / Home 顶部。
+**3.69 验证**：纯逻辑 `354 passed, 0 failed`（SpringSpec 断言更新到官方时长）；`check_i18n.py` 四语 `428 / used=380`；`check_m3e.py` 0 failure / 0 warning；真机 English 深色录屏 `shots/ret9.mp4`（第一条 entry → Edit record → 返回）：`ret9-f10/f12/f14/f20.png` 无黑矩形、无空板，快照收拢到目标行；`ret9-frames.png` 总览；`verify_smoke.ps1` 暂停未重跑；构建 `59` 源文件 / `213` 类 / `MinamoLedger-3.69.apk`（11,060 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English。
 
-近期版本：`3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

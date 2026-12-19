@@ -17,6 +17,32 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.69", "2026-12-19", listOf(
+            i(
+                "container transform 返回不再是空板：把打开记录行时抓下的行快照作为容器里的 incoming 内容，" +
+                    "编辑页保持不透明到收拢末段（spatial 0.78→1）才淡出，露出的就是目标行；没有快照的 FAB 路径整块 morph " +
+                    "在 0.92→1 淡出交回 FAB。不再出现 c.surface 的纯黑 / 纯白矩形。同时按 M3 官方 Web conversion 表校准 " +
+                    "expressive / standard 弹簧时长（spatial fast/default/slow 350/500/650、standard slow 750；effects 150/200/300）",
+                "The closing container transform no longer ends on an empty plate: the row snapshot captured when opening the editor is " +
+                    "placed inside the container as incoming content; the editor stays opaque until the late spatial 0.78→1 fade so the " +
+                    "destination row is revealed. FAB-origin returns fade the whole morph at 0.92→1 back to the FAB. The c.surface " +
+                    "black/white rectangle is gone. Also aligned expressive/standard spring durations to the official M3 web conversion " +
+                    "table (spatial fast/default/slow 350/500/650, standard slow 750; effects 150/200/300)",
+                "戻りの container transform が空の板で終わらないようにしました：編集を開くときに取った行スナップショットを容器内の " +
+                    "incoming コンテンツとして置き、編集ページは spatial 0.78→1 の終盤まで不透明のままフェードアウトして目的の行を現します。" +
+                    "スナップショットのない FAB 経路は morph 全体を 0.92→1 でフェードさせ FAB に戻します。c.surface の真っ黒／真っ白な" +
+                    "矩形は出ません。M3 公式 Web conversion 表に合わせて expressive / standard スプリングの時間も調整しました" +
+                    "（spatial fast/default/slow 350/500/650、standard slow 750、effects 150/200/300）"
+            ),
+            i(
+                "返回落点 / 滚动恢复保持 3.66–3.68 的修复：live FAB、lastMorphRect 减 host padding、homeScrollY 恢复；" +
+                    "关闭收拢时编辑页到 0.78 才淡出（有行快照时），不再提前露出空底色",
+                "Return target and scroll restore keep the 3.66–3.68 fixes: live FAB, host-padding correction for lastMorphRect, " +
+                    "homeScrollY restore; with a row snapshot the editor only fades at 0.78 onward, so no empty surface is exposed early",
+                "戻りの着地点・スクロール復元は 3.66〜3.68 の修正を維持（live FAB、host padding 補正、homeScrollY 復元）。" +
+                    "行スナップショットがあるとき編集ページは 0.78 以降でフェードし、空の面を早く見せません"
+            )
+        )),
         Entry("3.68", "2026-12-19", listOf(
             i(
                 "修复「点一条 entry 编辑后返回」的两个问题：① 落点总是第一条（Home 返回时重建在顶部，而 lastMorphRect 记的是滚动后的屏幕坐标，" +

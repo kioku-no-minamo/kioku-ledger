@@ -7,6 +7,8 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -1168,6 +1170,8 @@ class MainActivity : Activity() {
     private var lastMorphRadius = 0f
     /** 上次是从 FAB 打开（而不是某条记录行）：关闭时应落到 **当前** FAB，而不是保存的旧矩形。 */
     private var lastMorphFromFab = false
+    /** 打开一条记录行时抓下的行快照；返回容器收拢末段用它作为「容器里的 incoming 内容」。 */
+    private var lastRowSnapshot: Bitmap? = null
     /** Home 当前滚动位置（px）；打开编辑页时记下，返回 / 保存重建 Home 后恢复。 */
     internal var homeScrollY = 0
     /** 一次性 Home 滚动恢复值；-1 = 不恢复（普通重建从顶部开始）。 */
@@ -1191,6 +1195,18 @@ class MainActivity : Activity() {
      * 首帧的 `setMorph` 必须在 `addView` 之前设置，避免整页闪一帧；来源坐标用
      * `getLocationInWindow` 转 host 坐标，并 clamp 到 host 内。
      */
+    /** 把一行记录画进 Bitmap：返回容器末段作为 incoming 内容，容器里不再只剩空底色。 */
+    private fun snapshotRow(v: View?): Bitmap? {
+        if (v == null || v.width <= 0 || v.height <= 0) return null
+        return try {
+            val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(bmp))
+            bmp
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     internal fun containerTransform(origin: View?, closing: Boolean, prepare: () -> Unit) {
         if (transforming) return
         val destPage = if (closing) 0 else 3
@@ -1249,6 +1265,8 @@ class MainActivity : Activity() {
         if (closing) {
             val current = pageView ?: if (host.childCount > 0) host.getChildAt(0) else null
             if (current == null) {
+                lastRowSnapshot?.recycle()
+                lastRowSnapshot = null
                 transforming = false
                 showPage(0, PageAnim.SLIDE_BACK)
                 return
@@ -1262,13 +1280,8 @@ class MainActivity : Activity() {
             // 应保持收起（旧代码无条件 resetFabScroll 会把它放出来，停在列表上）。编辑行来源
             // 的 morph 终点是记录行，FAB 在这一路本来就不该淡入。
             val hideFabAtEnd = homeScrollY > dp(Size.topBarCollapsed)
-            host.removeAllViews()
-            host.addView(home, pageParams(0))
-            // 顶栏在 host 之外：buildPage(0) 会立刻把它切成 Home 的「Minamo Ledger」，
-            // 盖住仍在收拢的编辑页标题（New record）。先藏起来，等裁剪矩形越过顶栏后再淡入。
-            appBar.alpha = 0f
-            editor.setBackgroundColor(c.surface)
-            morph.addView(editor, params)
+            val rowSnapshot = if (!lastMorphFromFab) lastRowSnapshot else null
+            val hasIncoming = rowSnapshot != null
             val targetHost = if (lastMorphFromFab) {
                 RectF(liveFab)
             } else {
@@ -1276,6 +1289,33 @@ class MainActivity : Activity() {
             }
             val target = RectF(targetHost).apply { offset(-padL, -padT) }
             val targetRadius = if (lastMorphRect != null) lastMorphRadius else dpf(Shape.L)
+            host.removeAllViews()
+            host.addView(home, pageParams(0))
+            // 顶栏在 host 之外：buildPage(0) 会立刻把它切成 Home 的「Minamo Ledger」，
+            // 盖住仍在收拢的编辑页标题（New record）。先藏起来，等裁剪矩形越过顶栏后再淡入。
+            appBar.alpha = 0f
+            editor.setBackgroundColor(c.surface)
+            // 容器里装 incoming：目标行的快照贴在目标矩形上，在编辑页下面。收拢末段编辑页淡出后
+            // 露出的是那行记录本身，而不是 MorphContainer 的空 c.surface 底（黑/白矩形）。
+            if (rowSnapshot != null) {
+                val incoming = ImageView(this).apply {
+                    setImageBitmap(rowSnapshot)
+                    scaleType = ImageView.ScaleType.FIT_XY
+                    isClickable = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                morph.addView(
+                    incoming,
+                    FrameLayout.LayoutParams(
+                        target.width().toInt().coerceAtLeast(1),
+                        target.height().toInt().coerceAtLeast(1)
+                    ).apply {
+                        leftMargin = target.left.toInt()
+                        topMargin = target.top.toInt()
+                    }
+                )
+            }
+            morph.addView(editor, params)
             morph.setMorph(fullRect, 0f, c.surface)
             host.addView(morph, params)
             fab.visibility = View.VISIBLE
@@ -1288,7 +1328,10 @@ class MainActivity : Activity() {
                 onEnd = {
                     morph.removeAllViews()
                     host.removeView(morph)
+                    lastRowSnapshot?.recycle()
+                    lastRowSnapshot = null
                     editor.alpha = 1f
+                    morph.alpha = 1f
                     fab.alpha = 1f
                     appBar.alpha = 1f
                     setNavVisible(true)
@@ -1317,10 +1360,18 @@ class MainActivity : Activity() {
                 // 容器收拢期间编辑页必须保持不透明（否则 Home 会从裁剪矩形里透出来，重影），
                 // FAB 也要等裁剪快落位时才出现——不能从第一帧就浮在编辑页键盘上。
                 // 三者都用 spatial 进度做晚段淡入/淡出，而不是 fast effects（太快）。
-                val editorFade = ((sp - 0.60f) / 0.40f).coerceIn(0f, 1f)
+                // 有 incoming 行快照时：编辑页留到 0.78 再淡出，露出的就是目标行；容器底始终被
+                // incoming 盖住，不会出现空板。没有 incoming（FAB / 关闭动画的兜底）时：整块
+                // morph 在最后淡出，交回背后的 FAB，也不留空板。
+                val editorFade = if (hasIncoming) {
+                    ((sp - 0.78f) / 0.22f).coerceIn(0f, 1f)
+                } else {
+                    ((sp - 0.60f) / 0.40f).coerceIn(0f, 1f)
+                }
                 val fabIn = ((sp - 0.80f) / 0.20f).coerceIn(0f, 1f)
                 val barIn = ((sp - 0.25f) / 0.35f).coerceIn(0f, 1f)
                 editor.alpha = 1f - editorFade
+                morph.alpha = if (hasIncoming) 1f else 1f - ((sp - 0.92f) / 0.08f).coerceIn(0f, 1f)
                 fab.alpha = if (hideFabAtEnd) 0f else fabIn
                 appBar.alpha = barIn
             }
@@ -1334,6 +1385,8 @@ class MainActivity : Activity() {
             lastMorphRect = RectF(startHost)
             lastMorphRadius = dpf(Shape.L)
             lastMorphFromFab = fromFab
+            lastRowSnapshot?.recycle()
+            lastRowSnapshot = if (fromFab) null else snapshotRow(origin)
             val start = RectF(startHost).apply { offset(-padL, -padT) }
             morph.addView(editor, params)
             morph.setMorph(RectF(start), lastMorphRadius, c.surface)

@@ -152,6 +152,10 @@
 > **坐标空间（3.67 修）**：`MorphContainer` 是 `host` 的子视图，`host` 有 `paddingTop=状态栏 inset`（本机 ~135px，rail 还有 left padding）；`rectInHost()` 是 host 窗口坐标。`morph.setMorph` 前必须减 `host.paddingLeft/Top`（`fullRect` 也要用 local 的 `(-padL,-padT,hostW-padL,hostH-padT)`），否则整张裁剪矩形下移一个状态栏高度，返回黑底停在 FAB 下方。日志里的 rect 都在 host 空间、看着对齐也可能画面偏；必须录屏看 FAB 下方是否有黑块。
 >
 > **编辑行返回要恢复滚动**（3.68 修）：`lastMorphRect` 是滚动后的屏幕坐标；重建 Home 若从顶部开始，落点就跑到第一条。`openEditor` 记 `homeScrollY`，HomeView 首次 layout 后 `scrollTo` 恢复，并同步 `applyAppBarHeight` 与 FAB 收起态（`hideFabImmediately()`；container 收尾用 `hideFabAtEnd` 决定是否 `resetFabScroll`）；`transforming` 期间 scroll listener 不抢 `setFabScrolled`；恢复滚动 / 从编辑保存返回不播行 stagger。普通切 tab / 换月 / 筛选仍从顶开始（`homeScrollRestoreY` 一次性消费）。
+>
+> **容器里必须有 incoming 内容**（3.69 修）：返回只把 editor 放进 `MorphContainer` 时，editor alpha 到 0 后只剩不透明 `c.surface` 空板（黑/白矩形），直到 onEnd。打开行时 `snapshotRow(origin)` 保存行 Bitmap；返回时作为 incoming ImageView 贴在 target local rect，editor 到 spatial 0.78→1 才淡出；FAB 路径整块 morph 0.92→1 淡出。**不要用“把 editor alpha 提前淡到 0”解决重影**——那是 3.66 的错路。
+>
+> **官方时长（3.69）**：`Spring.kt` 的 settleMs 以 M3 Web conversion 表为准：spatial 350/500/650（standard slow 750），effects 150/200/300；阻尼/刚度与 `ExpressiveMotionTokens` 一致。**注意**：`runSprings` 仍是预采样 + 固定 ValueAnimator，中断零速度重启；真正的 value+velocity 状态机/retarget 尚未落地（B 未完成）。
 
 ## 9. 页面模板
 
