@@ -16,7 +16,7 @@ import java.util.Locale
  * 首页的「日历」卡片：只读月历，每个格子显示当天的**收支净额**（收入 − 支出）。
  *
  * 两种形态：
- * - **收起**（默认）：只有表头 + **一行**（今天所在的那一周，选了某天就跟着那一天走）。
+ * - **收起**（默认）：只有表头 + **星期表头 + 一行**（今天所在的那一周，选了某天就跟着那一天走）。
  *   首页本来就要能直接看到最近几笔账，展开的六行月历会把它们全顶到屏幕外。
  * - 表头右侧给**本周净额**（收起态看到的就是这一周，与屏幕上的行对得上）；只在锚点周
  *   正好是今天那一周时显示。**不重复本月净额**——那是上面 Balance tile 的活。
@@ -31,9 +31,18 @@ import java.util.Locale
  * 日期格放进 surfaceContainerHigh 的 16dp 内嵌面板；点某天仍是 secondaryContainer +
  * FULL 胶囊（未选为 12dp 圆角），今天仍只给主色 + 强调字重，不叠圆形。
  *
- * 动效：箭头旋转走 fast spatial 弹簧；内容展开时高度走 default spatial 弹簧，内容被父容器
- * 裁切（clipChildren）+ 轻微下滑 + effects 淡入；收起时先缩高度再换回收起行，避免中途跳变。
- * 都用 MotionSpec / M3ESpring，并尊重系统减少动态效果。
+ * 3.60 起收起态也带**星期表头**（Sun…Sat / 周日…周六），不再是一排没有上下文的 13…19 数字；
+ * 收起行是「锚点周」，有金额的格子照常显示净额。
+ *
+ * 动效：箭头旋转走 fast spatial 弹簧；展开时高度走 default spatial 弹簧，内容被裁切 +
+ * 轻微下滑 + effects 淡入。
+ *
+ * **收起动画（3.60 修）**：旧做法是保留展开内容把 body 高度从整月缩到一行，结束时才把内容
+ * 换成锚点周；缩到一半时看到的是表头/第一周，最后突然跳到锚点周（比如 13–19），所以看着
+ * 像「先卷帘、再闪一下」。现在改为在 panel 上叠一层**收起态快照**（星期表头 + 锚点周）并
+ * 淡入，同时把下方展开内容的高度用 spatial 弹簧卷起；结束时 body 换成与 overlay 完全相同的
+ * 收起态再移除 overlay，同帧替换，不再跳变。所有动效走 MotionSpec / M3ESpring，并尊重减少
+ * 动态效果。
  *
  * 版式上几个必须守住的点（踩过）：
  * - **日号槽和金额槽都是固定高度**，没有金额的格子也占位。否则「今天没记录」的格子只有
@@ -81,16 +90,17 @@ class HomeCalendarCard(
     private val chevronOrb = FrameLayout(act).apply {
         addView(chevron, FrameLayout.LayoutParams(act.dp(Size.icon), act.dp(Size.icon), Gravity.CENTER))
     }
-    private val panel = LinearLayout(act).apply {
-        orientation = VERTICAL
+    private val panel = FrameLayout(act).apply {
         background = act.roundBg(c.surfaceContainerHigh, Shape.L)
         setPadding(act.dp(Space.xs), act.dp(Space.xs), act.dp(Space.xs), act.dp(Space.xs))
-        addView(body, LayoutParams(MATCH, WRAP))
+        addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
     }
 
     private var expanded: Boolean = expanded
     private var chevronAnim: ValueAnimator? = null
     private var bodyAnim: ValueAnimator? = null
+    /** 收起动画期间盖在展开内容上的「收起态快照」；动画结束 / 被取消时移除。 */
+    private var collapseOverlay: View? = null
 
     init {
         orientation = VERTICAL
@@ -196,11 +206,14 @@ class HomeCalendarCard(
     /**
      * 重建 body 并处理展开 / 收起的高度过渡。
      * - 展开：先量完整月历高度，再从当前高度长开；内容被 body 裁切，同时淡入 + 8dp 下滑。
-     * - 收起：先保留展开内容把高度缩到「收起行」，结束时再换内容，避免中途跳一下。
+     * - 收起：把收起态（星期表头 + 锚点周）做成 overlay 淡入盖住顶部，同时把展开 body 的高度
+     *   卷到 overlay 的高度；结束时同帧替换 body 内容，避免「先看到第一周再闪到锚点周」。
      */
     private fun renderBody(animate: Boolean) {
         bodyAnim?.cancel()
         bodyAnim = null
+        collapseOverlay?.let { if (it.parent === panel) panel.removeView(it) }
+        collapseOverlay = null
         val w = body.width
         val fromHeight = body.height
         if (!animate || !Motion.enabled(act) || fromHeight <= 0 || w <= 0) {
@@ -240,29 +253,51 @@ class HomeCalendarCard(
                 body.translationY = -slide * (1f - p)
             }
         } else {
-            val collapsed = rowAt(collapsedRow())
-            collapsed.measure(
+            // 先量一枚与最终收起态完全一致的 overlay（星期表头 + 锚点周）。
+            // overlay 外层是**不透明**的 surfaceContainerHigh 色板，只有里面的内容做 effects 淡入；
+            // 不能整个 overlay 做 alpha 淡入——那会让下面「1–5 / 6–12」的日期和金额透上来（重影）。
+            val overlayInner = collapsedContent()
+            overlayInner.measure(
                 View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             )
-            val target = collapsed.measuredHeight
+            val target = overlayInner.measuredHeight
             if (target <= 0) {
                 buildBody(false)
                 resetBodyHeight()
                 return
             }
+            val slide = act.dpf(Space.xs).toFloat()
+            overlayInner.alpha = 0f
+            overlayInner.translationY = slide
+            val plate = FrameLayout(act).apply {
+                setBackgroundColor(c.surfaceContainerHigh)
+                // 动画期间盖住展开的行：吞掉日期点击，避免收起到一半误选到即将消失的日期。
+                isClickable = true
+                setOnClickListener { }
+                addView(overlayInner, FrameLayout.LayoutParams(MATCH, WRAP))
+            }
+            panel.addView(plate, FrameLayout.LayoutParams(MATCH, WRAP))
+            collapseOverlay = plate
+            body.alpha = 1f
+            body.translationY = 0f
             setBodyHeight(fromHeight)
             bodyAnim = MotionSpec.runSprings(
                 act,
                 spatial = M3ESpring.expressiveDefaultSpatial,
+                effects = M3ESpring.expressiveDefaultEffects,
                 onEnd = {
                     buildBody(false)
                     resetBodyHeight()
+                    collapseOverlay?.let { if (it.parent === panel) panel.removeView(it) }
+                    collapseOverlay = null
                     bodyAnim = null
                 }
-            ) { sp, _ ->
+            ) { sp, ef ->
                 val p = sp.coerceIn(0f, 1f)
                 setBodyHeight(fromHeight + ((target - fromHeight) * p).toInt())
+                overlayInner.alpha = ef
+                overlayInner.translationY = slide * (1f - ef)
             }
         }
     }
@@ -270,12 +305,21 @@ class HomeCalendarCard(
     private fun buildBody(expanded: Boolean) {
         body.removeAllViews()
         if (expanded) {
-            // 星期表头只在展开时有意义；收起时一行格子省下 28dp，够多显示半条记录
             body.addView(weekHeader(), LayoutParams(MATCH, WRAP))
             for (i in 0 until weeks) body.addView(rowAt(i), LayoutParams(MATCH, WRAP))
         } else {
-            body.addView(rowAt(collapsedRow()), LayoutParams(MATCH, WRAP))
+            // 收起也保留星期表头：单独一排 13…19 看着像失去上下文的数字。
+            body.addView(collapsedContent(), LayoutParams(MATCH, WRAP))
         }
+    }
+
+    /** 收起态内容：星期表头 + 锚点周（今天 / 选中日所在那一周）。 */
+    private fun collapsedContent(): LinearLayout = LinearLayout(act).apply {
+        orientation = VERTICAL
+        // Overlay 阶段用于盖住下方展开内容；和 panel 同色，避免透出旧行。
+        setBackgroundColor(c.surfaceContainerHigh)
+        addView(weekHeader(), LayoutParams(MATCH, WRAP))
+        addView(rowAt(collapsedRow()), LayoutParams(MATCH, WRAP))
     }
 
     private fun setBodyHeight(h: Int) {

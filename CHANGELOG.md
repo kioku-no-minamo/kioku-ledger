@@ -2,6 +2,24 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.60] — 2026-12-19 · versionCode 74
+
+### 首页日历收起态
+- 收起态在日期行上方补回 **星期表头**（Sun…Sat / 日…六 / 日语 / 拉丁语随 `week_*`），不再是一排没有上下文的 `13 14 15 16 17 18 19`；仍保留本周净额胶囊、今天主色强调、有金额的格子显示净额。
+- 面板仍为 `surfaceContainerHigh` 16dp 内嵌块 + `surfaceContainerLow` 28dp 外卡；收起 / 展开内容共用 `collapsedContent()` / `weekHeader()`，高度增加一行 24dp 星期槽，Recent entries 仍能在一屏内看到。
+
+### 日历收起动画（根因 + 修复）
+- 旧实现：收起时保留**整月**内容，把 `body` 高度从整月缩到锚点周一行；因为裁切从下往上，画面先显示表头+第 1 周，缩到最小时才 `buildBody(false)` 换成锚点周（如 13–19）→ **结束时内容突然跳一下**。
+- 第一次修复尝试（透明 overlay 淡入）在录屏逐帧检查时发现：overlay 自己 alpha <1，下方整月日期 / 金额会透上来，出现**重影**（`shots/cal-frames`，已废弃）；因此最终方案：
+  - 在 `panel`（改为 `FrameLayout`）上叠加一层**不透明** `surfaceContainerHigh` 色板，里面是「星期表头 + 锚点周」的收起态快照；
+  - 色板始终 alpha=1，盖住顶部旧内容；只对色板里的内容做 `effects default` 淡入 + 4dp 上移；同时 `body` 高度用 `spatial default` 弹簧卷起，下面尚未收完的整月行依然可见；
+  - `onEnd` 同帧把 `body` 换成与快照完全一致的收起内容、复位高度并移除 overlay，不会跳变；overlay 在动画期间吞掉日期点击，避免误选正在消失的日期；
+  - 快速连点：`renderBody` 开始先 cancel 旧 animator、移除上一轮 overlay；展开 / 收起任意中断都从当前高度继续。
+- 录制验证：`screenrecord` 10fps 逐帧看收起（`shots/cal-collapse2.mp4` / `cal-collapse2-sheet.png`）：不再有结束时跳行；不透明色板下无重影；收起、展开、4 连点后状态都正确；深色下正常。
+
+### 验证
+- 构建 55 源文件 / 185 类；纯逻辑 310 passed；i18n 389 / used=340；`check_m3e.py` 0/0；`verify_smoke.ps1` 11/11、SelfTest 22 项 PASS（中文跑完恢复 English）；数据未改（919 / 预算 0 / 规则 0 / USD 6.703761）。
+
 ## [3.59] — 2026-12-19 · versionCode 73
 
 ### 汇率 / 折算对话框重做（Editor）

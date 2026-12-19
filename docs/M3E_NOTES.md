@@ -181,6 +181,7 @@ python tools/check_i18n.py      # 四语表齐平 + 占位符
 - **页面过渡**：只跟踪 `pageView`，不要 `host.getChildAt(0)`；新跳转先取消旧 animator、移除所有非当前页，旧页在新过渡的 `onEnd` 移除；fade-through 新页也要有不透明 `c.surface` 底。容器过渡同样维护 `pageView`。
 - **编辑页与系统输入法**：记账页的内置 Keypad 不会自动让位给系统 IME。任何带 `EditText` 的对话框（汇率 / 新标签 / 新维度 / 时间）打开前先 `hideKeypadForDialog()`，`onDismiss` 再恢复；保存值优先**原地更新**（如汇率行 + `refreshAmount()`），不要在 IME 未收完时 `showPage(3, NONE)` 整页重建，否则新 editor 会被旧 IME inset 压扁；必须重建时在对话框 dismiss 里 `decorView.requestApplyInsets()`。
 - **多模式输入**：汇率这类「可填 A 或可填 B」的字段用 M3E connected button group 切换，而不是两个并排输入框或让用户心算；切换模式互相预填，但要区分「用户真的改过」与「只是切换」（避免 2 位小数回算丢精度）；用 `MdDialog.positiveGuard` 做就地校验、不通过不关窗。
+- **裁切卷帘的收尾**：高度从 A 缩到 B 时，若 A 的内容和 B 的内容不同，不要在动画结束才换内容（会先看到 A 顶部再闪到 B）。用一个不透明的 B 快照 overlay 淡入盖住顶部，同时把 A 的高度卷到 B 的高度，结束同帧替换；overlay 必须不透明、只 fade 内部内容，否则 A 会透上来变重影（HomeCalendar 收起态即此模式；见 `shots/cal-collapse2-sheet.png`）。
 - **M3E 不是“越粗越像”**：`setSingleLine` 这类 framework 行为、旧页叠加这类过渡状态 bug，比圆角大小更影响观感；改完逐页 + 快速切换 + 返回都验一遍。
 
 ## 11. 刻意保留的近似与不引用的部分

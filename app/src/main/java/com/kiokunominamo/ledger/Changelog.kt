@@ -17,6 +17,26 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.60", "2026-12-19", listOf(
+            i(
+                "首页日历收起时补上星期表头（日 / 一 / … / 六），单周不再是一排没有上下文的日期；收起态与展开态用同一套 M3E 容器",
+                "The collapsed Home calendar now keeps the weekday header, so a single week no longer reads as a row of dates " +
+                    "without context; collapsed and expanded states share the same M3E container",
+                "ホームのカレンダーを閉じた状態にも曜日見出しを残し、文脈のない数字の列に見えないようにしました。閉じた状態と" +
+                    "開いた状態が同じ M3E コンテナを使います"
+            ),
+            i(
+                "修好日历收起动画：不再把整月内容一路卷到一行、结束时突然跳到锚点周；现在用不透明色板淡入「星期表头 + 锚点周」，" +
+                    "同时把展开内容用 spatial 弹簧卷起，收尾同帧替换，不再重影 / 跳变；快速连点展开收起也稳定",
+                "Fixed the calendar collapse animation: the month no longer squeezes down to one row and then jumps to the " +
+                    "anchor week. An opaque plate now fades in the weekday header + anchor week while the expanded content " +
+                    "folds with a spatial spring, and the final swap happens in the same frame — no ghosting or jumping. " +
+                    "Rapid expand/collapse taps are stable too",
+                "カレンダーを閉じる動きを修正しました。月全体を一行まで縮めてから急に基準の週へ切り替わるのをやめ、" +
+                    "不透明な色板の上で曜日見出し＋基準の週をフェードインさせながら、展開内容を spatial スプリングで" +
+                    "畳みます。最後は同じフレームで入れ替えるので残像や飛びがなく、素早い連続タップでも安定します"
+            )
+        )),
         Entry("3.59", "2026-12-19", listOf(
             i(
                 "汇率对话框重做：现在可以二选一——「填写汇率」或「填写本位币金额」。" +
