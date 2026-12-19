@@ -13,7 +13,6 @@ internal val JP: Map<String, String> = mapOf(
     "tab_settings" to "設定",
     "subtitle" to "オフライン家計簿 · 1 件ずつ記録",
     "expense_month" to "今月の支出",
-    "income_month" to "今月の収入",
     "balance" to "収支",
     "budget" to "月次予算",
     "budget_left" to "残り",

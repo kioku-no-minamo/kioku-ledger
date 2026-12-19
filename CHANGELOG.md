@@ -2,6 +2,18 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.73] — 2026-12-19 · versionCode 87
+
+### Home 数字抬头排版
+- Hero「Expenses this month」：`LabelLarge 14sp` → **`TitleMedium 16sp`**（700 / 满色 onPrimaryContainer）。
+- Income / Balance 两块：`LabelMedium 12sp` → **`LabelLarge 14sp`**；label 与 chevron 的 alpha `0.82 → 0.92`。
+- 英文 `Income this month` → **`Income`**（月份已在切换条和 hero 说明，不再重复）；`Balance` 保持；复用已有 `income` key，删掉未使用的 `income_month`（四语 −1 key）。
+- 金额字号（hero 45 / tile 22）、字号体系与布局结构未动；hero 行高 +4dp、tile label 行高 +4dp。
+
+### 验证
+- 英文普通 Home：`Expenses this month` 16sp、`Income` / `Balance` 14sp，单行无截断（`shots/home-type.png`）；bounds 显示三个 label 的 height 分别 50 / 44 / 44 px，金额字号未变。
+- 日筛选（12/16）：`Expenses on Dec 16` / `Income on Dec 16` / `Balance on Dec 16` 全部单行、无省略号（`shots/home-day.png`）；i18n 四语 427 / used=379；`check_m3e.py` 0/0；纯逻辑 354 passed；构建 60 源文件 / 216 类 / `MinamoLedger-3.73.apk`（11,068 KB）。
+
 ## [3.72] — 2026-12-19 · versionCode 86
 
 ### B 完成：最后两处迁移 + runSprings 引擎换成实时解算

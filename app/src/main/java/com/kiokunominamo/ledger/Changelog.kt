@@ -17,6 +17,33 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.73", "2026-12-19", listOf(
+            i(
+                "Home 数字抬头排版：hero「Expenses this month」LabelLarge 14 → TitleMedium 16sp（700 / 满色）；" +
+                    "Income / Balance 两块从 LabelMedium 12 提到 LabelLarge 14，label 与 chevron 的 alpha 0.82 → 0.92；" +
+                    "英文「Income this month」改为「Income」（月份已在切换条与 hero 说明，不再重复），Balance 保持；" +
+                    "用已有 income key，移除未使用的 income_month。金额字号（45 / 22）与布局结构不动。",
+                "Home stat labels: hero 'Expenses this month' LabelLarge 14 → TitleMedium 16sp (700 / full color); the Income / Balance " +
+                    "tiles move from LabelMedium 12 to LabelLarge 14, with label and chevron alpha 0.82 → 0.92; English 'Income this month' " +
+                    "shortens to 'Income' (the month is already in the switcher and the hero label), Balance unchanged; reuses the existing " +
+                    "income key and removes the now-unused income_month. Amount sizes (45 / 22) and the layout structure are unchanged",
+                "Home の数値見出しのタイポグラフィ：hero「Expenses this month」を LabelLarge 14 → TitleMedium 16sp（700／フルカラー）、" +
+                    "Income／Balance タイルは LabelMedium 12 → LabelLarge 14、ラベルと chevron の alpha 0.82 → 0.92。英語「Income this month」は" +
+                    "「Income」に短縮（月は切替バーと hero にあるため重複を排除）、Balance はそのまま。既存の income キーを使い、" +
+                    "未使用になった income_month を削除。金額サイズ（45／22）とレイアウト構造は変更なし"
+            ),
+            i(
+                "验证：英文 Home 普通态（shots/home-type.png）「Expenses this month」16sp、「Income」「Balance」14sp 单行不截断；" +
+                    "点日历 12/16 的日筛选态（shots/home-day.png）「Expenses on Dec 16」「Income on Dec 16」「Balance on Dec 16」均单行、无省略号；" +
+                    "i18n 四语 427 key / used=379；金额字号未动",
+                "Verified in English: normal Home (shots/home-type.png) shows 'Expenses this month' at 16sp and 'Income' / 'Balance' at 14sp, " +
+                    "all single-line without truncation; with the Dec 16 day filter (shots/home-day.png), 'Expenses on Dec 16' / 'Income on Dec 16' / " +
+                    "'Balance on Dec 16' all stay single-line with no ellipsis; i18n 427 keys / used=379 across four languages; amount sizes unchanged",
+                "英語で検証：通常 Home（shots/home-type.png）は「Expenses this month」16sp、「Income」「Balance」14sp がすべて 1 行で切れなし。" +
+                    "カレンダーの 12/16 日フィルタ時（shots/home-day.png）も「Expenses on Dec 16」「Income on Dec 16」「Balance on Dec 16」が" +
+                    "1 行・省略なし。i18n は 4 言語 427 キー / used=379、金額サイズは変更なし"
+            )
+        )),
         Entry("3.72", "2026-12-19", listOf(
             i(
                 "B 完成：① HomeCalendar 展开/收起——chevron 用持久 SpringValue（连续点展开/收起保留 rotation 位置与角速度），" +

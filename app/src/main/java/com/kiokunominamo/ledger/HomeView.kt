@@ -169,7 +169,7 @@ internal class HomePage(private val act: MainActivity) {
             )
         }
         heroTop.addView(
-            txt(expenseLabel(), TypeRole.LabelLarge.size, c.onPrimaryContainer, heavy = true).apply {
+            txt(expenseLabel(), TypeRole.TitleMedium.size, c.onPrimaryContainer, heavy = true).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             },
@@ -560,7 +560,7 @@ internal class HomePage(private val act: MainActivity) {
             gravity = Gravity.CENTER_VERTICAL
         }
         head.addView(
-            txt(label, TypeRole.LabelMedium.size, withAlpha(on, 0.82f), heavy = true).apply {
+            txt(label, TypeRole.LabelLarge.size, withAlpha(on, 0.92f), heavy = true).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             },
@@ -570,7 +570,7 @@ internal class HomePage(private val act: MainActivity) {
             head.addView(
                 ImageView(this).apply {
                     setImageResource(R.drawable.ic_chevron_right)
-                    setColorFilter(withAlpha(on, 0.82f))
+                    setColorFilter(withAlpha(on, 0.92f))
                 },
                 LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)).apply {
                     leftMargin = dp(Space.xs)
@@ -596,7 +596,7 @@ internal class HomePage(private val act: MainActivity) {
     }
 
     fun incomeLabel(): String = act.run {
-        daySuffix()?.let { String.format(L.t("income_on"), it) } ?: L.t("income_month")
+        daySuffix()?.let { String.format(L.t("income_on"), it) } ?: L.t("income")
     }
 
     fun balanceLabel(): String = act.run {

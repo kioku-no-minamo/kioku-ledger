@@ -18,7 +18,6 @@ internal val LA: Map<String, String> = mapOf(
     "tab_settings" to "Optiones",
     "subtitle" to "Codex privatus · singulae syngraphae",
     "expense_month" to "Impensae huius mensis",
-    "income_month" to "Reditus huius mensis",
     "balance" to "Reliquum",
     "budget" to "Provisum menstruum",
     "budget_left" to "Reliquum",
