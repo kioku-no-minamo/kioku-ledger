@@ -2,6 +2,23 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.63] — 2026-12-19 · versionCode 77
+
+### Stats · 「更多视角」四张图
+- 在原有趋势卡之后新增 **More views / 更多视角** 区块，一个 M3E connected button group 在四张图间切换（选中项存在 `MainActivity.statsChartMode`，换周期 / 筛选 / 切页回来仍保留；切换只重绘 tab 与卡片显隐，不重走整页、不跳滚动位置）。四张全部原生 Canvas 自绘，不引入任何图表库。
+- **Sankey · 资金流向**（`SankeyView`）：付款账户（左）→ 支出分类（右）。源取金额 top 3 + `Other +N`，目标取 top 4 + `Other +N`；节点/条带宽高正比金额，节点旁显示名称与金额，条带按目标分类着色。只画**纯支出凭证**（借方全是叶子费用科目、贷方全是资产 / 负债 / 权益），多腿拆分类按腿精确分叉；多来源 / 多目标按腿顺序贪心分配，源与目标总数严格守恒。节点至少留 32dp 标签高度，小节点不叠字（3.62 的 `SplitLedger` 多腿数据可直接出图）。
+- **Chord · 账户 × 分类**（`ChordView`）：同一批纯支出流画成圆形：左半圈账户、右半圈分类，丝带连接并随目标分类着色；圆心盖住穿心丝带显示 `Total`，下方两栏图例列全部节点与紧凑金额（避免窄屏圆周文字碰撞）。
+- **Heatmap · 星期 × 分类**（`HeatmapView`）：行 = top 4 支出分类 + `Other +N`，列 = Mon…Sun；每格是实际发生在该星期的金额，颜色在 `surfaceContainerHigh → primary` 间按 √(v/max) 5 档渐变，非零格内写紧凑金额（1.1k / 333 / 8.9 / 0.01），按背景亮度在 `onSurface` / `onPrimary` 里选对比更好的字色；底部 `Less … More` 色阶。空白格用 9% `onSurfaceVariant`，保持零值比低金额更轻（修过一次 Canvas `alpha` 覆盖导致空白格发亮的 bug）。
+- **Radial Bar · 星期支出**（`RadialBarView`）：周一到周日七圈（外→内），弧长相对**花费最多的一天**（最多 320°、圆头），颜色 `primary → tertiary` 渐变；中心显示峰值星期、占比、区间合计；下方 4×2 周几 + 金额图例。没有再做一份「分类占比」径向柱——那会与已有 donut 重复；这里讲「哪一天花得最多」。
+- 口径：四张图都使用当前 Stats 的**区间 + 维度筛选**，数据从当前 `exp`（`recordsIn` 非收入记录）映射回 `Entry` 后由新增纯逻辑 `StatsCharts` 计算：
+  - `expenseFlows`（Sankey / Chord）只收纯支出凭证；FX 换汇带损失这种同时借资产账户的凭证不进入账户→分类流（仍进入 heatmap / radial 的费用腿），工资 / 转账 / 货基申购无费用腿也不进入——因此这两张图的合计可能小于 hero 支出；
+  - `expenseSlices`（Heatmap 行）/ `expenseHeat` / `expenseByWeekday`（Radial）按叶子费用科目计，和现有支出总额同口径（含 FX 损失费用腿）。
+  - 新增 `StatsCharts.kt`（纯 Kotlin，10 项 JVM 断言：拆分类两段流、信用卡来源、多来源分配守恒、salary / fund / FX 排除、slice / heat / weekday 合计）与 `StatsChartViews.kt`；`RevealableChart` 接口统一 donut / trend / 新图（新图卡片按现有 Stats 入场队列做卡片级 reveal）。
+
+### 验证
+- 真机 English / 深色 + English / 浅色，Month / Year；四 tab 一一截图核对（`shots/stats-sankey2.png`、`stats-chord2.png`、`stats-heat2.png`、`stats-radial2.png`、`stats-light-*.png`）；换到 Year 后仍保持 Chord 选中；Week 无支出时沿用原空状态；测试数据未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），测试完恢复深色与 English。
+- 纯逻辑 **354 passed, 0 failed**；i18n 四语 **428 / used=380**；`check_m3e.py` 0/0；`verify_smoke.ps1` 11/11、SelfTest 22 项；构建 59 源文件 / 212 类 / 11,048 KB（以最终 3.63 构建为准）。
+
 ## [3.62] — 2026-12-19 · versionCode 76
 
 ### 多腿分录（拆分记账）

@@ -411,7 +411,23 @@ internal val LA: Map<String, String> = mapOf(
     "split_choose_account" to "Rationem elige",
     "split_pick_account" to "Rationem elige…",
     "split_account" to "Ratio",
-    "split_record_title" to "Divisum · %1\$d partes"
+    "split_record_title" to "Divisum · %1\$d partes",
+    "stats_more_charts" to "Plures aspectus",
+    "stats_tab_sankey" to "Fluxus",
+    "stats_tab_chord" to "Funes",
+    "stats_tab_heat" to "Calor",
+    "stats_tab_radial" to "Radii",
+    "stats_sankey_title" to "Fluxus pecuniae",
+    "stats_sankey_desc" to "Impensae purae: rationes solventes → categoriae; quo latior taenia, eo maior summa.",
+    "stats_chord_title" to "Ratio × categoria",
+    "stats_chord_desc" to "Impensae purae: rationes et categoriae in circulo; quo crassior taenia, eo maior summa.",
+    "stats_heat_title" to "Dies × categoria",
+    "stats_heat_desc" to "Quaeque cella impensam categoriae diei ostendit; quo obscurior, eo maior.",
+    "stats_radial_title" to "Impensae per diem",
+    "stats_radial_desc" to "Septem anuli a Lunae die ad Solis; longissimus est summa maxima.",
+    "stats_chart_empty" to "In hoc spatio nondum satis pecuniae ad hanc tabulam pingendam est.",
+    "stats_heat_less" to "Minus",
+    "stats_heat_more" to "Plus"
 )
 
 /** 内置账户/分组的拉丁语显示名（用户改过的名字仍原样显示）。 */

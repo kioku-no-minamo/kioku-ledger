@@ -173,6 +173,8 @@ class MainActivity : Activity() {
     internal var calendarExpanded = false
     /** 统计页口径：0 = 月，1 = 周，2 = 年 */
     internal var statsPeriod = 0
+    /** 统计页「更多视角」：0 = Sankey，1 = Chord，2 = Heatmap，3 = Radial Bar */
+    internal var statsChartMode = 0
 
     // ---- 宽屏首页的「列表 + 详情」----
     /** ≥840dp 时首页是左右两栏：左列表、右详情/概况。手机上是单列，这些字段保持空。 */

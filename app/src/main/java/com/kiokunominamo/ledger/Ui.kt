@@ -236,8 +236,13 @@ class BarView(ctx: Context) : View(ctx) {
     }
 }
 
+/** 可以按 0..1 进度做入场 reveal 的自绘图表（Stats 页统一由 MotionSpec spatial 驱动）。 */
+interface RevealableChart {
+    var reveal: Float
+}
+
 /** 环形占比图 */
-class DonutView(ctx: Context) : View(ctx) {
+class DonutView(ctx: Context) : View(ctx), RevealableChart {
     private val parts = ArrayList<Pair<Float, Int>>()
     var centerTop = ""
     var centerSub = ""
@@ -245,7 +250,7 @@ class DonutView(ctx: Context) : View(ctx) {
     var cSub = 0
     var emptyColor = 0
     /** M3E reveal：0..1，由页面用 MotionSpec spatial 驱动；clamp 后不会画出 >360°。 */
-    var reveal = 1f
+    override var reveal = 1f
 
     fun setData(list: List<Pair<Float, Int>>) {
         parts.clear()
@@ -301,14 +306,14 @@ class DonutView(ctx: Context) : View(ctx) {
 }
 
 /** 柱状趋势图 */
-class TrendView(ctx: Context) : View(ctx) {
+class TrendView(ctx: Context) : View(ctx), RevealableChart {
     val labels = ArrayList<String>()
     val values = ArrayList<Float>()
     var barColor = 0
     var barColorCurrent = 0
     var labelColor = 0
     /** M3E reveal：0..1；柱高从底部长出来，避免负值 / 过冲。 */
-    var reveal = 1f
+    override var reveal = 1f
 
     override fun onDraw(canvas: Canvas) {
         if (values.isEmpty()) return

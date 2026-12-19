@@ -168,6 +168,11 @@ object Size {
     const val donutChart = 210f
     /** 统计页趋势图高度。 */
     const val trendChart = 150f
+    /** 统计页「更多视角」四张图的高度。 */
+    const val sankeyChart = 244f
+    const val chordChart = 248f
+    const val heatChart = 214f
+    const val radialChart = 272f
     /** 统计页左栏（图表）最大宽度。 */
     const val statsChartsMax = 480f
     /** 图例圆点。 */

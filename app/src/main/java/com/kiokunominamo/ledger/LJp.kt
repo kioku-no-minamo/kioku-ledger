@@ -406,7 +406,23 @@ internal val JP: Map<String, String> = mapOf(
     "split_choose_account" to "勘定科目を選択",
     "split_pick_account" to "勘定科目を選択…",
     "split_account" to "勘定科目 / 口座",
-    "split_record_title" to "分割 · %1\$d 科目"
+    "split_record_title" to "分割 · %1\$d 科目",
+    "stats_more_charts" to "もっと見る",
+    "stats_tab_sankey" to "サンキー",
+    "stats_tab_chord" to "コード",
+    "stats_tab_heat" to "ヒート",
+    "stats_tab_radial" to "ラジアル",
+    "stats_sankey_title" to "資金の流れ",
+    "stats_sankey_desc" to "純粋な支出仕訳：支払口座 → 支出科目。帯が太いほど金額が大きい。",
+    "stats_chord_title" to "口座 × 科目",
+    "stats_chord_desc" to "純粋な支出仕訳の口座と科目を円周に並べ、帯が太いほど金額が大きい。",
+    "stats_heat_title" to "曜日 × 科目",
+    "stats_heat_desc" to "各マスは科目×曜日の支出。色が濃いほど金額が大きい。",
+    "stats_radial_title" to "曜日別支出",
+    "stats_radial_desc" to "7 本のリングが月〜日。一番長いリングが最も使った曜日。",
+    "stats_chart_empty" to "この期間にはこの図を描くための十分な口座→科目の支出データがありません。",
+    "stats_heat_less" to "少",
+    "stats_heat_more" to "多"
 )
 
 /** 組み込みの口座・グループ名（日本語表示）。 */

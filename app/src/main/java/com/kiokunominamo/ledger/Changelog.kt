@@ -17,6 +17,36 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.63", "2026-12-19", listOf(
+            i(
+                "统计页新增「更多视角」：Sankey（账户 → 分类资金流向）、Chord（账户 × 分类弦图）、" +
+                    "Heatmap（星期 × 分类支出热力图）、Radial Bar（周一到周日七圈径向柱）。四张图用 M3E connected group " +
+                    "在卡片内切换，不把统计页拉成长页；选中项存在 Activity，换周期 / 筛选 / 切页回来仍保留",
+                "Stats gains a new More views section: Sankey (account → category money flow), Chord (accounts × categories " +
+                    "on a circle), Heatmap (weekday × category spending) and Radial Bar (seven rings for Mon–Sun). A M3E " +
+                    "connected group switches between them in place instead of stretching the page; the selected view lives " +
+                    "on the Activity and survives period / filter / page changes",
+                "統計ページに「もっと見る」を追加しました。Sankey（口座→科目の資金の流れ）、Chord（口座×科目の弦図）、" +
+                    "Heatmap（曜日×科目の支出ヒートマップ）、Radial Bar（月〜日の 7 本のリング）を、M3E の " +
+                    "connected group でその場で切り替えます。選択は Activity に保持され、期間・フィルタ・ページ移動後も残ります"
+            ),
+            i(
+                "四张图全部用原生 Canvas 自绘、随深浅色 / 动态色走 M3 颜色角色，并接入现有弹簧 reveal。" +
+                    "Sankey / Chord 只画「纯支出凭证」（借费用、贷资产/负债/权益）的付款账户 → 分类流，按金额取 top 来源/目标 + Other，" +
+                    "金额精确守恒；Heatmap 取 top 4 分类 + Other 的星期分布并写格内紧凑金额；Radial 的七圈按峰值日归一，" +
+                    "中心显示峰值星期、占比与合计。每张图带说明、图例与空状态",
+                "All four charts are hand-drawn on Canvas, follow M3 colour roles in light / dark / dynamic colour and plug " +
+                    "into the existing spring reveal. Sankey / Chord show payment-account → category flows from pure expense " +
+                    "vouchers (expense debits, asset/liability/equity credits), with top sources/targets plus Other and exact " +
+                    "amount conservation. Heatmap shows weekday × category (top four + Other) with compact in-cell amounts. " +
+                    "Radial normalizes seven Mon–Sun rings to the peak day and shows the peak weekday, share and total in the " +
+                    "centre. Every chart has a caption, legend and empty state",
+                "4 つの図はすべて Canvas で自前描画し、ライト／ダーク／動的カラーに追従、既存のスプリング reveal にも対応。" +
+                    "Sankey / Chord は「純粋な支出仕訳」（費用を借方、資産・負債・純資産を貸方）の支払口座→科目フローを、" +
+                    "上位の口座・科目＋その他にまとめて金額を厳密に保って表示。Heatmap は上位 4 科目＋その他の曜日分布を" +
+                    "濃淡と簡潔な金額で表示。Radial は 7 本のリングを最大の曜日に合わせ、中央にピーク曜日・割合・合計を出します"
+            )
+        )),
         Entry("3.62", "2026-12-19", listOf(
             i(
                 "新增多腿分录（拆分为多腿）：默认单腿表单不变，入口藏在记账页「更多 → 拆分为多腿」。" +

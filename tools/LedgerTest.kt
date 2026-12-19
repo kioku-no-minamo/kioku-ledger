@@ -1170,6 +1170,7 @@ fun main() {
             8L to Account(8, "零钱", AccType.ASSET),
             9L to Account(9, "货基", AccType.ASSET),
             10L to Account(10, "美元账户", AccType.ASSET, currency = "USD"),
+            3L to Account(3, "信用卡", AccType.LIABILITY),
             4L to Account(4, "餐饮", AccType.EXPENSE, legacyKey = "food"),
             11L to Account(11, "交通", AccType.EXPENSE, legacyKey = "transport"),
             12L to Account(12, "投资收益", AccType.INCOME, legacyKey = "invest"),
@@ -1288,6 +1289,61 @@ fun main() {
         ok("split simpleDraft: plain transfer stays single-leg", SplitLedger.simpleDraft(tr, m, "CNY")?.transfer == true)
         val trFx = Ledger.transferFx("2026-12-19", 10000, "USD", 7000000L, m[10]!!, m[1]!!, "换汇")
         ok("split simpleDraft: fx transfer stays single-leg", SplitLedger.simpleDraft(trFx, m, "CNY")?.let { it.transfer && it.accountId == 10L && it.amountMinor == 10000L } == true)
+
+        // ---- Stats 新图数据（3.63）
+        val cardExpense = SplitLedger.buildEntry(
+            listOf(leg(4, 1000, true), leg(3, 1000, false)), m, "CNY", "2026-12-19", "刷卡"
+        )!!
+        ok("states: credit-card expense balances", Ledger.validate(cardExpense, m) == null)
+        val flows = StatsCharts.expenseFlows(listOf(se, salaryE, re, fx, cardExpense), m)
+        ok("stats flows: only pure expense vouchers", flows.size == 3, flows.toString())
+        ok(
+            "stats flows: split expense gives two category links",
+            flows.any { it.sourceId == 1L && it.targetId == 4L && it.amountMinor == 6000L } &&
+                flows.any { it.sourceId == 1L && it.targetId == 11L && it.amountMinor == 4000L }
+        )
+        ok(
+            "stats flows: credit card funds the category",
+            flows.any { it.sourceId == 3L && it.targetId == 4L && it.amountMinor == 1000L }
+        )
+        ok(
+            "stats flows: salary / fund gain / fx loss excluded",
+            StatsCharts.expenseFlows(listOf(salaryE, re, fx), m).isEmpty()
+        )
+        // 多来源 / 多目标：按腿顺序贪心配对，来源与目标总数精确守恒
+        val mixed = SplitLedger.buildEntry(
+            listOf(
+                leg(4, 7000, true), leg(11, 3000, true),
+                leg(1, 6000, false), leg(2, 4000, false)
+            ),
+            m, "CNY", "2026-12-19"
+        )!!
+        val mixedFlows = StatsCharts.expenseFlows(listOf(mixed), m)
+        ok(
+            "stats flows: multi-source allocation conserves totals",
+            mixedFlows.sumOf { it.amountMinor } == 10000L &&
+                mixedFlows.any { it.sourceId == 1L && it.targetId == 4L && it.amountMinor == 6000L } &&
+                mixedFlows.any { it.sourceId == 2L && it.targetId == 4L && it.amountMinor == 1000L } &&
+                mixedFlows.any { it.sourceId == 2L && it.targetId == 11L && it.amountMinor == 3000L },
+            mixedFlows.toString()
+        )
+        val slices = StatsCharts.expenseSlices(listOf(se, re, fx, cardExpense), m)
+        ok(
+            "stats slices: expenses by leaf account",
+            slices.map { it.accountId to it.amountMinor }.toSet() ==
+                setOf(4L to 7000L, 11L to 4000L, 13L to 5000L),
+            slices.toString()
+        )
+        val heat = StatsCharts.expenseHeat(listOf(se, re, fx, cardExpense), m)
+        val sat = 5 // 2026-12-19 is Saturday, Monday = 0
+        ok("stats heat: cells land on Saturday", heat.all { it.weekday == sat }, heat.toString())
+        ok(
+            "stats heat: same totals as slices",
+            heat.sumOf { it.amountMinor } == 16000L &&
+                heat.any { it.accountId == 4L && it.amountMinor == 7000L }
+        )
+        val byDow = StatsCharts.expenseByWeekday(listOf(se, re, fx, cardExpense), m)
+        ok("stats weekday: Saturday total", byDow[sat] == 16000L && byDow.sum() == 16000L, byDow.joinToString())
     }
     // ---- M3 Expressive motion springs（3.57）
     run {

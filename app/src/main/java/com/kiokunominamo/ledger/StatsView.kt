@@ -12,6 +12,7 @@ import android.widget.TextView
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.Locale
 
 /**
  * 统计页（3.44 起是真正的页面类——原来是挂在 MainActivity 上的扩展函数）。
@@ -172,6 +173,53 @@ internal class StatsPage(private val act: MainActivity) {
             addSection(col, trendTitle)
             col.addView(trendCard, act.lpw())
         }
+
+        // ---------------- 更多视角：Sankey / Chord / Heatmap / Radial Bar ----------------
+        // 同一批支出凭证（Record → Entry）与同一维度筛选；四张图用连接的 tab 组切换，
+        // 避免统计页拉成四屏长。选中状态存在 Activity（切页 / 换周期回来还在）。
+        val accMap = store.accountMap()
+        val byId = store.visibleEntries().associateBy { it.id }
+        val expEntries = exp.mapNotNull { byId[it.id] }
+        val graphData = buildFlowGraph(StatsCharts.expenseFlows(expEntries, accMap), accMap)
+        val slices = StatsCharts.expenseSlices(expEntries, accMap)
+        val heatCells = StatsCharts.expenseHeat(expEntries, accMap)
+        val byDow = StatsCharts.expenseByWeekday(expEntries, accMap)
+
+        addSection(col, L.t("stats_more_charts"))
+        val tabWrap = FrameLayout(ctx)
+        val tabLabels = listOf(
+            L.t("stats_tab_sankey"),
+            L.t("stats_tab_chord"),
+            L.t("stats_tab_heat"),
+            L.t("stats_tab_radial")
+        )
+        val chartCards = listOf(
+            sankeyCard(graphData),
+            chordCard(graphData),
+            heatmapCard(heatCells, slices),
+            radialCard(byDow)
+        )
+        fun applyChartMode(i: Int) {
+            val m = i.coerceIn(0, 3)
+            act.statsChartMode = m
+            tabWrap.removeAllViews()
+            tabWrap.addView(
+                with(Components) {
+                    ctx.m3ConnectedButtonGroup(tabLabels, m, c) { applyChartMode(it) }
+                },
+                FrameLayout.LayoutParams(MATCH, WRAP)
+            )
+            chartCards.forEachIndexed { idx, card ->
+                card.visibility = if (idx == m) View.VISIBLE else View.GONE
+            }
+        }
+        col.addView(tabWrap, act.lpw(top = Space.s))
+        chartCards.forEachIndexed { i, card ->
+            card.visibility = if (i == act.statsChartMode.coerceIn(0, 3)) View.VISIBLE else View.GONE
+            col.addView(card, act.lpw(top = Space.m))
+        }
+        applyChartMode(act.statsChartMode)
+        entrances.add(chartCards[act.statsChartMode.coerceIn(0, 3)] to 8)
 
         playEntrances()
         return sv
@@ -509,6 +557,338 @@ internal class StatsPage(private val act: MainActivity) {
         return row
     }
 
+    // ---------------------------------------------------------------- 更多视角图表
+
+    /** 图表标签 / 图例里的紧凑金额：¥1,070.79 → ¥1.1k，¥345.69 → ¥346，小钱保留分。 */
+    private fun shortMoney(minor: Long): String {
+        val sym = store.currency
+        val yuan = minor / 100.0
+        return when {
+            yuan >= 10000.0 -> String.format(Locale.US, "%s%.0fk", sym, yuan / 1000.0)
+            yuan >= 1000.0 -> String.format(Locale.US, "%s%.1fk", sym, yuan / 1000.0)
+            yuan >= 100.0 -> String.format(Locale.US, "%s%.0f", sym, yuan)
+            else -> moneyText(minor, sym)
+        }
+    }
+
+    /**
+     * 把 (付款账户 → 分类) 的原始流聚合成 Sankey / Chord 用的图：
+     * 来源取前 3 + Other，目标取前 4 + Other；颜色：来源用 primary/secondary/tertiary，目标用分类色，
+     * 合并项统一 outline。
+     */
+    private fun buildFlowGraph(
+        flows: List<ChartFlow>,
+        acc: Map<Long, Account>
+    ): FlowGraphData? {
+        if (flows.isEmpty()) return null
+        val sTot = LinkedHashMap<Long, Long>()
+        val tTot = LinkedHashMap<Long, Long>()
+        for (f in flows) {
+            sTot[f.sourceId] = (sTot[f.sourceId] ?: 0L) + f.amountMinor
+            tTot[f.targetId] = (tTot[f.targetId] ?: 0L) + f.amountMinor
+        }
+        val sBase = sTot.entries.sortedByDescending { it.value }.take(3).map { it.key to it.value }.toMutableList()
+        val tBase = tTot.entries.sortedByDescending { it.value }.take(4).map { it.key to it.value }.toMutableList()
+        val sOther = sTot.filterKeys { id -> sBase.none { it.first == id } }
+        val tOther = tTot.filterKeys { id -> tBase.none { it.first == id } }
+        val sOtherSum = sOther.values.sum()
+        val tOtherSum = tOther.values.sum()
+        if (sOtherSum > 0L) sBase.add(-1L to sOtherSum)
+        if (tOtherSum > 0L) tBase.add(-2L to tOtherSum)
+
+        val srcColors = listOf(c.primary, c.secondary, c.tertiary)
+        var sc = 0
+        val sources = sBase.map { (id, v) ->
+            val color = if (id == -1L) c.outline else srcColors[(sc++).coerceAtMost(2)]
+            val label = if (id == -1L) {
+                L.t("cat_other") + " +" + sOther.size
+            } else {
+                acc[id]?.let { accountLabel(it) } ?: "—"
+            }
+            ChartNode(label, v, shortMoney(v), color)
+        }
+        val targets = tBase.map { (id, v) ->
+            val a = acc[id]
+            val color = if (id == -2L) c.outline else categoryColorChart(ctx, a?.legacyKey ?: "other", c)
+            val label = if (id == -2L) {
+                L.t("cat_other") + " +" + tOther.size
+            } else {
+                a?.let { accountLabel(it) } ?: "—"
+            }
+            ChartNode(label, v, shortMoney(v), color)
+        }
+        fun sIdx(id: Long): Int =
+            sBase.indexOfFirst { it.first == id }.let { if (it >= 0) it else sBase.indexOfFirst { it.first == -1L } }
+        fun tIdx(id: Long): Int =
+            tBase.indexOfFirst { it.first == id }.let { if (it >= 0) it else tBase.indexOfFirst { it.first == -2L } }
+        val links = LinkedHashMap<Pair<Int, Int>, Long>()
+        for (f in flows) {
+            val s = sIdx(f.sourceId)
+            val t = tIdx(f.targetId)
+            if (s < 0 || t < 0) continue
+            links[s to t] = (links[s to t] ?: 0L) + f.amountMinor
+        }
+        return FlowGraphData(sources, targets, links.map { ChartLink(it.key.first, it.key.second, it.value) })
+    }
+
+    private fun chartCardShell(title: String, desc: String): LinearLayout {
+        val card = with(Components) { ctx.m3Card(c.surfaceContainerLow) }
+        card.addView(ctx.txt(title, TypeRole.TitleMedium.size, c.onSurface, heavy = true))
+        card.addView(
+            ctx.txt(desc, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setLineSpacing(0f, 1.12f)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.xs) }
+        )
+        return card
+    }
+
+    private fun chartPanel(chart: View, heightPx: Int): LinearLayout {
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
+            setPadding(ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.s), ctx.dp(Space.s))
+        }
+        panel.addView(chart, LinearLayout.LayoutParams(MATCH, heightPx))
+        return panel
+    }
+
+    private fun addChartEmpty(card: LinearLayout) {
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
+            setPadding(ctx.dp(Space.l), ctx.dp(Space.xl), ctx.dp(Space.l), ctx.dp(Space.xl))
+        }
+        panel.addView(
+            ctx.txt(L.t("stats_chart_empty"), TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setLineSpacing(0f, 1.12f)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP)
+        )
+        card.addView(
+            panel,
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
+        )
+    }
+
+    private fun sankeyCard(graph: FlowGraphData?): LinearLayout {
+        val card = chartCardShell(L.t("stats_sankey_title"), L.t("stats_sankey_desc"))
+        if (graph == null) {
+            addChartEmpty(card)
+            return card
+        }
+        val chart = SankeyView(ctx).apply {
+            this.graph = graph
+            labelColor = c.onSurface
+            mutedColor = c.onSurfaceVariant
+            contentDescription = L.t("stats_sankey_title")
+        }
+        card.addView(
+            chartPanel(chart, ctx.dp(Size.sankeyChart)),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
+        )
+        return card
+    }
+
+    private fun chordCard(graph: FlowGraphData?): LinearLayout {
+        val card = chartCardShell(L.t("stats_chord_title"), L.t("stats_chord_desc"))
+        if (graph == null) {
+            addChartEmpty(card)
+            return card
+        }
+        val chart = ChordView(ctx).apply {
+            this.graph = graph
+            centerBg = c.surfaceContainerHigh
+            centerTitle = L.t("total")
+            centerValue = shortMoney(graph.total)
+            titleColor = c.onSurface
+            mutedColor = c.onSurfaceVariant
+            contentDescription = L.t("stats_chord_title")
+        }
+        card.addView(
+            chartPanel(chart, ctx.dp(Size.chordChart)),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
+        )
+        card.addView(
+            flowLegend(graph),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) }
+        )
+        return card
+    }
+
+    /** Chord 下方的两栏图例：左 = 付款账户，右 = 支出分类；节点颜色与丝带目标色一致。 */
+    private fun flowLegend(graph: FlowGraphData): LinearLayout {
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
+            setPadding(ctx.dp(Space.m), ctx.dp(Space.s), ctx.dp(Space.m), ctx.dp(Space.s))
+        }
+        fun column(title: String, nodes: List<ChartNode>): LinearLayout {
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(
+                ctx.txt(title, TypeRole.LabelSmall.size, c.onSurfaceVariant, heavy = true)
+            )
+            nodes.forEachIndexed { i, node ->
+                val row = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, ctx.dp(if (i == 0) Space.xs else Space.xxs), 0, 0)
+                }
+                row.addView(
+                    View(ctx).apply { background = ctx.roundBg(node.color, Shape.FULL) },
+                    LinearLayout.LayoutParams(ctx.dp(Size.legendDot), ctx.dp(Size.legendDot))
+                )
+                row.addView(
+                    ctx.txt(node.label, TypeRole.BodySmall.size, c.onSurface).apply {
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    },
+                    LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                        leftMargin = ctx.dp(Space.xs)
+                        rightMargin = ctx.dp(Space.xs)
+                    }
+                )
+                row.addView(
+                    ctx.txt(node.valueText, TypeRole.LabelSmall.size, c.onSurfaceVariant, heavy = true)
+                )
+                col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+            }
+            return col
+        }
+        panel.addView(
+            column(L.t("account"), graph.sources),
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = ctx.dp(Space.m) }
+        )
+        panel.addView(column(L.t("category"), graph.targets), LinearLayout.LayoutParams(0, WRAP, 1f))
+        return panel
+    }
+
+    private fun heatmapCard(cells: List<ChartHeatCell>, slices: List<ChartSlice>): LinearLayout {
+        val card = chartCardShell(L.t("stats_heat_title"), L.t("stats_heat_desc"))
+        if (slices.isEmpty()) {
+            addChartEmpty(card)
+            return card
+        }
+        val cellMap = HashMap<Pair<Long, Int>, Long>()
+        for (cell in cells) cellMap[cell.accountId to cell.weekday] = cell.amountMinor
+        val top = slices.take(4)
+        val rest = slices.drop(4)
+        val rows = ArrayList<HeatRow>()
+        for (slice in top) {
+            rows.add(
+                HeatRow(
+                    accName(slice.accountId),
+                    LongArray(7) { d -> cellMap[slice.accountId to d] ?: 0L }
+                )
+            )
+        }
+        if (rest.isNotEmpty()) {
+            val vals = LongArray(7)
+            for (slice in rest) {
+                for (d in 0 until 7) vals[d] += cellMap[slice.accountId to d] ?: 0L
+            }
+            rows.add(HeatRow(L.t("cat_other") + " +" + rest.size, vals))
+        }
+        val chart = HeatmapView(ctx).apply {
+            this.rows = rows
+            weekdayLabels = (1..7).map { L.t("week_$it") }
+            primaryColor = c.primary
+            surfaceColor = c.surfaceContainerHigh
+            emptyCellColor = withAlpha(c.onSurfaceVariant, 0.09f)
+            labelColor = c.onSurface
+            mutedColor = c.onSurfaceVariant
+            onSurfaceColor = c.onSurface
+            onPrimaryColor = c.onPrimary
+            lessText = L.t("stats_heat_less")
+            moreText = L.t("stats_heat_more")
+            contentDescription = L.t("stats_heat_title")
+        }
+        card.addView(
+            chartPanel(chart, ctx.dp(Size.heatChart)),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
+        )
+        return card
+    }
+
+    private fun accName(id: Long): String =
+        store.accountMap()[id]?.let { accountLabel(it) } ?: "—"
+
+    private fun radialCard(byDow: LongArray): LinearLayout {
+        val card = chartCardShell(L.t("stats_radial_title"), L.t("stats_radial_desc"))
+        val total = byDow.sum()
+        if (total <= 0L) {
+            addChartEmpty(card)
+            return card
+        }
+        val maxIdx = byDow.indices.maxByOrNull { byDow[it] } ?: 0
+        val pct = Math.round(byDow[maxIdx] * 100.0 / total).toInt()
+        val colors = List(7) { i -> mix(c.primary, c.tertiary, i / 6f) }
+        val chart = RadialBarView(ctx).apply {
+            values = byDow.toList()
+            this.colors = colors
+            trackColor = withAlpha(c.onSurfaceVariant, 0.11f)
+            centerTop = "$pct%"
+            centerSub = L.t("week_${maxIdx + 1}")
+            centerFoot = shortMoney(total)
+            titleColor = c.onSurface
+            mutedColor = c.onSurfaceVariant
+            contentDescription = L.t("stats_radial_title")
+        }
+        card.addView(
+            chartPanel(chart, ctx.dp(Size.radialChart)),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
+        )
+        card.addView(
+            weekdayLegend(byDow, colors),
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) }
+        )
+        return card
+    }
+
+    /** Radial 下方 4×2 的星期图例：色点 + 周几 + 金额。 */
+    private fun weekdayLegend(byDow: LongArray, colors: List<Int>): LinearLayout {
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
+            setPadding(ctx.dp(Space.m), ctx.dp(Space.s), ctx.dp(Space.m), ctx.dp(Space.s))
+        }
+        for (start in 0 until 7 step 4) {
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            val end = minOf(start + 4, 7)
+            for (i in start until end) {
+                val cell = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                cell.addView(
+                    View(ctx).apply { background = ctx.roundBg(colors[i], Shape.FULL) },
+                    LinearLayout.LayoutParams(ctx.dp(Size.legendDot), ctx.dp(Size.legendDot))
+                )
+                val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                col.addView(ctx.txt(L.t("week_${i + 1}"), TypeRole.LabelSmall.size, c.onSurfaceVariant))
+                col.addView(
+                    ctx.txt(shortMoney(byDow[i]), TypeRole.LabelMedium.size, c.onSurface, heavy = true)
+                )
+                cell.addView(
+                    col,
+                    LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(Space.xs) }
+                )
+                row.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
+            }
+            for (i in end until start + 4) {
+                row.addView(View(ctx), LinearLayout.LayoutParams(0, WRAP, 1f))
+            }
+            panel.addView(
+                row,
+                LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    topMargin = ctx.dp(if (start == 0) 0f else Space.xs)
+                }
+            )
+        }
+        return panel
+    }
+
     // ---------------------------------------------------------------- 空状态
 
     /**
@@ -578,17 +958,13 @@ internal class StatsPage(private val act: MainActivity) {
      * 减少动态效果时 [playEntrances] 直接跳过，内容保持终态。
      */
     private fun reveal(view: View, order: Int) {
-        val chart = view is DonutView || view is TrendView
+        val chart = view is RevealableChart
         val fromY = ctx.dpf(Space.s)
         val delay = (order * MotionSpec.fastEffectsMs(ctx) / 4)
             .coerceAtMost(MotionSpec.fastSpatialMs(ctx))
         view.alpha = 0f
         view.translationY = fromY
-        when (view) {
-            is DonutView -> view.reveal = 0f
-            is TrendView -> view.reveal = 0f
-            else -> {}
-        }
+        if (view is RevealableChart) view.reveal = 0f
         val anim = MotionSpec.runSprings(
             ctx,
             spatial = if (chart) M3ESpring.expressiveDefaultSpatial else M3ESpring.expressiveFastSpatial,
@@ -597,16 +973,9 @@ internal class StatsPage(private val act: MainActivity) {
         ) { sp, ef ->
             view.alpha = ef
             view.translationY = fromY * (1f - sp)
-            when (view) {
-                is DonutView -> {
-                    view.reveal = sp.coerceIn(0f, 1f)
-                    view.invalidate()
-                }
-                is TrendView -> {
-                    view.reveal = sp.coerceIn(0f, 1f)
-                    view.invalidate()
-                }
-                else -> {}
+            if (view is RevealableChart) {
+                view.reveal = sp.coerceIn(0f, 1f)
+                view.invalidate()
             }
         }
         // 页面重建 / 切走时取消动画：旧视图的 animator 不再继续跑，也就不抢新页的帧。

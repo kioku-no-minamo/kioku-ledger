@@ -10,15 +10,19 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.62-6750A4)
+![version](https://img.shields.io/badge/version-3.63-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.62
+## 当前版本 · v3.63
 
-**versionCode 76**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 77**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.63（Stats · 更多视角）**
+- 统计页新增 **Sankey / Chord / Heatmap / Radial Bar** 四张原生 Canvas 图：账户→分类资金流向、账户 × 分类弦图、星期 × 分类热力图、周一到周日径向柱；用 M3E connected group 在「More views」区块内切换，不拉长页面，选中项跨周期 / 筛选 / 切页保留。
+- 深 / 浅色与动态色均已实机核对；数据来自当前区间 + 维度筛选的支出凭证（`StatsCharts` 纯逻辑 + 10 项 JVM 断言）。
 
 **3.62（多腿分录 · 拆分为多腿）**
 - 默认记账不变；入口在记账页 **更多 → 拆分为多腿**。每腿可选科目 / 账户、金额、借 / 贷；外币腿可单独填原币与汇率；动态加腿 / 删腿；**借方合计 / 贷方合计 / 差额实时校验**，不平 / 缺科目 / 缺金额 / 缺汇率时 Save 禁用并就地提示。
@@ -48,9 +52,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.62 验证**：纯逻辑 `344 passed, 0 failed`（新增 34 项 SplitLedger：工资 / 拆分类 / 货基收益 / 换汇损益 / 校验 / fromEntry / 单腿回填）；`check_i18n.py` 四语 `412 / used=363`；`check_m3e.py` 0 failure / 0 warning；真机深色 + English 实测：拆分类 60+40 / 100、工资 3000+5000 / 8000、换汇 7150+50 / $1000@7.2 全部保存并核对 DB postings 与首页 / 统计 / 编辑回填；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；构建 `57` 源文件 / `195` 类 / `MinamoLedger-3.62.apk`（11,024 KB）。测试 DB 已还原（919 条 / 预算 0 / 规则 0 / USD 6.703761）。
+**3.63 验证**：纯逻辑 `354 passed, 0 failed`（新增 10 项 StatsCharts：拆分类流、信用卡来源、多来源分配守恒、salary / fund / FX 排除、slice / heat / weekday）；`check_i18n.py` 四语 `428 / used=380`；`check_m3e.py` 0 failure / 0 warning；真机 English 深色 + 浅色、Month / Year，四图逐一截图核对（`shots/stats-sankey2.png`、`stats-chord2.png`、`stats-heat2.png`、`stats-radial2.png`、`stats-light-*.png`），周期切换保留 Chord 选中；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；构建 `59` 源文件 / `212` 类 / `MinamoLedger-3.63.apk`（11,048 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English。
 
-近期版本：`3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -60,7 +64,7 @@
 | 非常规记录 | 长按右下角「+」→ 更多：转账（账户之间）、往来（借入 / 借出）、报销（从已有支出生成退款）、期初余额、折扣；每行显示当前状态（待还 / 待收） |
 | 科目 / 账户 | 科目可增删改名、自定义排序与隐藏（隐藏只影响选择，历史 / 预算 / 报表保留；同类至少留一个可见）；账户可管理、可设币种、可重标历史汇率 |
 | 首页 | 本月支出主卡、收入 / 结余、按科目预算进度、可展开月历（每天净额、今天标记、点某天筛选）、按天分组的最近记录 |
-| 统计 | 自绘环形占比图、近 6 个月支出趋势、分类金额 / 百分比、日均与笔数；周期切换 |
+| 统计 | 自绘环形占比图、近 6 个月支出趋势、分类金额 / 百分比、日均与笔数；周期切换。**更多视角**：Sankey 资金流向、Chord 账户 × 分类、Heatmap 星期 × 分类、Radial Bar 星期支出（原生 Canvas，随主题 / 筛选 / 周期） |
 | 预算 | 按科目月度预算（没设科目预算时回落旧单一总额）；超支 / 剩余提示；填 0 清除 |
 | 周期记账 | 每月、每周、每两周、每年、按工作日（跳过周末与法定节假日，调休算工作日）；支持暂停 / 次数 / 自动补记 |
 | 报表 | 净资产 hero、试算平衡、会计等式（两项体检卡）、按类型分组的账户余额、按币种、凭证流水 / 回收站工具卡 |
