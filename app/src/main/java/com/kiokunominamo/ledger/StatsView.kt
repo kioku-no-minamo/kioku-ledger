@@ -631,9 +631,29 @@ internal class StatsPage(private val act: MainActivity) {
         return FlowGraphData(sources, targets, links.map { ChartLink(it.key.first, it.key.second, it.value) })
     }
 
-    private fun chartCardShell(title: String, desc: String): LinearLayout {
+    private fun chartCardShell(title: String, desc: String, trailing: String? = null): LinearLayout {
         val card = with(Components) { ctx.m3Card(c.surfaceContainerLow) }
-        card.addView(ctx.txt(title, TypeRole.TitleMedium.size, c.onSurface, heavy = true))
+        if (trailing == null) {
+            card.addView(ctx.txt(title, TypeRole.TitleMedium.size, c.onSurface, heavy = true))
+        } else {
+            val head = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            head.addView(
+                ctx.txt(title, TypeRole.TitleMedium.size, c.onSurface, heavy = true),
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+            head.addView(
+                ctx.txt(trailing, TypeRole.LabelMedium.size, c.onSecondaryContainer, heavy = true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(ctx.dp(Space.m), ctx.dp(Space.xs), ctx.dp(Space.m), ctx.dp(Space.xs))
+                    background = ctx.roundBg(c.secondaryContainer, Shape.FULL)
+                },
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(Space.s) }
+            )
+            card.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
         card.addView(
             ctx.txt(desc, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                 setLineSpacing(0f, 1.12f)
@@ -692,18 +712,16 @@ internal class StatsPage(private val act: MainActivity) {
     }
 
     private fun chordCard(graph: FlowGraphData?): LinearLayout {
-        val card = chartCardShell(L.t("stats_chord_title"), L.t("stats_chord_desc"))
+        val card = chartCardShell(
+            L.t("stats_chord_title"), L.t("stats_chord_desc"),
+            trailing = graph?.let { L.t("total") + " " + shortMoney(it.total) }
+        )
         if (graph == null) {
             addChartEmpty(card)
             return card
         }
         val chart = ChordView(ctx).apply {
             this.graph = graph
-            centerBg = c.surfaceContainerHigh
-            centerTitle = L.t("total")
-            centerValue = shortMoney(graph.total)
-            titleColor = c.onSurface
-            mutedColor = c.onSurfaceVariant
             contentDescription = L.t("stats_chord_title")
         }
         card.addView(

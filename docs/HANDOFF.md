@@ -1,4 +1,4 @@
-# 交接（v3.63 · M3E 全项目版）
+# 交接（v3.64 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
 > 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
@@ -8,16 +8,16 @@
 
 ```bash
 git log --oneline --decorate -5     # 最新 tag 与 HEAD 应一致
-git describe --tags --always        # 应为 v3.63
+git describe --tags --always        # 应为 v3.64
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
 ```
 
 - 项目：**Minamo Ledger**（`minamo-ledger`），作者 / 版权：**kioku-no-minamo（記憶の水面）**；包名 `com.kiokunominamo.ledger`。
-- 版本：**3.63 / versionCode 77**（tag `v3.63`）。schema **14**；四语（zh / en / ja / la）。
+- 版本：**3.64 / versionCode 78**（tag `v3.64`）。schema **14**；四语（zh / en / ja / la）。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.63 已覆盖安装；深色 / 当前；桌面第 5 页还留着 3.54 小组件样张。
+- 目标设备状态（2026-12-19）：ColorOS / Android 16，1216×2640，真机数据 ~919 条、无预算 / 无周期规则，App 语言 **English**，3.64 已覆盖安装；深色 / 当前；桌面第 5 页还留着 3.54 小组件样张。
 - 还没做的事在 §11。
 
 ## 1. 这是什么
@@ -49,10 +49,10 @@ python tools\check_m3e.py       # M3E 静态守卫
 - SelfTest（真机）：**22 项 PASS**，schema 14，`visible=919/919`（以测试时数据为准，不写死）。
 - i18n：四语 **`zh=en=ja=la=428`，`used=380`**；3.62 新增 23 个 split_*；3.63 新增 16 个 stats_*（more charts / tabs / 四图标题描述 / empty / less·more）。
 - `check_m3e.py`：hard failures 0，warnings 0。
-- 构建：**59 源文件 / 212 类 / `MinamoLedger-3.63.apk`**（尺寸见 §10）。
+- 构建：**59 源文件 / 212 类 / `MinamoLedger-3.64.apk`**（尺寸见 §10）。
 - `verify_smoke.ps1`：**11/11 PASS**（临时中文，跑完切回 English）；3.57 同步了 Reports「凭证流水」与周期「新增」按钮的文本选择器。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
-- 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）；`preview/icon_*.svg`。
+- 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）+ `shots/home-hero3.png`（Home hero 最终版）、`chord-total.png`（Chord Total 胶囊）（3.64）；`preview/icon_*.svg`。
 
 ## 4. 账务模型（不变量；改任何东西都不能破）
 
@@ -131,6 +131,8 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **垂直留白要量 box，不要只看 padding**（3.61 修）：Home 日历收起面板 80dp 时，上边界→星期表头 4dp、日期→下边界 24dp（空金额槽 16dp + 行底 4dp + 面板底 4dp）。锚点周无金额时走 compact 周条（不画金额槽，日号在 40dp 触达格内居中，内容 padding 上 8dp / 下 0dp）→ 上 / 表头→日期 / 下均 12dp；有金额周仍留金额槽（内容上 4 / 下 4，去掉行底 4）→ 上下各 8dp。两种形态总高都 84dp。改完用 uiautomator 量 TextView bounds，别只减底部 padding 掩盖空槽。
 - **多腿不能只加几个输入框**（3.62）：①符号：借/贷不是按账户类型自动决定（货基申赎 / 换汇是资产↔资产），必须显式 `debit`，落到 `Posting.amountMinor = base × balanceSign × ±1`；②外币腿必须自带原币 + 汇率，才能做出 `USD $1000 @7.2 贷 7200 + CNY 7150 借 + 损失 50 借` 这种汇兑损益；③校验用与保存完全相同的 `SplitLedger.check` 汇总本位币（避免 UI 说平衡、落库却差 1 分）；④`Record/Stats/HomeDetail/openEditor` 原来都只认第一条损益腿：必须用 `Record.parts` 拆统计、用 `fromEntry` 回填、并真用单腿工厂重建 postings 比对（`simpleDraft`）决定走单腿还是多腿——否则打开旧的 3 腿凭证会被截断，拆分类在统计里会少算；⑤`save` 时表单单腿外币金额要取 `r.origAmount`，不能取 `r.amount`（base）。
 - **四张 Stats 图的坑**（3.63）：①Sankey / Chord 的流只收「纯支出凭证」（借方全是费用、贷方全是资产/负债/权益）；FX 汇兑带损失同时借资产账户，必须排除，否则把 7200 的换汇当成 7200 的支出，合计会大于 hero；两图合计小于总支出是预期，卡片描述写 `Pure expense vouchers`；②Sankey 要给每个节点最小 32dp 高度（`max(raw, minH)` 后压回可分配总高），否则底部 `Other` 小节点两行标签会和上一行叠字；③Heatmap 空格的 alpha 不能在 `cellPaint.alpha = 255` 里覆盖——必须先保留 `emptyCellColor` 自带的 9% alpha，再乘 `reveal`，否则空格比低金额格还亮、色阶反了；④Radial 7 圈要留出中心孔：高度 272dp / 环 8dp / 缝 5dp，中心 `TitleLarge` 占比 + `LabelSmall` 星期/合计才不重叠；⑤四图切换别 `showPage`（会跳回顶部）：在 `StatsView` 里重建 tab group、只切四张卡的 `visibility`；`statsChartMode` 放 Activity；⑥色阶/文字对比用 `Color.luminance(bg)` 在 `onSurface` / `onPrimary` 中选更远的，动态色深浅都能读。
+- **别在 Chord 圆心压色板**（3.64）：圆心 Total 圆盘会截断穿过中心的丝带；Total 放卡片标题行右侧 tonal 胶囊，ChordView 只画弧 + 丝带 + 图例，中心留空。
+- **主 hero 的「视觉上边距」不是 padding 一个数**（3.64）：Home hero 实测 24dp 顶 padding + 标签在 56dp 圆盘行里 `CENTER_VERTICAL` = 标签上方 44dp，左右 / 底部只有 24dp。**别改成 `gravity=TOP`**（试过：标签 / 圆盘顶端对齐后用户觉得更奇怪）。最终方案只动 Home 卡片顶边：顶 padding 24→16dp **同时外层 top margin 12→20dp**，标签 / 圆盘 / 金额屏幕位置不动（±1px），卡片顶边下移 8dp、标签到卡顶 44→36dp、hero 150→142dp；Stats / Reports / Backups 保持原布局。想再收，可继续 12dp padding + 24dp margin（内容仍不动），但 16dp 是常规下限。
 - **页面过渡只能跟踪 `pageView`，不能 `host.getChildAt(0)`**（3.58 修）：过渡期间旧页会延迟到动画 `onEnd` 才移除；若此时再切页，childAt(0) 会拿到更早的旧页，当前页就成了永久僵尸（Reports→Settings 直接叠加）。`showPage` 现在先 `cancelPageTransition()`（取消旧 animator / appBar fade、移除全部非 `pageView` 子视图、复位保留页），`val old = pageView`，移除旧页写进新过渡的 `onEnd`（检查 `old !== pageView`）；fade-through 和 shared-axis 都给新页 `setBackgroundColor(c.surface)`。container transform 也同步维护 `pageView`（开 → editor，关 → 新 home）并在开始时先收页面过渡。
 - **快速连点 / 返回回归**：改页面过渡后必测：Reports→Settings（等 1.5s 后 uiautomator 不应出现 Reports 节点）、Home→Reports→Settings→Home→Stats 五连点、正常返回（Reports→Home）、Settings→Accounts→返回。`MotionSpec.runSprings` 取消时不会调 `onEnd`，清理旧页必须靠 `cancelPageTransition`，不要只依赖回调。
 - **gradle / androidx 一律不加**；没有 `ViewBinding`、没有 `RecyclerView`（列表是 ScrollView 里的 LinearLayout，注意行数多了的性能；首页列表已限制 / 分页由数据层控制）。
@@ -149,7 +151,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-19 · v3.63 实测）
+## 10. 验证基线（2026-12-19 · v3.64 实测）
 
 ```
 纯逻辑                 354 passed, 0 failed（StatsCharts 10 项 + SplitLedger 34 项 + SpringCurve 13 项）
@@ -157,7 +159,7 @@ check_i18n.py          zh=en=ja=la=428，used=380
 check_m3e.py           hard failures 0；warnings 0
 SelfTest（真机）       22 项 PASS，schema 14，visible=919/919（测试时数据）
 verify_smoke.ps1       11/11 PASS（临时中文，跑完 English）
-build.ps1              MinamoLedger-3.63.apk；59 源文件 / 212 类 / 11,048 KB
+build.ps1              MinamoLedger-3.64.apk；59 源文件 / 212 类 / 11,048 KB
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
 3.58 回归              输入框 56dp（New book EditText 167px、FilterSheet / 周期表单同）；页面过渡矩阵无残留
 3.59 回归              汇率弹窗两模式（$12→¥80.45 / ¥100→8.333333）；非法输入留窗；取消恢复键盘；原地更新保持滚动位置；新建项目后不压扁
@@ -165,6 +167,7 @@ build.ps1              MinamoLedger-3.63.apk；59 源文件 / 212 类 / 11,048 K
 3.61 回归              收起面板 84dp；无金额周：Sun 顶离面板顶 12dp / 日期 13 底离面板底 12dp / 表头→日期 12dp；有金额周（Dec 1）：上 / 下各 8dp，选中胶囊 40dp
 3.62 回归              拆分类 60+40/100（首页 / 统计 / 编辑）、工资 3000+5000/8000（3 腿）、换汇 7150+50 / $1000@7.2（DB orig/rate 正确）；实时 off by、Add/Remove、Back to single、$12 外币编辑、smoke 11/11
 3.63 回归              四图深色/English + Heat/Sankey/Radial 浅色；Month / Year；Year 切换后 Chord 仍选中；Sankey 源合计 1118.56（纯支出）、labels 不叠字；Heat 空格变暗、0.01/333/1.1k 正常；Radial 中心 Tue 54% / ¥1.1k
+3.64 回归              Home 标签距卡顶 36dp（原 44）、hero 142dp，orb / label / amount 屏幕位置 ±1px 不动；Chord 无圆心遮挡、Total ¥1.1k 在标题行胶囊；Stats / Reports / Backups 恢复原布局；smoke 11/11
 ```
 
 ## 11. 下一步 / 已知差距

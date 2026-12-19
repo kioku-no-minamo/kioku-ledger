@@ -17,6 +17,28 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.64", "2026-12-19", listOf(
+            i(
+                "Chord 图不再用圆心色板压住丝带：去掉圆心的 Total 圆盘，丝带从中间完整穿过；Total 移到卡片标题行右侧的 tonal 胶囊里",
+                "The Chord chart no longer covers its ribbons with a centre plate: the centre Total disc is gone and ribbons " +
+                    "run through uninterrupted; Total moves to a tonal pill on the right of the card title row",
+                "Chord 図の中央にあった Total の円盤をやめ、リボンが中央をそのまま通るようにしました。Total はカード見出し行右側の " +
+                    "tonal ピルへ移動しています"
+            ),
+            i(
+                "按反馈调整 Home「Expenses this month」hero：撤回「标签 / 圆盘顶端对齐」，恢复标签与 56dp 圆盘垂直居中。" +
+                    "只把 Home 卡片顶边下移 8dp——顶部 padding 24→16dp、卡片外层 top margin 12→20dp——标签 / 圆盘 / 金额的屏幕位置不动" +
+                    "（±1px）；hero 高度 150→142dp，标签到卡片顶边 44→36dp。Stats / Reports / Backups 恢复原布局",
+                "Adjusted the Home Expenses hero after feedback: the top-aligned label/orb experiment is reverted and the label is " +
+                    "vertically centred with the 56dp orb again. Only the Home card's top edge moves down 8dp — top padding 24→16dp " +
+                    "and outer top margin 12→20dp — so the label, orb and amount stay put (±1px). The hero height drops from 150dp " +
+                    "to 142dp and the label-to-top gap from 44dp to 36dp. Stats / Reports / Backups return to their previous layout",
+                "フィードバックを受けて Home の「Expenses this month」hero を調整しました。ラベルと円盤の上端揃えを撤回し、" +
+                    "56dp の円盤と垂直中央揃えに戻しています。Home カードの上端だけを 8dp 下げるため、上 padding 24→16dp・" +
+                    "カード外側の上 margin 12→20dp とし、ラベル・円盤・金額の画面上の位置は変えません（±1px）。" +
+                    "hero は 150→142dp、見出しからカード上端は 44→36dp。Stats / Reports / Backups は元のレイアウトに戻します"
+            )
+        )),
         Entry("3.63", "2026-12-19", listOf(
             i(
                 "统计页新增「更多视角」：Sankey（账户 → 分类资金流向）、Chord（账户 × 分类弦图）、" +

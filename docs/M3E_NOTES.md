@@ -185,6 +185,7 @@ python tools/check_i18n.py      # 四语表齐平 + 占位符
 - **收起行要算上“空槽”**：固定金额槽保证对齐，但收起周条没有金额时，16dp 空槽 + 行底 + 面板底会让日期到下边界远大于表头到上边界（Home 日历 3.60 的 4 / 24dp）。无金额的收起行单独走 compact（只画日号并在触达格内垂直居中），有金额才保留金额槽；两种形态总高相同（84dp），避免换月高度跳。改完用 uiautomator 量真实 bounds，不要只调一个 padding。
 - **高级功能藏在“更多”里**：多腿分录（3.62）没有改默认单腿表单的任何一步，只在「更多」加一行 `拆分为多腿`，并复用现有 `m3Button` / `m3ConnectedButtonGroup` / `m3Card` / `AmountPad` / 账户 picker / `MdDialog`；多腿页顶部 hero 显示借方合计 + 状态胶囊，行下再放一条实时横幅（编辑下方行时不用滚回顶部）。不要给每条腿再造一套内联 EditText + 自绘键盘；金额点 `AmountPad`，汇率用 `MdDialog.fieldInput`。
 - **自绘 Canvas 图的规范**（3.63 Stats 四图）：颜色只从 `Colors` 角色取（分类用 `categoryColorChart`），文字用 `Font.of` + `TypeRole` 字号；不要引入图表库。入场走 `RevealableChart.reveal`（与 donut / trend 同一接口）；tab 切换只在原视图里切 visibility，不要 `showPage`。Canvas 的 `Paint.alpha` 会覆盖颜色自带 alpha，画低透明度空格时要用 `Color.alpha(color) * reveal` 而不是写死 255；色块上的字用亮度差在 `onSurface` / `onPrimary` 里挑；Sankey 小节点留最小标签高度，Radial 留足中心孔。图的选择存在 Activity（`statsChartMode`），和 `statsPeriod` 一样跨重建保留。
+- **hero 的顶部视觉留白**（3.64）：顶行带 56dp 品牌圆盘时，`paddingTop 24dp + CENTER_VERTICAL` 会让标题上方出现 44dp 空白。**不要用 `gravity = TOP` 把标签顶端对齐**（试过，观感更奇怪，已撤回）。只动 Home：顶 padding 24→16dp，同时外层 top margin 12→20dp，标签 / 圆盘 / 金额屏幕位置保持不动，卡片顶边下移 8dp，标签到卡顶 44→36dp；其他 hero 保持原样。chord 的 Total 放标题行胶囊，别用圆心色板挡丝带。
 - **M3E 不是“越粗越像”**：`setSingleLine` 这类 framework 行为、旧页叠加这类过渡状态 bug，比圆角大小更影响观感；改完逐页 + 快速切换 + 返回都验一遍。
 
 ## 11. 刻意保留的近似与不引用的部分

@@ -2,6 +2,20 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.64] — 2026-12-19 · versionCode 78
+
+### Chord · Total 不再遮丝带
+- 去掉 `ChordView` 圆心的不透明色板与「Total / ¥1.1k」文字：丝带现在完整穿过圆心，不再被圆盘截断；圆周节点 / 丝带 / 图例不变。
+- Total 改放到 `chordCard` 标题行右侧的 secondaryContainer tonal 胶囊：`Total ¥1.1k`（英文标题 `Accounts × categories` + 胶囊同排；窄屏 / 中文 / 日语均能放下）。卡内其余布局不变，`ChordView` 只保留 graph 字段。
+
+### Home「Expenses this month」hero 顶边距（按反馈第二版）
+- 3.64 最初尝试把标签与 56dp 品牌圆盘**顶端对齐**（顶 padding 16dp），但反馈说标题位置更奇怪、不如原来；因此**撤回顶端对齐，恢复标签与圆盘垂直居中**。
+- 最终只动 Home 卡片顶边：顶部 padding **24→16dp**，同时把卡片外层 top margin **12→20dp** 补回来——标签 / 圆盘 / 金额的**屏幕位置不变**（实测 orb 790→791、label 851→852、amount 981→982，差值是 1px 像素取整），但卡片顶边下移 8dp、顶边到标签的空白 **44→36dp**；hero 高度 **150→142dp**，卡片底到金额底仍 24dp。月度条到卡片外间距 12→20dp。
+- Stats / Reports / Backups 的 hero 完全恢复原布局（24dp 顶 padding、居中），不跟着改。用户若还想让标签更贴顶，可以继续把顶 padding 降到 12dp + 外层 margin 24dp（内容仍不动），但 16dp 是 M3E 常规内边距下限，先停在这里。
+
+### 验证
+- 纯逻辑 **354 passed**；i18n **428 / used=380**；`check_m3e.py` 0/0；真机深色：Home hero（`shots/home-hero3.png`）、Chord（`shots/chord-total.png`）截图核对；`verify_smoke.ps1` 11/11、SelfTest 22 项 PASS；数据未变（919 / 预算 0 / 规则 0 / USD 6.703761），恢复 English / 深色 / Home。
+
 ## [3.63] — 2026-12-19 · versionCode 77
 
 ### Stats · 「更多视角」四张图

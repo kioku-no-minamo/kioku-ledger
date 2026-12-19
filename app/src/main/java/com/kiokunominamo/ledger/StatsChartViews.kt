@@ -217,11 +217,6 @@ class SankeyView(ctx: Context) : View(ctx), RevealableChart {
  */
 class ChordView(ctx: Context) : View(ctx), RevealableChart {
     var graph: FlowGraphData? = null
-    var centerBg: Int = 0
-    var centerTitle: String = ""
-    var centerValue: String = ""
-    var titleColor: Int = 0
-    var mutedColor: Int = 0
     override var reveal = 1f
 
     override fun onDraw(canvas: Canvas) {
@@ -314,23 +309,7 @@ class ChordView(ctx: Context) : View(ctx), RevealableChart {
             canvas.drawArc(box, tStart[i], tSweep[i] * grow, false, arcPaint)
         }
 
-        // 中心总量：盖住穿心的丝带，保证可读。
-        val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = centerBg }
-        canvas.drawCircle(cx, cy, context.dpf(38f), plate)
-        val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            textSize = context.dpf(TypeRole.LabelSmall.size)
-            typeface = Font.of(context, 400)
-            color = mutedColor
-        }
-        val valueP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            textSize = context.dpf(TypeRole.TitleSmall.size)
-            typeface = Font.of(context, 500)
-            color = titleColor
-        }
-        canvas.drawText(centerTitle, cx, cy - context.dpf(13f), titleP)
-        canvas.drawText(centerValue, cx, centeredBaseline(valueP, cy + context.dpf(4f)), valueP)
+        // 不在圆心盖色板 / 文字：中心丝带保持完整，Total 放到卡片标题行右侧的 tonal 胶囊里。
     }
 }
 

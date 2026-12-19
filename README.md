@@ -10,15 +10,19 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.63-6750A4)
+![version](https://img.shields.io/badge/version-3.64-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.63
+## 当前版本 · v3.64
 
-**versionCode 77**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 78**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.64（细节打磨）**
+- **Chord**：去掉压住丝带的圆心 Total 圆盘，Total 改放卡片标题行右侧 tonal 胶囊，丝带完整穿过中心。
+- **Home hero 顶边距**：保留标签与 56dp 品牌圆盘垂直居中；只把卡片顶边下移 8dp（顶 padding 24→16 + 外层 margin 12→20，标签 / 圆盘 / 金额屏幕位置不动）→ 标签到卡顶 44→36dp、hero 150→142dp。Stats / Reports / Backups 保持原样。
 
 **3.63（Stats · 更多视角）**
 - 统计页新增 **Sankey / Chord / Heatmap / Radial Bar** 四张原生 Canvas 图：账户→分类资金流向、账户 × 分类弦图、星期 × 分类热力图、周一到周日径向柱；用 M3E connected group 在「More views」区块内切换，不拉长页面，选中项跨周期 / 筛选 / 切页保留。
@@ -52,9 +56,9 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
-**3.63 验证**：纯逻辑 `354 passed, 0 failed`（新增 10 项 StatsCharts：拆分类流、信用卡来源、多来源分配守恒、salary / fund / FX 排除、slice / heat / weekday）；`check_i18n.py` 四语 `428 / used=380`；`check_m3e.py` 0 failure / 0 warning；真机 English 深色 + 浅色、Month / Year，四图逐一截图核对（`shots/stats-sankey2.png`、`stats-chord2.png`、`stats-heat2.png`、`stats-radial2.png`、`stats-light-*.png`），周期切换保留 Chord 选中；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；构建 `59` 源文件 / `212` 类 / `MinamoLedger-3.63.apk`（11,048 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English。
+**3.64 验证**：纯逻辑 `354 passed, 0 failed`；`check_i18n.py` 四语 `428 / used=380`；`check_m3e.py` 0 failure / 0 warning；真机深色实测 Home 标签距卡片上沿 **36dp**（原 44dp）、hero 高 **142dp**（原 150dp），orb / label / amount 屏幕位置 ±1px 不变；Chord 丝带完整、`Total ¥1.1k` 在标题行右侧；`verify_smoke.ps1` 真机 `11/11 PASS`、SelfTest 22 项 PASS；构建 `59` 源文件 / `212` 类 / `MinamoLedger-3.64.apk`（11,048 KB）。测试 DB 未变（919 条 / 预算 0 / 规则 0 / USD 6.703761），恢复深色与 English。
 
-近期版本：`3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.64` Chord Total / hero 顶边距 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

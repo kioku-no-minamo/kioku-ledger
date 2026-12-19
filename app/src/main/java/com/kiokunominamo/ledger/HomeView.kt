@@ -134,7 +134,9 @@ internal class HomePage(private val act: MainActivity) {
             orientation = LinearLayout.VERTICAL
             background = heroBackground(heroSelected)
             clipToOutline = true
-            setPadding(dp(Space.xl), dp(Space.xl), dp(Space.xl), dp(Space.xl))
+            // 顶部收 8dp 并把卡片顶边下移 8dp（外层 topMargin +8）：标签 / 圆盘 / 金额的屏幕位置
+            // 都不动，只把卡片顶边往标签收一点；标签仍与 56dp 圆盘垂直居中，不改成顶端对齐。
+            setPadding(dp(Space.xl), dp(Space.l), dp(Space.xl), dp(Space.xl))
             isClickable = true
             setOnClickListener { toggleKind(FlowKind.EXPENSE) }
             with(Components) { pressScale(0.985f) }
@@ -184,7 +186,8 @@ internal class HomePage(private val act: MainActivity) {
         if (budgetTotalMinor > 0) {
             card.addView(budgetBlock(budgetUsedMinor / 100.0, budgetTotalMinor / 100.0))
         }
-        overview.addView(card, lpw(top = Space.cardGap))
+        // 多出来的 8dp 放卡片外层：Card 顶边下移、内容原地不动（见上方 padding 说明）。
+        overview.addView(card, lpw(top = Space.cardGap + Space.s))
 
         // 收入 / 结余：supporting tonal tile（28dp 圆角）。容器色向 surfaceContainerHigh 收 55%，
         // 让它们明显轻于 hero，同时保留 secondary / tertiary 两族色相。
