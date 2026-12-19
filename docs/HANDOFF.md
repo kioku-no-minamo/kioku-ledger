@@ -1,4 +1,4 @@
-# 交接（v3.53 已发布 · HEAD 干净）
+# 交接（v3.53 已发布 · HEAD = v3.53 + HANDOFF 文档提交）
 
 > 给「下一个接手的人（或 AI 会话）」：现在是什么样、为什么是这样、下一步做什么、哪些坑不能踩。
 > 动手前先读 `README.md`（含**强制的 UI 规范**）和 `docs/COPY_STYLE.md`。
@@ -9,11 +9,20 @@
 ```bash
 cd ~/workspace/minamo-ledger
 git log --oneline --decorate -5        # 最新 tag 和 HEAD 是不是同一个
-git rev-list --count v3.53..HEAD       # 0 = 没有未发版提交
+git rev-list --count v3.53..HEAD       # 0 = 没有未发版提交；现在是 1 = 只是这份 HANDOFF 的文档提交
 ```
 
 **这份文件最容易过期**：上一手写「没有再未发版的提交」，实际憋了 8 笔才发 3.30。
 **以命令输出为准，别抄文字里的数字。**
+
+### 3.53（2026-12-19）交接速览
+
+- 项目已改名 **Minamo Ledger**：包名 `com.kiokunominamo.ledger`，源码在 `app/src/main/java/com/kiokunominamo/ledger/`
+- 本地目录：`D:\Documents\deepseek-harness\default-workspace\minamo-ledger`（原 `...\coinbook` 已改名。
+  如果某个会话的 cwd 还写着 `coinbook`，那是过期信息 —— 用绝对路径 / `workdir` 参数，别用相对路径）
+- HEAD = `bc2797c` = tag `v3.53`；三个 remote（`aliyun` / `termux` / `github`）都推到了这个提交，GitHub 上 132 个 refs
+- 手机：新包 3.53 已装，账本数据从旧包 `dev.m.coinbook` 用 root 拷过来（919 条，自检 OK）；旧包还留着，可卸载
+- **还没做的事都在 §8**：功能方向 3 项（桌面小组件 / 分类自定义排序与隐藏 / 报表按维度看）+ 已知限制 + 待验的小尾巴
 
 ## 1. 这是什么
 
@@ -114,8 +123,9 @@ meta / accounts / entries / postings / projects / merchants / tags / entry_tags
 ```
 纯逻辑（kotlinc + java）   262 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0、老格式外币折算）
-check_i18n.py              zh=en=ja=la=353，used=309
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
+                           3.53 实测：visible=919/919 failures=0 OK（新 log tag MinamoLedgerSelfTest）
+check_i18n.py              zh=en=ja=la=354，used=311
+verify_smoke.ps1（真机）   11 项 PASS（最近一次 2026-12-12 于 3.32；3.47 之后没重跑，属待验证）
 ```
 
 ## 4. 记账模型（不变量，改任何东西都不能破）
@@ -221,24 +231,57 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 | 键鼠 | 编辑页物理键盘输金额 / 回车 / Esc；宽屏 ↑↓ 靠**焦点导航**换选中（不要拦 DPAD DOWN）；行右键 = 编辑 / 删除 |
 | 配置变更 | `configChanges` 已声明，所以旋转/分屏**不会重建 Activity**：必须在 `onConfigurationChanged` 手动重建骨架，否则停在旧布局 |
 
-## 8. 下一步（按优先级）
+## 8. 下一步 / 还没做的事（2026-12-19，v3.53 之后整理）
 
-0. （3.52 已查清，**不是 App 的 bug**）3.43 的「报表面板里点『全部凭证』没反应」= `wm size` 模拟宽屏时
-   SystemUI 的手势拦截区错位：logcat 里 InputDispatcherExtImpl 报
-   `action_down is in interception region {[homegesture_displayid_0][0,1535][2560,1600]}`，
-   SystemUI 同时 `NoBackGesture-->Start gesture`。2560×1600 下**逻辑 y ≳ 1255 的触摸全被「home 手势」吃掉**
-   （整页报表同一行、右下角 FAB 也一样）。实证：把同一行滚到 y=1220..1292 后点它的**上沿 y=1235**
-   （不到 1255）→ 立刻打开 Vouchers 面板。应用侧没改任何代码；宽屏模拟时别点底部那一条，
-   或先 grep logcat 的 `interception region`（见 §9 真机自动化）。
-1. **真页面类化已完成（3.44 → 3.51）**：统计 `StatsPage`、设置 `SettingsPage`、右栏 `RightPane`、首页 `HomePage`、
-   记账表单 `EditorPage`、对话框 `MainDialogs` 都是独立类；MainActivity 只持实例（`home` / `editor` / `panes` / `dialogs`）。
-   只剩 `HomeHelpers.kt` 4 个共用小 helper 还是扩展函数（monthSwitcher / iconButton / sectionLabel / emptyCard）。
-   以后新页面照这个写法：`class XPage(private val act: MainActivity)`，方法体 `act.run {}` 借宿主成员，
-   调用点 `home.foo()` / `editor.foo()` …；状态字段仍留在 Activity。
-2. 功能方向：桌面小组件（本月支出 + 预算进度）、分类自定义排序、报表按维度看。
-3. （3.47 已做完）token 收尾、老格式导入建账户带币种、批量拉取缓存 + 重试。
-   缓存实现在 `Store.cachedRates / saveCachedRates`（prefs，key `rates_cache_<base>`，`at|iso,..|micro,..`），
-   6 小时 TTL 在 `RatesPage.CACHE_TTL_MS`；`RateFetch.fetch` 对连接异常重试 3 次。
+> 这一节就是给下一手的待办。做完一条就把它删掉 / 标上版本号，别让它变成历史书。
+
+### 8.1 功能方向（README Roadmap 里还没勾的）
+
+| # | 事 | 现状 / 动手前的提示 |
+| --- | --- | --- |
+| 1 | **桌面小组件**（本月支出 + 预算进度） | 没开始。没有 Gradle / AndroidX / Compose，只能用系统 `AppWidgetProvider` + `RemoteViews`：manifest 加 `<receiver>` + `res/xml/appwidget-provider`；`RemoteViews` 只认系统控件（`TextView` / `LinearLayout` 等，不能塞自绘 View）。**别在 `onUpdate` 的主线程读 SQLite**（`Store` 要 `Context`）——认准 `appWidgetId`，后台线程算完再 `updateAppWidget`。数字口径跟首页一致：当月支出 + `budgetTotalOf(month)`；点 widget 用 `PendingIntent` 开 `MainActivity`。 |
+| 2 | **分类自定义排序与隐藏** | 没开始。`accounts` 表**已经有 `sort_order`**（新账户默认 99，读出 `ORDER BY type, sort_order, id`），但没有任何 UI 改它；「隐藏」现在只有 `archived`（停用，仍会出现在归档里）。`L.kt` 的 `EXPENSE_CATS` / `INCOME_CATS` 是写死的 key → emoji。要加 UI / 抽取新 schema 前先读 §6。 |
+| 3 | **报表按维度看** | 没开始（不在 README Roadmap 上，是上一手记的点子）。现在 `ReportsPage` 只接首页的 `dimFilters` 筛「凭证数」；净资产 / 试算平衡 / 会计等式是**全账**口径（有意不随维度，见 §4 的「三个数字」）。要做得先定口径——别把全账体检数字改坏。 |
+
+### 8.2 已知限制 / 技术债（README「已知限制」列的，都还没动）
+
+- 签名用 `~/.android/debug.keystore`（`C:\ProgramData\minamo-ledger-toolchain\keystore`）：**只能自己装**；要分发需自建 keystore
+- 科目表可增删改名，但还没有自定义排序与图标（分类图标是内置的 `cat_*.xml`）
+- 对话框 / 日历是手写组件，没有 Material Components 那套完整无障碍语义
+- 手机横屏（高度 <480dp）时内置键盘占满内容区，按 `=` 收起才看得到表单；平板不受影响
+- `Changelog.kt` 与 `CHANGELOG.md` 是两份独立文案，发版要手动同步
+- WebDAV：密码明文存 prefs（`minamo-ledger`，仅本机私有目录）；同步整包、无增量；冲突「时间新者胜」，没有逐字段合并 / 冲突提示界面
+- container transform 是自绘：没有跨 Activity 共享元素、没有 elevation 动画；过渡期间点击会被忽略、不能反向打断
+- Android 11- 没有动态取色 → 只能用种子近似色阶
+- 还没有 LICENSE（README 结尾建议 MIT）
+
+### 8.3 待验证 / 小尾巴
+
+- **`tools/verify_smoke.ps1`（11 项）最后一次真跑是 3.32**；之后（3.41 拆分、3.44-3.51 页面类化、3.53 改名）都没重跑。
+  要跑：App 必须切中文（见 §9），adb 在 Termux 里。脚本里的包名 / 文案已随改名换过；跑挂先看文案是否对得上。
+- `tools/verify_transfer.ps1` 同理，3.47+ 没重跑过。
+- 3.53 的 IME 修复只在**手机竖屏 + 英文**下验过（New record / Edit record 都验了：点备注 → note 与 Save 都在键盘上方）。
+  宽屏 / 横屏、中文拼音输入法、别的输入法都没验。
+- 手机上旧包 `dev.m.coinbook` 还在（数据是当时的一份拷贝）。新包自检 919/919，旧包可以随时卸载（不影响新包）。
+- 4 个共用小 helper（`monthSwitcher` / `iconButton` / `sectionLabel` / `emptyCard`）仍留在 `HomeHelpers.kt`，是 `MainActivity` 扩展
+  （当时有意留下，很小）——不算待办，真想去掉也行。
+
+### 8.4 已经做完的（别再当待办）
+
+- **真页面类化 3.44 → 3.51**：`StatsPage` / `SettingsPage` / `RightPane` / `HomePage` / `EditorPage` / `MainDialogs` 都是独立类；
+  MainActivity 只持 `home` / `editor` / `panes` / `dialogs` 实例。写法：`class XPage(private val act: MainActivity)`，
+  方法体 `act.run { ... }` 借宿主成员；状态字段仍在 Activity（见 §11 / §9）。
+- **token 收尾（3.47）**：`dp(<字面数字>)` 清零（只剩 `dp(2 * Space.xl)` 这种拼出来的）。
+- **老格式导入新建账户带币种（3.47）**：`ensureAccount(name, type, currencyIso)` 只对新建账户生效。
+- **批量拉取汇率缓存 + 重试（3.47）**：`Store.cachedRates / saveCachedRates`；6h TTL 在 `RatesPage.CACHE_TTL_MS`；
+  `RateFetch.fetch` 连接异常重试 3 次（400 / 800ms）。
+- **3.43 的「报表面板点全部凭证没反应」= 不是 App 的 bug**（3.52 查明：`wm size` 模拟宽屏时底部 y ≳ 1255 被 SystemUI 手势区吃了，见 §9「真机自动化」）。
+- **3.53**：改名 Minamo Ledger（`com.kiokunominamo.ledger`）+ Optional note 的 IME 遮挡修复 + 设置 → 关于 GitHub 链接。
+
+### 8.5 如果还想做（低优先，没排期）
+
+- 桌面小组件是最「日常能看到」的一块；其次是分类排序。
+- 其它：WebDAV 增量 / 冲突提示 UI、release keystore、无障碍语义、小屏横屏的键盘布局。
 
 ## 9. 这个仓库的坑（都踩过）
 
@@ -304,6 +347,19 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
   默认会写 CRLF，记得 `newline="\n"`。
 - **i18n 插 key 的脚本要按「第 1 个 / 第 2 个锚点」分别定位**：`L.kt` 有 zh、en 两张表，
   用同一个锚点会插进同一张表（重复 key 被覆盖，另一张表什么都没有）。
+
+- **3.53 全局改名**：`dev.m.coinbook` → `com.kiokunominamo.ledger`、`Coinbook` → `MinamoLedger`、`coinbook` → `minamo-ledger`。
+  AndroidManifest 的 package、源码目录、`build.ps1` 的 mainClass 路径、`tools/check_i18n.py` 的 SRC、`tools/test_ledger.ps1`
+  的源文件清单、`deploy.ps1` / `verify_*.ps1` 的 Package / Activity、工具链目录与 `MINAMO_TOOLCHAIN`、数据文件名 /
+  prefs 名 / `books.json` 的 `file` 字段 全都跟着换了。
+  **包名换了 = 另一款 App**：旧包的数据目录不会自动跟过来。这次是 root 手动把旧包
+  `/data/data/dev.m.coinbook` 复制到新包 `/data/data/com.kiokunominamo.ledger`（`coinbook.db`→`minamo-ledger.db`、
+  `coinbook.xml`→`minamo-ledger.xml`、`records*.json` + `backup-*.json`、chown 给新 uid），`books.json` 用新包自成的
+  （它的 `file` 已经是 `minamo-ledger.db`）。以后再改包名 / 数据文件名：先备份；`books.json` 的 `file` 字段、
+  prefs 文件名、`Db.NAME` 三处必须一致。
+- 改名后 `tools/check_i18n.py` 的 `SRC` 曾被替换成不存在的 `dev/m/minamo-ledger`（脚本找不到 L.kt）——要写成
+  `"com" / "kiokunominamo" / "ledger"`。类似地，任何按路径段拼的字符串 / 常量（build.ps1 的 mainClass、test_ledger.ps1 的源文件）
+  都要按新包路径过一遍。
 
 ### CSV / 导入导出
 
@@ -418,8 +474,12 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 3. 三份文档：`CHANGELOG.md`、`Changelog.kt`（App 内更新日志）、`README.md`（badge + 版本表 + 「当前发布版本」）
 4. `docs/HANDOFF.md`：标题、§3 状态行与未发版清单、§12 基线数字
 5. `build.ps1` → `deploy.ps1`（安装 + 启动）→ 长按版本号跑自检 → `python tools/check_i18n.py`
-   → `tools/test_ledger.ps1` → 提交 → `git tag -a vX.YZ` → `git push origin main --tags`
-   （手机仓库 `termux` 也推一份：`git -c core.sshCommand='ssh -i … -p 8022' push termux main --tags`）
+   → `tools/test_ledger.ps1` → 提交 → `git tag -a vX.YZ` → 推三个 remote：
+   - `git push aliyun main --tags`（= 原来的 `origin`，2026-12-19 改名；本地 `core.sshCommand` 指向 `id_ed25519_deepseek_harness`，直接能用）
+   - `git -c core.sshCommand='ssh -i "C:/Users/Meng/.ssh/id_ed25519_agent" -o IdentitiesOnly=yes' push termux main --tags`
+   - `git -c core.sshCommand='ssh -i C:/Users/Meng/.ssh/id_ed25519_deepseek_harness -o IdentitiesOnly=yes' push github main --tags`
+     （GitHub = `kioku-no-minamo/minamo-ledger`，公开仓库；**第一次推很慢**：`--progress` 看得到远端的 resolving deltas，完事要等几分钟，别以为卡死）
+   remote 名：`aliyun`（主 / 上游，`branch.main.remote=aliyun`）、`termux`（手机工作区 `~/workspace/minamo-ledger`）、`github`。
 
 提交前再跑一遍 README「提交前自检」里的四条 grep（裸尺寸 / 裸字号 / 硬编码颜色 / 裸时长）。
 
@@ -427,7 +487,7 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 
 | 文件 | 职责 |
 | --- | --- |
-| `MainActivity.kt` | **只留壳**：字段、生命周期、AppBar / 导航 / FAB、`showPage` 与页面过渡、键盘 / 返回、右栏面板挂载、`onConfigurationChanged`；**1290 行** |
+| `MainActivity.kt` | **只留壳**：字段、生命周期、AppBar / 导航 / FAB、`showPage` 与页面过渡、键盘 / 返回、右栏面板挂载、`onConfigurationChanged`、IME insets；**1342 行** |
 | `HomeView.kt` | `HomePage(act)`：首页（月条 / 筛选 chip / 列表 / 本月概况）、`recordRow`、详情选中模型、悬停、toggleDay / toggleKind（3.49 起独立页面类） |
 | `HomeHelpers.kt` | 首页与统计页共用的小 helper：`monthSwitcher` / `iconButton` / `sectionLabel` / `emptyCard`（MainActivity 扩展） |
 | `StatsView.kt` | `StatsPage(act)`：统计页（口径、环形图、趋势、分类明细）——3.44 起是独立页面类，不再是扩展函数 |
@@ -467,8 +527,13 @@ verify_smoke.ps1（真机）   11 项 PASS（2026-12-12 于 3.32 实测全绿）
 ```
 纯逻辑（kotlinc + java）   262 passed, 0 failed
 SelfTest（真机）           22 项 PASS，schema = 14（含导出回导 added=0 / updated=0）
-check_i18n.py              zh=en=ja=la=353，used=309
-verify_smoke.ps1（真机）   11 项 PASS（2026-12-12，3.32）
+                           3.53 改名 + 数据迁移后：visible=919/919 failures=0 OK（tag 改成 MinamoLedgerSelfTest）
+check_i18n.py              zh=en=ja=la=354，used=311
+verify_smoke.ps1（真机）   11 项 PASS（2026-12-12，3.32；3.47 之后没重跑）
+3.53 改名后的回归          从新目录 build.ps1 成功（52 源文件 / 158 类 / MinamoLedger-3.53.apk）
+3.53 Optional note IME     手机竖屏英文：New record 与 Edit record 点备注 → 键盘上沿 ~1512，note（如 666–792）与 Save（899–1018）在它上方；返回收起后布局正常
+3.53 GitHub 链接           设置 → 关于 → GitHub → 系统「打开 GitHub」→ 浏览器进 kioku-no-minamo/minamo-ledger
+3.53 数据迁移              旧包 dev.m.coinbook → 新包 com.kiokunominamo.ledger（root 拷贝 + 改名 + chown）；首页数字与 919 条自检都一致
 宽屏（真机模拟）           1706 / 853 / 600 / 533dp + 手机横屏 887×409dp；两列 ≥840dp、设置三列 ≥1200dp
 首页 list-detail           1706dp 选中 / 取消 / 编辑返回保留选中都验过；手机点行仍进编辑页
 右栏编辑                   1706dp 打开 / 改类型重建 / 列表滚动时面板不动 / 返回保留详情；
