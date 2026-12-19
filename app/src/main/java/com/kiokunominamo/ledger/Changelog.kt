@@ -17,6 +17,32 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.72", "2026-12-19", listOf(
+            i(
+                "B 完成：① HomeCalendar 展开/收起——chevron 用持久 SpringValue（连续点展开/收起保留 rotation 位置与角速度），" +
+                    "body 高度走 default spatial SpringValue、内容/遮罩 alpha 走 effects SpringValue，位移跟随 height 的 spatial 进度，" +
+                    "bodyAnim + bodyFadeAnim 一起取消；② container transform 的打开/关闭进度改为 SpringValue（关闭 spatial 单条；" +
+                    "打开 spatial + effects 两条，onEnd 取消残留 effects）；③ MotionSpec.runSprings 重写为**实时弹簧解算**：" +
+                    "所有剩余一次性调用点（dialog / editor keypad / reveal / note / filter / charts 等）不再预采样 + 固定时长，" +
+                    "统一由 springSolve 实时计算、位置/速度阈值收敛、单 ValueAnimator 句柄可取消、startDelay 走 Motion.scaled；" +
+                    "④ Editor keypad 的 springPress 按视图用 SpringValue，AppBar 淡出也改 SpringValue",
+                "B complete: (1) HomeCalendar expand/collapse — chevron uses a persistent SpringValue (rapid toggles preserve rotation " +
+                    "value and angular velocity), body height uses a default-spatial SpringValue, content/scrim alpha use effects " +
+                    "SpringValues, translation follows the height spring's spatial progress, bodyAnim + bodyFadeAnim cancel together; " +
+                    "(2) container-transform open/close progress now uses SpringValue (close: spatial only; open: spatial + effects, " +
+                    "onEnd cancels leftover effects); (3) MotionSpec.runSprings is rewritten as a real-time spring solver — every remaining " +
+                    "one-shot call site (dialogs, editor keypad/reveal/note, filter, charts…) no longer pre-samples a fixed duration; " +
+                    "positions converge by value/velocity thresholds through one cancellable ValueAnimator, startDelay via Motion.scaled; " +
+                    "(4) Editor keypad springPress uses a per-view SpringValue and AppBar fade-out is a SpringValue too",
+                "B 完了：① HomeCalendar の展開／収納 — chevron は永続 SpringValue（連続切替で rotation の値と角速度を保持）、body 高さは " +
+                    "default spatial SpringValue、内容／スクリム alpha は effects SpringValue、移動は height の spatial 進捗に追従、" +
+                    "bodyAnim と bodyFadeAnim を一緒に取消。② container transform の開閉進捗を SpringValue に（閉じは spatial のみ、" +
+                    "開きは spatial+effects、onEnd で残る effects を取消）。③ MotionSpec.runSprings をリアルタイムスプリング解算に書き換え—" +
+                    "残る単発呼び出し（dialog、editor keypad／reveal／note、filter、charts 等）は事前サンプル＋固定時間をやめ、springSolve が" +
+                    "リアルタイムに計算、位置／速度閾値で収束、単一 ValueAnimator を取消可能、startDelay は Motion.scaled。④ Editor keypad の " +
+                    "springPress はビュー別 SpringValue、AppBar フェードアウトも SpringValue"
+            )
+        )),
         Entry("3.71", "2026-12-19", listOf(
             i(
                 "B 第二阶段：继续把剩余高频路径迁到 SpringValue（value+velocity 实时弹簧、阈值收敛）。" +

@@ -97,6 +97,7 @@ class MainActivity : Activity() {
     /** 页面过渡里 extra 的两条 alpha 弹簧（新页淡入 / 顶栏淡入），取消时要一起收。 */
     private var pageFadeMotion: ValueAnimator? = null
     private var pageAppBarMotion: ValueAnimator? = null
+    private var appBarHideMotion: ValueAnimator? = null
 
     internal var editId: Long = -1L
     /** 编辑页是否正在显示。page 是在过渡动画结束时才置 3 的，动画中途按返回会误判成首页。 */
@@ -599,6 +600,8 @@ class MainActivity : Activity() {
     /** 编辑页是全屏目的地：进入时 AppBar 淡出，返回时淡入。 */
     internal fun setAppBarVisible(visible: Boolean) {
         appBar.animate().cancel()
+        appBarHideMotion?.cancel()
+        appBarHideMotion = null
         if (!Motion.enabled(this)) {
             appBar.visibility = if (visible) View.VISIBLE else View.GONE
             appBar.alpha = 1f
@@ -608,11 +611,14 @@ class MainActivity : Activity() {
             appBar.visibility = View.VISIBLE
             appBar.alpha = 1f
         } else {
-            appBar.animate().alpha(0f)
-                .setDuration(MotionSpec.fastEffectsMs(this))
-                .setInterpolator(MotionSpec.fastEffects)
-                .withEndAction { if (page == 3) appBar.visibility = View.GONE }
-                .start()
+            appBarHideMotion = SpringValue(appBar.alpha).animateTo(
+                this, M3ESpring.expressiveFastEffects, 0f,
+                onUpdate = { appBar.alpha = it },
+                onEnd = {
+                    appBarHideMotion = null
+                    if (page == 3) appBar.visibility = View.GONE
+                }
+            )
         }
     }
 
@@ -1016,6 +1022,8 @@ class MainActivity : Activity() {
         pageFadeMotion = null
         pageAppBarMotion?.cancel()
         pageAppBarMotion = null
+        appBarHideMotion?.cancel()
+        appBarHideMotion = null
         appBar.animate().cancel()
         val keep = pageView
         if (keep != null) {
@@ -1102,6 +1110,8 @@ class MainActivity : Activity() {
         appBar.alpha = 0f
         fun fadeAppBarIn(delayMs: Long) {
             pageAppBarMotion?.cancel()
+            appBarHideMotion?.cancel()
+            appBarHideMotion = null
             appBar.alpha = 0f
             pageAppBarMotion = SpringValue(0f).animateTo(
                 this, M3ESpring.expressiveDefaultEffects, 1f, startDelayMs = delayMs,
@@ -1336,10 +1346,33 @@ class MainActivity : Activity() {
             fab.alpha = 0f
             fabAlphaSpring.snap(0f)
 
-            MotionSpec.runSprings(
-                this,
-                spatial = M3ESpring.expressiveDefaultSpatial,
-                effects = M3ESpring.expressiveFastEffects,
+            fun applyCloseFrame(sp: Float) {
+                val r = RectF(
+                    fullRect.left + (target.left - fullRect.left) * sp,
+                    fullRect.top + (target.top - fullRect.top) * sp,
+                    fullRect.right + (target.right - fullRect.right) * sp,
+                    fullRect.bottom + (target.bottom - fullRect.bottom) * sp
+                )
+                val rad = (targetRadius * sp).coerceAtLeast(0f)
+                morph.setMorph(r, rad, c.surface)
+                // 有 incoming 行快照时：编辑页留到 0.78 再淡出，露出的就是目标行；容器底始终被
+                // incoming 盖住，不会出现空板。没有 incoming（FAB / 关闭动画的兜底）时：整块
+                // morph 在最后淡出，交回背后的 FAB，也不留空板。
+                val editorFade = if (hasIncoming) {
+                    ((sp - 0.78f) / 0.22f).coerceIn(0f, 1f)
+                } else {
+                    ((sp - 0.60f) / 0.40f).coerceIn(0f, 1f)
+                }
+                val fabIn = ((sp - 0.80f) / 0.20f).coerceIn(0f, 1f)
+                val barIn = ((sp - 0.25f) / 0.35f).coerceIn(0f, 1f)
+                editor.alpha = 1f - editorFade
+                morph.alpha = if (hasIncoming) 1f else 1f - ((sp - 0.92f) / 0.08f).coerceIn(0f, 1f)
+                fab.alpha = if (hideFabAtEnd) 0f else fabIn
+                appBar.alpha = barIn
+            }
+            SpringValue(0f).animateTo(
+                this, M3ESpring.expressiveDefaultSpatial, 1f,
+                onUpdate = { sp -> applyCloseFrame(sp) },
                 onEnd = {
                     morph.removeAllViews()
                     host.removeView(morph)
@@ -1363,33 +1396,7 @@ class MainActivity : Activity() {
                     // 但 Home 已恢复到滚动位置时，FAB 应保持「已收起」的隐藏态，而不是重新露出。
                     if (hideFabAtEnd) hideFabImmediately() else resetFabScroll()
                 }
-            ) { sp, ef ->
-                val r = RectF(
-                    fullRect.left + (target.left - fullRect.left) * sp,
-                    fullRect.top + (target.top - fullRect.top) * sp,
-                    fullRect.right + (target.right - fullRect.right) * sp,
-                    fullRect.bottom + (target.bottom - fullRect.bottom) * sp
-                )
-                val rad = (targetRadius * sp).coerceAtLeast(0f)
-                morph.setMorph(r, rad, c.surface)
-                // 容器收拢期间编辑页必须保持不透明（否则 Home 会从裁剪矩形里透出来，重影），
-                // FAB 也要等裁剪快落位时才出现——不能从第一帧就浮在编辑页键盘上。
-                // 三者都用 spatial 进度做晚段淡入/淡出，而不是 fast effects（太快）。
-                // 有 incoming 行快照时：编辑页留到 0.78 再淡出，露出的就是目标行；容器底始终被
-                // incoming 盖住，不会出现空板。没有 incoming（FAB / 关闭动画的兜底）时：整块
-                // morph 在最后淡出，交回背后的 FAB，也不留空板。
-                val editorFade = if (hasIncoming) {
-                    ((sp - 0.78f) / 0.22f).coerceIn(0f, 1f)
-                } else {
-                    ((sp - 0.60f) / 0.40f).coerceIn(0f, 1f)
-                }
-                val fabIn = ((sp - 0.80f) / 0.20f).coerceIn(0f, 1f)
-                val barIn = ((sp - 0.25f) / 0.35f).coerceIn(0f, 1f)
-                editor.alpha = 1f - editorFade
-                morph.alpha = if (hasIncoming) 1f else 1f - ((sp - 0.92f) / 0.08f).coerceIn(0f, 1f)
-                fab.alpha = if (hideFabAtEnd) 0f else fabIn
-                appBar.alpha = barIn
-            }
+            )
         } else {
             setNavVisible(false)
             editor = buildPage(3)
@@ -1410,11 +1417,27 @@ class MainActivity : Activity() {
             fab.alpha = 1f
             fabAlphaSpring.snap(1f)
 
-            MotionSpec.runSprings(
-                this,
-                spatial = M3ESpring.expressiveDefaultSpatial,
-                effects = M3ESpring.expressiveFastEffects,
+            val spState = SpringValue(0f)
+            val efState = SpringValue(0f)
+            var efAnim: ValueAnimator? = null
+            fun applyOpenFrame(sp: Float, ef: Float) {
+                val r = RectF(
+                    start.left + (fullRect.left - start.left) * sp,
+                    start.top + (fullRect.top - start.top) * sp,
+                    start.right + (fullRect.right - start.right) * sp,
+                    start.bottom + (fullRect.bottom - start.bottom) * sp
+                )
+                val rad = (lastMorphRadius * (1f - sp)).coerceAtLeast(0f)
+                morph.setMorph(r, rad, c.surface)
+                editor.alpha = ef
+                fab.alpha = 1f - ef
+            }
+            spState.animateTo(
+                this, M3ESpring.expressiveDefaultSpatial, 1f,
+                onUpdate = { sp -> applyOpenFrame(sp, efState.value) },
                 onEnd = {
+                    efAnim?.cancel()
+                    efAnim = null
                     editor.alpha = 1f
                     // 动画期间首页还垫在下面；收尾把 editor 从 morph 里摘出来，清宿主后直接挂最终页。
                     morph.removeAllViews()
@@ -1427,18 +1450,11 @@ class MainActivity : Activity() {
                     updateNav()
                     transforming = false
                 }
-            ) { sp, ef ->
-                val r = RectF(
-                    start.left + (fullRect.left - start.left) * sp,
-                    start.top + (fullRect.top - start.top) * sp,
-                    start.right + (fullRect.right - start.right) * sp,
-                    start.bottom + (fullRect.bottom - start.bottom) * sp
-                )
-                val rad = (lastMorphRadius * (1f - sp)).coerceAtLeast(0f)
-                morph.setMorph(r, rad, c.surface)
-                editor.alpha = ef
-                fab.alpha = 1f - ef
-            }
+            )
+            efAnim = efState.animateTo(
+                this, M3ESpring.expressiveFastEffects, 1f,
+                onUpdate = { ef -> applyOpenFrame(spState.value, ef) }
+            )
         }
     }
     override fun onBackPressed() {

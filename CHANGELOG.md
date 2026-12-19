@@ -2,6 +2,19 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.72] — 2026-12-19 · versionCode 86
+
+### B 完成：最后两处迁移 + runSprings 引擎换成实时解算
+- **HomeCalendar**：chevron 用持久 `SpringValue`（连续展开/收起保留 rotation 与角速度）；body 高度用 default spatial SpringValue、内容 / overlay alpha 用 effects SpringValue，translation 绑定 height 的 spatial 进度；`bodyAnim` + `bodyFadeAnim` 一起取消。
+- **container transform**：关闭进度用 spatial SpringValue（`applyCloseFrame`）；打开进度用 spatial + effects 两条 SpringValue（`applyOpenFrame`，onEnd 取消 effects）；不再走 `runSprings`。
+- **`MotionSpec.runSprings` 重写为实时解算**：`springSolve` 实时求值，阈值（0.12% / 1.2% per s）收敛，单 ValueAnimator 句柄（取消同时停两路），`startDelayMs` 走 `Motion.scaled`；所有剩余一次性调用点（dialog / editor keypad / reveal / note / filter / charts / account / backup / date picker 等）自动切到实时弹簧，不再预采样固定时长。
+- **Editor keypad** `springPress` 按视图用 SpringValue；**AppBar 淡出**也改为 SpringValue（`appBarHideMotion` 并在 cancel / fadeAppBarIn 取消）。
+- 可中断 / retarget 路径（FAB 滚动、pressScale/pressMorph、页面/tab、nav indicator、BottomSheet vy、HomeCalendar chevron、container pair）继续使用显式 SpringValue 保留速度；其余一次性动效由统一实时 solver 驱动。
+
+### 验证
+- 真机 English / 深色：日历展开（dump has31=true）→ 快速双点（展开）→ 收起（has31=false，count 43）无残留 overlay；container FAB → New Record → 返回、entry → Edit → 返回正常；快速 tab 切换后只剩 Home；MoreSheet 拖拽回弹正常；无 FATAL / AndroidRuntime。
+- 纯逻辑 354 passed；i18n 428/used=380；`check_m3e.py` 0/0；`verify_smoke.ps1` 暂停；构建 60 源文件 / 216 类 / `MinamoLedger-3.72.apk`（尺寸见 README）；数据 919 / 0 / 0 / USD 6.703761 未变，恢复 English / 深色 / Home 顶部。
+
 ## [3.71] — 2026-12-19 · versionCode 85
 
 ### B 第二阶段：页面 / nav / BottomSheet 迁到 SpringValue

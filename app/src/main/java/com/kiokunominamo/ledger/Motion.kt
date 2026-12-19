@@ -6,6 +6,8 @@ import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.view.animation.LinearInterpolator
+import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * M3 Expressive motion（3.57 起）：**物理弹簧**，不再用 cubic-bezier + 固定 duration。
@@ -101,16 +103,41 @@ object MotionSpec {
             onEnd?.invoke()
             return null
         }
-        val sp = spatial?.let { SpringCurves.of(it) }
-        val ef = effects?.let { SpringCurves.of(it) }
-        val total = maxOf(spatial?.settleMs ?: 0L, effects?.settleMs ?: 0L)
+        // B：统一走实时弹簧解算（不再是预采样曲线 + 固定时长）。单动画句柄同时推 spatial /
+        // effects 两个状态，取消能同时停；初速度 0（需要 retarget 保留速度的调用点用 SpringValue）。
         val anim = ValueAnimator.ofFloat(0f, 1f)
-        anim.duration = Motion.scaled(ctx, total)
+        anim.duration = 30000L
         anim.startDelay = if (startDelayMs > 0L) Motion.scaled(ctx, startDelayMs) else 0L
         anim.interpolator = LinearInterpolator()
+        var finished = false
+        var spDone = spatial == null
+        var efDone = effects == null
+        fun settled(spec: SpringSpec, x: Float, v: Float): Boolean {
+            // 与 SpringValue 在 0→1、v0=0 时的阈值一致（0.12% / 1.2%/s）。
+            return abs(x - 1f) <= 0.0012f && abs(v) <= 0.012f
+        }
         anim.addUpdateListener { a ->
-            val f = (a.animatedValue as Float).coerceIn(0f, 1f)
-            update(sp?.at(f) ?: 1f, ef?.at(f) ?: 1f)
+            if (finished) return@addUpdateListener
+            val seconds = (a.animatedValue as Float).coerceIn(0f, 1f) * 30f
+            var sp = 1f
+            var ef = 1f
+            if (spatial != null) {
+                val (x, v) = springSolve(spatial, 0f, 1f, 0f, seconds)
+                sp = x
+                if (!spDone && settled(spatial, x, v)) spDone = true
+            }
+            if (effects != null) {
+                val (x, v) = springSolve(effects, 0f, 1f, 0f, seconds)
+                ef = x
+                if (!efDone && settled(effects, x, v)) efDone = true
+            }
+            update(sp, ef)
+            if (spDone && efDone) {
+                finished = true
+                a.cancel()
+                update(1f, 1f)
+                onEnd?.invoke()
+            }
         }
         anim.addListener(object : AnimatorListenerAdapter() {
             private var cancelled = false
@@ -119,7 +146,11 @@ object MotionSpec {
             }
 
             override fun onAnimationEnd(animation: Animator) {
-                if (!cancelled) onEnd?.invoke()
+                if (!cancelled && !finished) {
+                    finished = true
+                    update(1f, 1f)
+                    onEnd?.invoke()
+                }
             }
         })
         anim.start()

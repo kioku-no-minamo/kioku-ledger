@@ -47,6 +47,8 @@ class Keypad(
     private val showHead: Boolean = true,
     private val onCurrency: () -> Unit
 ) {
+    /** 每个按键自己的 scale 弹簧：按住 / 松开 / 再按从当前值与速度重定向。 */
+    private val pressStates = HashMap<View, SpringValue>()
 
     val view: LinearLayout
     private val exprView: TextView
@@ -225,7 +227,7 @@ class Keypad(
         }
     }
 
-    /** ViewPropertyAnimator + spring 曲线（等价于 Components.pressScale）：只做 scale。 */
+    /** 真正的 SpringValue（等价于 Components.pressScale）：按住 / 松开都保留速度。 */
     private fun springPress(v: View, down: Boolean) {
         val target = if (down) 0.96f else 1f
         if (!Motion.enabled(v.context)) {
@@ -233,11 +235,14 @@ class Keypad(
             v.scaleY = target
             return
         }
-        v.animate()
-            .scaleX(target).scaleY(target)
-            .setDuration(MotionSpec.fastSpatialMs(v.context))
-            .setInterpolator(MotionSpec.fastSpatial)
-            .start()
+        val state = pressStates.getOrPut(v) { SpringValue(1f) }
+        state.animateTo(
+            v.context, M3ESpring.expressiveFastSpatial, target,
+            onUpdate = { s ->
+                v.scaleX = s
+                v.scaleY = s
+            }
+        )
     }
 
     private fun stopRepeat(

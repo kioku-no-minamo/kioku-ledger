@@ -105,7 +105,9 @@ class HomeCalendarCard(
 
     private var expanded: Boolean = expanded
     private var chevronAnim: ValueAnimator? = null
+    private var chevronState: SpringValue? = null
     private var bodyAnim: ValueAnimator? = null
+    private var bodyFadeAnim: ValueAnimator? = null
     /** 收起动画期间盖在展开内容上的「收起态快照」；动画结束 / 被取消时移除。 */
     private var collapseOverlay: View? = null
 
@@ -189,17 +191,13 @@ class HomeCalendarCard(
         chevronAnim?.cancel()
         chevronAnim = null
         updateChevronTone()
-        if (!Motion.enabled(act)) {
-            chevron.rotation = target
-            return
-        }
-        val from = chevron.rotation
-        chevronAnim = MotionSpec.spatial(
-            act, M3ESpring.expressiveFastSpatial,
+        // 连续点「展开/收起」时用同一个 SpringValue：rotation 的当前位置和角速度会被带进下一次旋转。
+        val state = chevronState ?: SpringValue(chevron.rotation).also { chevronState = it }
+        chevronAnim = state.animateTo(
+            act, M3ESpring.expressiveFastSpatial, target,
+            onUpdate = { chevron.rotation = it },
             onEnd = { chevronAnim = null }
-        ) { sp ->
-            chevron.rotation = from + (target - from) * sp
-        }
+        )
     }
 
     private fun updateChevronTone() {
@@ -219,6 +217,8 @@ class HomeCalendarCard(
     private fun renderBody(animate: Boolean) {
         bodyAnim?.cancel()
         bodyAnim = null
+        bodyFadeAnim?.cancel()
+        bodyFadeAnim = null
         collapseOverlay?.let { if (it.parent === panel) panel.removeView(it) }
         collapseOverlay = null
         val w = body.width
@@ -243,22 +243,26 @@ class HomeCalendarCard(
             body.alpha = 0f
             body.translationY = -slide
             setBodyHeight(fromHeight)
-            bodyAnim = MotionSpec.runSprings(
-                act,
-                spatial = M3ESpring.expressiveDefaultSpatial,
-                effects = M3ESpring.expressiveFastEffects,
+            val heightState = SpringValue(fromHeight.toFloat())
+            val alphaState = SpringValue(0f)
+            bodyAnim = heightState.animateTo(
+                act, M3ESpring.expressiveDefaultSpatial, target.toFloat(),
+                onUpdate = { h ->
+                    val p = ((h - fromHeight) / (target - fromHeight).toFloat()).coerceIn(0f, 1f)
+                    setBodyHeight(fromHeight + ((target - fromHeight) * p).toInt())
+                    body.translationY = -slide * (1f - p)
+                },
                 onEnd = {
                     body.alpha = 1f
                     body.translationY = 0f
                     resetBodyHeight()
                     bodyAnim = null
                 }
-            ) { sp, ef ->
-                val p = sp.coerceIn(0f, 1f)
-                setBodyHeight(fromHeight + ((target - fromHeight) * p).toInt())
-                body.alpha = ef
-                body.translationY = -slide * (1f - p)
-            }
+            )
+            bodyFadeAnim = alphaState.animateTo(
+                act, M3ESpring.expressiveFastEffects, 1f,
+                onUpdate = { body.alpha = it }
+            )
         } else {
             // 先量一枚与最终收起态完全一致的 overlay（星期表头 + 锚点周）。
             // overlay 外层是**不透明**的 surfaceContainerHigh 色板，只有里面的内容做 effects 淡入；
@@ -289,10 +293,15 @@ class HomeCalendarCard(
             body.alpha = 1f
             body.translationY = 0f
             setBodyHeight(fromHeight)
-            bodyAnim = MotionSpec.runSprings(
-                act,
-                spatial = M3ESpring.expressiveDefaultSpatial,
-                effects = M3ESpring.expressiveDefaultEffects,
+            val heightState = SpringValue(fromHeight.toFloat())
+            val alphaState = SpringValue(0f)
+            bodyAnim = heightState.animateTo(
+                act, M3ESpring.expressiveDefaultSpatial, target.toFloat(),
+                onUpdate = { h ->
+                    val p = ((h - fromHeight) / (target - fromHeight).toFloat()).coerceIn(0f, 1f)
+                    setBodyHeight(fromHeight + ((target - fromHeight) * p).toInt())
+                    overlayInner.translationY = slide * (1f - p)
+                },
                 onEnd = {
                     buildBody(false)
                     resetBodyHeight()
@@ -300,12 +309,11 @@ class HomeCalendarCard(
                     collapseOverlay = null
                     bodyAnim = null
                 }
-            ) { sp, ef ->
-                val p = sp.coerceIn(0f, 1f)
-                setBodyHeight(fromHeight + ((target - fromHeight) * p).toInt())
-                overlayInner.alpha = ef
-                overlayInner.translationY = slide * (1f - ef)
-            }
+            )
+            bodyFadeAnim = alphaState.animateTo(
+                act, M3ESpring.expressiveDefaultEffects, 1f,
+                onUpdate = { overlayInner.alpha = it }
+            )
         }
     }
 

@@ -90,7 +90,7 @@ class SpringValue(initial: Float = 0f) {
         a.addUpdateListener { anim ->
             if (finished) return@addUpdateListener
             val seconds = (anim.animatedValue as Float) * 30f
-            val (x, v) = solve(spec, x0, target, v0, seconds)
+            val (x, v) = springSolve(spec, x0, target, v0, seconds)
             value = x
             velocity = v
             onUpdate(x)
@@ -114,46 +114,47 @@ class SpringValue(initial: Float = 0f) {
         return a
     }
 
-    /** 带初速度的阻尼弹簧闭式解：返回 (value, velocity)。 */
-    private fun solve(
-        spec: SpringSpec,
-        x0: Float,
-        target: Float,
-        v0: Float,
-        seconds: Float
-    ): Pair<Float, Float> {
-        val t = seconds.toDouble()
-        val z = spec.damping.toDouble()
-        val w0 = sqrt(spec.stiffness.toDouble())
-        val y0 = (x0 - target).toDouble()
-        val u0 = v0.toDouble()
-        if (abs(z - 1.0) < 1e-4) {
-            // 临界阻尼：y = e^-w t (y0 + (u0 + w y0) t)
-            val e = exp(-w0 * t)
-            val c = u0 + w0 * y0
-            val y = e * (y0 + c * t)
-            val v = e * (c - w0 * (y0 + c * t))
-            return (target + y).toFloat() to v.toFloat()
-        }
-        if (z < 1.0) {
-            val wd = w0 * sqrt(1.0 - z * z)
-            val e = exp(-z * w0 * t)
-            val a = y0
-            val b = (u0 + z * w0 * y0) / wd
-            val c = cos(wd * t)
-            val s = kotlin.math.sin(wd * t)
-            val y = e * (a * c + b * s)
-            val v = e * ((-z * w0) * (a * c + b * s) + wd * (-a * s + b * c))
-            return (target + y).toFloat() to v.toFloat()
-        }
-        // 过阻尼（当前 token 未用，保留完整性）
-        val q = w0 * sqrt(z * z - 1.0)
-        val r1 = -z * w0 + q
-        val r2 = -z * w0 - q
-        val c2 = (u0 - r1 * y0) / (r2 - r1)
-        val c1 = y0 - c2
-        val y = c1 * exp(r1 * t) + c2 * exp(r2 * t)
-        val v = c1 * r1 * exp(r1 * t) + c2 * r2 * exp(r2 * t)
+}
+
+/** 带初速度的阻尼弹簧闭式解：返回 (value, velocity)。 */
+internal fun springSolve(
+    spec: SpringSpec,
+    x0: Float,
+    target: Float,
+    v0: Float,
+    seconds: Float
+): Pair<Float, Float> {
+    val t = seconds.toDouble()
+    val z = spec.damping.toDouble()
+    val w0 = sqrt(spec.stiffness.toDouble())
+    val y0 = (x0 - target).toDouble()
+    val u0 = v0.toDouble()
+    if (abs(z - 1.0) < 1e-4) {
+        // 临界阻尼：y = e^-w t (y0 + (u0 + w y0) t)
+        val e = exp(-w0 * t)
+        val c = u0 + w0 * y0
+        val y = e * (y0 + c * t)
+        val v = e * (c - w0 * (y0 + c * t))
         return (target + y).toFloat() to v.toFloat()
     }
+    if (z < 1.0) {
+        val wd = w0 * sqrt(1.0 - z * z)
+        val e = exp(-z * w0 * t)
+        val a = y0
+        val b = (u0 + z * w0 * y0) / wd
+        val c = cos(wd * t)
+        val s = kotlin.math.sin(wd * t)
+        val y = e * (a * c + b * s)
+        val v = e * ((-z * w0) * (a * c + b * s) + wd * (-a * s + b * c))
+        return (target + y).toFloat() to v.toFloat()
+    }
+    // 过阻尼（当前 token 未用，保留完整性）
+    val q = w0 * sqrt(z * z - 1.0)
+    val r1 = -z * w0 + q
+    val r2 = -z * w0 - q
+    val c2 = (u0 - r1 * y0) / (r2 - r1)
+    val c1 = y0 - c2
+    val y = c1 * exp(r1 * t) + c2 * exp(r2 * t)
+    val v = c1 * r1 * exp(r1 * t) + c2 * r2 * exp(r2 * t)
+    return (target + y).toFloat() to v.toFloat()
 }
