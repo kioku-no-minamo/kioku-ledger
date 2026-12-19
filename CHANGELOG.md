@@ -2,6 +2,21 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.83] — 2026-12-20 · versionCode 97
+
+### New record 两处 UI 修正
+
+- **Split into multiple legs**：原来 `Multi-account · split · FX` 放在 `insetRow` 的右侧值里，左标题把它挤成
+  `Multi-account · split ·` / `FX` 的孤字换行。改成 **标题 + 副标题** 两行入口（`splitIntoRow`）：
+  `Split into multiple legs` 为 BodyLarge medium 主行，`Multi-account · split · FX` 为 BodySmall 副行占满整行宽度；chevron 仍在右侧，
+  Discount / Refund 等值行保持原样。360dp / 1.3、411dp / 1.5 下标题或副标题换行自然，不再出现单字孤行。
+- **Note · Optional note**：备注字段原为 `minLines=2` + `Gravity.TOP`，提示贴在输入框上沿、下方留大片空白，位置看起来像错位。
+  改为 `minLines=1` + `minHeight=Size.textField` + `Gravity.CENTER_VERTICAL` 的 56dp 胶囊：提示 / 光标垂直居中，和
+  Project / Merchant / Tags 行内的文本输入一致；输入多行时仍自动长高（maxLines=12）。Split entry 页的备注字段同步改法。
+- 验证：411dp / 0.9（`shots/audit/fixview.png`，对比修复前 `noteview.png`）、411dp / 1.5（`fix150b.png`）；
+  Split 入口点击仍进入 Split entry；Note 聚焦 → 系统 IME 弹出，`hello world` / 多行输入字段高度正常；构建 63 源文件 / 235 类 /
+  `MinamoLedger-3.83.apk`（11,216 KB）；纯逻辑 385 passed；i18n 443/389；m3e 0/0；恢复 476 / 0.9 / 竖屏。
+
 ## [3.82] — 2026-12-20 · versionCode 96
 
 ### 统一维度选择器 · 搜索 · 标签原地多选

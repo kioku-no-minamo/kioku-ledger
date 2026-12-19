@@ -198,8 +198,9 @@ internal class SplitEditorPage(private val act: MainActivity) {
                 background = noteBg
                 includeFontPadding = false
                 maxLines = 12
-                minLines = 2
-                gravity = Gravity.TOP or Gravity.START
+                minLines = 1
+                minHeight = dp(Size.textField)
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
                 isVerticalScrollBarEnabled = true
                 setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
                 addTextChangedListener(object : TextWatcher {

@@ -17,6 +17,26 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.83", "2026-12-20", listOf(
+            i(
+                "New record 两处 UI 收尾：①「Split into multiple legs」原来把「Multi-account · split · FX」放在右侧值里，" +
+                    "被左标题挤成只剩 FX 的孤字换行 → 改成 标题 + 副标题 的两行入口（与 Discount 等单行值行区分），说明完整占一行；" +
+                    "② Note 字段原来 minLines=2 且 TOP 对齐，Optional note 提示像贴在输入框上沿、下方大片空白 → 改为单行高的 56dp 胶囊" +
+                    "（minLines=1 + minHeight=textField + CENTER_VERTICAL），提示与光标垂直居中，输入多行时仍自动长高；" +
+                    "Split entry 页的备注字段同步同一改法。",
+                "Two New record UI fixes: (1) the split entry previously put 'Multi-account · split · FX' in the right-side value, where the " +
+                    "left title squeezed it into an orphan 'FX' line → it is now a two-line entry with title + subtitle, so the description gets " +
+                    "the full row width. (2) The Note field used minLines=2 with TOP gravity, so 'Optional note' looked pasted to the top edge " +
+                    "with a large empty area below → it is now a 56dp single-line-high pill (minLines=1 + minHeight=textField + CENTER_VERTICAL) " +
+                    "with the hint and cursor vertically centred; it still grows automatically for multi-line input. The Split entry page's " +
+                    "note field uses the same fix.",
+                "New record の UI 2 点を修正：①「Split into multiple legs」の右値に置いていた「Multi-account · split · FX」が左見出しに押され、" +
+                    "「FX」だけの孤立改行になっていた → 見出し＋副題の 2 行入口にして説明が 1 行を full に使えるように。② Note 欄が " +
+                    "minLines=2・上寄せだったため「Optional note」が上端に貼り付き、下に大きな空白ができていた → 56dp の 1 行分のカプセル" +
+                    "（minLines=1＋minHeight=textField＋CENTER_VERTICAL）にし、ヒントとカーソルを縦中央に。複数行入力時は従来どおり自動で伸びる。" +
+                    "Split entry ページのメモ欄も同じ修正を適用。"
+            )
+        )),
         Entry("3.82", "2026-12-20", listOf(
             i(
                 "维度选择器统一 + 搜索：Project / Merchant / Tags 共用一个对话框（搜索 → 无 → 新增 → 列表），None / Add 固定前两项；" +

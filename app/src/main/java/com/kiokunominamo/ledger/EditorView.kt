@@ -345,10 +345,7 @@ internal class EditorPage(private val act: MainActivity) {
             val moreCard = groupCard()
             // 多腿藏在「更多」里：日常记账仍只看金额 / 分类 / 账户。
             moreCard.addView(
-                insetRow(
-                    L.t("split_into"),
-                    rowValue(L.t("split_into_sub"), c.onSurfaceVariant)
-                ) { startSplit() }
+                splitIntoRow { startSplit() }
             )
             if (hasDiscount) {
                 moreCard.addView(rowGap())
@@ -405,8 +402,9 @@ internal class EditorPage(private val act: MainActivity) {
             background = noteBg
             includeFontPadding = false
             maxLines = 12
-            minLines = 2
-            gravity = Gravity.TOP or Gravity.START
+            minLines = 1
+            minHeight = dp(Size.textField)
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
             isVerticalScrollBarEnabled = true
             setPadding(dp(Space.l), dp(Space.m), dp(Space.l), dp(Space.m))
             addTextChangedListener(object : TextWatcher {
@@ -1013,6 +1011,43 @@ internal class EditorPage(private val act: MainActivity) {
             valueView,
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
         )
+        row.addView(
+            ImageView(this).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                setColorFilter(c.onSurfaceVariant)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(Size.icon), dp(Size.icon)).apply { leftMargin = dp(Space.xs) }
+        )
+        row
+    }
+
+    /**
+     * 「更多」里的多腿入口：标题 + 说明两行。
+     * 之前把说明放右侧值时，会被左标题挤成 "Multi-account · split ·" / "FX" 的孤字换行。
+     */
+    private fun splitIntoRow(onClick: () -> Unit): LinearLayout = act.run {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(Size.touchMin)
+            setPadding(dp(Space.l), dp(Space.s), dp(Space.m), dp(Space.s))
+            background = rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        textCol.addView(
+            txt(L.t("split_into"), TypeRole.BodyLarge.size, c.onSurface, medium = true),
+            LinearLayout.LayoutParams(WRAP, WRAP)
+        )
+        textCol.addView(
+            txt(L.t("split_into_sub"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setPadding(0, dp(Space.xxs), 0, 0)
+            },
+            LinearLayout.LayoutParams(WRAP, WRAP)
+        )
+        row.addView(textCol, LinearLayout.LayoutParams(0, WRAP, 1f))
         row.addView(
             ImageView(this).apply {
                 setImageResource(R.drawable.ic_chevron_right)
