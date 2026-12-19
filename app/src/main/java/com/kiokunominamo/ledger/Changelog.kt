@@ -17,6 +17,27 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.79", "2026-12-19", listOf(
+            i(
+                "FAB 安全区与 1.3 弹层审计：① pageBottomInset 124 → 136dp（FAB 顶边 = 70 + 56 = 126dp，+10dp 余量），" +
+                    "列表滚到底时最后一行不会被 FAB 压住；② fontScale > 1.2 时 Home 日期子标题行右侧留出 FAB 安全区" +
+                    "（Size.fab + Space.l），1.3 下日期行金额不再被 FAB 遮住；③ 1.3 审计补全：FilterSheet 布局完整（搜索 hint 单行截尾）、" +
+                    "DatePicker 月历/取消/确定完整、TimePicker 滚轮/取消/确定完整；④ 1.5 字体 Home 审计：hero / tiles / 日历 / 计数 / 日期行仍完整。" +
+                    "仍保留 Material 默认行为：FAB 浮在滚动行之上（下滚收起），未给每一行预留右侧 FAB 宽度。",
+                "FAB safety and 1.3 overlay audit: (1) pageBottomInset 124→136dp (FAB top = 70 + 56 = 126dp, +10dp margin) so the last " +
+                    "list item clears the FAB at max scroll; (2) at fontScale > 1.2 the Home date subheader gets a FAB-safe right inset " +
+                    "(Size.fab + Space.l), so the day amount is no longer covered by the FAB at 1.3; (3) completed the 1.3 audit — FilterSheet " +
+                    "layout is complete (search hint clips at the end), DatePicker month grid/Cancel/OK complete, TimePicker wheels/Cancel/OK " +
+                    "complete; (4) 1.5 font audit: Home hero / tiles / calendar / count / date row remain intact. Retained Material behaviour: the " +
+                    "FAB floats over scrolling rows (hides while scrolling down); per-row right-side FAB reservation is not added",
+                "FAB 安全領域と 1.3 オーバーレイ監査：① pageBottomInset 124→136dp（FAB 上端 = 70 + 56 = 126dp、+10dp 余裕）で、" +
+                    "最下部までスクロールしたとき最後の行が FAB に隠れない。② fontScale > 1.2 のとき Home の日付サブヘッダー右側に " +
+                    "FAB 安全領域（Size.fab + Space.l）を确保し、1.3 で日付行の金額が FAB に隠れない。③ 1.3 監査を補完：FilterSheet は" +
+                    "レイアウト完全（検索ヒントは 1 行で末尾が切れる）、DatePicker は月グリッド／Cancel／OK 完全、TimePicker はホイール／" +
+                    "Cancel／OK 完全。④ 1.5 フォントの Home 監査：hero／タイル／カレンダー／件数／日付行は維持。" +
+                    "Material 標準の挙動は維持：FAB はスクロール行の上に浮く（下スクロールで収納）、行ごとの右側 FAB 幅予約はしない"
+            )
+        )),
         Entry("3.78", "2026-12-19", listOf(
             i(
                 "Reports 体检卡头部在标准 / 大字体下自适应：fontScale > 1.05 时把状态（Balanced / Equation holds）从标题同一行移到" +

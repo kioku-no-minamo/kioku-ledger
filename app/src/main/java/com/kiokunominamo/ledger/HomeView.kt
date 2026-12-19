@@ -773,9 +773,12 @@ internal class HomePage(private val act: MainActivity) {
 
     fun dayHeader(dateKey: String, list: List<Record>): View {
         act.run {
+        // 大字体时日期子标题行正好落在 FAB 高度：给右侧留出 FAB 安全区，当天净额不被压住。
+        val fabGuard = if (resources.configuration.fontScale > 1.2f) dp(Size.fab + Space.l) else 0
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            if (fabGuard > 0) setPadding(0, 0, fabGuard, 0)
         }
         val d = try {
             LocalDate.parse(dateKey)

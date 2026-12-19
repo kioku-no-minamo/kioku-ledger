@@ -2,6 +2,21 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.79] — 2026-12-19 · versionCode 93
+
+### FAB 安全区 + 1.3 弹层审计 + 1.5 Home 审计
+- `pageBottomInset` 124 → **136dp**：FAB 顶边 = `fabBottomMargin 70 + fab 56 = 126dp`，留 10dp 余量，列表滚到底时最后一行不会被 FAB 压住。
+- `fontScale > 1.2` 时 Home 日期子标题行右侧留 FAB 安全区（72dp）：1.3 下 `Dec 6, Sun / -¥20.25` 的金额不再被 FAB 盖住（`shots/fabguard130.png`）。
+- **1.3 弹层审计补全**：
+  - FilterSheet：布局完整（搜索 hint 在 1.3 下单行截尾，属输入框 hint 的常规行为）；
+  - DatePicker：月历、Cancel / OK 完整（`shots/dp130.png`）；
+  - TimePicker：时 / 分滚轮、Cancel / OK 完整（`shots/tp130.png`）。
+- **1.5 字体 Home 审计**：hero / tiles / 日历 / `41 · this month` / 日期行全部完整（`shots/home150.png`）。
+- 仍保留 Material 默认行为：FAB 浮在滚动行之上（下滚收起），没有给每一行预留右侧 FAB 宽度；1.5 下其他页面未逐一走查。
+
+### 验证
+- 构建 60 源文件 / 217 类 / `MinamoLedger-3.79.apk`（尺寸见 README）；纯逻辑 354 passed；i18n 440/387；`check_m3e.py` 0/0；`verify_smoke.ps1` 暂停；设备恢复 `font_scale=0.9`。
+
 ## [3.78] — 2026-12-19 · versionCode 92
 
 ### Reports 头部自适应 + 1.3 大字体继续审计

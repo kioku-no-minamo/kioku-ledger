@@ -143,7 +143,8 @@ const val calendarRow = 48f
     const val pageTopInset = 112f
 
     /** 页面内容底部留白：要躲开 64dp 底栏 + 56dp FAB。 */
-    const val pageBottomInset = 124f
+/** FAB 顶边 = fabBottomMargin(70) + fab(56) = 126；留 10dp 余量，列表滚到底时最后一行不会被 FAB 压住。 */
+const val pageBottomInset = 136f
 
     // ---- 宽屏（平板 / 横屏）----
     /** M3 NavigationRail 容器宽度。 */
