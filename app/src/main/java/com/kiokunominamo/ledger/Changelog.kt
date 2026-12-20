@@ -17,6 +17,32 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.87", "2026-12-20", listOf(
+            i(
+                "搜索大升级（Search & filter）：搜索框现在可直接搜备注——主备注、折扣备注、以及关联退款凭证的退款备注。" +
+                    "覆盖全部凭证、不限月份；输入即显示 Notes 结果（日期 / 科目 / 金额 + 高亮片段），退款 / 折扣备注分别标 Refund / Discount；" +
+                    "点一条结果直接打开该凭证。可把当前关键词显式勾成「按备注筛选」（AND 叠加维度 / 日期 / 方向），在 Home、Stats、Reports、Vouchers 全链路生效；" +
+                    "Home 显示 Note · “关键词” chip，点它回到搜索面板并回填关键词。支持空白分词 AND、双引号 / 弯引号短语、全角半角与大小写归一；" +
+                    "维度搜索升级为与选择器一致的拼音 / 罗马字 / typo 引擎。键盘弹起时面板收成紧凑搜索结果布局（BottomSheet 让出 IME 高度，Clear/Apply 与结果都在键盘上方），" +
+                    "收起键盘恢复完整列表。无 schema / 数据迁移。",
+                "Search gets a major upgrade (Search & filter): the search field now searches notes directly — the main note, the discount note, " +
+                    "and refund notes on linked refund entries. It covers all entries across all months; typing immediately shows a Notes result list " +
+                    "(date / category / amount + highlighted snippet), with refund and discount fields labelled Refund and Discount; tap a result to " +
+                    "open that entry. The current keyword can be explicitly checked as a note filter (AND with dimensions / day / direction), applying " +
+                    "across Home, Stats, Reports and Vouchers; Home shows a Note · “keyword” chip that reopens the search sheet prefilled. " +
+                    "Supports whitespace-separated AND terms, quoted phrases, and full-width / case folding. Dimension search now uses the same " +
+                    "pinyin / romaji / typo engine as the pickers. While the keyboard is up the sheet switches to a compact results layout " +
+                    "(BottomSheet reserves the IME height so results and Clear/Apply stay above it); hiding the keyboard restores the full list. " +
+                    "No schema or data migration.",
+                "検索を大幅に強化（Search & filter）：検索欄からメモを直接検索できるようになりました。主メモ・割引メモ・関連する返金仕訳の返金メモが対象で、" +
+                    "全仕訳・全月が対象です。入力すると Notes 結果（日付 / 科目 / 金額 + ハイライト付き抜粋）を即時表示し、返金・割引は Refund / Discount と表示。" +
+                    "結果をタップするとその仕訳を開きます。現在のキーワードは明示的に「メモで絞り込む」としてチェックでき（軸・日付・収支方向と AND）、" +
+                    "Home / Stats / Reports / Vouchers 全体に効きます。Home には Note · “キーワード” チップが表示され、タップすると検索欄にキーワードを復元して開きます。" +
+                    "空白区切りの AND、二重引用符 / 曲線引用符のフレーズ、全角・大文字小文字の正規化に対応。軸検索はピッカーと同じピンイン / ローマ字 / typo エンジンに強化。" +
+                    "キーボード表示中は検索結果用のコンパクト表示に切り替え（BottomSheet が IME 高さを確保し、結果と Clear/Apply がキーボード上に収まります）、" +
+                    "キーボードを閉じると通常のリストに戻ります。schema / データ移行はありません。"
+            )
+        )),
         Entry("3.86", "2026-12-20", listOf(
             i(
                 "Home 的 Income / Balance 两张统计卡等高：标题行固定最小高度 18dp（与 Balance 的 chevron 同高）。" +

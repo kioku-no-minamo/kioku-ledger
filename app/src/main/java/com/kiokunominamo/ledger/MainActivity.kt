@@ -389,12 +389,16 @@ class MainActivity : Activity() {
     internal fun dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     internal fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
-    /** 打开维度筛选面板（M3 bottom sheet，多选 AND）。 */
+    /** 打开搜索与筛选面板（备注 + 维度，M3 bottom sheet，多选 AND）。 */
     internal fun openFilterSheet() {
-        FilterSheet.show(this, c, store, dimFilters) { picked ->
-            dimFilters = picked
-            showPage(0)
-        }
+        FilterSheet.show(
+            this, c, store, dimFilters,
+            onApply = { picked ->
+                dimFilters = picked
+                showPage(0)
+            },
+            onOpen = { rec -> panes.openEditor(rec, null) }
+        )
     }
 
     internal fun money(v: Double): String = moneyText(v, store.currency)

@@ -70,6 +70,13 @@ fun categoryPathLabel(a: Account, accounts: List<Account>): String {
     return if (p != null) accountLabel(p) + " · " + accountLabel(a) else accountLabel(a)
 }
 
+/** 备注筛选 chip / banner 的短标签：`Note · “关键词”`（过长截断，不换行）。 */
+fun noteFilterLabel(query: String): String {
+    val q = query.trim().replace(Regex("\\s+"), " ")
+    val short = if (q.length > 24) q.take(24).trimEnd() + "…" else q
+    return L.t("note") + " · “" + short + "”"
+}
+
 /** 凭证列表标题：拆分类用「Split · N legs」；单腿优先用实际的科目 / 子分类名。 */
 fun recordTitle(r: Record): String {
     if (r.parts.size > 1) return String.format(L.t("split_record_title"), r.parts.size)

@@ -3,12 +3,14 @@ package com.kiokunominamo.ledger
 import android.app.Activity
 import android.content.Context
 import android.animation.ValueAnimator
+import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 
@@ -80,6 +82,20 @@ object BottomSheet {
         val overlay = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
+            // Android 15+ edge-to-edge：adjustResize 不再缩窗口，IME 只通过 insets 通知。
+            // 底部面板（FilterSheet 搜索 / AmountPad 备注）必须让出 IME 高度，否则搜索结果、
+            // Clear / Apply 会落在键盘底下。给 overlay 底部加 padding，scrim 仍铺键盘上方，
+            // holder 自然贴到键盘顶；overlay 高度仍是 MATCH，不影响面板滑动 / 拖拽测量。
+            if (Build.VERSION.SDK_INT >= 35) {
+                setOnApplyWindowInsetsListener { v, insets ->
+                    val ime = insets.getInsets(WindowInsets.Type.ime()).bottom
+                    if (v.paddingBottom != ime) {
+                        v.setPadding(0, 0, 0, ime)
+                        v.requestLayout()
+                    }
+                    insets
+                }
+            }
         }
         val scrim = View(ctx).apply {
             setBackgroundColor(SCRIM)
@@ -135,6 +151,7 @@ object BottomSheet {
 
         val root = MdDialog.hostFor(act) ?: act.findViewById<ViewGroup>(android.R.id.content)
         root.addView(overlay)
+        if (Build.VERSION.SDK_INT >= 35) overlay.requestApplyInsets()
         current = overlay
 
         ySpring.snap(h.toFloat())

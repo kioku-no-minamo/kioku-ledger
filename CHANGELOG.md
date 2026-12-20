@@ -2,6 +2,52 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.87] — 2026-12-20 · versionCode 101 · schema 16（未变）
+
+### Search & filter：备注搜索大升级
+
+- **搜索框直接搜备注**：`Search & filter`（原 Filter by dimension）输入即出现 **Notes** 结果区，覆盖：
+  - 主备注 `entries.memo`；
+  - 折扣备注 `entries.discount_note`；
+  - 关联退款凭证的备注（`refund_of = 原凭证.id` 的 `memo`；退款凭证本身仍不单独显示，命中时挂到原凭证并标 **Refund**）。
+- **Notes 结果行**：分类图标 + 科目名（`recordTitle`，支持自定义 / 子分类名）+ 日期 + 金额（原币 / 本位币，收入色）+ 命中字段摘要；
+  摘要围绕首个命中截断并加省略号，命中的词用 primary 淡底 + 粗体高亮；`Note ·` / `Discount ·` / `Refund ·` 标出字段来源。
+  点一条结果：收起面板并直接打开该凭证（`onOpen` → `panes.openEditor`）。结果先按日期新→旧、再按 id 大→小；最多先显示 6 条，超过时给 **Show all N / Show fewer**（可滚动）。
+- **按备注筛选**：结果末尾有 `Filter entries by “关键词”` 整行开关（48dp；选中态 secondaryContainer + 勾）。勾选后按 Apply：
+  - 生成 `DimFilter(note = 关键词, label = "Note · “关键词”")`，与维度 / 日期 / 方向 **AND** 叠加；
+  - 复用统一筛选状态：Home hero / 预算 / 列表 / 日历、Stats、Reports、Vouchers 全链路生效；
+  - Home 显示 `Note · “关键词”` chip（点主体重开面板并回填关键词；× 清除）；Reports / Vouchers banner 同样显示；
+  - 已有备注筛选时继续编辑关键词 = 原地更新；清空搜索 = 去掉备注筛选；未勾选时只做预览，不会把「只是搜维度」误变成备注 AND；
+  - 键盘 Search（IME action）直接把当前关键词勾成备注筛选并收起键盘。
+- **匹配规则**（全新纯逻辑 `NoteSearch.kt`，JVM 可测）：
+  - 空白分词，**所有词 AND**；词可以分散在不同字段（如主备注一个词 + 退款备注另一个词）；
+  - 双引号 `"..."` 或弯引号 `“...”` 包住的是短语（内部空格不拆）；未闭合引号按普通词处理；
+  - 大小写不敏感；全角 ASCII / 全角空格按半角归一（逐字符折叠、长度不变，高亮区间可映射回原文）；
+  - 原文连续子串匹配，不做拼音 / 模糊（维度搜索才用读音引擎）。
+- **维度搜索升级**：FilterSheet 内项目 / 商户 / 标签改用与 DimensionPicker 同一套 `DimSearchEngine`
+  （拼音全拼 / 首字母、日语假名 / 汉字罗马字、typo、无匹配相似度）；有 q 时只显示有命中的分组，不再展示三个「No matches」空面板。
+- **键盘弹起时的布局**（真机重点修复）：
+  - `BottomSheet` 在 Android 15+ 监听 `WindowInsets.Type.ime()`，给 overlay 底部 padding = IME 高度，面板整体贴到键盘上方
+    （之前通过 `android.R.id.content` 挂载，edge-to-edge 下搜索框 / 结果 / Clear / Apply 会落在键盘底下）；
+  - 搜索中隐藏引导文案与「全部凭证」行，列表上限 38% → **21% 屏高**；0.9 下 Notes + 2 条结果左右 + Clear / Apply 都在键盘上方；
+    收起键盘后列表恢复到 38%（1003px），可看完整 3 条结果；
+  - `fitScroller` 按 `rootWindowInsets` 的 IME 状态重算上限；修改 layoutParams 后补一轮 `post { requestLayout() }`（在 layout 回调里首次 request 会被吞）；
+  - 已验证 font_scale 0.9 / 1.3 的紧凑态，以及 1.3 下列表 / Clear / Apply 完整。
+- **无 schema / 数据迁移**：备注全部读已有列；`DimFilter` 新增可空 `note` 字段；`Store.searchNotes` 内存扫描（919 条量级即时）。
+  `matchesFilters` 新增 `noteFields` 参数；`filterContext` 只在带备注筛选时取退款备注；`key()` 修复 day / kind / note 的命名空间冲突
+  （此前 `day=6` 与商户 id=6 可能互相覆盖）。
+
+### 验证
+
+- 纯逻辑 **436 passed**（+23：NoteSearch 字段 / 分词 / 引号 / 全半角大小写 / 跨字段 AND / 退款去重 / 区间映射 / snippet 高亮 / 筛选分支）。
+- i18n **462 keys / used 408**（+5：`filter_notes`、`filter_notes_empty`、`filter_note_use`、`filter_notes_show_all`、`filter_notes_show_less`；
+  改 `filter_title` / `filter_and_hint` / `filter_search*` 文案）；`check_m3e.py` 0/0；**66 源文件 / 247 类 / `MinamoLedger-3.87.apk`（11,248 KB）**。
+- 真机临时数据（3 原凭证 + 1 退款）：`SEARCHNOTE` → Notes 3 条（主 / 折扣 / 退款字段高亮）；`REFU` → 仅 `Refund · SEARCHNOTE_REFUND 包装破损` 命中原凭证；
+  点结果打开对应 Edit record；`REFUND` 备注筛选 → Home 1 条 / hero ¥15.00 / count 1 / chip `Note · “REFUND”`；重开 chip 回填；
+  Clear + Apply 还原（Home ¥1,118.13 / 44）；`xingba` → 星巴克（拼音维度）。
+- 临时条目已删：entries 919 / postings 1838 / accounts 32 / budgets 0 / rules 0 / tags 5 / merchants 87 / rates 8 / schema 16；
+  恢复 476 / 0.9 / 竖屏 / English / 深色 / Home；临时 DB 备份已删。
+
 ## [3.86] — 2026-12-20 · versionCode 100 · schema 16（未变）
 
 ### Home Income / Balance 统计卡等高

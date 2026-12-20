@@ -75,7 +75,7 @@ internal fun MainActivity.monthSwitcher(showFilter: Boolean = false): LinearLayo
         row.addView(
             iconButton(R.drawable.ic_filter, tint = fg) { openFilterSheet() }.apply {
                 background = rippleBg(fill, Shape.FULL, withAlpha(fg, StateLayer.PRESSED))
-                contentDescription = L.t(if (active) "filter_title" else "dimensions")
+                contentDescription = L.t("filter_title")
             },
             LinearLayout.LayoutParams(dp(Size.heroOrb), dp(Size.heroOrb)).apply {
                 leftMargin = dp(Space.s)

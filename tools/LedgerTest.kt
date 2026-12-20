@@ -1530,6 +1530,89 @@ fun main() {
             ok("search: empty query keeps original order", empty.map { it.index } == all.indices.toList())
         }
     }
+    // ---- 备注搜索 / 备注筛选（3.87）
+    run {
+        val e = Ledger.expense("2026-12-01", 1234L, 4L, 1L, "Lunch with 张三 at Café").copy(
+            discountNote = "Full-width ＡＢＣ 满100减10"
+        )
+        val refunds = listOf("包装破损，部分退款", "Lunch with 张三 at Café", "  ")
+        val fields = NoteSearch.fields(e, refunds).map { it.second }
+        ok(
+            "note search: fields include note / discount / unique refunds",
+            NoteSearch.fields(e, refunds).map { it.first } ==
+                listOf(NoteSearch.Field.NOTE, NoteSearch.Field.DISCOUNT, NoteSearch.Field.REFUND),
+            NoteSearch.fields(e, refunds).map { it.first }.toString()
+        )
+        ok(
+            "note search: parse splits whitespace and quoted phrase",
+            NoteSearch.parse("  café   \"mock tail\"  ") == listOf("café", "mock tail"),
+            NoteSearch.parse("  café   \"mock tail\"  ").toString()
+        )
+        ok(
+            "note search: curly quotes",
+            NoteSearch.parse("“mock tail” 破损") == listOf("mock tail", "破损"),
+            NoteSearch.parse("“mock tail” 破损").toString()
+        )
+        ok("note search: case + full-width fold", NoteSearch.matches(fields, "ＣＡＦÉ"), "fields=$fields")
+        ok("note search: AND across note + refund", NoteSearch.matches(fields, "café 破损"), "fields=$fields")
+        ok("note search: AND missing term fails", !NoteSearch.matches(fields, "café 不存在"))
+        ok("note search: quoted phrase", NoteSearch.matches(fields, "\"with 张三\""))
+        ok("note search: phrase order matters", !NoteSearch.matches(fields, "\"张三 with\""))
+        ok("note search: full-width query in discount note", NoteSearch.matches(fields, "abc 满100"))
+        val primaryOnly = NoteSearch.find(e, refunds, "café")
+        ok(
+            "note search: duplicate refund note hidden",
+            primaryOnly?.map { it.field } == listOf(NoteSearch.Field.NOTE),
+            primaryOnly?.map { it.field }.toString()
+        )
+        val discountHit = NoteSearch.find(e, refunds, "满100")
+        ok(
+            "note search: discount field hit",
+            discountHit?.map { it.field } == listOf(NoteSearch.Field.DISCOUNT),
+            discountHit?.map { it.field }.toString()
+        )
+        val refundHit = NoteSearch.find(e, refunds, "破损")
+        ok(
+            "note search: refund field hit",
+            refundHit?.map { it.field } == listOf(NoteSearch.Field.REFUND),
+            refundHit?.map { it.field }.toString()
+        )
+        val both = NoteSearch.find(e, refunds, "café 破损")
+        ok(
+            "note search: hit spans note + refund",
+            both?.map { it.field } == listOf(NoteSearch.Field.NOTE, NoteSearch.Field.REFUND),
+            both?.map { it.field }.toString()
+        )
+        val r = NoteSearch.ranges("Ｃａｆé CAFÉ", listOf("café"))
+        ok(
+            "note search: ranges map back to original (length-preserving)",
+            r.size == 2 && r.all { it.last - it.first + 1 == 4 },
+            r.toString()
+        )
+        val sn = NoteSearch.snippet(
+            "很长很长很长很长很长很长的前缀咖啡后续也很长很长很长很长很长", listOf("咖啡"), 20
+        )
+        ok(
+            "note search: snippet contains match with ellipsis",
+            sn.text.startsWith("…") && sn.text.contains("咖啡") && sn.ranges.isNotEmpty(),
+            "${sn.text} ${sn.ranges}"
+        )
+        ok(
+            "note search: snippet highlight maps to match",
+            sn.ranges.all { sn.text.substring(it.first, it.last + 1) == "咖啡" },
+            sn.ranges.toString()
+        )
+        ok("note search: no term -> no hit", NoteSearch.find(e, refunds, "zzzzz") == null)
+        ok("note search: empty query -> no hit", NoteSearch.find(e, refunds, "  ") == null)
+
+        // DimFilter 的备注分支（纯匹配）
+        val nf = DimFilter(false, 0L, "Note · x", note = "café 破损")
+        ok("filter: note filter matches noteFields", matchesFilters(listOf(nf), EntryDims(), noteFields = fields))
+        ok("filter: note filter respects AND", !matchesFilters(listOf(nf), EntryDims(), noteFields = listOf("café only")))
+        ok("filter: note filter without fields fails", !matchesFilters(listOf(nf), EntryDims()))
+        ok("filter: note is dim-like for calendar", nf.isDim)
+        ok("filter: note + kind is not dim", !nf.copy(kind = FlowKind.EXPENSE).isDim)
+    }
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

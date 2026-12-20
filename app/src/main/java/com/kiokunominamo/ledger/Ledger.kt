@@ -214,6 +214,7 @@ enum class FlowKind { EXPENSE, INCOME }
 /**
  * 一条筛选条件。三种来源共用同一个列表，语义一律是 **AND**：
  * - **维度**（项目 / 商户 / 标签）：挂在分录或凭证上，靠 [EntryDims] 匹配
+ * - **备注关键词**（[note]，v3.87）：匹配备注 / 折扣备注 / 关联退款备注（[NoteSearch]）
  * - **某一天**（[day]）：日历点格子进来的，当月的日号
  * - **方向**（[kind]）：顶部「支出 / 收入」点进来的
  *
@@ -229,7 +230,12 @@ data class DimFilter(
     /** 非空 = 只看**某一天**（值 = 当月日号 1..31）。 */
     val day: Int? = null,
     /** 非空 = 只看支出 / 只看收入。 */
-    val kind: FlowKind? = null
+    val kind: FlowKind? = null,
+    /**
+     * 非空 = 备注关键词筛选（v3.87）：匹配主备注 / 折扣备注 / 退款备注；
+     * 空白分词 AND，支持引号短语。空串按 null 处理（见 FilterSheet）。
+     */
+    val note: String? = null
 ) {
     /**
      * 真正的维度筛选。
@@ -320,11 +326,17 @@ fun matchesFilters(
     /** 凭证所在月的日号（1..31）；只有列表里带 [DimFilter.day] 时才用得上。 */
     dayOfMonth: Int? = null,
     /** 凭证的方向；转账 / 期初为 null。只有带 [DimFilter.kind] 时才用得上。 */
-    kind: FlowKind? = null
+    kind: FlowKind? = null,
+    /**
+     * 这条凭证的全部备注字段（主备注 / 折扣备注 / 关联退款备注）；
+     * 只有 filters 里带 [DimFilter.note] 时才用得上。空 = 不命中任何备注条件。
+     */
+    noteFields: List<String> = emptyList()
 ): Boolean = filters.all { f ->
     when {
         f.day != null -> f.day == dayOfMonth
         f.kind != null -> f.kind == kind
+        f.note != null -> NoteSearch.matches(noteFields, f.note)
         f.isTag -> f.id in dims.tagIds
         f.isProject -> f.id in dims.projectIds
         else -> f.id in dims.merchantIds
