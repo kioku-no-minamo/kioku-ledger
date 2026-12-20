@@ -17,6 +17,22 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.86", "2026-12-20", listOf(
+            i(
+                "Home 的 Income / Balance 两张统计卡等高：标题行固定最小高度 18dp（与 Balance 的 chevron 同高）。" +
+                    "此前只有右卡被 18dp 箭头撑高 10px，标题与金额基线也随之下移 5–10px，左右看起来一大一小；" +
+                    "现在两卡高度一致、标题与金额基线对齐，箭头保留为「结余可进 Reports」的入口。仅布局调整，无数据 / schema 变更。",
+                "The Home Income and Balance stat tiles now share the same height: the header row gets a minimum height of 18dp, " +
+                    "matching the Balance chevron. Previously only the right tile grew 10px taller because of the 18dp arrow, " +
+                    "pushing its label and amount 5–10px lower and making the pair look uneven; now both tiles are equal height " +
+                    "with aligned label and amount baselines, while the arrow stays as the affordance into Reports. Layout only — " +
+                    "no data or schema changes.",
+                "Home の Income / Balance の 2 枚の統計カードを同じ高さに：見出し行の最小高を 18dp（Balance の chevron と同じ高さ）に。" +
+                    "これまでは右のカードだけが 18dp の矢印で 10px 高くなり、見出しと金額のベースラインも 5–10px 下がっていました。" +
+                    "現在は 2 枚の高さが一致し、見出しと金額のベースラインも揃います。矢印は Reports への入口として残します。" +
+                    "レイアウトのみの変更で、データ / schema の変更はありません。"
+            )
+        )),
         Entry("3.85", "2026-12-20", listOf(
             i(
                 "每笔支出新增可选属性「Not in budget」（schema 16）：New record 与 Split entry 的 More 区可勾选，编辑已有凭证会回填；" +

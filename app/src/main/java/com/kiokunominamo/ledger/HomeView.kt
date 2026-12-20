@@ -574,6 +574,9 @@ internal class HomePage(private val act: MainActivity) {
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            // 固定与 chevron 同高：否则带箭头的 Balance 卡 head 会被 18dp 图标撑高 10px，
+            // Income / Balance 两卡高度不等、金额基线也跟着错开（3.86）。
+            minimumHeight = dp(Size.iconSmall)
         }
         head.addView(
             txt(label, TypeRole.LabelLarge.size, withAlpha(on, 0.92f), heavy = true).apply {

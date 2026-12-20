@@ -2,6 +2,21 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.86] — 2026-12-20 · versionCode 100 · schema 16（未变）
+
+### Home Income / Balance 统计卡等高
+
+- 现象：Home 两张 supporting tile 高度不一致（1216×2640 / 476 dpi / 0.9 下，左卡 221px、右卡 231px）；
+  Balance 的标题和金额分别比 Income 低 5px / 10px，右卡显得更重。
+- 根因：`statTile` 的 head 行高度跟随内容。Income 只有单行 label（44px）；Balance 多了 18dp chevron（54px），
+  把 head 撑高 10px，并把标题垂直居中下移 5px、金额随 head 下移 10px；两张 tile 都是 `WRAP` 高，没有等高约束。
+- 修复：`statTile` 的 head 统一 `minimumHeight = dp(Size.iconSmall)`（18dp = 54px），与 chevron 等高；
+  两张卡的标题在 head 内垂直居中；箭头保留（Balance → Reports 的入口），不给 Income 加额外图标。
+- 验证：0.9 下两张 tile 均 `231px`（[48,1061][596,1292] / [620,1061][1168,1292]），
+  Income / Balance 标题同为 y=1114–1158，金额同为 y=1175–1244；font_scale 1.3 下两卡同为 `261px`；已恢复 0.9。
+- 仅布局改动，无 schema / 数据 / i18n 变化；413 passed；i18n 457/403；m3e 0/0；
+  **65 源文件 / 238 类 / `MinamoLedger-3.86.apk`（11,232 KB）**；真机仍 919 entries / schema 16 / English / 深色 / Home。
+
 ## [3.85] — 2026-12-20 · versionCode 99 · schema 16
 
 ### Not in budget（每笔支出的可选属性）
