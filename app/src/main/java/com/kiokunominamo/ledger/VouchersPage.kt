@@ -22,6 +22,13 @@ class VouchersPage(
     private val c: Colors,
     private val store: Store,
     private val filters: List<DimFilter> = emptyList(),
+    /** Stats 下钻：直接给定凭证（已按图表口径预筛）；null = 走 filters 的常规流水。 */
+    private val entries: List<Entry>? = null,
+    /** Stats 下钻页的自定义标题 / 条件说明（普通流水为 null → 「全部凭证」+ filters banner）。 */
+    private val header: String? = null,
+    private val bannerText: String? = null,
+    /** Stats 下钻行点按 → 打开凭证；普通流水保持无点击（仅长按删除）。 */
+    private val onOpen: ((Entry, View) -> Unit)? = null,
     private val onReload: () -> Unit
 ) {
     private val ctx = act as android.content.Context
@@ -51,21 +58,28 @@ class VouchersPage(
         }
 
         val accs = store.accountMap()
-        val list = store.entriesMatching(filters, LIMIT).filter { it.feeOf == null }
+        val list = (entries ?: store.entriesMatching(filters, LIMIT))
+            .filter { it.feeOf == null }
+            .take(LIMIT)
         val fees = store.feeMap()
 
         val head = with(Components) {
             ctx.m3SectionHeader(
-                L.t("vouchers_list"),
+                header ?: L.t("vouchers_list"),
                 String.format(L.t("vouchers_count"), list.size),
                 c
             )
         }
         col.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(Space.m) })
 
-        if (filters.isNotEmpty()) {
+        if (bannerText != null) {
             col.addView(
-                filterBanner(),
+                filterBanner(bannerText),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(Space.m) }
+            )
+        } else if (filters.isNotEmpty()) {
+            col.addView(
+                filterBanner(L.t("filter_title") + " · " + filters.joinToString(" + ") { it.label }),
                 LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(Space.m) }
             )
         }
@@ -117,6 +131,9 @@ class VouchersPage(
             setPadding(dp(Space.m), dp(Space.m), dp(Space.m), dp(Space.m))
             background = ctx.rippleBg(c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
             isClickable = true
+            if (onOpen != null) {
+                setOnClickListener { onOpen(e, this) }
+            }
             // 长按删除：转账这类不进记录列表的凭证，只能从这里删（红字冲销，连带删手续费/退款）
             setOnLongClickListener {
                 MdDialog(act, c)
@@ -230,7 +247,7 @@ class VouchersPage(
     }
 
     /** 维度筛选提示：tertiaryContainer tonal banner（只陈述筛选，不抢列表层级）。 */
-    private fun filterBanner(): LinearLayout {
+    private fun filterBanner(text: String): LinearLayout {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -250,7 +267,7 @@ class VouchersPage(
         )
         row.addView(
             ctx.txt(
-                L.t("filter_title") + " · " + filters.joinToString(" + ") { it.label },
+                text,
                 TypeRole.BodySmall.size,
                 c.onTertiaryContainer,
                 medium = true

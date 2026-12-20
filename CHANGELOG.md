@@ -2,6 +2,76 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.91] — 2026-12-20 · versionCode 105 · schema 16（未变）
+
+### Stats：时间范围联动 + 所有视图点击下钻
+
+- **时间范围（Stats 页）**：
+  - 口径选择从「月 / 周 / 年」扩为 **月 / 周 / 年 / Range**；四种口径共用一条范围栏
+    `‹ [Dec 2026 / 2026-12-14 – 2026-12-20] ›` + 搜索筛选入口，替代只在月模式出现的 monthSwitcher。
+    点范围栏中间随时弹出 `MiniDatePicker` 起止日期选择（同 Search 页交互，结束早于开始用
+    positiveGuard 拦下）；取消不改口径。
+  - 周 / 年现在可以真正浏览：左右箭头按周 ±7 天 / 按年 ±1 年；自定义范围按自身跨度平移；
+    月箭头仍改 `act.month`（并清掉旧的单日 `day` 筛选）。周 / 年 / 自定义用绝对
+    `statsFrom` / `statsTo`（MainActivity 新字段）；从月切周以「当前月→今天，其它月→该月 1 日」
+    所在周为锚点，切年取 `month.year`。
+  - **趋势图改为跟随所选范围自适应分桶**（不再固定近 6 月 / 8 周 / 5 年）：≤14 天按日、
+    ≤62 天每 7 天、≤400 天按自然月、更长按自然年；柱子合计 = hero 总额；标题变为
+    Daily / Weekly / Monthly / Yearly spending；超长范围稀疏显示标签但整列仍可点。
+    同时修掉旧月趋势用 `store.expenseOf(m)`、忽略 dimFilters 的问题。
+  - 空态英文从 “No expenses this month” 改为 “No expenses in this range”（zh/ja/la 已通用）；
+    日均天数按周 7 / 年已过天数 / 自定义实际天数。
+- **所有 Stats 视图点击下钻**（同一口径：当前范围 + 当前 dimFilters + 仅支出）：
+  - **Hero**：整卡可点（ripple + 提示）→ 当前范围全部支出凭证；
+  - **Donut**：切片、中心（最大分类）、图例单元格、分类明细行（加 chevron）→ 该 legacyKey 分类；
+  - **趋势**：整列柱 → 该柱自己的日期区间；
+  - **Sankey**：节点条 / 标签、丝带；**Chord**：圆环弧（账户 / 分类）、丝带 + 底部两栏图例；
+    `ChartNode.accountIds` 记录真实账户 / 科目 id，Other 聚合项展开为全部被合并 id；
+    丝带下钻用 `StatsCharts.expenseFlows(listOf(e))` 的精确配对（拆分类 / 多来源只出现在实际配到的流）；
+  - **Heatmap**：格子（分类 × 星期）、行标签（分类全部星期）、星期表头（全部有支出的分类）；
+    `HeatRow.accountIds` 让 `Other +N` 行展开底层科目；
+  - **Radial Bar**：星期环（按离手指最近的一环命中，避免 5dp gap 被 10dp 容错抢到外圈）、星期图例单元格；
+  - 点击空白处：四张「更多视角」卡片仍放大图表（现有 BottomSheet）；图内元素点击优先于放大；
+    放大面板里图形元素同样可点，命中即收起 BottomSheet 并跳下钻页；页面/卡片 hint 已更新。
+  - 新纯逻辑 `StatsDrill.kt`：`StatsDrillMatch`（all / categoryKey / expenseAccounts / weekday /
+    flow / dateRange / distinct）把「点哪个图元」映射到凭证 id；+14 项 JVM 断言。
+- **下钻凭证列表（新页面 id 11，`StatsDrillPage`）**：
+  - `StatsDrill(title, detail, entryIds)` 存 Activity；列表复用 `VouchersPage` 的日期分组、
+    金额 / 科目 / 备注 / 长按删除，新增可选参数 `entries / header / bannerText / onOpen`；
+    banner 写明 `范围 · Expenses only · 额外条件（Category / Tue / Account → Category）· 当前筛选`。
+  - 点行 → `RightPane.openEditorEntry(id, row, returnPage=11)`；编辑关闭 / 保存 / 删除后回下钻页
+    （`editorReturnPage=11`）；下钻页返回键 → pageOrigin = Stats；Stats 的周期、自定义范围、
+    图表 tab 与筛选保留（Activity 字段）。`showPage` 的 pageOrigin 排除 page==3 仍生效。
+  - 空结果不下钻（toast no_match）；下钻 id 是点击瞬间按图表同一批 `expEntries` 算好的，
+    因此列表不会混入其它月份 / 收入 / 转账。
+- **无 schema / 数据变更**；i18n 新增 12 个 key 并改 `stats_tap_enlarge` / `stats_no_data` 文案
+  （476→488 keys，used 420）。`check_fonts.py` 继续通过。
+
+### 验证（真机 ColorOS / Android 16，1216×2640，English，深色，Baidu IME）
+
+- 时间范围：Month 范围栏 Dec 2026 → ‹ → Nov 2026（date range Nov 1–30）；Week → Dec 14–20（空态）
+  → ‹‹ → Nov 30–Dec 6（hero 恢复数据）；Range tab → 开始 Dec 1 → 结束 Dec 6 → 自定义
+  `2026-12-01 – 2026-12-06`，Range 选中、hero / 分类 / 趋势同步；Year → 2026-01-01 – 2026-12-31，
+  trend 标题 Monthly spending；Week 下 trend 标题 Daily spending（7 根柱）；
+  空态文案 “No expenses in this range”。
+- 下钻实测：**Hero** → Expenses 38 entries / banner `2026-12-01 – 2026-12-31 · Expenses only`；
+  **分类行 Food** → 26 entries / `… · Category`；**趋势柱 12/1** → 8 entries / `2026-12-01 – 2026-12-01`；
+  **Donut 切片 Other** → 10 entries / `… · Category`；
+  **Chord 面板内丝带** → `ICBC Visa Dollars → Other` 44 entries / `… · Account → Category`
+  （从卡片中心空白点击先验证进放大面板，再从面板丝带下钻）；
+  **Sankey 丝带** → `ICBC → Other` 44 entries；**Heatmap Leisure × Tue** → 2 entries / `… · Tue`；
+  **Radial 第二圈（Tue）** → 8 entries（修前误中 Mon）；`Radial 星期图例` / `Sankey 节点` /
+  `Chord 弧` / `Donut 图例` 回调已接线（未逐项点测）。
+- 下钻页行点击 → Edit record → 返回回下钻页 → 返回回 Stats；Chord 放大后丝带下钻回 Stats 时
+  周期（Week）、范围（Nov 30–Dec 6）、图表 tab（Chord）都保留；Stats 筛选图标进入 SearchPage
+  添加 Account Cash 后返回仍回 Stats，范围保留、无匹配显示新空态；清除后恢复。
+- SelfTest 22 项 PASS（schema 16，visible 919/919，failures=0）；DB 919 entries / 1838 postings；
+  Home baseline ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month；恢复 476 / 0.9 / 竖屏 / English /
+  深色 / Home / Baidu IME。**473 passed**（459+14）；i18n **488 / 420**；`check_m3e.py` **0/0**；
+  `check_fonts.py` 通过；**69 源文件 / 257 类**；
+  `MinamoLedger-3.91.apk`（**11,312 KB / 11,583,685 bytes**；SHA-256 `9C2104…D2ACF`）。
+  `verify_smoke.ps1` 仍按用户要求暂停未运行。
+
 ## [3.90] — 2026-12-20 · versionCode 104 · schema 16（未变）
 
 ### About 品牌署名「記憶の水面」改用明朝体 + CJK 字体体检

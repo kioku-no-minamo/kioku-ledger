@@ -146,9 +146,16 @@ internal class RightPane(private val act: MainActivity) {
         }
     }
 
-    /** 搜索页结果：任何可见凭证（含转账 / 期初）都按 id 打开；返回时回搜索页。 */
-    fun openEditorEntry(entryId: Long, origin: View? = null) {
-        openEditor(null, origin, entryId = entryId, returnPage = SearchPage.PAGE_ID)
+    /**
+     * 任意可见凭证按 id 打开（含转账 / 期初）；[returnPage] 指定关闭后回哪一页
+     * （搜索页 10，Stats 下钻页 11）。默认保持搜索页旧行为。
+     */
+    fun openEditorEntry(
+        entryId: Long,
+        origin: View? = null,
+        returnPage: Int = SearchPage.PAGE_ID
+    ) {
+        openEditor(null, origin, entryId = entryId, returnPage = returnPage)
     }
 
     /** 设置页「汇率」行右侧：`3 / 8` = 已登记币种数 / 外币总数。纯数字，不用翻译。 */

@@ -185,8 +185,13 @@ class MainActivity : Activity() {
      * 存在 Activity 上而不是卡片里——筛选、换页都会重建卡片，卡片自己记不住。
      */
     internal var calendarExpanded = false
-    /** 统计页口径：0 = 月，1 = 周，2 = 年 */
+    /** 统计页口径：0 = 月，1 = 周，2 = 年，3 = 自定义日期范围（3.91） */
     internal var statsPeriod = 0
+    /** 周 / 年 / 自定义范围使用的绝对日期（ISO YYYY-MM-DD）；月口径仍由 month 派生。 */
+    internal var statsFrom = ""
+    internal var statsTo = ""
+    /** 最近一次从 Stats 图表点进的下钻载荷（StatsDrillPage 读取）。 */
+    internal var statsDrill: StatsDrill? = null
     /** 统计页「更多视角」：0 = Sankey，1 = Chord，2 = Heatmap，3 = Radial Bar */
     internal var statsChartMode = 0
 
@@ -979,6 +984,7 @@ class MainActivity : Activity() {
             8 -> setAppBarTitle(L.t("rate_label"), null)
             9 -> setAppBarTitle(L.t("backups"), null)
             SearchPage.PAGE_ID -> setAppBarTitle(L.t("filter_title"), null)
+            StatsDrillPage.PAGE_ID -> setAppBarTitle(L.t("stats_drill_title"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
@@ -998,6 +1004,7 @@ class MainActivity : Activity() {
             8 -> panes.ratesPage()
             9 -> panes.backupsPage()
             SearchPage.PAGE_ID -> SearchPage(this, c, store).build()
+            StatsDrillPage.PAGE_ID -> StatsDrillPage(this, c, store).build()
             else -> editor.editorPage()
         }
     }
@@ -1008,7 +1015,7 @@ class MainActivity : Activity() {
      *
      * 只记一层：二级页之间不互相跳，够用，也不会像完整栈那样跟底部 tab 打架。
      */
-    internal val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9, SearchPage.PAGE_ID)
+    internal val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9, SearchPage.PAGE_ID, StatsDrillPage.PAGE_ID)
     internal var pageOrigin = 0
     /** 从 Reports 的账户分组卡进入 Accounts 页时，直接滚到「账户」区而不是停在科目区。 */
     internal var accountsOpenAtAccountsSection = false

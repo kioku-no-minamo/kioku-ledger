@@ -17,6 +17,41 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.91", "2026-12-20", listOf(
+            i(
+                "Stats 时间范围联动 + 全图点击下钻。口径条新增第四项 Range：月 / 周 / 年 / Range 共用一条范围栏（‹ 范围 › + 搜索筛选入口），" +
+                    "点中间可随时选自定义开始 / 结束日期；周 / 年可左右翻周 / 翻年，自定义范围按跨度平移；月仍跟随 Home 月份，切换月份时清掉旧的单日筛选。" +
+                    "趋势图改为**跟随所选范围自适应分桶**（≤14 天按日、≤62 天每 7 天、≤400 天按月、更长按年，柱子合计 = hero 总额），修复了月趋势不跟随维度筛选的旧问题。" +
+                    "所有视图点击下钻到同一区间 + 当前筛选 + 仅支出的凭证列表：hero → 全部；Donut 切片 / 中心 / 图例 / 分类明细行 → 该分类（含拆分类对应费用腿）；" +
+                    "趋势柱 → 该柱日期段；Sankey 节点 / 丝带、Chord 弧 / 丝带 → 付款账户→分类流（Other 聚合项展开为全部底层账户，丝带按 StatsCharts 的精确配对）；" +
+                    "Heatmap 格子 / 行标签 / 星期表头、Radial 星期环 / 星期图例 → 科目 / 星期。放大面板里的图形元素同样可点：点图形下钻并收起面板，" +
+                    "点空白处仍是放大。新下钻页（id 11，Matching vouchers）按日期分组，banner 写明范围 / 仅支出 / 额外条件 / 当前筛选；点凭证可编辑，" +
+                    "关闭 / 保存 / 删除后回下钻页，返回键回 Stats（保留周期、范围、图表 tab 与筛选）。无 schema 变更。",
+                "Stats now has linked time ranges and click-to-drill on every view. The period group gains a fourth Range tab: Month / Week / Year / Range " +
+                    "share one range bar (‹ range › + search/filter entry); tapping its centre picks a custom start / end date at any time. Week / Year can " +
+                    "step by week / year, a custom range shifts by its span, and Month still follows Home's month (changing month clears an old single-day filter). " +
+                    "The trend chart is now bucketed to the selected range (≤14 days daily, ≤62 days 7-day chunks, ≤400 days monthly, longer yearly; bars sum to " +
+                    "the hero total), fixing the old month trend ignoring dimension filters. Every view drills into the voucher list for the same range, current " +
+                    "filters and expenses only: hero → all; Donut slice / centre / legend / category rows → that category (including the matching split legs); " +
+                    "trend bar → that bucket's dates; Sankey node / ribbon and Chord arc / ribbon → paying account → category flow (Other aggregates expand to all " +
+                    "underlying accounts, ribbons use StatsCharts' exact pairing); Heatmap cell / row label / weekday header and Radial ring / weekday legend → " +
+                    "category / weekday. Chart elements inside the enlarged sheet are clickable too: tapping one dismisses the sheet and drills; tapping blank " +
+                    "space still enlarges. The new drill page (id 11, Matching vouchers) groups vouchers by date and its banner states range / expenses only / " +
+                    "extra condition / active filters; tapping a voucher opens the editor, and closing / saving / deleting returns to the drill page, whose back " +
+                    "returns to Stats with period, range, chart tab and filters preserved. No schema changes.",
+                "Stats に期間連動と全ビューのクリックでドリルダウンを追加。期間グループに 4 つ目の Range を設け、月 / 週 / 年 / Range が 1 本の範囲バー" +
+                    "（‹ 範囲 › + 検索フィルター入口）を共有します。中央タップでいつでも開始 / 終了日を選択でき、週 / 年は前後送り、カスタム範囲は幅だけ移動。" +
+                    "月は従来どおり Home の月に追従し、月変更時は古い単日フィルターを解除します。推移グラフは選択範囲に合わせて自動バケット化" +
+                    "（14 日以内は日別、62 日以内は 7 日ごと、400 日以内は月別、それ以上は年別。棒の合計 = hero 総額）し、月推移が軸フィルターを" +
+                    "無視していた不具合も修正。全ビューから「同じ期間・現在のフィルター・支出のみ」の仕訳一覧へドリルダウンできます：hero → 全件、" +
+                    "Donut のスライス / 中央 / 凡例 / 分類行 → その分類（分割仕訳の該当費目も含む）、推移の棒 → その日付範囲、Sankey のノード / リボンと" +
+                    "Chord の弧 / リボン → 支払口座 → 分類の流れ（Other 集約は元の全口座に展開、リボンは StatsCharts の厳密な対応付け）、" +
+                    "Heatmap のセル / 行ラベル / 曜日ヘッダーと Radial の曜日リング / 曜日凡例 → 科目 / 曜日。拡大シート内の要素も同様にタップでドリルダウンし、" +
+                    "シートを閉じて一覧へ移動します（余白タップは従来どおり拡大）。新しいドリルダウンページ（id 11、Matching vouchers）は日付ごとに仕訳を並べ、" +
+                    "範囲 / 支出のみ / 追加条件 / 現在のフィルターをバナー表示。仕訳をタップすると編集でき、閉じる / 保存 / 削除後はドリルダウンページへ戻り、" +
+                    "戻る操作で Stats へ（期間・範囲・図タブ・フィルターは保持）。schema 変更なし。"
+            )
+        )),
         Entry("3.90", "2026-12-20", listOf(
             i(
                 "About 的「記憶の水面」改用明朝体：新增仅含这 5 个字的 Noto Serif JP Medium 子集（minamo_mincho.ttf，约 4 KB，重命名 Minamo Mincho），" +

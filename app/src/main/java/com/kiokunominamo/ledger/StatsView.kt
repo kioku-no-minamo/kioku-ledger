@@ -12,6 +12,7 @@ import android.widget.TextView
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
@@ -40,6 +41,14 @@ internal class StatsPage(private val act: MainActivity) {
     /** 入场动效队列：所有视图构建完、add 完再统一播；减少动态效果时整队跳过。 */
     private val entrances = ArrayList<Pair<View, Int>>()
 
+    // 当前构建快照：点击下钻时延后回调要用的数据（每次 build 刷新；旧页面实例的 callback 不再触发）。
+    private var currentRange: Pair<LocalDate, LocalDate> =
+        YearMonth.now().let { it.atDay(1) to it.atEndOfMonth() }
+    private var currentExpEntries: List<Entry> = emptyList()
+    private var currentAcc: Map<Long, Account> = emptyMap()
+    private var currentGraph: FlowGraphData? = null
+    private var currentFilters: List<DimFilter> = emptyList()
+
     private fun rangeText(from: LocalDate, to: LocalDate): String =
         String.format(L.t("stats_range"), from.toString(), to.toString())
 
@@ -57,36 +66,31 @@ internal class StatsPage(private val act: MainActivity) {
             MATCH
         }
 
-        // 口径切换：月 / 周 / 年。周取本周（周一至周日），年取所选月份的年份。
-        // M3E connected button group：40dp 高、选中项 morph 成 FULL 胶囊、组内 2dp 缝隙。
+        // 口径切换：月 / 周 / 年 / 自定义范围（3.91）。范围条对四种口径都显示，点按中间可
+        // 直接选自定义开始 / 结束日期；左右箭头按当前口径平移。周 / 年 / 自定义使用绝对日期，
+        // 月份仍由 month 派生（保留 Home 的月份上下文）。
         val seg = with(Components) {
             ctx.m3ConnectedButtonGroup(
                 listOf(
                     L.t("stats_period_month"),
                     L.t("stats_period_week"),
-                    L.t("stats_period_year")
+                    L.t("stats_period_year"),
+                    L.t("stats_period_range")
                 ),
                 period,
                 c
             ) { i ->
-                act.statsPeriod = i
-                act.showPage(act.page)
+                selectPeriod(i)
             }
         }
         col.addView(seg, LinearLayout.LayoutParams(chartsW, WRAP).apply { topMargin = ctx.dp(Space.l) })
-        if (period == 0) {
-            col.addView(
-                act.monthSwitcher(),
-                LinearLayout.LayoutParams(chartsW, WRAP).apply { topMargin = ctx.dp(Space.s) }
-            )
-        }
+        val range = ensureRange()
+        col.addView(
+            statsRangeBar(range),
+            LinearLayout.LayoutParams(chartsW, WRAP).apply { topMargin = ctx.dp(Space.s) }
+        )
 
         val today = LocalDate.now()
-        val range: Pair<LocalDate, LocalDate> = when (period) {
-            1 -> today.with(DayOfWeek.MONDAY).let { it to it.plusDays(6) }
-            2 -> LocalDate.of(month.year, 1, 1) to LocalDate.of(month.year, 12, 31)
-            else -> month.atDay(1) to month.atEndOfMonth()
-        }
 
         // 统计只算支出；筛选维度/标签时跟首页保持一致
         val exp = store.recordsIn(range.first, range.second, filters).filter { !it.income }
@@ -107,15 +111,32 @@ internal class StatsPage(private val act: MainActivity) {
             .map { it.key to it.value.sum() }
             .sortedByDescending { it.second }
 
+        // 同一批支出凭证（Record → Entry）与账户表：向下钻 / 趋势 / 四张新图共用。
+        val accMap = store.accountMap()
+        val byId = store.visibleEntries().associateBy { it.id }
+        val expEntries = exp.mapNotNull { byId[it.id] }
+        currentRange = range
+        currentExpEntries = expEntries
+        currentAcc = accMap
+        currentFilters = filters
+
+        col.addView(
+            ctx.txt(L.t("stats_tap_drill"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                setPadding(ctx.dp(Space.xs), ctx.dp(Space.xs), ctx.dp(Space.xs), 0)
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP)
+        )
+
         // 日均 / 笔数并进 hero 的 supporting info，环形图不再重复总额。
         val days = when (period) {
             1 -> 7
             2 -> range.second.dayOfYear
+            3 -> (ChronoUnit.DAYS.between(range.first, range.second) + 1).toInt()
             else -> if (YearMonth.from(today) == month) today.dayOfMonth else month.lengthOfMonth()
         }
         val avg = total / days.coerceAtLeast(1)
 
-        val hero = heroCard(total, avg, exp.size, range)
+        val hero = heroCard(total, avg, exp.size, range) { drillAll() }
         col.addView(hero, act.lpw(top = Space.m))
         entrances.add(hero to 0)
 
@@ -131,20 +152,33 @@ internal class StatsPage(private val act: MainActivity) {
             contentDescription = String.format(L.t("stats_donut_a11y"), summary)
         }
         donut.setData(byCat.map { it.second.toFloat() to categoryColorChart(ctx, it.first, c) })
+        donut.onSliceTap = { i -> byCat.getOrNull(i)?.let { drillCategory(it.first) } }
+        donut.onCenterTap = { byCat.firstOrNull()?.let { drillCategory(it.first) } }
         entrances.add(donut to 1)
-        val donutCard = donutCard(donut, byCat, total, range)
+        val donutCard = donutCard(donut, byCat, total, range) { key -> drillCategory(key) }
 
-        val catCard = categoryCard(byCat, total)
+        val catCard = categoryCard(byCat, total) { key -> drillCategory(key) }
 
         val trend = TrendView(ctx).apply {
             barColor = withAlpha(c.primary, 0.45f)
             barColorCurrent = c.primary
             labelColor = c.onSurfaceVariant
         }
-        val (trendTitle, trendRange) = fillTrend(trend, today)
-        trend.contentDescription = trendTitle
+        val trendData = buildTrend(range, exp)
+        trend.labels.addAll(trendData.buckets.map { it.label })
+        trend.values.addAll(trendData.buckets.map { it.valueMinor / 100f })
+        trend.contentDescription = trendData.title
+        trend.onBarTap = { i ->
+            trendData.buckets.getOrNull(i)?.let { b ->
+                openDrill(
+                    b.label,
+                    StatsDrillMatch.inDateRange(expEntries, b.from, b.to),
+                    b.from to b.to
+                )
+            }
+        }
         entrances.add(trend to 2)
-        val trendCard = trendCard(trend, trendRange)
+        val trendCard = trendCard(trend, range)
 
         // 宽屏（≥840dp）：左栏「环形图 + 趋势」，右栏分类明细；窄屏保持单列
         // 「环形图 → 分类明细 → 趋势」，与原顺序一致。
@@ -153,7 +187,7 @@ internal class StatsPage(private val act: MainActivity) {
             val listCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             addSection(chartsCol, L.t("stats_by_cat"), top = 0f)
             chartsCol.addView(donutCard, LinearLayout.LayoutParams(MATCH, WRAP))
-            addSection(chartsCol, trendTitle)
+            addSection(chartsCol, trendData.title)
             chartsCol.addView(
                 trendCard,
                 LinearLayout.LayoutParams(MATCH, WRAP)
@@ -171,17 +205,15 @@ internal class StatsPage(private val act: MainActivity) {
             col.addView(donutCard, act.lpw())
             addSection(col, L.t("category"), "${byCat.size}")
             col.addView(catCard, act.lpw())
-            addSection(col, trendTitle)
+            addSection(col, trendData.title)
             col.addView(trendCard, act.lpw())
         }
 
         // ---------------- 更多视角：Sankey / Chord / Heatmap / Radial Bar ----------------
         // 同一批支出凭证（Record → Entry）与同一维度筛选；四张图用连接的 tab 组切换，
         // 避免统计页拉成四屏长。选中状态存在 Activity（切页 / 换周期回来还在）。
-        val accMap = store.accountMap()
-        val byId = store.visibleEntries().associateBy { it.id }
-        val expEntries = exp.mapNotNull { byId[it.id] }
         val graphData = buildFlowGraph(StatsCharts.expenseFlows(expEntries, accMap), accMap)
+        currentGraph = graphData
         val slices = StatsCharts.expenseSlices(expEntries, accMap)
         val heatCells = StatsCharts.expenseHeat(expEntries, accMap)
         val byDow = StatsCharts.expenseByWeekday(expEntries, accMap)
@@ -195,10 +227,30 @@ internal class StatsPage(private val act: MainActivity) {
             L.t("stats_tab_radial")
         )
         val chartCards = listOf(
-            sankeyCard(graphData) { openChartFocus(0, graphData, heatCells, slices, byDow) },
-            chordCard(graphData) { openChartFocus(1, graphData, heatCells, slices, byDow) },
-            heatmapCard(heatCells, slices) { openChartFocus(2, graphData, heatCells, slices, byDow) },
-            radialCard(byDow) { openChartFocus(3, graphData, heatCells, slices, byDow) }
+            sankeyCard(
+                graphData,
+                onExpand = { openChartFocus(0, graphData, heatCells, slices, byDow) },
+                onNodeTap = { source, i -> drillFlowNode(source, i) },
+                onLinkTap = { i -> drillFlowLink(i) }
+            ),
+            chordCard(
+                graphData,
+                onExpand = { openChartFocus(1, graphData, heatCells, slices, byDow) },
+                onNodeTap = { source, i -> drillFlowNode(source, i) },
+                onLinkTap = { i -> drillFlowLink(i) }
+            ),
+            heatmapCard(
+                heatCells, slices,
+                onExpand = { openChartFocus(2, graphData, heatCells, slices, byDow) },
+                onCellTap = { row, d -> drillHeatCell(row, d) },
+                onRowTap = { row -> drillHeatRow(row) },
+                onWeekdayTap = { d -> drillWeekday(d) }
+            ),
+            radialCard(
+                byDow,
+                onExpand = { openChartFocus(3, graphData, heatCells, slices, byDow) },
+                onWeekdayTap = { d -> drillWeekday(d) }
+            )
         )
         fun applyChartMode(i: Int) {
             val m = i.coerceIn(0, 3)
@@ -224,6 +276,282 @@ internal class StatsPage(private val act: MainActivity) {
 
         playEntrances()
         return sv
+    }
+
+    // ---------------------------------------------------------------- 时间范围（3.91）
+
+    private fun weekOf(d: LocalDate): Pair<LocalDate, LocalDate> {
+        val mon = d.with(DayOfWeek.MONDAY)
+        return mon to mon.plusDays(6)
+    }
+
+    private fun isoRange(from: String, to: String): Pair<LocalDate, LocalDate>? = try {
+        if (from.isEmpty() || to.isEmpty()) null
+        else LocalDate.parse(from).let { f -> LocalDate.parse(to).let { t -> if (f.isAfter(t)) null else f to t } }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun setStatsRange(r: Pair<LocalDate, LocalDate>) {
+        act.statsFrom = r.first.toString()
+        act.statsTo = r.second.toString()
+    }
+
+    /** 解析当前口径的绝对日期；缺省 / 非法时落回合理锚点（月由 month 派生，周锚当前月，年锚 month.year）。 */
+    private fun ensureRange(): Pair<LocalDate, LocalDate> {
+        val today = LocalDate.now()
+        when (act.statsPeriod) {
+            1 -> {
+                val stored = isoRange(act.statsFrom, act.statsTo)
+                if (stored != null && ChronoUnit.DAYS.between(stored.first, stored.second) == 6L) return stored
+                val anchor = if (YearMonth.from(today) == month) today else month.atDay(1)
+                val w = weekOf(anchor)
+                setStatsRange(w)
+                return w
+            }
+            2 -> {
+                val stored = isoRange(act.statsFrom, act.statsTo)
+                if (stored != null && stored.first.year == stored.second.year &&
+                    stored.first.monthValue == 1 && stored.first.dayOfMonth == 1 &&
+                    stored.second.monthValue == 12 && stored.second.dayOfMonth == 31
+                ) return stored
+                val r = LocalDate.of(month.year, 1, 1) to LocalDate.of(month.year, 12, 31)
+                setStatsRange(r)
+                return r
+            }
+            3 -> {
+                val stored = isoRange(act.statsFrom, act.statsTo)
+                if (stored != null) return stored
+                val r = month.atDay(1) to month.atEndOfMonth()
+                setStatsRange(r)
+                return r
+            }
+            else -> return month.atDay(1) to month.atEndOfMonth()
+        }
+    }
+
+    private fun selectPeriod(i: Int) {
+        // Range 标签直接打开日期范围选择；取消则保留原口径，Apply 后 statsPeriod=3。
+        if (i == 3) {
+            pickStatsRange(ensureRange())
+            return
+        }
+        val prev = act.statsPeriod
+        val today = LocalDate.now()
+        if (i == 1 && prev != 1) {
+            val anchor = if (YearMonth.from(today) == month) today else month.atDay(1)
+            setStatsRange(weekOf(anchor))
+        } else if (i == 2 && prev != 2) {
+            setStatsRange(LocalDate.of(month.year, 1, 1) to LocalDate.of(month.year, 12, 31))
+        }
+        act.statsPeriod = i
+        act.showPage(1)
+    }
+
+    private fun shiftRange(dir: Int) {
+        when (act.statsPeriod) {
+            0 -> {
+                act.month = month.plusMonths(dir.toLong())
+                if (act.dimFilters.any { it.day != null }) {
+                    act.dimFilters = act.dimFilters.filterNot { it.day != null }
+                }
+                act.showPage(1)
+            }
+            1 -> {
+                val r = ensureRange()
+                setStatsRange(r.first.plusDays(7L * dir) to r.second.plusDays(7L * dir))
+                act.showPage(1)
+            }
+            2 -> {
+                val r = ensureRange()
+                setStatsRange(r.first.plusYears(dir.toLong()) to r.second.plusYears(dir.toLong()))
+                act.showPage(1)
+            }
+            else -> {
+                val r = ensureRange()
+                val len = ChronoUnit.DAYS.between(r.first, r.second) + 1
+                setStatsRange(r.first.plusDays(len * dir) to r.second.plusDays(len * dir))
+                act.showPage(1)
+            }
+        }
+    }
+
+    private fun statsRangeLabel(range: Pair<LocalDate, LocalDate>): String = when (act.statsPeriod) {
+        0 -> L.monthLabel(month)
+        2 -> range.first.year.toString()
+        else -> rangeText(range.first, range.second)
+    }
+
+    /** 统一时间范围条：‹ [标签 / 点按选范围] › + 搜索筛选图标。月 / 周 / 年 / 自定义共用。 */
+    private fun statsRangeBar(range: Pair<LocalDate, LocalDate>): View {
+        val slot = ctx.dp(Size.touchMin)
+        val label = statsRangeLabel(range)
+        val bar = FrameLayout(ctx).apply {
+            background = ctx.rippleBg(
+                c.surfaceContainerHigh, Shape.FULL, withAlpha(c.onSurface, StateLayer.PRESSED)
+            )
+            setPadding(ctx.dp(Space.xs), ctx.dp(Space.xs), ctx.dp(Space.xs), ctx.dp(Space.xs))
+            minimumHeight = ctx.dp(Size.textField)
+            clipToOutline = true
+            isClickable = true
+            contentDescription = label + " · " + L.t("stats_range_pick")
+            setOnClickListener { pickStatsRange(range) }
+            with(Components) { pressScale(0.985f) }
+        }
+        val inset = ctx.dp(Size.touchMin + Space.xs)
+        bar.addView(
+            ctx.txt(label, TypeRole.TitleMedium.size, c.onSurface, heavy = true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(inset, 0, inset, 0)
+            },
+            FrameLayout.LayoutParams(MATCH, MATCH)
+        )
+        val prev = with(act) {
+            iconButton(R.drawable.ic_chevron_left, tint = c.onSurface) { shiftRange(-1) }
+        }.apply { contentDescription = L.t("stats_range_prev") }
+        val next = with(act) {
+            iconButton(R.drawable.ic_chevron_right, tint = c.onSurface) { shiftRange(1) }
+        }.apply { contentDescription = L.t("stats_range_next") }
+        bar.addView(prev, FrameLayout.LayoutParams(slot, slot, Gravity.START or Gravity.CENTER_VERTICAL))
+        bar.addView(next, FrameLayout.LayoutParams(slot, slot, Gravity.END or Gravity.CENTER_VERTICAL))
+
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(bar, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val filter = with(act) {
+            iconButton(R.drawable.ic_filter, tint = c.onSurfaceVariant) { act.openSearchPage() }
+        }.apply { contentDescription = L.t("filter_title") }
+        row.addView(filter, LinearLayout.LayoutParams(slot, slot).apply { leftMargin = ctx.dp(Space.xs) })
+        return row
+    }
+
+    /** 自定义日期范围：先选开始、再选结束；两轮 MiniDatePicker（同 SearchPage 的交互）。 */
+    private fun pickStatsRange(base: Pair<LocalDate, LocalDate>) {
+        act.hideKeyboard()
+        act.currentFocus?.clearFocus()
+        var start = base.first
+        var end = base.second
+        val startPicker = MiniDatePicker(ctx, c, start) { d -> start = d }
+        MdDialog(ctx, c)
+            .title(L.t("date") + " · " + L.t("search_date_from"))
+            .content(startPicker)
+            .negative(L.t("cancel"))
+            .positive(L.t("next")) {
+                if (end.isBefore(start)) end = start
+                val endPicker = MiniDatePicker(ctx, c, end) { d -> end = d }
+                MdDialog(ctx, c)
+                    .title(L.t("date") + " · " + L.t("search_date_to"))
+                    .content(endPicker)
+                    .negative(L.t("cancel"))
+                    .positiveGuard {
+                        if (end.isBefore(start)) {
+                            act.toast(L.t("search_date_invalid"))
+                            false
+                        } else true
+                    }
+                    .positive(L.t("filter_apply")) {
+                        act.statsPeriod = 3
+                        setStatsRange(start to end)
+                        act.showPage(1)
+                    }
+                    .show()
+            }
+            .show()
+    }
+
+    // ---------------------------------------------------------------- 点击下钻（3.91）
+
+    private fun drillDetail(r: Pair<LocalDate, LocalDate>, extra: String? = null): String {
+        val parts = ArrayList<String>()
+        parts.add(rangeText(r.first, r.second))
+        parts.add(L.t("stats_drill_expenses_only"))
+        if (!extra.isNullOrEmpty()) parts.add(extra)
+        if (currentFilters.isNotEmpty()) {
+            parts.add(currentFilters.joinToString(" + ") { it.label })
+        }
+        return parts.joinToString(" · ")
+    }
+
+    /**
+     * 打开下钻凭证列表：ids 必须来自当前图表同一批 expEntries（当前范围 + 筛选 + 仅支出）。
+     * 在放大面板里点图形元素时先收起 BottomSheet，再进页；返回时 pageOrigin 回 Stats。
+     */
+    private fun openDrill(
+        title: String,
+        ids: List<Long>,
+        range: Pair<LocalDate, LocalDate>? = null,
+        extra: String? = null
+    ) {
+        val distinct = StatsDrillMatch.distinct(ids)
+        if (distinct.isEmpty()) {
+            act.toast(L.t("no_match"))
+            return
+        }
+        val r = range ?: currentRange
+        act.statsDrill = StatsDrill(title, drillDetail(r, extra), distinct)
+        if (BottomSheet.isShowing()) BottomSheet.dismiss()
+        act.showPage(StatsDrillPage.PAGE_ID, PageAnim.SLIDE_FORWARD)
+    }
+
+    private fun drillAll() {
+        openDrill(L.t("group_expenses"), currentExpEntries.map { it.id })
+    }
+
+    private fun drillCategory(key: String) {
+        openDrill(
+            L.cat(key),
+            StatsDrillMatch.byCategoryKey(currentExpEntries, currentAcc, key),
+            extra = L.t("category")
+        )
+    }
+
+    private fun drillFlowLink(index: Int) {
+        val g = currentGraph ?: return
+        val link = g.links.getOrNull(index) ?: return
+        val s = g.sources.getOrNull(link.source) ?: return
+        val t = g.targets.getOrNull(link.target) ?: return
+        openDrill(
+            s.label + " → " + t.label,
+            StatsDrillMatch.byFlow(currentExpEntries, currentAcc, s.accountIds, t.accountIds),
+            extra = L.t("account") + " → " + L.t("category")
+        )
+    }
+
+    private fun drillFlowNode(source: Boolean, index: Int) {
+        val g = currentGraph ?: return
+        val node = (if (source) g.sources else g.targets).getOrNull(index) ?: return
+        val ids = if (source) {
+            StatsDrillMatch.byFlow(currentExpEntries, currentAcc, node.accountIds, emptySet())
+        } else {
+            StatsDrillMatch.byFlow(currentExpEntries, currentAcc, emptySet(), node.accountIds)
+        }
+        openDrill(node.label, ids, extra = L.t(if (source) "account" else "category"))
+    }
+
+    private fun drillHeatCell(row: HeatRow, weekday: Int) {
+        val wd = StatsDrillMatch.byWeekday(currentExpEntries, weekday).toSet()
+        val ids = StatsDrillMatch.byExpenseAccounts(currentExpEntries, currentAcc, row.accountIds)
+            .filter { it in wd }
+        openDrill(row.label, ids, extra = L.t("week_${weekday + 1}"))
+    }
+
+    private fun drillHeatRow(row: HeatRow) {
+        openDrill(
+            row.label,
+            StatsDrillMatch.byExpenseAccounts(currentExpEntries, currentAcc, row.accountIds),
+            extra = L.t("category")
+        )
+    }
+
+    private fun drillWeekday(weekday: Int) {
+        openDrill(
+            L.t("week_${weekday + 1}"),
+            StatsDrillMatch.byWeekday(currentExpEntries, weekday)
+        )
     }
 
     /**
@@ -255,15 +583,23 @@ internal class StatsPage(private val act: MainActivity) {
         total: Double,
         avg: Double,
         count: Int,
-        range: Pair<LocalDate, LocalDate>
+        range: Pair<LocalDate, LocalDate>,
+        onTap: (() -> Unit)? = null
     ): FrameLayout {
+        val heroRadii = floatArrayOf(Shape.XXL, Shape.XXL, Shape.L, Shape.XXL)
         val hero = FrameLayout(ctx).apply {
-            background = ctx.roundBgCorners(
+            background = ctx.rippleBgCorners(
                 c.primaryContainer,
-                floatArrayOf(Shape.XXL, Shape.XXL, Shape.L, Shape.XXL)
+                heroRadii,
+                withAlpha(c.onPrimaryContainer, StateLayer.PRESSED)
             )
             clipToOutline = true
             setPadding(ctx.dp(Space.xl), ctx.dp(Space.l), ctx.dp(Space.xl), ctx.dp(Space.xl))
+            if (onTap != null) {
+                isClickable = true
+                setOnClickListener { onTap() }
+                with(Components) { pressScale(0.985f) }
+            }
         }
         val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         // 紧凑栈 + 右侧浮盘：标签 → 8dp → 金额；品牌圆盘不参与行高，标签 / 金额右侧留出它 + 12dp。
@@ -320,6 +656,29 @@ internal class StatsPage(private val act: MainActivity) {
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         body.addView(metrics, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.l) })
+        if (onTap != null) {
+            val hint = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            hint.addView(
+                ImageView(ctx).apply {
+                    setImageResource(R.drawable.ic_chevron_right)
+                    setColorFilter(withAlpha(c.onPrimaryContainer, 0.78f))
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(ctx.dp(Size.chipIcon), ctx.dp(Size.chipIcon))
+            )
+            hint.addView(
+                ctx.txt(
+                    L.t("stats_drill_all_hint"),
+                    TypeRole.LabelMedium.size,
+                    withAlpha(c.onPrimaryContainer, 0.78f),
+                    medium = true
+                )
+            )
+            body.addView(hint, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) })
+        }
         hero.addView(body, FrameLayout.LayoutParams(MATCH, WRAP))
         hero.addView(
             orb,
@@ -352,7 +711,8 @@ internal class StatsPage(private val act: MainActivity) {
         donut: DonutView,
         byCat: List<Pair<String, Double>>,
         total: Double,
-        range: Pair<LocalDate, LocalDate>
+        range: Pair<LocalDate, LocalDate>,
+        onCategoryTap: ((String) -> Unit)? = null
     ): LinearLayout {
         val card = with(Components) { ctx.m3Card(c.surfaceContainerLow) }
         card.addView(
@@ -364,14 +724,18 @@ internal class StatsPage(private val act: MainActivity) {
             LinearLayout.LayoutParams(MATCH, ctx.dp(Size.donutChart)).apply { topMargin = ctx.dp(Space.m) }
         )
         card.addView(
-            legendPanel(byCat, total),
+            legendPanel(byCat, total, onCategoryTap),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) }
         )
         return card
     }
 
     /** 环形图图例：所有分类（每段颜色都有文字），两列紧凑网格，色点 + 分类名 + 占比。 */
-    private fun legendPanel(byCat: List<Pair<String, Double>>, total: Double): LinearLayout {
+    private fun legendPanel(
+        byCat: List<Pair<String, Double>>,
+        total: Double,
+        onCategoryTap: ((String) -> Unit)? = null
+    ): LinearLayout {
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
@@ -386,6 +750,15 @@ internal class StatsPage(private val act: MainActivity) {
                 val cell = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
+                    if (onCategoryTap != null) {
+                        background = ctx.rippleBg(
+                            0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED)
+                        )
+                        isClickable = true
+                        setOnClickListener { onCategoryTap(item.first) }
+                        contentDescription = L.cat(item.first) + " " + pctOf(item.second, total) + "%"
+                        with(Components) { pressScale(0.97f) }
+                    }
                 }
                 cell.addView(
                     View(ctx).apply {
@@ -440,50 +813,82 @@ internal class StatsPage(private val act: MainActivity) {
         return card
     }
 
+    private data class TrendBucket(
+        val label: String,
+        val from: LocalDate,
+        val to: LocalDate,
+        val valueMinor: Long
+    )
+
+    private data class TrendData(val title: String, val buckets: List<TrendBucket>)
+
     /**
-     * 趋势数据 + 标题 + 覆盖区间（月看最近 6 个月 / 周看最近 8 周 / 年看最近 5 年）。
-     * 取数口径与原实现一致：月分支沿用 store.expenseOf(m)，周 / 年分支带当前维度筛选。
+     * 区间联动趋势（3.91）：不再固定「近 6 个月 / 8 周 / 5 年」，而是把**当前选中范围**
+     * 按跨度分桶，所有柱子合计 = hero 的支出总额（同范围、同筛选、仅支出）。
+     * 点击某一柱 → 该桶自己的日期范围 + 当前筛选去下钻。
+     * - ≤14 天：按日；≤62 天：每 7 天；≤400 天：按自然月；更长：按自然年。
      */
-    private fun fillTrend(
-        trend: TrendView,
-        today: LocalDate
-    ): Pair<String, Pair<LocalDate, LocalDate>> = when (period) {
-        1 -> {
-            val thisWeek = today.with(DayOfWeek.MONDAY)
-            for (i in 0..7) {
-                val from = thisWeek.minusWeeks((7 - i).toLong())
-                val to = from.plusDays(6)
-                trend.labels.add("${from.monthValue}/${from.dayOfMonth}")
-                trend.values.add(
-                    store.recordsIn(from, to, filters).filter { !it.income }
-                        .sumOf { it.amount }.toFloat()
-                )
+    private fun buildTrend(range: Pair<LocalDate, LocalDate>, exp: List<Record>): TrendData {
+        val from = range.first
+        val to = range.second
+        val spanDays = ChronoUnit.DAYS.between(from, to) + 1
+        val raw = ArrayList<Triple<LocalDate, LocalDate, String>>()
+        val title: String
+        when {
+            spanDays <= 14 -> {
+                title = L.t("stats_trend_daily")
+                var d = from
+                while (!d.isAfter(to)) {
+                    raw.add(Triple(d, d, "${d.monthValue}/${d.dayOfMonth}"))
+                    d = d.plusDays(1)
+                }
             }
-            L.t("stats_trend_week") to (thisWeek.minusWeeks(7) to thisWeek.plusDays(6))
-        }
-        2 -> {
-            for (i in 0..4) {
-                val y = month.year - (4 - i)
-                val from = LocalDate.of(y, 1, 1)
-                val to = LocalDate.of(y, 12, 31)
-                trend.labels.add(y.toString())
-                trend.values.add(
-                    store.recordsIn(from, to, filters).filter { !it.income }
-                        .sumOf { it.amount }.toFloat()
-                )
+            spanDays <= 62 -> {
+                title = L.t("stats_trend_weekly")
+                var d = from
+                while (!d.isAfter(to)) {
+                    val e = minOf(d.plusDays(6), to)
+                    raw.add(Triple(d, e, "${d.monthValue}/${d.dayOfMonth}"))
+                    d = e.plusDays(1)
+                }
             }
-            val firstYear = LocalDate.of(month.year - 4, 1, 1)
-            val lastYear = LocalDate.of(month.year, 12, 31)
-            L.t("stats_trend_year") to (firstYear to lastYear)
-        }
-        else -> {
-            for (i in 0..5) {
-                val m = month.minusMonths((5 - i).toLong())
-                trend.labels.add(L.shortMonth(m))
-                trend.values.add(store.expenseOf(m).toFloat())
+            spanDays <= 400 -> {
+                title = L.t("stats_trend_monthly")
+                var ym = YearMonth.from(from)
+                val lastYm = YearMonth.from(to)
+                while (!ym.isAfter(lastYm)) {
+                    val f = maxOf(from, ym.atDay(1))
+                    val t = minOf(to, ym.atEndOfMonth())
+                    raw.add(Triple(f, t, L.shortMonth(ym)))
+                    ym = ym.plusMonths(1)
+                }
             }
-            L.t("stats_trend") to (month.minusMonths(5).atDay(1) to month.atEndOfMonth())
+            else -> {
+                title = L.t("stats_trend_yearly")
+                var y = from.year
+                while (y <= to.year) {
+                    val f = maxOf(from, LocalDate.of(y, 1, 1))
+                    val t = minOf(to, LocalDate.of(y, 12, 31))
+                    raw.add(Triple(f, t, y.toString()))
+                    y++
+                }
+            }
         }
+        // 柱子过多时（超长自定义范围）只稀疏画标签，点击仍按列命中。
+        val labelStep = if (raw.size > 12) Math.ceil(raw.size / 8.0).toInt() else 1
+        val buckets = raw.mapIndexed { i, (f, t, label) ->
+            val sum = exp.filter { r ->
+                val d = r.day()
+                !d.isBefore(f) && !d.isAfter(t)
+            }.sumOf { it.amount }
+            TrendBucket(
+                label = if (i % labelStep == 0 || i == raw.lastIndex) label else "",
+                from = f,
+                to = t,
+                valueMinor = Math.round(sum * 100.0)
+            )
+        }
+        return TrendData(title, buckets)
     }
 
     // ---------------------------------------------------------------- 分类明细卡
@@ -492,10 +897,14 @@ internal class StatsPage(private val act: MainActivity) {
      * 分类明细：28dp 中性卡（标题 + 分类数由页面 [addSection] 提供）；每一行是 16dp 圆角的
      * surfaceContainerHigh 小卡（2dp 缝隙），背景统一，不再是一条条平铺在卡面上的灰线。
      */
-    private fun categoryCard(byCat: List<Pair<String, Double>>, total: Double): LinearLayout {
+    private fun categoryCard(
+        byCat: List<Pair<String, Double>>,
+        total: Double,
+        onCategoryTap: ((String) -> Unit)? = null
+    ): LinearLayout {
         val card = with(Components) { ctx.m3Card(c.surfaceContainerLow) }
         byCat.forEachIndexed { i, item ->
-            val row = catRow(item.first, item.second, total)
+            val row = catRow(item.first, item.second, total, onCategoryTap)
             entrances.add(row to (3 + i))
             card.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 topMargin = ctx.dp(if (i == 0) Space.none else Space.xxs)
@@ -508,11 +917,26 @@ internal class StatsPage(private val act: MainActivity) {
      * 单个分类：分类图标圆盘 + 名称（TitleMedium）+ 强调金额（TitleMedium 700，可缩字）+
      * 占比条（分类色）+ 百分比。沿用原来的金额降序与百分比取整口径，不新增点击行为。
      */
-    private fun catRow(key: String, value: Double, total: Double): LinearLayout {
+    private fun catRow(
+        key: String,
+        value: Double,
+        total: Double,
+        onTap: ((String) -> Unit)? = null
+    ): LinearLayout {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
+            background = if (onTap != null) {
+                ctx.rippleBg(
+                    c.surfaceContainerHigh, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED)
+                )
+            } else ctx.roundBg(c.surfaceContainerHigh, Shape.L)
             setPadding(ctx.dp(Space.m), ctx.dp(Space.m), ctx.dp(Space.m), ctx.dp(Space.m))
+            if (onTap != null) {
+                isClickable = true
+                setOnClickListener { onTap(key) }
+                contentDescription = L.cat(key) + " " + act.money(value)
+                with(Components) { pressScale(0.985f) }
+            }
         }
         val top = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -540,6 +964,18 @@ internal class StatsPage(private val act: MainActivity) {
         // 给金额一个上限，超长数字自动缩字；避免把分类名挤没。
         amount.maxWidth = ctx.dp(Size.heroOrb * 2f)
         top.addView(amount, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(Space.s) })
+        if (onTap != null) {
+            top.addView(
+                ImageView(ctx).apply {
+                    setImageResource(R.drawable.ic_chevron_right)
+                    setColorFilter(c.onSurfaceVariant)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(ctx.dp(Size.iconSmall), ctx.dp(Size.iconSmall)).apply {
+                    leftMargin = ctx.dp(Space.xs)
+                }
+            )
+        }
         row.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
 
         val bottom = LinearLayout(ctx).apply {
@@ -728,19 +1164,42 @@ internal class StatsPage(private val act: MainActivity) {
 
     // ---------------------------------------------------------------- chart view 工厂（卡片 / 放大面板共用同一套样式）
 
-    private fun sankeyView(graph: FlowGraphData): SankeyView = SankeyView(ctx).apply {
+    private fun sankeyView(
+        graph: FlowGraphData,
+        onNodeTap: ((Boolean, Int) -> Unit)? = null,
+        onLinkTap: ((Int) -> Unit)? = null,
+        onMissTap: (() -> Unit)? = null
+    ): SankeyView = SankeyView(ctx).apply {
         this.graph = graph
         labelColor = c.onSurface
         mutedColor = c.onSurfaceVariant
-        contentDescription = L.t("stats_sankey_title")
+        contentDescription = L.t("stats_sankey_title") + " · " + L.t("stats_tap_drill")
+        this.onNodeTap = onNodeTap
+        this.onLinkTap = onLinkTap
+        this.onMissTap = onMissTap
     }
 
-    private fun chordView(graph: FlowGraphData): ChordView = ChordView(ctx).apply {
+    private fun chordView(
+        graph: FlowGraphData,
+        onNodeTap: ((Boolean, Int) -> Unit)? = null,
+        onLinkTap: ((Int) -> Unit)? = null,
+        onMissTap: (() -> Unit)? = null
+    ): ChordView = ChordView(ctx).apply {
         this.graph = graph
-        contentDescription = L.t("stats_chord_title")
+        contentDescription = L.t("stats_chord_title") + " · " + L.t("stats_tap_drill")
+        this.onNodeTap = onNodeTap
+        this.onLinkTap = onLinkTap
+        this.onMissTap = onMissTap
     }
 
-    private fun heatmapView(cells: List<ChartHeatCell>, slices: List<ChartSlice>): HeatmapView? {
+    private fun heatmapView(
+        cells: List<ChartHeatCell>,
+        slices: List<ChartSlice>,
+        onCellTap: ((HeatRow, Int) -> Unit)? = null,
+        onRowTap: ((HeatRow) -> Unit)? = null,
+        onWeekdayTap: ((Int) -> Unit)? = null,
+        onMissTap: (() -> Unit)? = null
+    ): HeatmapView? {
         if (slices.isEmpty()) return null
         val cellMap = HashMap<Pair<Long, Int>, Long>()
         for (cell in cells) cellMap[cell.accountId to cell.weekday] = cell.amountMinor
@@ -751,7 +1210,8 @@ internal class StatsPage(private val act: MainActivity) {
             rows.add(
                 HeatRow(
                     accName(slice.accountId),
-                    LongArray(7) { d -> cellMap[slice.accountId to d] ?: 0L }
+                    LongArray(7) { d -> cellMap[slice.accountId to d] ?: 0L },
+                    setOf(slice.accountId)
                 )
             )
         }
@@ -760,7 +1220,13 @@ internal class StatsPage(private val act: MainActivity) {
             for (slice in rest) {
                 for (d in 0 until 7) vals[d] += cellMap[slice.accountId to d] ?: 0L
             }
-            rows.add(HeatRow(L.t("cat_other") + " +" + rest.size, vals))
+            rows.add(
+                HeatRow(
+                    L.t("cat_other") + " +" + rest.size,
+                    vals,
+                    rest.map { it.accountId }.toSet()
+                )
+            )
         }
         return HeatmapView(ctx).apply {
             this.rows = rows
@@ -774,13 +1240,21 @@ internal class StatsPage(private val act: MainActivity) {
             onPrimaryColor = c.onPrimary
             lessText = L.t("stats_heat_less")
             moreText = L.t("stats_heat_more")
-            contentDescription = L.t("stats_heat_title")
+            contentDescription = L.t("stats_heat_title") + " · " + L.t("stats_tap_drill")
+            this.onCellTap = onCellTap
+            this.onRowTap = onRowTap
+            this.onWeekdayTap = onWeekdayTap
+            this.onMissTap = onMissTap
         }
     }
 
     private fun radialColors(): List<Int> = List(7) { i -> mix(c.primary, c.tertiary, i / 6f) }
 
-    private fun radialView(byDow: LongArray): RadialBarView? {
+    private fun radialView(
+        byDow: LongArray,
+        onWeekdayTap: ((Int) -> Unit)? = null,
+        onMissTap: (() -> Unit)? = null
+    ): RadialBarView? {
         val total = byDow.sum()
         if (total <= 0L) return null
         val maxIdx = byDow.indices.maxByOrNull { byDow[it] } ?: 0
@@ -795,11 +1269,18 @@ internal class StatsPage(private val act: MainActivity) {
             centerFoot = shortMoney(total)
             titleColor = c.onSurface
             mutedColor = c.onSurfaceVariant
-            contentDescription = L.t("stats_radial_title")
+            contentDescription = L.t("stats_radial_title") + " · " + L.t("stats_tap_drill")
+            this.onWeekdayTap = onWeekdayTap
+            this.onMissTap = onMissTap
         }
     }
 
-    private fun sankeyCard(graph: FlowGraphData?, onExpand: (() -> Unit)? = null): LinearLayout {
+    private fun sankeyCard(
+        graph: FlowGraphData?,
+        onExpand: (() -> Unit)? = null,
+        onNodeTap: ((Boolean, Int) -> Unit)? = null,
+        onLinkTap: ((Int) -> Unit)? = null
+    ): LinearLayout {
         val card = chartCardShell(
             L.t("stats_sankey_title"), L.t("stats_sankey_desc"),
             onExpand = if (graph != null) onExpand else null
@@ -809,13 +1290,18 @@ internal class StatsPage(private val act: MainActivity) {
             return card
         }
         card.addView(
-            chartPanel(sankeyView(graph), ctx.dp(Size.sankeyChart)),
+            chartPanel(sankeyView(graph, onNodeTap, onLinkTap, onExpand), ctx.dp(Size.sankeyChart)),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
         )
         return card
     }
 
-    private fun chordCard(graph: FlowGraphData?, onExpand: (() -> Unit)? = null): LinearLayout {
+    private fun chordCard(
+        graph: FlowGraphData?,
+        onExpand: (() -> Unit)? = null,
+        onNodeTap: ((Boolean, Int) -> Unit)? = null,
+        onLinkTap: ((Int) -> Unit)? = null
+    ): LinearLayout {
         val card = chartCardShell(
             L.t("stats_chord_title"), L.t("stats_chord_desc"),
             trailing = graph?.let { L.t("total") + " " + shortMoney(it.total) },
@@ -826,24 +1312,32 @@ internal class StatsPage(private val act: MainActivity) {
             return card
         }
         card.addView(
-            chartPanel(chordView(graph), ctx.dp(Size.chordChart)),
+            chartPanel(chordView(graph, onNodeTap, onLinkTap, onExpand), ctx.dp(Size.chordChart)),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
         )
         card.addView(
-            flowLegend(graph),
+            flowLegend(
+                graph,
+                onSourceTap = { i -> onNodeTap?.invoke(true, i) },
+                onTargetTap = { i -> onNodeTap?.invoke(false, i) }
+            ),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) }
         )
         return card
     }
 
-    /** Chord 下方的两栏图例：左 = 付款账户，右 = 支出分类；节点颜色与丝带目标色一致。 */
-    private fun flowLegend(graph: FlowGraphData): LinearLayout {
+    /** Chord 下方的两栏图例：左 = 付款账户，右 = 支出分类；节点颜色与丝带目标色一致。可点下钻。 */
+    private fun flowLegend(
+        graph: FlowGraphData,
+        onSourceTap: ((Int) -> Unit)? = null,
+        onTargetTap: ((Int) -> Unit)? = null
+    ): LinearLayout {
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
             setPadding(ctx.dp(Space.m), ctx.dp(Space.s), ctx.dp(Space.m), ctx.dp(Space.s))
         }
-        fun column(title: String, nodes: List<ChartNode>): LinearLayout {
+        fun column(title: String, nodes: List<ChartNode>, onTap: ((Int) -> Unit)?): LinearLayout {
             val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             col.addView(
                 ctx.txt(title, TypeRole.LabelSmall.size, c.onSurfaceVariant, heavy = true)
@@ -853,6 +1347,15 @@ internal class StatsPage(private val act: MainActivity) {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(0, ctx.dp(if (i == 0) Space.xs else Space.xxs), 0, 0)
+                    if (onTap != null) {
+                        isClickable = true
+                        background = ctx.rippleBg(
+                            0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED)
+                        )
+                        contentDescription = node.label + " " + node.valueText
+                        setOnClickListener { onTap(i) }
+                        with(Components) { pressScale(0.97f) }
+                    }
                 }
                 row.addView(
                     View(ctx).apply { background = ctx.roundBg(node.color, Shape.FULL) },
@@ -876,23 +1379,29 @@ internal class StatsPage(private val act: MainActivity) {
             return col
         }
         panel.addView(
-            column(L.t("account"), graph.sources),
+            column(L.t("account"), graph.sources, onSourceTap),
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = ctx.dp(Space.m) }
         )
-        panel.addView(column(L.t("category"), graph.targets), LinearLayout.LayoutParams(0, WRAP, 1f))
+        panel.addView(
+            column(L.t("category"), graph.targets, onTargetTap),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
         return panel
     }
 
     private fun heatmapCard(
         cells: List<ChartHeatCell>,
         slices: List<ChartSlice>,
-        onExpand: (() -> Unit)? = null
+        onExpand: (() -> Unit)? = null,
+        onCellTap: ((HeatRow, Int) -> Unit)? = null,
+        onRowTap: ((HeatRow) -> Unit)? = null,
+        onWeekdayTap: ((Int) -> Unit)? = null
     ): LinearLayout {
         val card = chartCardShell(
             L.t("stats_heat_title"), L.t("stats_heat_desc"),
             onExpand = if (slices.isNotEmpty()) onExpand else null
         )
-        val chart = heatmapView(cells, slices)
+        val chart = heatmapView(cells, slices, onCellTap, onRowTap, onWeekdayTap, onExpand)
         if (chart == null) {
             addChartEmpty(card)
             return card
@@ -907,12 +1416,16 @@ internal class StatsPage(private val act: MainActivity) {
     private fun accName(id: Long): String =
         store.accountMap()[id]?.let { accountLabel(it) } ?: "—"
 
-    private fun radialCard(byDow: LongArray, onExpand: (() -> Unit)? = null): LinearLayout {
+    private fun radialCard(
+        byDow: LongArray,
+        onExpand: (() -> Unit)? = null,
+        onWeekdayTap: ((Int) -> Unit)? = null
+    ): LinearLayout {
         val card = chartCardShell(
             L.t("stats_radial_title"), L.t("stats_radial_desc"),
             onExpand = if (byDow.sum() > 0L) onExpand else null
         )
-        val chart = radialView(byDow)
+        val chart = radialView(byDow, onWeekdayTap, onExpand)
         if (chart == null) {
             addChartEmpty(card)
             return card
@@ -922,7 +1435,7 @@ internal class StatsPage(private val act: MainActivity) {
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.m) }
         )
         card.addView(
-            weekdayLegend(byDow, radialColors()),
+            weekdayLegend(byDow, radialColors(), onWeekdayTap),
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.s) }
         )
         return card
@@ -946,19 +1459,29 @@ internal class StatsPage(private val act: MainActivity) {
         when (mode) {
             0 -> {
                 title = L.t("stats_sankey_title"); desc = L.t("stats_sankey_desc")
-                chart = graph?.let { sankeyView(it) }; chartDp = 360f
+                chart = graph?.let {
+                    sankeyView(it, { source, i -> drillFlowNode(source, i) }, { i -> drillFlowLink(i) }, null)
+                }; chartDp = 360f
             }
             1 -> {
                 title = L.t("stats_chord_title"); desc = L.t("stats_chord_desc")
-                chart = graph?.let { chordView(it) }; chartDp = 360f
+                chart = graph?.let {
+                    chordView(it, { source, i -> drillFlowNode(source, i) }, { i -> drillFlowLink(i) }, null)
+                }; chartDp = 360f
             }
             2 -> {
                 title = L.t("stats_heat_title"); desc = L.t("stats_heat_desc")
-                chart = heatmapView(cells, slices); chartDp = 340f
+                chart = heatmapView(
+                    cells, slices,
+                    onCellTap = { row, d -> drillHeatCell(row, d) },
+                    onRowTap = { row -> drillHeatRow(row) },
+                    onWeekdayTap = { d -> drillWeekday(d) },
+                    onMissTap = null
+                ); chartDp = 340f
             }
             else -> {
                 title = L.t("stats_radial_title"); desc = L.t("stats_radial_desc")
-                chart = radialView(byDow); chartDp = 360f
+                chart = radialView(byDow, { d -> drillWeekday(d) }, null); chartDp = 360f
             }
         }
         if (chart == null) return
@@ -1020,7 +1543,11 @@ internal class StatsPage(private val act: MainActivity) {
     }
 
     /** Radial 下方 4×2 的星期图例：色点 + 周几 + 金额。 */
-    private fun weekdayLegend(byDow: LongArray, colors: List<Int>): LinearLayout {
+    private fun weekdayLegend(
+        byDow: LongArray,
+        colors: List<Int>,
+        onWeekdayTap: ((Int) -> Unit)? = null
+    ): LinearLayout {
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainerHigh, Shape.L)
@@ -1033,6 +1560,15 @@ internal class StatsPage(private val act: MainActivity) {
                 val cell = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
+                    if (onWeekdayTap != null) {
+                        isClickable = true
+                        background = ctx.rippleBg(
+                            0x00000000, Shape.M, withAlpha(c.onSurface, StateLayer.PRESSED)
+                        )
+                        contentDescription = L.t("week_${i + 1}") + " " + shortMoney(byDow[i])
+                        setOnClickListener { onWeekdayTap(i) }
+                        with(Components) { pressScale(0.97f) }
+                    }
                 }
                 cell.addView(
                     View(ctx).apply { background = ctx.roundBg(colors[i], Shape.FULL) },

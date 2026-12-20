@@ -5,8 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Region
 import android.graphics.RectF
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
@@ -18,7 +21,9 @@ data class ChartNode(
     val label: String,
     val value: Long,
     val valueText: String,
-    val color: Int
+    val color: Int,
+    /** 下钻用：该节点对应的真实账户 / 科目 id（Other 聚合项 = 被合并的所有 id）。 */
+    val accountIds: Set<Long> = emptySet()
 )
 
 /** 节点下标之间的流；[value] 为本位币分。 */
@@ -39,8 +44,72 @@ data class FlowGraphData(
 /** 热力图一行：分类 + 周一..周日（0..6）的金额（本位币分）。 */
 data class HeatRow(
     val label: String,
-    val values: LongArray
+    val values: LongArray,
+    /** 下钻用：该行覆盖的费用科目 id（Other 聚合行 = 被合并的所有 id）。 */
+    val accountIds: Set<Long> = emptySet()
 )
+
+/**
+ * 图表画布上的轻量点击识别：只按「按下 → 抬起且位移未超 slop」派发点击；
+ * 纵向拖动仍交给外层 ScrollView 拦截（与普通可点 View 相同）。命中回调返回 false
+ * 时走 [onMiss]（卡片空白处 → 放大图表）。没有图例文字的 Canvas 图靠它做点击下钻。
+ */
+class ChartTapHandler(
+    context: Context,
+    private val hit: (Float, Float) -> Boolean,
+    private val onMiss: (() -> Unit)? = null
+) : View.OnTouchListener {
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop.toDouble()
+    private var downX = 0f
+    private var downY = 0f
+    private var tracking = false
+
+    override fun onTouch(v: View, e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = e.x
+                downY = e.y
+                tracking = true
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (tracking && Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) > slop) {
+                    tracking = false
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                val click = tracking &&
+                    Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) <= slop
+                tracking = false
+                if (click) {
+                    if (!hit(e.x, e.y)) onMiss?.invoke()
+                    v.performClick()
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                tracking = false
+                return true
+            }
+        }
+        return false
+    }
+
+    companion object {
+        /** 有任一点击回调时才挂 listener；否则把事件留给外层卡片（整卡放大）。 */
+        fun install(
+            v: View,
+            context: Context,
+            onMiss: (() -> Unit)?,
+            anyHit: Boolean,
+            hit: (Float, Float) -> Boolean
+        ) {
+            if (!anyHit && onMiss == null) return
+            v.setOnTouchListener(ChartTapHandler(context, hit, onMiss))
+        }
+    }
+}
 
 private fun fitText(text: String, paint: Paint, maxWidth: Float): String {
     if (maxWidth <= 0f) return ""
@@ -84,17 +153,33 @@ class SankeyView(ctx: Context) : View(ctx), RevealableChart {
     var graph: FlowGraphData? = null
     var labelColor: Int = 0
     var mutedColor: Int = 0
+    /** 点击下钻：节点 / 丝带 / 空白处（空白通常回卡片放大）。 */
+    var onNodeTap: ((source: Boolean, index: Int) -> Unit)? = null
+    var onLinkTap: ((index: Int) -> Unit)? = null
+    var onMissTap: (() -> Unit)? = null
     override var reveal = 1f
 
-    override fun onDraw(canvas: Canvas) {
-        val g = graph ?: return
-        if (g.sources.isEmpty() || g.targets.isEmpty()) return
+    private class Geom(
+        val xS: Float, val xT: Float, val barW: Float, val labelW: Float, val labelGap: Float,
+        val sy: FloatArray, val sh: FloatArray, val ty: FloatArray, val th: FloatArray,
+        val linkPaths: List<Path>, val linkRegions: List<Region>,
+        val sourceRects: List<RectF>, val targetRects: List<RectF>
+    )
+
+    init {
+        ChartTapHandler.install(
+            this, ctx, onMiss = { onMissTap?.invoke() }, anyHit = true,
+            hit = { x, y -> hitTest(x, y) }
+        )
+    }
+
+    private fun geometry(g: FlowGraphData): Geom? {
+        if (g.sources.isEmpty() || g.targets.isEmpty()) return null
         val total = g.total
-        if (total <= 0L) return
+        if (total <= 0L) return null
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-        val grow = reveal.coerceIn(0f, 1f)
+        if (w <= 0f || h <= 0f) return null
         val pad = context.dpf(4f)
         val gap = context.dpf(10f)
         val labelW = min(w * 0.28f, context.dpf(88f))
@@ -106,7 +191,6 @@ class SankeyView(ctx: Context) : View(ctx), RevealableChart {
         fun layout(nodes: List<ChartNode>): Pair<FloatArray, FloatArray> {
             val n = nodes.size
             val avail = h - pad * 2f - gap * (n - 1).coerceAtLeast(0)
-            // 给每个节点至少留出「名称 + 金额」两行标签的高度，底部小节点不再和上一行标签重叠。
             val minH = context.dpf(32f)
             val hs = FloatArray(n)
             nodes.forEachIndexed { i, node ->
@@ -136,28 +220,73 @@ class SankeyView(ctx: Context) : View(ctx), RevealableChart {
 
         val (sy, sh) = layout(g.sources)
         val (ty, th) = layout(g.targets)
-
         val sUsed = LongArray(g.sources.size)
         val tUsed = LongArray(g.targets.size)
-        val ribbon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val midX = (xS + barW + xT) / 2f
+        val paths = ArrayList<Path>(g.links.size)
+        val regions = ArrayList<Region>(g.links.size)
+        val clip = Region(0, 0, w.toInt(), h.toInt())
         for (link in g.links) {
-            val src = g.sources.getOrNull(link.source) ?: continue
-            val dst = g.targets.getOrNull(link.target) ?: continue
-            if (src.value <= 0L || dst.value <= 0L) continue
-            val sy0 = sy[link.source] + sh[link.source] * (sUsed[link.source].toFloat() / src.value)
-            val sy1 = sy[link.source] + sh[link.source] * ((sUsed[link.source] + link.value).toFloat() / src.value)
-            val ty0 = ty[link.target] + th[link.target] * (tUsed[link.target].toFloat() / dst.value)
-            val ty1 = ty[link.target] + th[link.target] * ((tUsed[link.target] + link.value).toFloat() / dst.value)
-            sUsed[link.source] += link.value
-            tUsed[link.target] += link.value
-            val path = Path().apply {
-                moveTo(xS + barW, sy0)
-                cubicTo(midX, sy0, midX, ty0, xT, ty0)
-                lineTo(xT, ty1)
-                cubicTo(midX, ty1, midX, sy1, xS + barW, sy1)
-                close()
+            val src = g.sources.getOrNull(link.source)
+            val dst = g.targets.getOrNull(link.target)
+            val path = Path()
+            if (src != null && dst != null && src.value > 0L && dst.value > 0L) {
+                val sy0 = sy[link.source] + sh[link.source] * (sUsed[link.source].toFloat() / src.value)
+                val sy1 = sy[link.source] + sh[link.source] * ((sUsed[link.source] + link.value).toFloat() / src.value)
+                val ty0 = ty[link.target] + th[link.target] * (tUsed[link.target].toFloat() / dst.value)
+                val ty1 = ty[link.target] + th[link.target] * ((tUsed[link.target] + link.value).toFloat() / dst.value)
+                sUsed[link.source] += link.value
+                tUsed[link.target] += link.value
+                path.moveTo(xS + barW, sy0)
+                path.cubicTo(midX, sy0, midX, ty0, xT, ty0)
+                path.lineTo(xT, ty1)
+                path.cubicTo(midX, ty1, midX, sy1, xS + barW, sy1)
+                path.close()
             }
+            val region = Region()
+            if (!path.isEmpty) region.setPath(path, clip)
+            paths.add(path)
+            regions.add(region)
+        }
+        val sRects = g.sources.indices.map { i -> RectF(0f, sy[i], xS + barW, sy[i] + sh[i]) }
+        val tRects = g.targets.indices.map { i -> RectF(xT, ty[i], w, ty[i] + th[i]) }
+        return Geom(xS, xT, barW, labelW, labelGap, sy, sh, ty, th, paths, regions, sRects, tRects)
+    }
+
+    private fun hitTest(x: Float, y: Float): Boolean {
+        val g = graph ?: return false
+        val geom = geometry(g) ?: return false
+        for (i in g.sources.indices) {
+            if (geom.sourceRects[i].contains(x, y)) {
+                onNodeTap?.invoke(true, i)
+                return onNodeTap != null
+            }
+        }
+        for (i in g.targets.indices) {
+            if (geom.targetRects[i].contains(x, y)) {
+                onNodeTap?.invoke(false, i)
+                return onNodeTap != null
+            }
+        }
+        // 后画的丝带在上层：从后往前命中。
+        for (i in g.links.indices.reversed()) {
+            if (geom.linkRegions[i].contains(x.toInt(), y.toInt())) {
+                onLinkTap?.invoke(i)
+                return onLinkTap != null
+            }
+        }
+        return false
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val g = graph ?: return
+        val geom = geometry(g) ?: return
+        val grow = reveal.coerceIn(0f, 1f)
+        val ribbon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        for ((i, link) in g.links.withIndex()) {
+            val dst = g.targets.getOrNull(link.target) ?: continue
+            val path = geom.linkPaths[i]
+            if (path.isEmpty) continue
             ribbon.color = withAlpha(dst.color, 0.38f * grow)
             canvas.drawPath(path, ribbon)
         }
@@ -166,13 +295,15 @@ class SankeyView(ctx: Context) : View(ctx), RevealableChart {
         for ((i, node) in g.sources.withIndex()) {
             bar.color = node.color
             canvas.drawRoundRect(
-                RectF(xS, sy[i], xS + barW, sy[i] + sh[i]), barW / 2f, barW / 2f, bar
+                RectF(geom.xS, geom.sy[i], geom.xS + geom.barW, geom.sy[i] + geom.sh[i]),
+                geom.barW / 2f, geom.barW / 2f, bar
             )
         }
         for ((i, node) in g.targets.withIndex()) {
             bar.color = node.color
             canvas.drawRoundRect(
-                RectF(xT, ty[i], xT + barW, ty[i] + th[i]), barW / 2f, barW / 2f, bar
+                RectF(geom.xT, geom.ty[i], geom.xT + geom.barW, geom.ty[i] + geom.th[i]),
+                geom.barW / 2f, geom.barW / 2f, bar
             )
         }
 
@@ -198,15 +329,15 @@ class SankeyView(ctx: Context) : View(ctx), RevealableChart {
             val name = fitText(node.label, namePaint, maxW)
             namePaint.textAlign = if (rightAligned) Paint.Align.RIGHT else Paint.Align.LEFT
             valuePaint.textAlign = namePaint.textAlign
-            val x = if (rightAligned) xS - labelGap else xT + barW + labelGap
+            val x = if (rightAligned) geom.xS - geom.labelGap else geom.xT + geom.barW + geom.labelGap
             canvas.drawText(name, x, nameBase, namePaint)
             canvas.drawText(node.valueText, x, valueBase, valuePaint)
         }
         for ((i, node) in g.sources.withIndex()) {
-            nodeLabel(node, sy[i] + sh[i] / 2f, true, labelW - context.dpf(6f))
+            nodeLabel(node, geom.sy[i] + geom.sh[i] / 2f, true, geom.labelW - context.dpf(6f))
         }
         for ((i, node) in g.targets.withIndex()) {
-            nodeLabel(node, ty[i] + th[i] / 2f, false, labelW - context.dpf(6f))
+            nodeLabel(node, geom.ty[i] + geom.th[i] / 2f, false, geom.labelW - context.dpf(6f))
         }
     }
 }
@@ -217,22 +348,36 @@ class SankeyView(ctx: Context) : View(ctx), RevealableChart {
  */
 class ChordView(ctx: Context) : View(ctx), RevealableChart {
     var graph: FlowGraphData? = null
+    var onNodeTap: ((source: Boolean, index: Int) -> Unit)? = null
+    var onLinkTap: ((index: Int) -> Unit)? = null
+    var onMissTap: (() -> Unit)? = null
     override var reveal = 1f
 
-    override fun onDraw(canvas: Canvas) {
-        val g = graph ?: return
-        if (g.sources.isEmpty() || g.targets.isEmpty()) return
+    private class Geom(
+        val cx: Float, val cy: Float, val r: Float, val stroke: Float,
+        val sStart: FloatArray, val sSweep: FloatArray,
+        val tStart: FloatArray, val tSweep: FloatArray,
+        val linkPaths: List<Path>, val linkRegions: List<Region>
+    )
+
+    init {
+        ChartTapHandler.install(
+            this, ctx, onMiss = { onMissTap?.invoke() }, anyHit = true,
+            hit = { x, y -> hitTest(x, y) }
+        )
+    }
+
+    private fun geometry(g: FlowGraphData): Geom? {
+        if (g.sources.isEmpty() || g.targets.isEmpty()) return null
         val total = g.total
-        if (total <= 0L) return
+        if (total <= 0L) return null
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-        val grow = reveal.coerceIn(0f, 1f)
+        if (w <= 0f || h <= 0f) return null
         val cx = w / 2f
         val cy = h / 2f
         val r = min(w, h) / 2f - context.dpf(8f)
-        if (r <= context.dpf(28f)) return
-        val box = RectF(cx - r, cy - r, cx + r, cy + r)
+        if (r <= context.dpf(28f)) return null
         val stroke = context.dpf(11f)
         val gapAngle = 4f
 
@@ -261,54 +406,110 @@ class ChordView(ctx: Context) : View(ctx), RevealableChart {
 
         val sUsed = LongArray(g.sources.size)
         val tUsed = LongArray(g.targets.size)
-        val ribbon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val paths = ArrayList<Path>(g.links.size)
+        val regions = ArrayList<Region>(g.links.size)
+        val clip = Region(0, 0, w.toInt(), h.toInt())
         for (link in g.links) {
-            val src = g.sources.getOrNull(link.source) ?: continue
-            val dst = g.targets.getOrNull(link.target) ?: continue
-            if (src.value <= 0L || dst.value <= 0L) continue
-            val sa0 = sStart[link.source] + sSweep[link.source] * (sUsed[link.source].toFloat() / src.value)
-            val sa1 = sStart[link.source] + sSweep[link.source] * ((sUsed[link.source] + link.value).toFloat() / src.value)
-            val ta0 = tStart[link.target] + tSweep[link.target] * (tUsed[link.target].toFloat() / dst.value)
-            val ta1 = tStart[link.target] + tSweep[link.target] * ((tUsed[link.target] + link.value).toFloat() / dst.value)
-            sUsed[link.source] += link.value
-            tUsed[link.target] += link.value
-            val s0x = px(sa0); val s0y = py(sa0)
-            val s1x = px(sa1); val s1y = py(sa1)
-            val t0x = px(ta0); val t0y = py(ta0)
-            val t1x = px(ta1); val t1y = py(ta1)
-            val p = Path().apply {
-                moveTo(s0x, s0y)
-                cubicTo(
+            val src = g.sources.getOrNull(link.source)
+            val dst = g.targets.getOrNull(link.target)
+            val path = Path()
+            if (src != null && dst != null && src.value > 0L && dst.value > 0L) {
+                val sa0 = sStart[link.source] + sSweep[link.source] * (sUsed[link.source].toFloat() / src.value)
+                val sa1 = sStart[link.source] + sSweep[link.source] * ((sUsed[link.source] + link.value).toFloat() / src.value)
+                val ta0 = tStart[link.target] + tSweep[link.target] * (tUsed[link.target].toFloat() / dst.value)
+                val ta1 = tStart[link.target] + tSweep[link.target] * ((tUsed[link.target] + link.value).toFloat() / dst.value)
+                sUsed[link.source] += link.value
+                tUsed[link.target] += link.value
+                val s0x = px(sa0); val s0y = py(sa0)
+                val s1x = px(sa1); val s1y = py(sa1)
+                val t0x = px(ta0); val t0y = py(ta0)
+                val t1x = px(ta1); val t1y = py(ta1)
+                path.moveTo(s0x, s0y)
+                path.cubicTo(
                     s0x + (cx - s0x) * 0.52f, s0y + (cy - s0y) * 0.52f,
                     t0x + (cx - t0x) * 0.52f, t0y + (cy - t0y) * 0.52f,
                     t0x, t0y
                 )
-                lineTo(t1x, t1y)
-                cubicTo(
+                path.lineTo(t1x, t1y)
+                path.cubicTo(
                     t1x + (cx - t1x) * 0.52f, t1y + (cy - t1y) * 0.52f,
                     s1x + (cx - s1x) * 0.52f, s1y + (cy - s1y) * 0.52f,
                     s1x, s1y
                 )
-                close()
+                path.close()
             }
-            ribbon.color = withAlpha(dst.color, 0.34f * grow)
-            canvas.drawPath(p, ribbon)
+            val region = Region()
+            if (!path.isEmpty) region.setPath(path, clip)
+            paths.add(path)
+            regions.add(region)
         }
+        return Geom(cx, cy, r, stroke, sStart, sSweep, tStart, tSweep, paths, regions)
+    }
 
+    private fun within(start: Float, sweep: Float, angle: Float): Boolean {
+        var d = (angle - start) % 360f
+        if (d < 0f) d += 360f
+        return d <= sweep
+    }
+
+    private fun hitTest(x: Float, y: Float): Boolean {
+        val g = graph ?: return false
+        val geom = geometry(g) ?: return false
+        val dx = x - geom.cx
+        val dy = y - geom.cy
+        val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        // 圆环上的节点弧：命中带比 11dp 线宽再宽 20dp，方便点按。
+        if (abs(dist - geom.r) <= geom.stroke / 2f + context.dpf(10f)) {
+            val ang = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+            for (i in g.sources.indices) {
+                if (within(geom.sStart[i], geom.sSweep[i], ang)) {
+                    onNodeTap?.invoke(true, i)
+                    return onNodeTap != null
+                }
+            }
+            for (i in g.targets.indices) {
+                if (within(geom.tStart[i], geom.tSweep[i], ang)) {
+                    onNodeTap?.invoke(false, i)
+                    return onNodeTap != null
+                }
+            }
+        }
+        // 丝带：后画在上层，从后往前命中。
+        for (i in g.links.indices.reversed()) {
+            if (geom.linkRegions[i].contains(x.toInt(), y.toInt())) {
+                onLinkTap?.invoke(i)
+                return onLinkTap != null
+            }
+        }
+        return false
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val g = graph ?: return
+        val geom = geometry(g) ?: return
+        val grow = reveal.coerceIn(0f, 1f)
+        val ribbon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        for ((i, link) in g.links.withIndex()) {
+            val dst = g.targets.getOrNull(link.target) ?: continue
+            val path = geom.linkPaths[i]
+            if (path.isEmpty) continue
+            ribbon.color = withAlpha(dst.color, 0.34f * grow)
+            canvas.drawPath(path, ribbon)
+        }
+        val box = RectF(geom.cx - geom.r, geom.cy - geom.r, geom.cx + geom.r, geom.cy + geom.r)
         val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = stroke
+            strokeWidth = geom.stroke
             strokeCap = Paint.Cap.ROUND
         }
         for ((i, node) in g.sources.withIndex()) {
             arcPaint.color = node.color
-            canvas.drawArc(box, sStart[i], sSweep[i] * grow, false, arcPaint)
+            canvas.drawArc(box, geom.sStart[i], geom.sSweep[i] * grow, false, arcPaint)
         }
         for ((i, node) in g.targets.withIndex()) {
             arcPaint.color = node.color
-            canvas.drawArc(box, tStart[i], tSweep[i] * grow, false, arcPaint)
+            canvas.drawArc(box, geom.tStart[i], geom.tSweep[i] * grow, false, arcPaint)
         }
-
         // 不在圆心盖色板 / 文字：中心丝带保持完整，Total 放到卡片标题行右侧的 tonal 胶囊里。
     }
 }
@@ -326,7 +527,61 @@ class HeatmapView(ctx: Context) : View(ctx), RevealableChart {
     var onPrimaryColor: Int = 0
     var lessText: String = ""
     var moreText: String = ""
+    /** 点击下钻：格子 / 行标签 / 星期表头；空白处（卡片放大）。 */
+    var onCellTap: ((row: HeatRow, weekday: Int) -> Unit)? = null
+    var onRowTap: ((row: HeatRow) -> Unit)? = null
+    var onWeekdayTap: ((weekday: Int) -> Unit)? = null
+    var onMissTap: (() -> Unit)? = null
     override var reveal = 1f
+
+    init {
+        ChartTapHandler.install(
+            this, ctx, onMiss = { onMissTap?.invoke() }, anyHit = true,
+            hit = { x, y -> hitTest(x, y) }
+        )
+    }
+
+    private fun hitTest(x: Float, y: Float): Boolean {
+        if (rows.isEmpty()) return false
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return false
+        val labelW = min(w * 0.27f, context.dpf(86f))
+        val left = labelW + context.dpf(2f)
+        val gridW = (w - left).coerceAtLeast(1f)
+        val colW = gridW / 7f
+        val cellGap = context.dpf(3f)
+        val cellH = context.dpf(26f)
+        val rowGap = context.dpf(4f)
+        val headerH = context.dpf(18f)
+        // 星期表头
+        if (x >= left && y >= 0f && y <= headerH + context.dpf(5f)) {
+            val c = ((x - left) / colW).toInt().coerceIn(0, 6)
+            if (rows.any { it.values.getOrElse(c) { 0L } > 0L }) {
+                onWeekdayTap?.invoke(c)
+                return onWeekdayTap != null
+            }
+        }
+        if (y >= headerH) {
+            val ri = ((y - headerH) / (cellH + rowGap)).toInt()
+            if (ri in rows.indices) {
+                val top = headerH + ri * (cellH + rowGap)
+                if (y <= top + cellH) {
+                    val row = rows[ri]
+                    if (x < left) {
+                        onRowTap?.invoke(row)
+                        return onRowTap != null
+                    }
+                    val c = ((x - left) / colW).toInt().coerceIn(0, 6)
+                    if (row.values.getOrElse(c) { 0L } > 0L) {
+                        onCellTap?.invoke(row, c)
+                        return onCellTap != null
+                    }
+                }
+            }
+        }
+        return false
+    }
 
     override fun onDraw(canvas: Canvas) {
         if (rows.isEmpty()) return
@@ -443,7 +698,48 @@ class RadialBarView(ctx: Context) : View(ctx), RevealableChart {
     var centerFoot: String = ""
     var titleColor: Int = 0
     var mutedColor: Int = 0
+    /** 点击星期环下钻；[onMissTap] 回卡片放大。 */
+    var onWeekdayTap: ((weekday: Int) -> Unit)? = null
+    var onMissTap: (() -> Unit)? = null
     override var reveal = 1f
+
+    init {
+        ChartTapHandler.install(
+            this, ctx, onMiss = { onMissTap?.invoke() }, anyHit = true,
+            hit = { x, y -> hitTest(x, y) }
+        )
+    }
+
+    private fun hitTest(x: Float, y: Float): Boolean {
+        if (values.isEmpty()) return false
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return false
+        val cx = w / 2f
+        val cy = h / 2f
+        val ringW = context.dpf(8f)
+        val gap = context.dpf(5f)
+        val outerR = min(w, h) / 2f - context.dpf(4f)
+        val dist = Math.hypot((x - cx).toDouble(), (y - cy).toDouble()).toFloat()
+        // 环与环的点击带会重叠（5dp gap + 10dp slop）：选离手指最近的一圈，而不是第一圈命中。
+        var best = -1
+        var bestDiff = Float.MAX_VALUE
+        val tol = ringW / 2f + context.dpf(10f)
+        for (i in values.indices) {
+            val r = outerR - i * (ringW + gap) - ringW / 2f
+            if (r <= ringW) break
+            val diff = abs(dist - r)
+            if (diff <= tol && diff < bestDiff) {
+                best = i
+                bestDiff = diff
+            }
+        }
+        if (best >= 0 && values[best] > 0L) {
+            onWeekdayTap?.invoke(best)
+            return onWeekdayTap != null
+        }
+        return false
+    }
 
     override fun onDraw(canvas: Canvas) {
         if (values.isEmpty()) return

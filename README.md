@@ -10,15 +10,20 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.90-6750A4)
+![version](https://img.shields.io/badge/version-3.91-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.90
+## 当前版本 · v3.91
 
-**versionCode 104**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 105**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.91（Stats 时间范围联动 + 全图点击下钻）**
+- Stats 口径条新增 **Range**：月 / 周 / 年 / Range 共用一条范围栏（‹ › 平移 + 点中间选自定义开始 / 结束日期 + 搜索筛选入口）；周 / 年可翻周 / 翻年，自定义按跨度平移，月仍跟随 Home 月份。趋势图改为跟随所选范围自适应分桶（日 / 7 天 / 月 / 年），柱子合计 = hero，修掉月趋势忽略筛选的旧问题。
+- 所有视图可点击下钻到「当前范围 + 当前筛选 + 仅支出」的凭证列表：Hero 全部、Donut 切片 / 中心 / 图例 / 分类行 → 分类；趋势柱 → 该日期段；Sankey 节点 / 丝带、Chord 弧 / 丝带 → 账户→分类流；Heatmap 格子 / 行 / 星期表头、Radial 星期环 / 图例 → 科目 / 星期。放大面板内同样可点（命中即收起面板并下钻），点空白仍是放大。
+- 新下钻页（id 11，Matching vouchers）按日期分组并显示条件 banner；点凭证可编辑，关闭 / 保存 / 删除回下钻页，返回键回 Stats 并保留周期 / 范围 / 图表 tab / 筛选。新增 `StatsDrillMatch` 纯逻辑与 14 项断言。无 schema 变更。
 
 **3.90（About「記憶の水面」明朝体 + CJK 字体体检）**
 - About 署名里的 **「記憶の水面」改用 Noto Serif JP Medium 明朝体**：新增仅含这 5 个字的 `minamo_mincho.ttf` 子集（4,228 bytes，改名 Minamo Mincho），只通过 span 替换该段；拉丁前缀 `kioku-no-minamo` 与拉丁语署名不变。根因是中文 / 英文界面用的 Noto Sans SC 子集没有「記 / 憶」，这两个字掉到 ROM 系统字体造成混排；专用子集后不再 fallback。
@@ -146,6 +151,8 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
+**3.91 验证**：真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME——Month 范围栏 Dec 2026 ‹ → Nov 2026；Week → Dec 14–20（空态 “No expenses in this range”）‹‹ → Nov 30–Dec 6（有数据）；Range → 起止选择 Dec 1–Dec 6 → 自定义 chip / Range 选中；Year → 2026-01-01–12-31 且 trend 标题 Monthly spending；Week 下 Daily spending。下钻：Hero 38 entries；分类行 Food 26；趋势 12/1 8；Donut Other 10；Chord 面板内丝带 `ICBC Visa Dollars → Other` 44；Sankey 丝带 `ICBC → Other` 44；Heatmap Leisure×Tue 2；Radial 第二圈 Tue 8（修前误中 Mon）。下钻页行 → 编辑 → 返回 → 下钻 → 返回 Stats，周期 / 范围 / 图表 tab 保留；筛选从 SearchPage 返回仍回 Stats 且范围保留；清除后恢复。**473 passed**；i18n **488/420**；`check_m3e.py` 0/0；`check_fonts.py` 通过；SelfTest 22 项 PASS（919/919，failures=0）；DB 919 / 1838 / schema 16；**69 源文件 / 257 类**；`MinamoLedger-3.91.apk`（**11,312 KB / 11,583,685 bytes**）。
+
 **3.90 验证**：真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME——英文、日本語、中文三种界面的 About 署名 `kioku-no-minamo · 記憶の水面` 中 5 个日文字全部为明朝衬线，三种语言裁剪后的署名区域 SHA-256 完全一致；浅色模式（`cmd uimode night no` 后恢复深色）同样正常；英文 Home「原切猪排咖喱蛋包饭」与日文 Home 的同一批简体中文备注均由打包字体渲染。`check_fonts.py`：zh 514 / en 7 / ja 469 / la 0 主字体缺字 0，Changelog 1282 / hardcoded 243 fallback 缺字 0，Mincho 5 字 4,228 bytes；当前账本 941 个 CJK 字全部由 SC 覆盖（修前 29 字缺、SC+JP 仍缺 12 字）。App 内 Changelog 3.90 显示正常；SelfTest 22 项 PASS（schema 16，visible 919/919）；DB 919 entries / 1838 postings；Home baseline 恢复（Dec 2026 / ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month）；**459 passed**；i18n **476/411**；m3e **0/0**；**67 源文件 / 247 类**；`MinamoLedger-3.90.apk`（**11,280 KB / 11,550,917 bytes**）。
 
 **3.89 验证**：真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME——搜索页 919 entries；Account USD → 8 / + Type Transfer → 5 / + Date 2026-12-01 → 2 / + Keyword VPN → 0；Clear → 919；Keyword `VPN` → 2 条 AstrillVPN（高亮片段）；点结果打开 Edit record（含转账 / 带键盘 320ms 延迟路径），返回 / 保存 / 删除均回搜索页并保留条件；Category Food 438、Amount ¥10–20 → 191、Merchant picker 搜索 `Astrill` → 2、Tags AI → 1、Type Expense 732、Account Cash → 10 / 编辑替换 ICBC → 789、Category 父级纯逻辑断言、Archive project `renox · Archived`；Home 日 20 → `Date · 2026-12-20` 0 条；回 Home 的日期 range → 自动切到起始月 Nov 2026（346 条）；Reports banner `»Account · Cash«`；强制横屏 2640×1216 后搜索页条件 / 10 条结果保留；临时 `ZZTEST` ¥12.34 保存更新原记录、删除生成红字冲销后清理。DB 919 entries / 1838 postings / schema 16；Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month；SelfTest 22 项 PASS；恢复 476 / 0.9 / 竖屏 / English / 深色 / Home / Baidu IME；**459 passed**（+23）；i18n **476/411**；m3e **0/0**；**67 源文件 / 246 类**；`MinamoLedger-3.89.apk`（11,260 KB / 11,530,365 bytes）。
@@ -166,7 +173,7 @@
 
 **3.80 验证**：360dp density540 1.0/1.3（Home/Stats/Reports/Settings）；914dp expanded 1.0/1.3（Home/Stats/Reports/Settings）；800dp 平板、1280dp wide（含 3 列 Settings）、888×409dp 横屏（1.0 / 1.3）Home；360dp 1.3 Reports 窄屏修复（标题单行、状态第二行）与 hero 公式上下两行；FilterSheet 1.3 短 hint 完整。构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.80.apk`（11,092 KB）；纯逻辑 354 passed；i18n 441 / used=386；m3e 0/0；恢复 wm size reset / density 476 / font 0.9；DB 未变（919 / 0 / 0 / USD 6.703761）。
 
-近期版本：`3.90` About 署名明朝体（5 字 Mincho 子集）+ CJK fallback 链 / 30 字补全 / 字体守卫 → `3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.91` Stats 时间范围联动（月/周/年/Range + 自适应趋势）+ 全图点击下钻 / 下钻凭证页 → `3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -177,7 +184,7 @@
 | 科目 / 账户 | 科目可增删改名、自定义排序与隐藏（隐藏只影响选择，历史 / 预算 / 报表保留；同类至少留一个可见）；账户可管理、可设币种、可重标历史汇率 |
 | 首页 | 本月支出主卡、收入 / 结余、按科目预算进度、可展开月历（每天净额、今天标记、点某天筛选）、按天分组的最近记录 |
 | 搜索 / 筛选 | **搜索页**（独立整页，Home 搜索按钮 / 筛选 chip 进入）：关键字实时搜备注（主 / 折扣 / 退款，全账、高亮片段）；每个条件是一个可编辑 chip 且全部 AND——日期 range、类型（支出 / 收入 / 转账 / 期初）、项目、商户、标签、账户、科目、金额 range；结果跨全部月份（含转账 / 期初），点结果编辑任意凭证并回搜索页；条件同时作用于 Home / Stats / Reports / Vouchers / 日历 |
-| 统计 | 自绘环形占比图、近 6 个月支出趋势、分类金额 / 百分比、日均与笔数；周期切换。**更多视角**：Sankey 资金流向、Chord 账户 × 分类、Heatmap 星期 × 分类、Radial Bar 星期支出（原生 Canvas，随主题 / 筛选 / 周期） |
+| 统计 | **时间范围联动**：月 / 周 / 年 / Range 四口径 + 统一范围栏（‹ › 平移、点按选自定义起止日期、搜索筛选入口）；趋势随所选范围自适应按日 / 7 天 / 月 / 年分桶；环形占比、分类金额 / 百分比、日均与笔数。**全部可点击下钻**到同一范围 + 筛选 + 仅支出的凭证列表：Hero、Donut 切片 / 图例 / 分类行、趋势柱、Sankey 节点 / 丝带、Chord 弧 / 丝带、Heatmap 格子 / 行 / 星期、Radial 星期环 / 图例；放大面板同样可点。**更多视角**：Sankey 资金流向、Chord 账户 × 分类、Heatmap 星期 × 分类、Radial Bar 星期支出（原生 Canvas，随主题 / 筛选 / 周期） |
 | 预算 | 按科目月度预算（没设科目预算时回落旧单一总额）；超支 / 剩余提示；填 0 清除 |
 | 周期记账 | 每月、每周、每两周、每年、按工作日（跳过周末与法定节假日，调休算工作日）；支持暂停 / 次数 / 自动补记 |
 | 报表 | 净资产 hero、试算平衡、会计等式（两项体检卡）、按类型分组的账户余额、按币种、凭证流水 / 回收站工具卡 |
@@ -281,14 +288,14 @@ minamo-ledger/
 ├── preview/                                        # Minamo Drop 启动图标预览（SVG）
 └── app/src/main/
     ├── AndroidManifest.xml
-    ├── java/com/kiokunominamo/ledger/              # 67 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
+    ├── java/com/kiokunominamo/ledger/              # 69 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
     │   ├── MainActivity.kt                         # 壳：AppBar / 导航 / FAB / 页面与容器过渡 / 面板
     │   ├── Spring.kt / Motion.kt                   # M3E 弹簧曲线 + Android 适配
     │   ├── Tokens.kt / Type.kt / Palette.kt        # 尺寸 / 字阶 / 动态色与形状
     │   ├── Components.kt / Ui.kt                   # 组件工厂 / 通用 View 与自绘图表
     │   ├── Ledger.kt / Vouchers.kt / CategoryOrder.kt / Currency.kt / Holidays.kt   # 纯逻辑
     │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 16 / WebDAV / 汇率
-    │   ├── HomeView.kt / StatsView.kt / ReportsPage.kt / SettingsView.kt / EditorView.kt
+    │   ├── HomeView.kt / StatsView.kt / StatsDrillPage.kt / StatsDrill.kt / ReportsPage.kt / SettingsView.kt / EditorView.kt
     │   ├── AccountsPage.kt / RecurringPage.kt / VouchersPage.kt / RatesPage.kt / BackupsPage.kt
     │   ├── Dialogs.kt / MainDialogs.kt / DatePicker.kt / TimePicker.kt
     │   ├── AmountPad.kt / MoreSheet.kt / BottomSheet.kt / Keypad.kt / SearchPage.kt / SearchFacts.kt
@@ -311,6 +318,7 @@ minamo-ledger/
 - 账户分组只有固定的 6 组 + Other，暂不支持自定义组名；只适用于资产 / 负债叶子账户；Split entry 的账户选择器与转账 To 行仍是平铺 chips（To 行是为了避免被数字键盘遮住）。
 - **搜索**：关键字只搜备注文本（主备注 / 折扣备注 / 关联退款备注；原文子串，空白分词 AND、`"引号短语"`、大小写 / 全角半角归一，不做拼音 / 模糊匹配）。项目 / 商户 / 标签 / 账户 / 科目通过各自条件选择器搜索（拼音 / 罗马字 / typo）。所有条件 AND；日期 / 金额 range、Type、Keyword 各只保留一个，项目 / 商户 / 账户 / 科目可各加多个（AND），标签一次多选；日期 / 金额 range 可只填一边；金额按**本位币**、支出与收入绝对额都参与（只看支出请再加 Type = Expense）；转账 / 期初金额取借方腿。结果跨全部月份、最多渲染 80 条；条件同时作用于 Home 当月 / 日历 / Stats 区间 / Reports / Vouchers；Home 回退时若日期 range 生效会跳到其起始月。
 - **CJK 字体**：正文主字体：中日文用 Noto Sans SC 子集 / Noto Sans JP（400/500），拉丁用 Roboto；API 29+ fallback 链为 Roboto → 主 CJK → 另一套 CJK，所以中 / 英文界面里的日文汉字、日文界面里的简体中文店名都尽量留在打包字体（API 26–28 无多家族 fallback，只能用主 CJK）。Noto Sans SC 只覆盖 GB2312 level-1 + 30 个现代常用字（不是全量汉字）；用户输入的更生僻字、emoji 仍按 Android 规则逐字回退系统字体。About「記憶の水面」用仅含 5 字的 Noto Serif JP Medium 子集（Minamo Mincho，4,228 bytes），**只用于这个品牌署名**，不能拿来排正文。桌面小组件走 RemoteViews，仍是系统 sans-serif 字体。
+- **Stats 联动 / 下钻**：所有下钻都只列**支出**凭证，范围 / 筛选与当前图表相同；拆分类凭证按费用腿计图表，但下钻列表展示整张凭证（可在分类下出现一次）。Chord/Sankey 的 Other 聚合项、Heatmap `Other +N` 行点开时展开为底层账户 / 科目；丝带按 `StatsCharts.expenseFlows` 的精确配对，一张多来源凭证可能出现在多条相关丝带的结果里。下钻页最多渲染 `VouchersPage.LIMIT = 400` 条；趋势分桶阈值固定（14 / 62 / 400 天）；自定义范围不保存为预设，每次切回 Range 默认带当前范围；周 / 年切回时按锚点重置（不记忆上次浏览）；Stats 页没有筛选 chip（通过范围栏右侧搜索图标进 SearchPage，返回仍回 Stats）。
 - **Not in budget** 目前只在支出凭证显示（收入 / 转账本来不算预算）；只随同步 / 备份 JSON 走，CSV 导出 / 导入暂时不携带该属性；周期规则自动生成的凭证默认计入预算。
 - **子分类**只支持一层；暂不支持为子分类单独选图标（继承父级 legacyKey 的图标 / 色）、拖拽排序或 CSV 回写；Statistics 仍按 legacyKey 归类，自定义科目 / 子分类会并入 Other。父级预算自动汇总子分类花费，也可单独给子分类设预算。
 - **Recurring 多币种**按**记账时最新汇率**折算（不是创建规则时的汇率快照）；缺汇率时该规则不记、不推进，并在 Recurring 行提示，补齐后下次启动补记。规则没有单独币种字段，金额跟随账户币种。

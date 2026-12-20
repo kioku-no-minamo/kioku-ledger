@@ -1677,6 +1677,46 @@ fun main() {
             !matchesFilters(listOf(trF), EntryDims(), entryKind = SearchFacts.entryKind(exp, accounts)))
         ok("filter: structural conditions are dim-like", dateF.isDim && accF.isDim && catF.isDim && amtF.isDim && trF.isDim)
     }
+    // ---- Stats 下钻匹配（3.91）
+    run {
+        val accounts = mapOf(
+            1L to Account(1, "Cash", AccType.ASSET),
+            2L to Account(2, "Card", AccType.ASSET),
+            3L to Account(3, "Food", AccType.EXPENSE, legacyKey = "food"),
+            4L to Account(4, "Dining", AccType.EXPENSE, parentId = 3, legacyKey = "food"),
+            5L to Account(5, "Transport", AccType.EXPENSE, legacyKey = "transport"),
+            6L to Account(6, "Salary", AccType.INCOME)
+        )
+        val food = Ledger.expense("2026-12-01", 1000L, 3L, 1L, "lunch").copy(id = 101)
+        val dining = Ledger.expense("2026-12-02", 2000L, 4L, 2L, "dinner").copy(id = 102)
+        val transport = Ledger.expense("2026-12-01", 3000L, 5L, 1L, "bus").copy(id = 103)
+        val split = Entry(
+            104, "2026-12-03", "split", postings = listOf(
+                Posting(3L, 400L), Posting(5L, 600L), Posting(1L, -1000L)
+            )
+        )
+        val entries = listOf(food, dining, transport, split)
+
+        ok("drill: all expenses", StatsDrillMatch.all(entries) == listOf(101L, 102L, 103L, 104L))
+        ok("drill: category legacyKey includes subcategory + split leg",
+            StatsDrillMatch.byCategoryKey(entries, accounts, "food") == listOf(101L, 102L, 104L))
+        ok("drill: category excludes other keys",
+            StatsDrillMatch.byCategoryKey(entries, accounts, "transport") == listOf(103L, 104L))
+        ok("drill: expense account leaf",
+            StatsDrillMatch.byExpenseAccounts(entries, accounts, setOf(5L)) == listOf(103L, 104L))
+        ok("drill: parent/child accounts aggregate",
+            StatsDrillMatch.byExpenseAccounts(entries, accounts, setOf(3L, 4L)) == listOf(101L, 102L, 104L))
+        ok("drill: weekday Tuesday", StatsDrillMatch.byWeekday(entries, 1) == listOf(101L, 103L))
+        ok("drill: weekday Sunday is empty", StatsDrillMatch.byWeekday(entries, 6).isEmpty())
+        ok("drill: flow Cash→Food", StatsDrillMatch.byFlow(entries, accounts, setOf(1L), setOf(3L)) == listOf(101L, 104L))
+        ok("drill: flow Card→Food", StatsDrillMatch.byFlow(entries, accounts, setOf(2L), setOf(4L)) == listOf(102L))
+        ok("drill: flow Cash→Transport", StatsDrillMatch.byFlow(entries, accounts, setOf(1L), setOf(5L)) == listOf(103L, 104L))
+        ok("drill: flow source node (any target)", StatsDrillMatch.byFlow(entries, accounts, setOf(1L), emptySet()) == listOf(101L, 103L, 104L))
+        ok("drill: flow target node (any source)", StatsDrillMatch.byFlow(entries, accounts, emptySet(), setOf(3L, 4L)) == listOf(101L, 102L, 104L))
+        ok("drill: week bucket range inclusive",
+            StatsDrillMatch.inDateRange(entries, java.time.LocalDate.of(2026, 12, 1), java.time.LocalDate.of(2026, 12, 2)) == listOf(101L, 102L, 103L))
+        ok("drill: distinct ids", StatsDrillMatch.distinct(listOf(1L, 2L, 1L)) == listOf(1L, 2L))
+    }
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

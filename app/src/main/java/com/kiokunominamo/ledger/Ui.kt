@@ -350,8 +350,52 @@ class DonutView(ctx: Context) : View(ctx), RevealableChart {
     var cTop = 0
     var cSub = 0
     var emptyColor = 0
+    /** Stats 点击下钻：切片 / 中心（当前最大分类）/ 空白处。 */
+    var onSliceTap: ((Int) -> Unit)? = null
+    var onCenterTap: (() -> Unit)? = null
+    var onMissTap: (() -> Unit)? = null
     /** M3E reveal：0..1，由页面用 MotionSpec spatial 驱动；clamp 后不会画出 >360°。 */
     override var reveal = 1f
+
+    init {
+        ChartTapHandler.install(
+            this, context, onMiss = { onMissTap?.invoke() }, anyHit = true,
+            hit = { x, y -> hitTest(x, y) }
+        )
+    }
+
+    private fun hitTest(x: Float, y: Float): Boolean {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return false
+        val stroke = context.dpf(22f)
+        val r = (minOf(w, h) - stroke) / 2f - context.dpf(4f)
+        if (r <= 0f) return false
+        val dx = x - w / 2f
+        val dy = y - h / 2f
+        val dist = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        if (dist <= r - stroke / 2f - context.dpf(6f)) {
+            onCenterTap?.invoke()
+            return onCenterTap != null
+        }
+        if (kotlin.math.abs(dist - r) <= stroke / 2f + context.dpf(8f)) {
+            val total = parts.sumOf { it.first.toDouble() }.toFloat()
+            if (total > 0f) {
+                var t = (Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat() + 90f) % 360f
+                if (t < 0f) t += 360f
+                var acc = 0f
+                for ((i, item) in parts.withIndex()) {
+                    val sweep = item.first / total * 360f
+                    if (t <= acc + sweep) {
+                        onSliceTap?.invoke(i)
+                        return onSliceTap != null
+                    }
+                    acc += sweep
+                }
+            }
+        }
+        return false
+    }
 
     fun setData(list: List<Pair<Float, Int>>) {
         parts.clear()
@@ -413,8 +457,32 @@ class TrendView(ctx: Context) : View(ctx), RevealableChart {
     var barColor = 0
     var barColorCurrent = 0
     var labelColor = 0
+    /** Stats 点击下钻：柱（整个纵向列）/ 空白处放大。 */
+    var onBarTap: ((Int) -> Unit)? = null
+    var onMissTap: (() -> Unit)? = null
     /** M3E reveal：0..1；柱高从底部长出来，避免负值 / 过冲。 */
     override var reveal = 1f
+
+    init {
+        ChartTapHandler.install(
+            this, context, onMiss = { onMissTap?.invoke() }, anyHit = true,
+            hit = { x, y -> hitTest(x, y) }
+        )
+    }
+
+    private fun hitTest(x: Float, y: Float): Boolean {
+        val n = values.size
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (n <= 0 || w <= 0f || h <= 0f) return false
+        if (x < 0f || x > w || y < 0f || y > h) return false
+        val i = (x / (w / n)).toInt().coerceIn(0, n - 1)
+        if (values[i] > 0f) {
+            onBarTap?.invoke(i)
+            return onBarTap != null
+        }
+        return false
+    }
 
     override fun onDraw(canvas: Canvas) {
         if (values.isEmpty()) return

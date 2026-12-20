@@ -1,4 +1,4 @@
-# 交接（v3.90 · M3E 全项目版）
+# 交接（v3.91 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
 > 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
@@ -8,7 +8,7 @@
 
 ```bash
 git log --oneline --decorate -5     # 最新 tag 与 HEAD 应一致
-git describe --tags --always        # 应为 v3.90
+git describe --tags --always        # 应为 v3.91
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
@@ -16,10 +16,10 @@ python tools/check_fonts.py
 ```
 
 - 项目：**Minamo Ledger**（`minamo-ledger`），作者 / 版权：**kioku-no-minamo（記憶の水面）**；包名 `com.kiokunominamo.ledger`。
-- 版本：**3.90 / versionCode 104**（tag `v3.90`）。schema **16**；四语（zh / en / ja / la）。
+- 版本：**3.91 / versionCode 105**（tag `v3.91`）。schema **16**；四语（zh / en / ja / la）。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-20）：ColorOS / Android 16，1216×2640，真机数据 919 条 / 1838 postings / 32 账户 / 5 标签 / 87 商户 / 无预算 / 无周期规则，schema 16，App 语言 **English**，3.90 已覆盖安装；深色 / 当前；**wm size 默认（override reset）/ density 476 / font_scale 0.9 / 竖屏**；桌面第 5 页还留着 3.54 小组件样张。3.89 的临时 `ZZTEST` 支出与红字冲销已清理；3.87/3.88 的临时备注搜索凭证 / 退款 / 折扣备注已清理，3.85 的临时子分类 / 预算 / USD 规则也已还原。
-- 还没做的事在 §11。3.89 搜索页 / 任意凭证编辑与 3.90 字体 / Mincho 的实测记录在 §10。
+- 目标设备状态（2026-12-20）：ColorOS / Android 16，1216×2640，真机数据 919 条 / 1838 postings / 32 账户 / 5 标签 / 87 商户 / 无预算 / 无周期规则，schema 16，App 语言 **English**，3.91 已覆盖安装；深色 / 当前；**wm size 默认（override reset）/ density 476 / font_scale 0.9 / 竖屏**；桌面第 5 页还留着 3.54 小组件样张。3.89 的临时 `ZZTEST` 支出与红字冲销已清理；3.87/3.88 的临时备注搜索凭证 / 退款 / 折扣备注已清理，3.85 的临时子分类 / 预算 / USD 规则也已还原。
+- 还没做的事在 §11。3.89 搜索页 / 任意凭证编辑、3.90 字体 / Mincho 与 3.91 联动 / 下钻的实测记录在 §10。
 
 ## 1. 这是什么
 
@@ -27,7 +27,7 @@ python tools/check_fonts.py
 
 ## 2. 构建、测试、真机
 
-Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 31s，67 源文件 / 247 类，APK 11,280 KB）。3.82 起 `build.ps1` 用 `-A` 把 `app/src/main/assets` 打进 APK；Kotlin 源文件用相对路径（cmd.exe 8K 限制）。
+Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 30s，69 源文件 / 257 类，APK 11,312 KB）。3.82 起 `build.ps1` 用 `-A` 把 `app/src/main/assets` 打进 APK；Kotlin 源文件用相对路径（cmd.exe 8K 限制）。
 
 - Termux：`./build.sh`（工具链见 README；必须用 Termux 原生 arm64 `aapt2`，SDK 里的 x86_64 版会 `Exec format error`）。
 - Windows 工具链默认 `C:\ProgramData\minamo-ledger-toolchain`：kotlinc、`android-37.0/android.jar`、`build-tools/36.0.0`、与设备同签名的 debug keystore。`build.ps1` / `build.sh` 两边参数要同步（`aapt2 compile --dir`、d8 参数、minSdk / targetSdk / jvm-target）。
@@ -45,15 +45,15 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 - 真机自检：设置 → 关于 → **长按版本胶囊** → `adb logcat -d -s MinamoLedgerSelfTest`（22 项）。
 - 截图：`adb shell screencap -p /data/local/tmp/x.png` → pull → scp 到 `shots/`（gitignore）。测试期间改过的预算 / 规则 / 语言要还原；数据操作前先备份 DB（root `su`）。
 
-## 3. 当前基线（2026-12-20 · v3.90 实测）
+## 3. 当前基线（2026-12-20 · v3.91 实测）
 
-- 纯逻辑：**459 passed, 0 failed**（3.89 +23：`SearchFacts` 10 项 + 日期 range / 账户 / 科目 / 金额 range / 类型条件 13 项；3.87 的 `NoteSearch` 26 项仍保留）。
+- 纯逻辑：**473 passed, 0 failed**（3.91 +14：`StatsDrillMatch` 的 all / categoryKey / expenseAccounts / weekday / flow / dateRange / distinct；3.89 的 +23 与 3.87 的 `NoteSearch` 26 项仍保留）。
 - SelfTest（真机）：**22 项 PASS**，schema 16，`visible=919/919`（3.90 装好后复跑，以测试时数据为准）。
-- i18n：四语 **`zh=en=ja=la=476`，`used=411`**；3.89 新增 14 个 search key 并改 `filter_title` = Search / `filter_search_short` = 通用 `Search…`；3.90 不新增 key（字体改动不涉及 i18n）；旧 FilterSheet 专属 key 暂留表内（不再使用）。
+- i18n：四语 **`zh=en=ja=la=488`，`used=420`**；3.91 新增 12 个 stats key（period_range / range_prev / range_next / range_pick / trend_daily~yearly / drill_title / drill_expenses_only / tap_drill / drill_all_hint），并改 `stats_tap_enlarge`（点图形看凭证 · 空白放大）与 `stats_no_data`（No expenses in this range / 该区间暂无支出）；3.90 未动 key。
 - `check_m3e.py`：hard failures 0，warnings 0。
-- 字体守卫：`python tools/check_fonts.py` 通过——主字体 zh 514 / en 7 / ja 469 / la 0 缺字 0；Changelog 1282 / hardcoded 243 fallback 缺字 0；Mincho cmap 5 字 / 4,228 bytes。当前真机账本 941 个 CJK 字全部在 Noto Sans SC 内。
+- 字体守卫：`python tools/check_fonts.py` 通过——主字体 zh 514 / en 7 / ja 469 / la 0 缺字 0；Changelog **1290** / hardcoded 243 fallback 缺字 0；Mincho cmap 5 字 / 4,228 bytes。当前真机账本 941 个 CJK 字全部在 Noto Sans SC 内。
 - 字体文件：`noto_sc_regular.ttf` 1,216,364 bytes / `noto_sc_medium.ttf` 1,215,760 bytes（各比 3.89 +~10KB，含 30 个 `MODERN_EXTRA`）；`noto_jp_*.otf` 不变；`minamo_mincho.ttf` 4,228 bytes（Noto Serif JP Medium 5 字，About 专用）；Roboto 不变。
-- 构建：**67 源文件 / 247 类 / `MinamoLedger-3.90.apk`**（11,280 KB / 11,550,917 bytes；assets 2 个 TSV，约 202KB raw / 100KB APK 内压缩）。
+- 构建：**69 源文件 / 257 类 / `MinamoLedger-3.91.apk`**（11,312 KB / 11,583,685 bytes；SHA-256 `9C210446E06F612A9BD7198E20A4FB89000917F3711CE84A7EFD077CCAD2ACF`；assets 2 个 TSV，约 202KB raw / 100KB APK 内压缩）。
 - `verify_smoke.ps1`：**按用户要求暂停**（不再运行；旧 3.57 记录保留在历史里）。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
 - 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）+ `shots/home-compact.png`（3.65 Home 紧凑栈）、`stats-compact.png`、`reports-compact.png`、`backups-compact.png`；`chord-total.png`（3.64 Chord Total 胶囊）；`ret.mp4` / `ret-f07.png`（3.66 修复前返回重影）与 `ret2.mp4` / `ret2-f06.png` / `ret2-f10.png` / `ret2-frames-a.png`（3.66 修复后）；`ret5.mp4` / `ret5-f14.png`（3.67 修复前：黑块停 FAB 下方）、用户截图 `user-return-ghost.jpg`、`ret6.mp4` / `ret6-f10.png` / `ret6-f20.png` / `ret6-f28.png`（坐标修复后普通路径）、`ret7.mp4` / `ret7-f20.png`（坐标修复后 stale 路径）；`ret8.mp4` / `ret8-f20.png` / `ret8-f26.png` / `after-edit-return.png`（3.68 编辑行返回：落点回原行 + 恢复滚动）；`ret9.mp4` / `ret9-f10.png` / `ret9-f12.png` / `ret9-f14.png` / `ret9-f20.png` / `ret9-frames.png`（3.69 container 收尾 incoming 行快照 + 无空板）；`preview/icon_*.svg`。
@@ -104,7 +104,8 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 2. `CHANGELOG.md` 顶部 + `Changelog.kt` 顶部 Entry（中 / 英 / 日；la 回落英文）同版本同日期。
 3. 更新 README（当前版本 / 功能 / 限制 / 许可）与 HANDOFF §0/§3/§10–§12 的数字；`docs/M3E_NOTES` 只在规范变化时改。
 4. 全量验证：`test_ledger.ps1`、`check_i18n.py`、`check_m3e.py`、`check_fonts.py`、`build.ps1`、装机、SelfTest、截图、`git diff --check`。`verify_smoke.ps1` **按用户要求暂停，不要运行**（3.57 的 11/11 仅是历史记录）。
-5. `git add -A && git commit` → annotated tag `v3.89` → 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.89..HEAD` = 0。
+5. `git add -A && git commit`（不得含 `Co-Authored-By: Claude`）→ annotated tag `v3.91` → 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.91..HEAD` = 0。
+6. 本次 schema 仍为 16，未新增迁移。若 Termux `adb connect localhost:9999` 被拒（设备端 adbd 掉了），先 `su -c "setprop service.adb.tcp.port 9999; stop adbd; start adbd"` 再连；重启 adbd 后系统 IME 可能被切回 Gboard，结束前用 `adb shell ime set com.baidu.input_oppo/.ImeService` 恢复。
 
 ## 8. 关键文件
 
@@ -115,11 +116,12 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 | `Tokens.kt` / `Type.kt` / `Palette.kt` | Space/Size/Elev；15 个类型角色 + `emphasizedWeight`；Colors / Shape |
 | `Components.kt` / `Ui.kt` | M3E 组件工厂（button、connected group、chip、section、card、list、pressScale/pressMorph）/ 通用 View + `DonutView`/`TrendView` + `Font`（Roboto→CJK→CJK fallback、`Font.mincho`、`styledSubstring`） |
 | `HomeView` / `HomeHelpers` / `HomeCalendar` / `HomeDetail` | 首页与记录详情 |
-| `StatsView` / `ReportsPage` | 统计 / 报表 |
-| `StatsCharts.kt` / `StatsChartViews.kt` | Stats「更多视角」纯数据层（flows / slices / heat / weekday）+ 四张 Canvas 自绘图（Sankey / Chord / Heatmap / RadialBar） |
+| `StatsView` / `ReportsPage` | 统计（四口径范围栏 + 自适应趋势 + 全部图元下钻）/ 报表 |
+| `StatsCharts.kt` / `StatsChartViews.kt` | Stats「更多视角」纯数据层（flows / slices / heat / weekday）+ 四张 Canvas 自绘图（Sankey / Chord / Heatmap / RadialBar；3.91 增 `ChartTapHandler` + 节点 / 丝带 / 格子 / 星期环命中） |
+| `StatsDrill.kt` / `StatsDrillPage.kt` | 下钻纯匹配（分类 legacyKey / 费用科目 / 星期 / 精确 flow 配对 / 日期区间）；下钻凭证页 id 11（复用 VouchersPage，`returnPage=11`） |
 | `EditorView` / `Keypad` / `AmountPad` / `ToggleRow` | 记账表单（含 top-level / Subcategory 两行 chip 与 Not in budget 勾选）+ 内置键盘 + 金额面板 + 通用勾选行 |
 | `SplitLedger.kt` / `SplitEditorPage.kt` | 多腿凭证纯逻辑（check / buildEntry / fromEntry / simpleDraft）+ 拆分编辑器（更多 → 拆分为多腿） |
-| `SettingsView` / `AccountsPage` / `RecurringPage` / `VouchersPage` / `RatesPage` / `BackupsPage` | 设置与二级页面 |
+| `SettingsView` / `AccountsPage` / `RecurringPage` / `VouchersPage` / `RatesPage` / `BackupsPage` | 设置与二级页面；3.91 `VouchersPage` 增可选 `entries / header / bannerText / onOpen`（旧调用默认行为不变） |
 | `SearchPage.kt` / `SearchFacts.kt` | 搜索独立整页（条件 chips / 菜单 / 选择器 / 日期·金额 / 结果行 / 编辑返回） / 搜索事实纯逻辑（entryKind、amountMinor、categoryIds） |
 | `Dialogs` / `MainDialogs` / `DatePicker` / `TimePicker` / `MoreSheet` / `BottomSheet` / `RightPane` | 对话框、选择器、面板、右栏（FilterSheet 已在 3.89 删除） |
 | `Ledger.kt` / `Vouchers.kt` / `SproutsCsv.kt` / `CategoryOrder.kt` / `NoteSearch.kt` / `SearchFacts.kt` / `Currency.kt` / `Holidays.kt` | 纯逻辑（不依赖 Android）；`NoteSearch` = 备注字段 / 分词 / 匹配 / snippet 高亮；`SearchFacts` = 搜索类型 / 金额 / 科目汇总 |
@@ -166,6 +168,7 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 - **m3Button / pressScale / pressMorph**：`pressScale` / `pressMorph` 是 `Components` 的成员扩展，页面里用 `with(Components) { ... }`；`pressMorph` 需要 RippleDrawable 包 GradientDrawable 才生效（FAB 是），否则退回 pressScale。Touch listener 返回 false，不能吃掉点击 / 滚动。
 - **设置 / 首页 / 报表列表布局改动后**：`verify_smoke.ps1` 里依赖文本「全部凭证 / 凭证流水」的入口 3.56 已改「凭证流水」；再改工具卡文案要同步脚本。SelfTest 长按位置是版本胶囊（`android.widget.TextView` 点 960,1510 一带），若 About 布局移动要更新脚本 / 手动验证。
 - **真机改数据的自保**：先 `su -c` 备份 DB；测完 `am force-stop` → 拷回 → 删 journal/wal/shm → 重启 App；App 运行时直接覆盖 DB 会被旧连接写回。测试语言后确认 prefs `lang=en`。
+- **Stats 时间范围 / 全图下钻（3.91）**：①状态在 Activity：`statsPeriod` 0 月 / 1 周 / 2 年 / 3 自定义，`statsFrom`/`statsTo`（ISO），`statsDrill`；`StatsView.ensureRange()` 是唯一解析入口——周必须 7 天，年必须 Jan 1–Dec 31，自定义任意合法起止。月仍由 `month` 派生。切周锚点「当前月→今天，其它月→该月 1 日」，切年取 `month.year`；月箭头仍改 `act.month` 并清 `day` 筛选；自定义按跨度平移。**不要**在 `selectPeriod(3)` 里先改 `statsPeriod` 再弹 picker——取消必须保持原口径；Range 标签直接 `pickStatsRange(ensureRange())`，Apply 才设 3。②趋势 `buildTrend` 用已筛过的 `exp`（Record）按日期分桶：≤14 天日、≤62 天每 7 天、≤400 天自然月、更长自然年；桶和必须 = hero 总额；旧 `fillTrend`/`expenseOf(m)` 已删（它忽略 dimFilters）。桶覆盖 range，标签稀疏时整列仍按索引下钻。③`StatsDrillMatch` 入参必须是当前同一批 `expEntries`（`exp.mapNotNull { byId[it.id] }`）——分类按 `account.legacyKey` 的任何费用腿命中（拆分类整张凭证在分类下出现一次）；`byExpenseAccounts` 按费用腿 accountId；`byFlow` 对每条 Entry 单独跑 `StatsCharts.expenseFlows(listOf(e), accMap)` 再按 source/target 命中（空集 = 不限），所以一张凭证可能进多条丝带结果，和整图贪心配对同口径；Other 节点 / Heat 行的 `accountIds` 必须带上全部被合并 id。④`ChartNode.accountIds` / `HeatRow.accountIds` 都有默认空集，别丢；`ChartTapHandler` **总是**装在四个 Canvas 图 + Donut + Trend 上，命中返回 false 时走 `onMissTap` → 卡片放大（focus 里为 null）；`onTouch` 只认 slop 内抬起，纵向拖动交给 ScrollView。Radial 命中要选**最近一圈**（环 gap 5dp + slop 10dp 会重叠；第一版按「首个在容差内」导致第二圈误中 Mon）。⑤下钻页 id 11 在 `SECONDARY_PAGES`、buildPage、AppBar；`StatsDrillPage` 复用 `VouchersPage(entries, header, bannerText, onOpen, onReload)`，这些可选参数必须放在 `onReload` **之前**（否则 `{ showPage(7) }` 尾随 lambda 失效）；row 里用 `this` 传给 `onOpen`，不要引用自身初始化变量 `line`。⑥`RightPane.openEditorEntry` 已有 `returnPage` 参数，默认为搜索页 10；下钻传 `StatsDrillPage.PAGE_ID`（11），编辑关闭 / 保存 / 删除后经 `editorReturnPage` 回 11，再返回由 pageOrigin=1 回 Stats；`showPage` 的 `page != 3` 保护仍不能动。⑦放大面板内点图形：`openDrill` 先 `if (BottomSheet.isShowing()) BottomSheet.dismiss()` 再 `showPage(11, SLIDE_FORWARD)`（已实测 Chord 丝带），否则 sheet 会盖住下钻页。⑧空态英文已由 “this month” 改 “in this range”，别改回；下钻列表上限 400（`VouchersPage.LIMIT`），下钻页 banner 的 `· Category / · Tue / · Account → Category` 由 extra 传入。⑨重启 Termux adbd 后 IME 会被切回 Gboard：结束前 `adb shell ime set com.baidu.input_oppo/.ImeService`。
 - **`check_i18n.py`**：新增 key 必须四语齐；`%1$d` 占位符集合一致；英文不要写 you/your（3.57 已清完三处）；中文不要「你 / 您」。
 - **emoji**：不要用 emoji 当图标或装饰（`L.emoji` 已 dead；分类图标走 `cat_*`）。
 - **CSV / 账本口径**：`Record.category` 是 `legacyKey ?: "other"`，不是 account id；编辑旧凭证取真实 accountId 用 `discEntry.postings`；付款 / 收款账户也取 posting，不要沿用上次草稿。`importBundle` 合并账户用 `CategoryOrder.needsSync`。
@@ -175,16 +178,16 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-20 · v3.90 实测）
+## 10. 验证基线（2026-12-20 · v3.91 实测）
 
 ```
-纯逻辑                 459 passed, 0 failed（3.89 +23：SearchFacts 10 项 + filter 分支 13 项）
-check_i18n.py          zh=en=ja=la=476，used=411
+纯逻辑                 473 passed, 0 failed（3.91 +14：StatsDrillMatch；3.89 +23 与 NoteSearch 26 项保留）
+check_i18n.py          zh=en=ja=la=488，used=420
 check_m3e.py           hard failures 0；warnings 0
-check_fonts.py         primary zh 514 / en 7 / ja 469 / la 0 缺字 0；fallback Changelog 1282 / hardcoded 243 缺字 0；Mincho 5 字 4,228 bytes
-SelfTest（真机）       22 项 PASS，schema 16，visible=919/919（3.90 复跑，以测试时数据为准）
+check_fonts.py         primary zh 514 / en 7 / ja 469 / la 0 缺字 0；fallback Changelog 1290 / hardcoded 243 缺字 0；Mincho 5 字 4,228 bytes
+SelfTest（真机）       22 项 PASS，schema 16，visible=919/919（3.91 复跑，failures=0）
 verify_smoke.ps1       按用户要求暂停（未运行；旧 3.57 的 11/11 仅历史）
-build.ps1              MinamoLedger-3.90.apk；67 源文件 / 247 类 / 11,280 KB / 11,550,917 bytes
+build.ps1              MinamoLedger-3.91.apk；69 源文件 / 257 类 / 11,312 KB / 11,583,685 bytes
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
 3.58 回归              输入框 56dp（New book EditText 167px、FilterSheet / 周期表单同）；页面过渡矩阵无残留
 3.59 回归              汇率弹窗两模式（$12→¥80.45 / ¥100→8.333333）；非法输入留窗；取消恢复键盘；原地更新保持滚动位置；新建项目后不压扁
@@ -218,11 +221,13 @@ build.ps1              MinamoLedger-3.90.apk；67 源文件 / 247 类 / 11,280 K
 3.87 回归              Search & filter：临时 3 原凭证 + 1 退款（主备注 / 折扣备注 / 退款备注）；`SEARCHNOTE` → 3 条 Notes（Note / Discount / Refund 高亮）、`REFU` → 仅 Refund 命中原凭证；点结果打开 Edit record；`REFUND` 备注筛选 → Home 1 条 / ¥15.00 / `Note · “REFUND”`；重开 chip 回填 / Clear+Apply 还原；`xingba` → 星巴克；键盘弹起 0.9 与 1.3 下结果与 Clear/Apply 均在键盘上方，收起键盘列表恢复 38%；临时数据已删（919 / 1838 / 32 / 0 / 0 / 5 / 87 / 8），恢复 476 / 0.9 / 竖屏
 3.88 回归              真机 `e` 查询 90 条 Notes → 收起键盘 → 上滑到 `Show all 90` / `Filter entries by “e”` → 下划回到 `Notes` 顶部且面板保持打开（修前会收起）；列表顶部继续下划 → 正常收起；恢复 476 / 0.9 / 竖屏 / English / Baidu IME / Home；DB 未变（919 / schema 16）
 3.89 回归              搜索页 919 entries；Account USD → 8 / + Transfer → 5 / + Date 2026-12-01 → 2 / + Keyword VPN → 0；Clear → 919；Keyword VPN → 2（AstrillVPN 高亮）；点结果 → Edit record（普通 / 转账 / 带键盘 320ms 延迟）→ 返回 / 保存 / 删除均回搜索页；Category Food 438、Amount 10–20 191、Merchant picker 搜索 Astrill 2、Tags AI 1（trip 0）、Type Expense 732、Date 12-01 2、Account 编辑替换 Cash→ICBC 789、Archive project `renox · Archived`；Home day 20 → `Date · 2026-12-20` 0 条；Date range 2026-11-01–12-20 → 346 条，回 Home 自动切 Nov 2026 且 chip 保留；Reports banner `»Account · Cash«`；强制横屏 2640×1216 后 chip / 10 条保留；临时 ZZTEST ¥12.34 保存更新原记录、删除生成红字冲销后清理；DB 919 / 1838 / schema 16；Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month；SelfTest 22 项 PASS；恢复 476 / 0.9 / 竖屏 / English / 深色 / Home / Baidu
+3.91 回归              Month Dec→Nov / Week Dec14–20(空态)→‹‹ Nov30–Dec6 / Range Dec1–6 / Year 2026；趋势 Daily / Monthly spending；Hero 38 entries、Food 26、12/1 8、Donut Other 10、Chord 面板内丝带 ICBC Visa Dollars→Other 44、Sankey ICBC→Other 44、Heat Leisure×Tue 2、Radial 第二圈 Tue 8（修前误中 Mon）；编辑/返回/下钻/Stats 保态；Search 筛选往返；空态新文案；SelfTest 22 项 PASS；DB 919 / 1838 / schema 16；Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month；恢复 476 / 0.9 / 竖屏 / English / 深色 / Home / Baidu；`verify_smoke.ps1` 仍暂停
 3.90 回归              About 署名在 English / 日本語 / 中文三套界面均为 5 字明朝体（裁剪 SHA-256 相同 `13223A6B…`）；浅色 / 深色正常并恢复深色；日文界面 Home 的简体「咖喱」与英文界面「原切猪排咖喱蛋包饭」由打包字体渲染；Changelog 3.90 显示正常；字体守卫全绿（主字体 0 缺字，当前账本 941 CJK 全部在 SC）；SelfTest 22 项 PASS；DB 919 / 1838 / schema 16；Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month；恢复 476 / 0.9 / 竖屏 / English / 深色 / Home / Baidu；`verify_smoke.ps1` 仍暂停
 ```
 
 ## 11. 下一步 / 已知差距
 
+- **Stats 联动 / 下钻（3.91）**：下钻仅支出、最多 400 条（VouchersPage.LIMIT，无分页 / 虚拟列表）；下钻列表按整张凭证展示，拆分类凭证在对应分类下出现一次但图表按费用腿计；一张多来源凭证可能出现在多条相关丝带结果里（按配对，不是集合去重）。Chord / Sankey 仅纯支出凭证，图合计 < hero 是预期；Other 聚合节点 / 行下钻会展开全部底层账户 / 科目。趋势分桶阈值固定 14 / 62 / 400 天，不支持用户自定义桶；自定义范围不保存为预设，切回 Range 默认带当前范围；周 / 年没有「上周 / 去年」记忆，切换口径按锚点重置；月范围仍跟随 Home 的 `month`（改 Stats 月也会改 Home 月，与旧 monthSwitcher 一致）。四图 Canvas 图元对 TalkBack 仍是整体 contentDescription（已写「点按图形下钻」提示），无逐图元可访问节点；图例 / 分类行 / 下钻凭证列表是真实可点 View。Range / Donut / Trend 的自定义点按区域没有逐像素全量 fuzz；窄屏 360dp + 大字号、横屏、拉丁语界面本轮未逐页复验（411dp 0.9 英文已验）。
 - **BottomSheet 拖拽（3.88；3.89 起搜索已改为整页，此行为只关系 AmountPad / MoreSheet）**：列表在顶部时继续向下拖仍会收起面板（标准 modal bottom sheet 行为）；只有「列表不在顶部」时下拉优先滚列表。拖到一半松手回弹 / 快速甩动收起沿用旧逻辑。
 - **搜索页（3.89）**：关键字只搜备注文本（主 / 折扣 / 退款；原文子串、空白分词 AND、引号短语、大小写 / 全半角归一），不做备注拼音 / 模糊 / 正则 / 排除词；名称（项目 / 商户 / 标签 / 账户 / 科目）通过条件选择器搜索。条件 9 类：Keyword、Date range、Type、Project、Merchant、Tag、Account、Category、Amount range；Keyword / Date / Amount / Type 各只保留一条，项目 / 商户 / 账户 / 科目可多个 AND。结果跨全月、最多渲染 80 条，无分页 / 虚拟列表 / 搜索历史 / 保存搜索；退款凭证不单列，备注挂原凭证。日期 range 无快捷预设；金额按本位币绝对额（支出 + 收入都参与），转账 / 期初取借方腿；Category 仅汇总一层子分类；选项目 / 商户 / 账户 / 科目时含归档，但项目 / 商户 / 账户档案暂无快速筛选。条件写全局 dimFilters 后，Home 仍是当月视图（回 Home 会跳到 range 起始月），Stats 区间 / Reports / Vouchers 各自沿用旧口径；无「仅搜索页生效」模式。
 - **Not in budget（3.85）**：只在支出凭证显示开关（收入 / 转账本来不在预算口径）；只随同步 / 备份 JSON 走，CSV 暂不携带；周期规则生成凭证默认 in budget；退款继承 flag；红字冲销是隐藏凭证。若以后要给周期规则也加 flag，需要再扩规则表 / UI。
