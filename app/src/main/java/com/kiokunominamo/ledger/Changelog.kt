@@ -17,6 +17,23 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.88", "2026-12-20", listOf(
+            i(
+                "修复 Search & filter 的滚动手势：在已滚动的备注结果 / 筛选列表里向下滑会误拖收起整个面板，而不是把列表滚回顶部。" +
+                    "现在 BottomSheet 在手势起点检查触摸位置下是否有还能向上滚的 ScrollView：列表未到顶时下拉交给列表滚动；" +
+                    "只有列表到顶后继续下拉才拖动 / 收起面板；横向滑动不误触。向上滑动与点击行为不变，无 schema / i18n 变化。",
+                "Fixed Search & filter scrolling: dragging down inside an already-scrolled notes result or filter list used to drag and dismiss " +
+                    "the whole sheet instead of scrolling the list back up. BottomSheet now checks for a vertically scrollable child under the " +
+                    "gesture start: while the list can still scroll up, the downward swipe stays with the list; only dragging down at the top " +
+                    "of the list moves / dismisses the sheet. Horizontal swipes no longer trigger a drag. Upward scroll and taps are unchanged; " +
+                    "no schema or i18n changes.",
+                "Search & filter のスクロール操作を修正：スクロール済みのメモ結果 / 絞り込みリスト内で下へスワイプすると、" +
+                    "リストを上へ戻す代わりにシートごとドラッグされ閉じてしまっていました。BottomSheet がジェスチャ開始点の下にある" +
+                    "縦スクロール可能な子 View を確認し、リストがまだ上へスクロールできる間は下スワイプをリストに渡します。" +
+                    "リストが先頭に達した後の下スワイプだけがシートをドラッグ / 閉じます。横スワイプではドラッグしません。" +
+                    "上方向のスクロールとタップは従来どおり。schema / i18n の変更はありません。"
+            )
+        )),
         Entry("3.87", "2026-12-20", listOf(
             i(
                 "搜索大升级（Search & filter）：搜索框现在可直接搜备注——主备注、折扣备注、以及关联退款凭证的退款备注。" +

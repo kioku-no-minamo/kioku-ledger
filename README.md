@@ -10,15 +10,18 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.87-6750A4)
+![version](https://img.shields.io/badge/version-3.88-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.87
+## 当前版本 · v3.88
 
-**versionCode 101**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 102**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.88（Search & filter 滚动手势修复）**
+- 已滚动的 Notes 结果 / 筛选列表里向下滑，不再误拖整个 BottomSheet：手势起点在未到顶的滚动列表时交给列表滚回顶部；只有列表到顶后下拉才收起面板；横向滑动不误触。
 
 **3.87（Search & filter：备注搜索大升级）**
 - 搜索框可直接搜索**主备注 / 折扣备注 / 退款备注**：覆盖全账全部凭证，输入即显示 Notes 结果（日期、科目、金额、高亮片段）；点结果直接打开凭证；退款 / 折扣字段分别标 `Refund` / `Discount`。
@@ -132,6 +135,8 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
+**3.88 验证**：真机 `e` 查询 90 条 Notes，列表向上滚到 `Show all 90` / `Filter entries` 后向下滑 → 回到 `Notes` 顶部且面板保持打开；列表顶部继续向下滑 → 正常收起；0.9 / 476 / 竖屏 / English / Baidu 输入法 / Home；DB 仍 919 entries / schema 16；436 passed；i18n 462/408；m3e 0/0；66 源文件 / 247 类 / MinamoLedger-3.88.apk（11,248 KB）。
+
 **3.87 验证**：临时 3 笔主备注 + 1 笔退款凭证（主备注 / 折扣备注 / 退款备注）真机走查：`SEARCHNOTE` → 3 条 Notes（Note / Discount / Refund 字段高亮）、`REFU` → 仅退款备注命中原凭证；点结果命中打开对应 Edit record；按备注筛选 chip → Home 仅 1 条、hero ¥15.00、count 1；重开 chip 回填关键词；Clear + Apply 恢复；`xingba` → 星巴克（拼音维度搜索）；键盘弹起时 0.9 / 1.3 下 Notes + Clear/Apply 都在键盘上方，收起键盘列表回到 38% 上限；临时条目已删（entries 919 / postings 1838 / accounts 32 / budgets 0 / rules 0 / tags 5 / merchants 87 / rates 8）。436 passed；i18n 462/408；m3e 0/0；66 源文件 / 247 类 / MinamoLedger-3.87.apk（11,248 KB）；设备恢复 476 / 0.9 / 竖屏 / English / 深色 / Home。
 
 **3.86 验证**：0.9 下 Home 两张统计卡均高 231px（修前 221 / 231px），Income / Balance 标题同为 y=1114–1158、金额同为 y=1175–1244；font_scale 1.3 下两卡同为 261px；恢复 0.9 / density 476 / 竖屏 / English / 深色 / Home；413 passed；i18n 457/403；m3e 0/0；65 源文件 / 238 类 / MinamoLedger-3.86.apk（11,232 KB）；DB 仍 919 entries / schema 16。
@@ -146,7 +151,7 @@
 
 **3.80 验证**：360dp density540 1.0/1.3（Home/Stats/Reports/Settings）；914dp expanded 1.0/1.3（Home/Stats/Reports/Settings）；800dp 平板、1280dp wide（含 3 列 Settings）、888×409dp 横屏（1.0 / 1.3）Home；360dp 1.3 Reports 窄屏修复（标题单行、状态第二行）与 hero 公式上下两行；FilterSheet 1.3 短 hint 完整。构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.80.apk`（11,092 KB）；纯逻辑 354 passed；i18n 441 / used=386；m3e 0/0；恢复 wm size reset / density 476 / font 0.9；DB 未变（919 / 0 / 0 / USD 6.703761）。
 
-近期版本：`3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.88` Search & filter 列表滚动手势修复 → `3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

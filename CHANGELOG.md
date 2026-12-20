@@ -2,6 +2,24 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.88] — 2026-12-20 · versionCode 102 · schema 16（未变）
+
+### 修复：Search & filter 列表内向下滑动会收起面板
+
+- **现象**：在已滚动的备注结果 / 维度列表里向下滑动（想滚回顶部），整个 BottomSheet 会被拖动并收起，而不是滚动列表。
+- **根因**：`BottomSheet.DragHolder.onInterceptTouchEvent` 只要检测到向下超过 touchSlop 就拦截，完全没看触摸点下是否有可滚动的
+  `ScrollView`；列表不在顶部时，下拉本应优先还给列表。
+- **修复**（`BottomSheet.kt`）：
+  - 新增 `scrollableAt(rawX, rawY)`：按屏幕坐标找最深、可垂直滚动的子 View（覆盖 FilterSheet 结果 / 维度列表，也适用于其他
+    BottomSheet 内的滚动区域）；
+  - `ACTION_DOWN` 记录 `scrollGesture = scrollable != null && scrollable.canScrollVertically(-1)` —— 手势起点处列表还能向上滚，
+    则本次手势完全不拦截，交给 ScrollView 滚回顶部；
+  - 只有列表到顶（`canScrollVertically(-1) == false`）或起点不在滚动区时，向下超过 slop 才拖动面板；
+  - 同时要求 `|dy| > |dx|`，横向滑动不误拖；向上滑动 / 点击行为不变。
+- **回归**：真机用 `e` 查询（90 条 Notes，列表可滚），收起键盘后向上滑到 `Show all 90` / `Filter entries` 区，再向下滑 → 列表回到
+  `Notes` 顶部，**面板保持打开**；在顶部继续向下滑 → 仍正常收起面板；DB / 设置未变（919 entries / schema 16 / 0.9 / 476 / 竖屏 / English）。
+  纯逻辑 **436 passed** 不变；i18n 462/408 不变；`check_m3e.py` 0/0；66 源文件 / 247 类 / `MinamoLedger-3.88.apk`（11,248 KB）。
+
 ## [3.87] — 2026-12-20 · versionCode 101 · schema 16（未变）
 
 ### Search & filter：备注搜索大升级

@@ -180,21 +180,57 @@ object BottomSheet {
         var onRelease: ((Float, Float) -> Unit)? = null
 
         private var downY = 0f
+        private var downX = 0f
         private var dragging = false
+        /** 手势起点在可向上滚动的列表里：本次手势交给子 ScrollView，不要拖动面板（3.88）。 */
+        private var scrollGesture = false
         private var tracker: VelocityTracker? = null
         private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+
+        /**
+         * 屏幕坐标下最深的、可垂直滚动的子 View。
+         * 面板里是 ScrollView（FilterSheet 结果 / 维度列表），它不在 DragHolder 里自己处理下拉：
+         * 只要列表还没滚到顶，向下滑动必须优先还给列表；只有列表到顶后的下拉才拖 sheet。
+         */
+        private fun scrollableAt(rawX: Float, rawY: Float): View? {
+            val loc = IntArray(2)
+            fun inside(v: View): Boolean {
+                if (v.width <= 0 || v.height <= 0 || v.visibility != View.VISIBLE) return false
+                v.getLocationOnScreen(loc)
+                return rawX >= loc[0] && rawX < loc[0] + v.width &&
+                    rawY >= loc[1] && rawY < loc[1] + v.height
+            }
+            fun find(v: View): View? {
+                if (!inside(v)) return null
+                if (v is ViewGroup) {
+                    for (i in v.childCount - 1 downTo 0) {
+                        find(v.getChildAt(i))?.let { return it }
+                    }
+                }
+                return if (v.canScrollVertically(-1) || v.canScrollVertically(1)) v else null
+            }
+            return find(this)
+        }
 
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downY = ev.rawY
+                    downX = ev.rawX
                     dragging = false
+                    val scrollable = scrollableAt(ev.rawX, ev.rawY)
+                    // 手势起点处列表还能向上滚（不是顶部）→ 这次下拉只滚列表。
+                    scrollGesture = scrollable != null && scrollable.canScrollVertically(-1)
                     tracker?.recycle()
                     tracker = VelocityTracker.obtain().apply { addMovement(ev) }
                 }
                 MotionEvent.ACTION_MOVE -> {
                     tracker?.addMovement(ev)
-                    if (!dragging && ev.rawY - downY > slop) dragging = true
+                    val dy = ev.rawY - downY
+                    val dx = ev.rawX - downX
+                    if (!dragging && !scrollGesture && dy > slop && kotlin.math.abs(dy) > kotlin.math.abs(dx)) {
+                        dragging = true
+                    }
                 }
             }
             return dragging
