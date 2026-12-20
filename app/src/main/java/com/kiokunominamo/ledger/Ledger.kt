@@ -215,6 +215,7 @@ enum class FlowKind { EXPENSE, INCOME }
  * 一条筛选条件。三种来源共用同一个列表，语义一律是 **AND**：
  * - **维度**（项目 / 商户 / 标签）：挂在分录或凭证上，靠 [EntryDims] 匹配
  * - **备注关键词**（[note]，v3.87）：匹配备注 / 折扣备注 / 关联退款备注（[NoteSearch]）
+ * - **SearchPage 结构化条件**（v3.89）：账户、科目、绝对日期 range、金额 range、类型
  * - **某一天**（[day]）：日历点格子进来的，当月的日号
  * - **方向**（[kind]）：顶部「支出 / 收入」点进来的
  *
@@ -233,15 +234,28 @@ data class DimFilter(
     val kind: FlowKind? = null,
     /**
      * 非空 = 备注关键词筛选（v3.87）：匹配主备注 / 折扣备注 / 退款备注；
-     * 空白分词 AND，支持引号短语。空串按 null 处理（见 FilterSheet）。
+     * 空白分词 AND，支持引号短语。空串按 null 处理。
      */
-    val note: String? = null
+    val note: String? = null,
+    /** v3.89：按余额账户（资产 / 负债叶子）筛；命中任一 posting。 */
+    val isAccount: Boolean = false,
+    /** v3.89：按科目（损益叶子，含父级汇总）筛。 */
+    val isCategory: Boolean = false,
+    /** v3.89：绝对日期 range，ISO `YYYY-MM-DD`，两端都包含；可只给一边。 */
+    val fromDate: String? = null,
+    val toDate: String? = null,
+    /** v3.89：金额 range（本位币分，含端点）；可只给一边。 */
+    val amountMinMinor: Long? = null,
+    val amountMaxMinor: Long? = null,
+    /** v3.89：转账 / 期初的类型条件（expense / income 仍用 [kind]）。 */
+    val entryKind: String? = null
 ) {
     /**
      * 真正的维度筛选。
      *
-     * 日历的每日净额与顶部三个数字都**只认维度**（日历本来就按天分格，顶部数字由 [day] 决定），
-     * 否则「只看支出」会把收入那格变成 0，数字自己打自己。
+     * 日历的每日净额与顶部三个数字都**只认维度 / 内容筛选**（日历本来就按天分格，
+     * 顶部数字由 [day] 决定），否则「只看支出」会把收入那格变成 0，数字自己打自己。
+     * 关键词 / 账户 / 科目 / 日期 range / 金额 / 类型（转账、期初）都算可作用于日历的筛选。
      */
     val isDim: Boolean get() = day == null && kind == null
 }
@@ -331,12 +345,33 @@ fun matchesFilters(
      * 这条凭证的全部备注字段（主备注 / 折扣备注 / 关联退款备注）；
      * 只有 filters 里带 [DimFilter.note] 时才用得上。空 = 不命中任何备注条件。
      */
-    noteFields: List<String> = emptyList()
+    noteFields: List<String> = emptyList(),
+    /** 凭证日期 ISO（`YYYY-MM-DD`）；只在带日期 range 时用。 */
+    date: String? = null,
+    /** 凭证所有 posting 的 accountId；只在带账户条件时用。 */
+    accountIds: Set<Long> = emptySet(),
+    /** 损益腿 accountId + top-level 父科目 id；只在带科目条件时用。 */
+    categoryIds: Set<Long> = emptySet(),
+    /** 搜索金额（本位币分，见 [SearchFacts.amountMinor]）；只在带金额条件时用。 */
+    amountMinor: Long? = null,
+    /** 凭证类型（[SearchFacts.entryKind]）；只在带 [DimFilter.entryKind] 时用。 */
+    entryKind: String? = null
 ): Boolean = filters.all { f ->
     when {
         f.day != null -> f.day == dayOfMonth
         f.kind != null -> f.kind == kind
         f.note != null -> NoteSearch.matches(noteFields, f.note)
+        f.fromDate != null || f.toDate != null ->
+            date != null &&
+                (f.fromDate == null || date >= f.fromDate) &&
+                (f.toDate == null || date <= f.toDate)
+        f.amountMinMinor != null || f.amountMaxMinor != null ->
+            amountMinor != null &&
+                (f.amountMinMinor == null || amountMinor >= f.amountMinMinor) &&
+                (f.amountMaxMinor == null || amountMinor <= f.amountMaxMinor)
+        f.entryKind != null -> f.entryKind == entryKind
+        f.isAccount -> f.id in accountIds
+        f.isCategory -> f.id in categoryIds
         f.isTag -> f.id in dims.tagIds
         f.isProject -> f.id in dims.projectIds
         else -> f.id in dims.merchantIds

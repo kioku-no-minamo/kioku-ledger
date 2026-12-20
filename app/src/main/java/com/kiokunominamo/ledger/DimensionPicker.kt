@@ -42,7 +42,10 @@ internal class DimensionPickerDialog(
     private val onSelectionChanged: (Set<Long>) -> Unit,
     private val onSingleSelected: (Long?) -> Unit,
     private val onAddRequested: (String) -> Unit,
-    private val onDismissed: () -> Unit
+    private val onDismissed: () -> Unit,
+    /** SearchPage 复用：不显示 None / Add（条件用 chip 删除；不在选择器里新建维度）。 */
+    private val showNone: Boolean = true,
+    private val showAdd: Boolean = true
 ) {
     private val options = ArrayList(initialOptions)
     private val selected = LinkedHashSet(initialSelected)
@@ -108,7 +111,7 @@ internal class DimensionPickerDialog(
                 root.addView(hv, LinearLayout.LayoutParams(MATCH, WRAP))
             }
 
-            // 搜索框：与 FilterSheet 同一套 M3E 胶囊填充式输入
+            // 搜索框：M3E 胶囊填充式输入
             val search = EditText(this).apply {
                 hint = L.t("filter_search_short")
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, TypeRole.BodyLarge.size)
@@ -136,14 +139,22 @@ internal class DimensionPickerDialog(
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(Space.s), 0, 0)
             }
-            val none = buildNoneRow()
-            noneRow = none
-            actions.addView(none, LinearLayout.LayoutParams(MATCH, WRAP))
-            actions.addView(View(this), LinearLayout.LayoutParams(MATCH, dp(Space.xxs)))
-            val add = buildAddRow()
-            addRow = add
-            actions.addView(add, LinearLayout.LayoutParams(MATCH, WRAP))
-            root.addView(actions, LinearLayout.LayoutParams(MATCH, WRAP))
+            if (showNone) {
+                val none = buildNoneRow()
+                noneRow = none
+                actions.addView(none, LinearLayout.LayoutParams(MATCH, WRAP))
+            }
+            if (showNone && showAdd) {
+                actions.addView(View(this), LinearLayout.LayoutParams(MATCH, dp(Space.xxs)))
+            }
+            if (showAdd) {
+                val add = buildAddRow()
+                addRow = add
+                actions.addView(add, LinearLayout.LayoutParams(MATCH, WRAP))
+            }
+            if (actions.childCount > 0) {
+                root.addView(actions, LinearLayout.LayoutParams(MATCH, WRAP))
+            }
 
             val cap = txt(L.t("dim_closest"), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                 visibility = View.GONE

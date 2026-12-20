@@ -48,20 +48,34 @@ internal class RightPane(private val act: MainActivity) {
     private var paneMotion: ValueAnimator? = null
     private var paneAnimateNext = false
 
-    fun openEditor(r: Record?, origin: View? = act.fab) {
+    fun openEditor(
+        r: Record?,
+        origin: View? = act.fab,
+        entryId: Long = -1L,
+        returnPage: Int = 0
+    ) {
         act.run {
+        // 从搜索页 / 带 IME 的页面打开时，先收系统键盘，避免 IME inset 残留把编辑页压扁。
+        hideKeyboard()
+        currentFocus?.clearFocus()
+        resetImeInset()
+        editorReturnPage = returnPage
         editorOpen = true
-        editId = r?.id ?: -1L
-        draftIncome = r?.income ?: false
-        draftDate = r?.day() ?: LocalDate.now()
+        val id = r?.id ?: entryId
+        editId = id
+        val discEntry = if (id >= 0) store.db.entry(id) else null
+        val accs = store.accounts()
+        val accById = accs.associateBy { it.id }
+        // 搜索页可以打开转账 / 期初 / 任意凭证：没有 Record 投影时从 Entry 回填。
+        draftIncome = r?.income ?: (discEntry?.let { kindOf(it, accById) == FlowKind.INCOME } ?: false)
+        draftDate = r?.day() ?: discEntry?.day() ?: LocalDate.now()
         amountText = r?.let { editor.numText(it.amount) } ?: ""
-        draftNote = r?.note ?: ""
+        draftNote = r?.note ?: discEntry?.memo ?: ""
         // 维度不在 Record（旧口径投影）里，编辑时从凭证的分录读回
-        val dims: Pair<Long?, Long?> = if (r != null) store.dimensionsOf(r.id) else (null to null)
+        val dims: Pair<Long?, Long?> = if (id >= 0) store.dimensionsOf(id) else (null to null)
         draftProjectId = dims.first
         draftMerchantId = dims.second
         draftTagIds.clear()
-        val discEntry = if (r != null) store.db.entry(r.id) else null
         draftDiscount = discEntry?.discountMinor ?: 0L
         draftDiscountNote = discEntry?.discountNote ?: ""
         draftNotInBudget = discEntry?.notInBudget ?: false
@@ -73,13 +87,15 @@ internal class RightPane(private val act: MainActivity) {
         // 外币：优先用凭证上的汇率快照，否则带出该币种上次手工填的值
         draftRateMicro = discEntry?.postings?.firstOrNull { it.origCurrency.isNotEmpty() }?.rateMicro
             ?: 0L
-        if (r != null) draftTagIds.addAll(store.entryTagIds(r.id))
+        if (id >= 0) draftTagIds.addAll(store.entryTagIds(id))
 
-        val accs = store.accounts()
         val type = if (draftIncome) AccType.INCOME else AccType.EXPENSE
-        // 用分录真实的 accountId 找分类，不再从 Record.category（legacyKey ?: "other"）反推：
-        // 自建科目会全部塌成 "other"，已隐藏的旧科目也可能被悄悄换成别的分类。
-        val accById = accs.associateBy { it.id }
+        // 从搜索页按 entryId 打开（没有 Record 投影）时，单腿表单要把转账 / 收支的
+        // 完整草稿从 Entry 还原出来；否则转账会落成金额 0 的支出表单。
+        // Record 路径保持原样，避免改动首页既有编辑行为。
+        val simple = if (r == null && discEntry != null) {
+            SplitLedger.simpleDraft(discEntry, accById, store.baseCurrency)
+        } else null
         // 多腿 / 非常规凭证：直接进多腿编辑器，避免单腿表单只取第一条损益腿 + 第一条账户腿而丢腿。
         if (discEntry != null && !SplitLedger.isSimple(discEntry, accById, store.baseCurrency)) {
             draftSplit = true
@@ -107,6 +123,15 @@ internal class RightPane(private val act: MainActivity) {
         } else {
             cash?.id ?: 0L
         }
+        if (simple != null) {
+            draftIncome = simple.income
+            draftTransfer = simple.transfer
+            if (simple.categoryId != 0L) draftCatId = simple.categoryId
+            draftAccountId = simple.accountId
+            draftToAccountId = simple.toAccountId
+            amountText = editor.numText(simple.amountMinor / 100.0)
+            if (simple.rateMicro > 0L) draftRateMicro = simple.rateMicro
+        }
         // 平板：编辑是贴着右边缘的面板（正好盖住首页右栏），列表继续可见/可滚。
         // 手机仍然是 FAB → 全屏的 container transform。
         if (isExpandedWindow()) {
@@ -119,6 +144,11 @@ internal class RightPane(private val act: MainActivity) {
         if (page == 0) homeScrollRestoreY = homeScrollY
         containerTransform(origin, closing = false) {}
         }
+    }
+
+    /** 搜索页结果：任何可见凭证（含转账 / 期初）都按 id 打开；返回时回搜索页。 */
+    fun openEditorEntry(entryId: Long, origin: View? = null) {
+        openEditor(null, origin, entryId = entryId, returnPage = SearchPage.PAGE_ID)
     }
 
     /** 设置页「汇率」行右侧：`3 / 8` = 已登记币种数 / 外币总数。纯数字，不用翻译。 */
@@ -145,6 +175,8 @@ internal class RightPane(private val act: MainActivity) {
         act.run {
         // 面板是独立 overlay，收页时必须一起收掉，否则会浮在首页上
         AmountPad.dismiss()
+        val returnPage = editorReturnPage
+        editorReturnPage = 0
         editorOpen = false
         editId = -1L
         draftSplit = false
@@ -153,6 +185,10 @@ internal class RightPane(private val act: MainActivity) {
         if (editingInPane) {
             editingInPane = false
             dismissEditorPane()
+            return
+        }
+        if (returnPage != 0) {
+            showPage(returnPage, PageAnim.SLIDE_BACK)
             return
         }
         containerTransform(fab, closing = true) { editId = -1L }

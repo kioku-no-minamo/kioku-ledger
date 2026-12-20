@@ -17,6 +17,39 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.89", "2026-12-20", listOf(
+            i(
+                "搜索重构为独立整页：入口仍是 Home 月份条右侧的搜索按钮与筛选 chip 主体，旧「Search & filter」底部面板移除。" +
+                    "关键字实时搜全部凭证的备注（主备注 / 折扣备注 / 退款备注，含转账与期初），结果带高亮片段；每个搜索条件都显示为可编辑 chip，" +
+                    "全部 AND：日期 range（开始 / 结束日期选择器）、类型（支出 / 收入 / 转账 / 期初）、项目、商户、标签、账户（含归档）、" +
+                    "科目（选父科目同时命中子分类）、金额 range（本位币，可只填一边）。+ Add condition 添加，点 chip 编辑，× 删除，Clear 一键清空；" +
+                    "结果跨全部月份（含转账 / 期初；退款凭证不单列，退款备注挂在原凭证上），最多渲染 80 条并提示；点结果可编辑任意凭证，关闭 / 保存 / 删除后回搜索页。" +
+                    "条件复用全局筛选状态，Home / Stats / Reports / Vouchers / 日历共用；Home 的日 / 收支快速筛选进搜索页时转为 Date / Type 条件，" +
+                    "日期 range 生效时回 Home 会切到起始月。修复从带系统键盘的搜索框进编辑页时 IME inset 残留把内置金额键盘拉高、编辑页只剩金额的问题。无 schema 变更。",
+                "Search is now a standalone full page: the entry points are still the Home month-bar search button and filter chips; the old " +
+                    "Search & filter bottom sheet is removed. The keyword field live-searches notes on every entry (main note, discount note, " +
+                    "refund notes — including transfers and opening balances) with highlighted snippets. Every condition appears as an editable " +
+                    "chip and all conditions are AND: date range (start / end date pickers), type (expense / income / transfer / opening), " +
+                    "project, merchant, tag, account (including archived), category (a parent category also matches its subcategories), and " +
+                    "amount range (base currency, either side optional). + Add condition adds one, tap a chip to edit, × removes it, Clear removes " +
+                    "all. Results span all months (including transfers / opening balances; refund entries stay hidden and their notes appear on " +
+                    "the original entry), render up to 80 rows with a hint when truncated, and tapping one opens that voucher for editing — " +
+                    "closing, saving or deleting returns to the search page. Conditions reuse the global filter state so Home, Stats, Reports, " +
+                    "Vouchers and the calendar follow them; Home's quick day / income-expense filters become Date / Type conditions on entering " +
+                    "search, and returning Home jumps to the start month of an active date range. Fixed the stale IME inset that stretched the " +
+                    "built-in amount keypad and left only the amount visible when opening an editor from a search field with the keyboard up. " +
+                    "No schema changes.",
+                "検索を独立した全画面ページに再構成：入口は Home の月バー右の検索ボタンと絞り込みチップのまま、旧 Search & filter ボトムシートは削除。" +
+                    "キーワード欄は全仕訳のメモ（主メモ / 割引メモ / 返金メモ。振替・期首残高も含む）を即時検索し、ハイライト付き抜粋を表示。" +
+                    "すべての条件は編集可能なチップで表示し、すべて AND：日付範囲（開始 / 終了日ピッカー）、種類（支出 / 収入 / 振替 / 期首残高）、" +
+                    "プロジェクト、加盟店、タグ、勘定（アーカイブ含む）、科目（親科目はサブカテゴリにも一致）、金額範囲（基準通貨・片側のみも可）。" +
+                    "＋ Add condition で追加、チップをタップして編集、× で削除、Clear で一括解除。結果は全月から検索（振替・期首残高を含み、返金仕訳は単独では" +
+                    "表示せず返金メモを元仕訳に表示）し、最大 80 件を描画（省略時はヒント表示）。結果をタップすると任意の仕訳を編集でき、閉じる / 保存 / 削除後は" +
+                    "検索ページに戻ります。条件はグローバル絞り込み状態を共有し、Home / Stats / Reports / Vouchers / カレンダーにも適用。Home の日付・収支の" +
+                    "クイック絞り込みは検索ページで Date / Type 条件に変換され、日付範囲がある場合は Home に戻ると開始月へ移動します。キーボードを開いた検索欄から" +
+                    "編集ページに入ると IME inset が残って金額キーパッドが伸び、金額しか見えなくなる問題も修正。schema 変更なし。"
+            )
+        )),
         Entry("3.88", "2026-12-20", listOf(
             i(
                 "修复 Search & filter 的滚动手势：在已滚动的备注结果 / 筛选列表里向下滑会误拖收起整个面板，而不是把列表滚回顶部。" +

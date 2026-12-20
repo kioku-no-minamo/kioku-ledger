@@ -1,4 +1,4 @@
-# 交接（v3.88 · M3E 全项目版）
+# 交接（v3.89 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
 > 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
@@ -8,17 +8,17 @@
 
 ```bash
 git log --oneline --decorate -5     # 最新 tag 与 HEAD 应一致
-git describe --tags --always        # 应为 v3.88
+git describe --tags --always        # 应为 v3.89
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
 ```
 
 - 项目：**Minamo Ledger**（`minamo-ledger`），作者 / 版权：**kioku-no-minamo（記憶の水面）**；包名 `com.kiokunominamo.ledger`。
-- 版本：**3.88 / versionCode 102**（tag `v3.88`）。schema **16**；四语（zh / en / ja / la）。
+- 版本：**3.89 / versionCode 103**（tag `v3.89`）。schema **16**；四语（zh / en / ja / la）。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-20）：ColorOS / Android 16，1216×2640，真机数据 919 条 / 32 账户 / 5 标签 / 87 商户 / 无预算 / 无周期规则，schema 16，App 语言 **English**，3.88 已覆盖安装；深色 / 当前；**wm size 默认（override reset）/ density 476 / font_scale 0.9 / 竖屏**；桌面第 5 页还留着 3.54 小组件样张。3.87/3.88 的临时备注搜索凭证 / 退款 / 折扣备注已清理，3.85 的临时子分类 / 预算 / USD 规则也已还原。
-- 还没做的事在 §11。
+- 目标设备状态（2026-12-20）：ColorOS / Android 16，1216×2640，真机数据 919 条 / 1838 postings / 32 账户 / 5 标签 / 87 商户 / 无预算 / 无周期规则，schema 16，App 语言 **English**，3.89 已覆盖安装；深色 / 当前；**wm size 默认（override reset）/ density 476 / font_scale 0.9 / 竖屏**；桌面第 5 页还留着 3.54 小组件样张。3.89 的临时 `ZZTEST` 支出与红字冲销已清理；3.87/3.88 的临时备注搜索凭证 / 退款 / 折扣备注已清理，3.85 的临时子分类 / 预算 / USD 规则也已还原。
+- 还没做的事在 §11。3.89 搜索页 / 条件 / 任意凭证编辑的实测记录在 §10。
 
 ## 1. 这是什么
 
@@ -26,7 +26,7 @@ python tools/check_m3e.py
 
 ## 2. 构建、测试、真机
 
-Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 33s，66 源文件 / 247 类，APK 11,248 KB）。3.82 起 `build.ps1` 用 `-A` 把 `app/src/main/assets` 打进 APK；Kotlin 源文件用相对路径（cmd.exe 8K 限制）。
+Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 31s，67 源文件 / 246 类，APK 11,260 KB）。3.82 起 `build.ps1` 用 `-A` 把 `app/src/main/assets` 打进 APK；Kotlin 源文件用相对路径（cmd.exe 8K 限制）。
 
 - Termux：`./build.sh`（工具链见 README；必须用 Termux 原生 arm64 `aapt2`，SDK 里的 x86_64 版会 `Exec format error`）。
 - Windows 工具链默认 `C:\ProgramData\minamo-ledger-toolchain`：kotlinc、`android-37.0/android.jar`、`build-tools/36.0.0`、与设备同签名的 debug keystore。`build.ps1` / `build.sh` 两边参数要同步（`aapt2 compile --dir`、d8 参数、minSdk / targetSdk / jvm-target）。
@@ -37,19 +37,19 @@ Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .
 .\tools\test_ledger.ps1        # 纯 JVM（含 SpringCurve）；Windows 脚本会带齐所有纯逻辑源
 python tools\check_i18n.py      # 四语齐平 + 占位符
 python tools\check_m3e.py       # M3E 静态守卫
-.\tools\verify_smoke.ps1        # 真机 11 项（要求：中文界面、已装当前 APK、UTF-8 with BOM）
+.\tools\verify_smoke.ps1        # 真机 11 项；**按用户要求暂停，不要运行**
 ```
 
 - 真机自检：设置 → 关于 → **长按版本胶囊** → `adb logcat -d -s MinamoLedgerSelfTest`（22 项）。
 - 截图：`adb shell screencap -p /data/local/tmp/x.png` → pull → scp 到 `shots/`（gitignore）。测试期间改过的预算 / 规则 / 语言要还原；数据操作前先备份 DB（root `su`）。
 
-## 3. 当前基线（2026-12-20 · v3.88 实测）
+## 3. 当前基线（2026-12-20 · v3.89 实测）
 
-- 纯逻辑：**436 passed, 0 failed**（+23：`NoteSearch` 字段 / 分词 / 引号 / 全半角 / 跨字段 AND / 退款去重 / 区间 / snippet 高亮 / 备注筛选分支）。
-- SelfTest（真机）：**22 项 PASS**，schema 16，`visible=919/919`（以测试时数据为准，不写死）。
-- i18n：四语 **`zh=en=ja=la=462`，`used=408`**；3.87 新增 5 个（`filter_notes`、`filter_notes_empty`、`filter_note_use`、`filter_notes_show_all`、`filter_notes_show_less`）并更新筛选标题 / 搜索 hint。
+- 纯逻辑：**459 passed, 0 failed**（3.89 +23：`SearchFacts` 10 项 + 日期 range / 账户 / 科目 / 金额 range / 类型条件 13 项；3.87 的 `NoteSearch` 26 项仍保留）。
+- SelfTest（真机）：**22 项 PASS**，schema 16，`visible=919/919`（3.89 装好后复跑，以测试时数据为准）。
+- i18n：四语 **`zh=en=ja=la=476`，`used=411`**；3.89 新增 14 个 search key 并改 `filter_title` = Search / `filter_search_short` = 通用 `Search…`；旧 FilterSheet 专属 key 暂留表内（不再使用）。
 - `check_m3e.py`：hard failures 0，warnings 0。
-- 构建：**66 源文件 / 247 类 / `MinamoLedger-3.88.apk`**（11,248 KB；assets 2 个 TSV，约 202KB raw / 100KB APK 内压缩）。
+- 构建：**67 源文件 / 246 类 / `MinamoLedger-3.89.apk`**（11,260 KB；assets 2 个 TSV，约 202KB raw / 100KB APK 内压缩）。
 - `verify_smoke.ps1`：**按用户要求暂停**（不再运行；旧 3.57 记录保留在历史里）。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
 - 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）+ `shots/home-compact.png`（3.65 Home 紧凑栈）、`stats-compact.png`、`reports-compact.png`、`backups-compact.png`；`chord-total.png`（3.64 Chord Total 胶囊）；`ret.mp4` / `ret-f07.png`（3.66 修复前返回重影）与 `ret2.mp4` / `ret2-f06.png` / `ret2-f10.png` / `ret2-frames-a.png`（3.66 修复后）；`ret5.mp4` / `ret5-f14.png`（3.67 修复前：黑块停 FAB 下方）、用户截图 `user-return-ghost.jpg`、`ret6.mp4` / `ret6-f10.png` / `ret6-f20.png` / `ret6-f28.png`（坐标修复后普通路径）、`ret7.mp4` / `ret7-f20.png`（坐标修复后 stale 路径）；`ret8.mp4` / `ret8-f20.png` / `ret8-f26.png` / `after-edit-return.png`（3.68 编辑行返回：落点回原行 + 恢复滚动）；`ret9.mp4` / `ret9-f10.png` / `ret9-f12.png` / `ret9-f14.png` / `ret9-f20.png` / `ret9-frames.png`（3.69 container 收尾 incoming 行快照 + 无空板）；`preview/icon_*.svg`。
@@ -66,7 +66,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **周期 / 多币种（3.85）**：`firstDue` / `advance` / `finalState` 纯函数；支持 monthly / weekly / biweekly / yearly / workday。`Recurring.dueEntries(today, rules, accounts, baseCurrency, rateOf)` 的规则 `amountMinor` 始终按**账户币种**；外币调用 `Ledger.expenseFx/incomeFx`（账户腿 orig/currency/rate，科目腿折本位币）。缺汇率返回 0 → 该规则不记、`postDueRules` 只推进真正生成凭证的规则；Recurring 行显示 `recurring_missing_rate`。使用记账时最新汇率，无 per-rule 币种 / 汇率字段。
 - **预算**：`Ledger.budgetMeter()` 与 widget / 首页共用；按科目预算时只比较已设预算科目（合计使用额度）；未设科目预算回落旧单一总额；未设额度 `over=false`、ratio=0。**3.85**：`budgetMeter` 加可选 `budgetExpenseMinor`（旧总额用），Home / Widget 传 `budgetExpenseOf()` / `subjectSpendOf(..., includeNotInBudget=false)`；`subjectSpendOf` 跳过 `notInBudget` 凭证并把 child 花费同时累加到 root（父级预算汇总子分类）。退款继承 `notInBudget`。
 - **科目排序 / 隐藏 / 子分类**：`CategoryOrder.kt`（categoryParent / roots / children / active / hidden / display / pickerChoices / move / hide / show / ranks / needsSync）。子分类复用 `parent_id`（只一层），继承父 `legacyKey`；`active` 按「父 → 子 → 下一个父」顺序。隐藏只影响选择；子分类隐藏自己，隐藏父级则整棵子树从 active 消失（子项 archived 不写，父恢复后回来）；最后一个可见 root 不可隐藏；move 只在同级（root 子树跟随）；Show 追加到末尾。New record 的 top-level / Subcategory 两行选择由 `EditorView.refreshCats` 实现；预算 / Recurring 用 `categoryPathLabel`（`父 · 子`）。
-- **备注搜索 / 筛选（3.87）**：`NoteSearch.kt` 纯逻辑；字段 = 主备注 `memo` + `discountNote` + 关联退款凭证的 `memo`（与主备注 / 折扣备注重复的退款备注去重，退款凭证不单独显示）。空白分词 AND（可跨字段）、`"..."` / `“...”` 短语、全角 ASCII / 全角空格 / 小写折叠（长度不变 → 高亮可映射回原文）；原文子串匹配，不做备注拼音 / 模糊。`DimFilter.note` 是备注筛选；`Store.matches` 把 `NoteSearch.fields` 传给 `matchesFilters(noteFields=...)`；`filterContext` 仅在带 note 时取 `refundNotesByEntry()`；`Store.searchNotes` 全账扫描返回 `NoteHit(entry, record, matches)`，结果日期新→旧。备注筛选与维度 / day / kind 同走 AND，Home / Stats / Reports / Vouchers / 日历全部生效。
+- **搜索 / 备注 / 搜索页（3.87 → 3.89）**：`NoteSearch.kt` 纯逻辑；字段 = 主备注 `memo` + `discountNote` + 关联退款凭证的 `memo`（重复退款备注去重，退款凭证不单独显示）。空白分词 AND（可跨字段）、`"..."` / `“...”` 短语、全角 ASCII / 全角空格 / 小写折叠（长度不变 → 高亮可映射回原文）；原文子串匹配，不做备注拼音 / 模糊。关键字只搜备注（含转账 / 期初的 memo）；项目 / 商户 / 标签 / 账户 / 科目名称由条件选择器的 `DimSearchEngine` 搜索。`DimFilter`（`Ledger.kt`）除 isProject / isTag / day / kind / note 外，3.89 增 `isAccount`、`isCategory`、`fromDate`、`toDate`、`amountMinMinor`、`amountMaxMinor`、`entryKind`；`isDim` 仍只区分 day / kind 非 dim。`matchesFilters` 对这些分支一律 AND：date 闭区间（ISO 可空端）、amount 闭区间、entryKind、accountIds 命中任一 posting、categoryIds（`SearchFacts.categoryIds`：损益腿 + top-level 父科目；选父级命中子分类）。`Store.matches` 只在对应条件存在时用 `SearchFacts.entryKind/amountMinor/categoryIds` 算事实；`filterContext` 在 kind / entryKind / account / category / amount 时取一次 `accountMap()`；`refundNotesByEntry()` 为 public，供搜索页高亮与 `matches` 复用。`SearchPage.kt` 是独立整页（页面 id 10，`SECONDARY_PAGES`，入口 `MainActivity.openSearchPage()`）：关键字输入 140ms debounce；条件都以 chip 呈现，点 chip 编辑 / × 删除 / Clear 全清 / `+ Add condition` 九类菜单；Date 用两次 `MiniDatePicker`；Type 支出收入写 `kind`（Home `chosenKind` 兼容）、转账期初写 `entryKind`；Account / Category / Project / Merchant 复用 `DimensionPickerDialog(showNone=false, showAdd=false)`（含归档 / 隐藏选项）；Tags 多选一次生成多个 AND chip；Amount 对话 min/max 本位币（仅单边可，自动交换）；同类型 Date / Amount / Type / Keyword 只保留一条，项目 / 商户 / 账户 / 科目可多个。结果取 `entriesMatching(filters)` 后排除 refund / fee 自身，跨全部月份、日期新→旧，最多渲染 `SearchPage.RESULT_LIMIT=80` 条并提示总数；行内含原币 / 本位币金额、日期、账户（转账 from→to）、项目 / 商户 / 标签、备注高亮。条件仍写回全局 `act.dimFilters`：Home hero / 预算 / 列表 / 日历、Stats、Reports、Vouchers 全沿用；Home chip 主体一律进搜索页；进页时把 `day` 换算成绝对日期 range；回 Home 时 `showPage` 若见日期 range 把 `month` 切到 fromDate（无则 toDate）所在月。点任意结果 → `RightPane.openEditorEntry(id, row)`：`editorReturnPage=10`，无 Record 投影时从 Entry 还原草稿，单腿转账用 `SplitLedger.simpleDraft` 回填 `draftTransfer / draftToAccountId / amount`，多腿 / 期初走 `SplitEditorPage`；关闭 / 保存 / 退款 / 删除后按 `editorReturnPage` 回搜索页。`showPage` 记录来源时排除 page==3，避免搜索页再返回回编辑页。**关键坑**：`FilterSheet` 在 3.89 已删除；`Store.searchNotes/NoteHit` 同时移除；`NoteSearch` 仍被 `matchesFilters` 与 `SearchPage` 使用。
 - **报表**：`net = assets − liabilities`；`equity + surplus = equity + (income − expense)`；试算 `Σ debit == Σ credit`；报表 hero / trial / equation 都是本位币全账口径；账户明细行显示原币；多币种汇总只按币种列，不相加。
 - **金额**：内部一律 Long minor（分）；`moneyText` / `Currencies.format` 负责显示；`HALF_UP`。
 
@@ -98,8 +98,8 @@ python tools\check_m3e.py       # M3E 静态守卫
 1. `AndroidManifest.xml`：versionCode +1 / versionName；`AppInfo.FALLBACK_VERSION` 同步。
 2. `CHANGELOG.md` 顶部 + `Changelog.kt` 顶部 Entry（中 / 英 / 日；la 回落英文）同版本同日期。
 3. 更新 README（当前版本 / 功能 / 限制 / 许可）与 HANDOFF §0/§3/§10–§12 的数字；`docs/M3E_NOTES` 只在规范变化时改。
-4. 全量验证：`test_ledger.ps1`、`check_i18n.py`、`check_m3e.py`、`build.ps1`、装机、SelfTest、`verify_smoke.ps1`（临时中文 → 恢复 English）、截图、`git diff --check`。
-5. `git add -A && git commit` → annotated tag `v3.57` → 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.57..HEAD` = 0。
+4. 全量验证：`test_ledger.ps1`、`check_i18n.py`、`check_m3e.py`、`build.ps1`、装机、SelfTest、截图、`git diff --check`。`verify_smoke.ps1` **按用户要求暂停，不要运行**（3.57 的 11/11 仅是历史记录）。
+5. `git add -A && git commit` → annotated tag `v3.89` → 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.89..HEAD` = 0。
 
 ## 8. 关键文件
 
@@ -115,8 +115,9 @@ python tools\check_m3e.py       # M3E 静态守卫
 | `EditorView` / `Keypad` / `AmountPad` / `ToggleRow` | 记账表单（含 top-level / Subcategory 两行 chip 与 Not in budget 勾选）+ 内置键盘 + 金额面板 + 通用勾选行 |
 | `SplitLedger.kt` / `SplitEditorPage.kt` | 多腿凭证纯逻辑（check / buildEntry / fromEntry / simpleDraft）+ 拆分编辑器（更多 → 拆分为多腿） |
 | `SettingsView` / `AccountsPage` / `RecurringPage` / `VouchersPage` / `RatesPage` / `BackupsPage` | 设置与二级页面 |
-| `Dialogs` / `MainDialogs` / `DatePicker` / `TimePicker` / `FilterSheet` / `MoreSheet` / `BottomSheet` / `RightPane` | 对话框、选择器、面板、右栏 |
-| `Ledger.kt` / `Vouchers.kt` / `SproutsCsv.kt` / `CategoryOrder.kt` / `NoteSearch.kt` / `Currency.kt` / `Holidays.kt` | 纯逻辑（不依赖 Android）；`NoteSearch` = 备注字段 / 分词 / 匹配 / snippet 高亮 |
+| `SearchPage.kt` / `SearchFacts.kt` | 搜索独立整页（条件 chips / 菜单 / 选择器 / 日期·金额 / 结果行 / 编辑返回） / 搜索事实纯逻辑（entryKind、amountMinor、categoryIds） |
+| `Dialogs` / `MainDialogs` / `DatePicker` / `TimePicker` / `MoreSheet` / `BottomSheet` / `RightPane` | 对话框、选择器、面板、右栏（FilterSheet 已在 3.89 删除） |
+| `Ledger.kt` / `Vouchers.kt` / `SproutsCsv.kt` / `CategoryOrder.kt` / `NoteSearch.kt` / `SearchFacts.kt` / `Currency.kt` / `Holidays.kt` | 纯逻辑（不依赖 Android）；`NoteSearch` = 备注字段 / 分词 / 匹配 / snippet 高亮；`SearchFacts` = 搜索类型 / 金额 / 科目汇总 |
 | `Store.kt` / `Db.kt` / `Sync.kt` / `RateFetch.kt` | 数据门面 / SQLite schema 16 / WebDAV / 汇率拉取 |
 | `Widget.kt` + `res/layout/widget_ledger.xml` | 桌面小组件 |
 | `Changelog.kt` / `SelfTest.kt` / `L*.kt` | 更新日志 / 真机自检 / 四语表 |
@@ -131,7 +132,10 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **高度裁切动画不要在结束时换内容**（3.60 修）：Home 日历收起曾保留整月内容把高度缩到一行，结束才换成锚点周——卷帘时看到表头 / 第一周，最后突然跳到 13–19。现在用**不透明色板** overlay（星期表头 + 锚点周）盖住顶部，只让色板里的内容 effects 淡入，同时 body 高度走 spatial 弹簧，`onEnd` 同帧替换后再移除 overlay。注意 overlay 必须不透明（只 fade 内容），否则下面的旧行 / 金额会透上来形成重影；overlay 还要吞掉点击，避免收起到一半误选日期。
 - **垂直留白要量 box，不要只看 padding**（3.61 修）：Home 日历收起面板 80dp 时，上边界→星期表头 4dp、日期→下边界 24dp（空金额槽 16dp + 行底 4dp + 面板底 4dp）。锚点周无金额时走 compact 周条（不画金额槽，日号在 40dp 触达格内居中，内容 padding 上 8dp / 下 0dp）→ 上 / 表头→日期 / 下均 12dp；有金额周仍留金额槽（内容上 4 / 下 4，去掉行底 4）→ 上下各 8dp。两种形态总高都 84dp。改完用 uiautomator 量 TextView bounds，别只减底部 padding 掩盖空槽。
 - **Home 统计卡等高（3.86 修）**：`statTile` 的 head 是水平 LinearLayout；右卡 chevron 18dp（54px）比单行 label（44px）高，会让 Balance tile 单独高 10px，标题 / 金额基线跟着下移 5 / 10px。现在 head 统一 `minimumHeight = dp(Size.iconSmall)`；以后给单边 tile 加更大的 trailing 图标 / 按钮时，要让两侧 head 共用 min height，别靠 WRAP 内容自行对齐。
-- **FilterSheet 备注搜索与键盘（3.87）**：BottomSheet overlay 挂在 `android.R.id.content`，不在 MainActivity 会缩的 `host` 里；Android 15+ 必须在 overlay 自己用 `WindowInsets.Type.ime()` 加底部 padding，否则搜索框 / 结果 / Clear/Apply 都在键盘底下。搜索中隐藏 hint 和 All 行、列表上限 38% → 21%（`fitScroller` 按 `rootWindowInsets` IME 重算）；改 ScrollView layoutParams 后必须补一轮 `post { requestLayout() }`，只改一次在 layout 回调里会被吞（真机 `scroller.height` 仍 1097 而非 554 的坑）。`key()` 已按 `q:/d:/k:/t:/p:/m:` 分命名空间，别退回 `prefix+id`（day=6 与商户 id=6 会互相覆盖）。
+- **FilterSheet 备注搜索与键盘（3.87；FilterSheet 已被 3.89 SearchPage 取代，BottomSheet 的 IME 让位仍对 AmountPad 生效）**：BottomSheet overlay 挂在 `android.R.id.content`，不在 MainActivity 会缩的 `host` 里；Android 15+ 必须在 overlay 自己用 `WindowInsets.Type.ime()` 加底部 padding，否则搜索框 / 结果 / Clear/Apply 都在键盘底下。搜索中隐藏 hint 和 All 行、列表上限 38% → 21%（`fitScroller` 按 `rootWindowInsets` IME 重算）；改 ScrollView layoutParams 后必须补一轮 `post { requestLayout() }`，只改一次在 layout 回调里会被吞（真机 `scroller.height` 仍 1097 而非 554 的坑）。`key()` 已按 `q:/d:/k:/t:/p:/m:` 分命名空间，别退回 `prefix+id`（day=6 与商户 id=6 会互相覆盖）。
+- **搜索页 → 编辑页的 IME / 内置键盘（3.89 修）**：从搜索框（系统键盘开）点结果直接 `containerTransform` 建编辑页，会把编辑页建在被旧 IME inset 压扁的宿主里，随后内置金额键盘按压缩高度定高 → 编辑页只剩金额、ScrollView 只有 ~530px，页面无法滚到 Note / Save。现在 `SearchPage.resultRow` 先 `flushSearchNow()`、`hideKeyboard()`（必须在 `clearFocus()` 之前，否则 `hideKeyboard()` 取不到 `currentFocus.windowToken` 直接 return）、再延迟 320ms 等 IME 真正退场后才 `openEditorEntry`；`MainActivity.resetImeInset()` 在 `showPage` / `openEditor` 立刻复位 host 底部 padding；`editorPage` 里仍要保留正常 keypad 高度（修后 ScrollView [0,135][1216,1590]）。`showPage` 切页也调 `hideKeyboard + resetImeInset`，避免其它路径带 IME 切页压扁。别把延迟去掉，也不要把 `clearFocus` 放到 `hideKeyboard` 前面。`EditorView` 的 `keypadFullHeight` 是按下述高度捕获的，压扁后会被放大并固化。
+- **搜索条件 / Home 联动（3.89）**：条件仍写回 `act.dimFilters`，所以改 `DimFilter` 时 `Store.matches` / `filterContext` 的「是否需要 accountMap」判断要一起改（漏了会 silently 不命中）；`SearchFacts.categoryIds` 的父级是 `parent.leaf` 的 top-level 科目（子分类挂在其下；根「支出/收入」是 is_group 不参与）。Home 日历的 `day` 是相对当月的，`openSearchPage()` 先换算成绝对 `fromDate/toDate`，否则跨月会错日；Home chip 主体现在一律进搜索页，`toggleDay` / `toggleKind` 分别会替换日期 range / Type 条件。回 Home 时 `showPage(0)` 若此前是搜索页且有日期 range，会把 `month` 切到 fromDate 所在月，避免「搜到了回 Home 却空」；只有回 Home 的 `showPage` 才做，不影响从其它页进 Home。搜索页结果上限 80，别以为漏数据（有 `search_show_limited` 提示）。
+- **任意凭证编辑 / 返回搜索页（3.89）**：`openEditorEntry(id, origin)` 设置 `editorReturnPage=10`；`openEditor` 无 Record 时要从 Entry 还原草稿：单腿走 `SplitLedger.simpleDraft`（转账必须设 `draftTransfer/draftToAccountId/amountText=numText(simple.amountMinor/100.0)`，否则会落成 0 元支出表单，3.89 首版踩过），多腿 / 期初走 `SplitEditorPage`。退出路径分散在 `RightPane.closeEditor`、`EditorView.saveEntry`、`EditorView` 退款、`SplitEditorPage.save`、`MainDialogs.confirmDeleteById`，新增退出路径时必须各自消费并清零 `editorReturnPage`。`showPage` 里 `if (p in SECONDARY_PAGES && page !in SECONDARY_PAGES && page != 3)` 的 `page != 3` 不能去掉：editor 回搜索页时若把 pageOrigin 记成 3，搜索页再返回会回到编辑页。`onConfigurationChanged` 展开编辑时，底页要按 `editorReturnPage` 选搜索页而不是固定 0。
 - **BottomSheet 下拉 vs 列表滚动（3.88 修）**：`DragHolder.onInterceptTouchEvent` 只要向下超过 slop 就抢手势，曾导致已滚动列表无法向下滑回顶部（直接拖走 / 收起 sheet）。现在 `ACTION_DOWN` 时用 `scrollableAt(rawX, rawY)` 找触摸点下最深的可垂直滚动子 View，并记录 `scrollGesture = scrollable.canScrollVertically(-1)`：列表不在顶部则本次手势不拦截，交给 ScrollView；列表到顶后的下拉才拖 sheet。另加 `|dy| > |dx|` 防横滑误触。以后 BottomSheet 里加 ScrollView / 多行 EditText 都不用额外处理；**别只靠 dy > slop 判断**。列表顶部下拉收起是保留行为。
 - **多腿不能只加几个输入框**（3.62）：①符号：借/贷不是按账户类型自动决定（货基申赎 / 换汇是资产↔资产），必须显式 `debit`，落到 `Posting.amountMinor = base × balanceSign × ±1`；②外币腿必须自带原币 + 汇率，才能做出 `USD $1000 @7.2 贷 7200 + CNY 7150 借 + 损失 50 借` 这种汇兑损益；③校验用与保存完全相同的 `SplitLedger.check` 汇总本位币（避免 UI 说平衡、落库却差 1 分）；④`Record/Stats/HomeDetail/openEditor` 原来都只认第一条损益腿：必须用 `Record.parts` 拆统计、用 `fromEntry` 回填、并真用单腿工厂重建 postings 比对（`simpleDraft`）决定走单腿还是多腿——否则打开旧的 3 腿凭证会被截断，拆分类在统计里会少算；⑤`save` 时表单单腿外币金额要取 `r.origAmount`，不能取 `r.amount`（base）。
 - **四张 Stats 图的坑**（3.63）：①Sankey / Chord 的流只收「纯支出凭证」（借方全是费用、贷方全是资产/负债/权益）；FX 汇兑带损失同时借资产账户，必须排除，否则把 7200 的换汇当成 7200 的支出，合计会大于 hero；两图合计小于总支出是预期，卡片描述写 `Pure expense vouchers`；②Sankey 要给每个节点最小 32dp 高度（`max(raw, minH)` 后压回可分配总高），否则底部 `Other` 小节点两行标签会和上一行叠字；③Heatmap 空格的 alpha 不能在 `cellPaint.alpha = 255` 里覆盖——必须先保留 `emptyCellColor` 自带的 9% alpha，再乘 `reveal`，否则空格比低金额格还亮、色阶反了；④Radial 7 圈要留出中心孔：高度 272dp / 环 8dp / 缝 5dp，中心 `TitleLarge` 占比 + `LabelSmall` 星期/合计才不重叠；⑤四图切换别 `showPage`（会跳回顶部）：在 `StatsView` 里重建 tab group、只切四张卡的 `visibility`；`statsChartMode` 放 Activity；⑥色阶/文字对比用 `Color.luminance(bg)` 在 `onSurface` / `onPrimary` 中选更远的，动态色深浅都能读。
@@ -164,15 +168,15 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-20 · v3.88 实测）
+## 10. 验证基线（2026-12-20 · v3.89 实测）
 
 ```
-纯逻辑                 354 passed, 0 failed（StatsCharts 10 项 + SplitLedger 34 项 + SpringCurve 13 项）
-check_i18n.py          zh=en=ja=la=428，used=380
+纯逻辑                 459 passed, 0 failed（3.89 +23：SearchFacts 10 项 + filter 分支 13 项）
+check_i18n.py          zh=en=ja=la=476，used=411
 check_m3e.py           hard failures 0；warnings 0
-SelfTest（真机）       22 项 PASS，schema 16，visible=919/919（测试时数据）
-verify_smoke.ps1       11/11 PASS（临时中文，跑完 English）
-build.ps1              MinamoLedger-3.81.apk；60 源文件 / 217 类 / 11,092 KB
+SelfTest（真机）       22 项 PASS，schema 16，visible=919/919（3.89 复跑，以测试时数据为准）
+verify_smoke.ps1       按用户要求暂停（未运行；旧 3.57 的 11/11 仅历史）
+build.ps1              MinamoLedger-3.89.apk；67 源文件 / 246 类 / 11,260 KB
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
 3.58 回归              输入框 56dp（New book EditText 167px、FilterSheet / 周期表单同）；页面过渡矩阵无残留
 3.59 回归              汇率弹窗两模式（$12→¥80.45 / ¥100→8.333333）；非法输入留窗；取消恢复键盘；原地更新保持滚动位置；新建项目后不压扁
@@ -205,12 +209,13 @@ build.ps1              MinamoLedger-3.81.apk；60 源文件 / 217 类 / 11,092 K
 3.86 回归              Home 统计卡等高：0.9 下修前 Income 221px / Balance 231px、标题差 5px、金额差 10px；修后两卡均 `[48,1061][596,1292]` / `[620,1061][1168,1292]` h=231px，标题同 y=1114–1158、金额同 y=1175–1244；font_scale 1.3 下两卡同 h=261px；恢复 0.9 / density 476 / 竖屏；SelfTest 22 项 PASS（schema 16，visible 919/919）；DB 未变
 3.87 回归              Search & filter：临时 3 原凭证 + 1 退款（主备注 / 折扣备注 / 退款备注）；`SEARCHNOTE` → 3 条 Notes（Note / Discount / Refund 高亮）、`REFU` → 仅 Refund 命中原凭证；点结果打开 Edit record；`REFUND` 备注筛选 → Home 1 条 / ¥15.00 / `Note · “REFUND”`；重开 chip 回填 / Clear+Apply 还原；`xingba` → 星巴克；键盘弹起 0.9 与 1.3 下结果与 Clear/Apply 均在键盘上方，收起键盘列表恢复 38%；临时数据已删（919 / 1838 / 32 / 0 / 0 / 5 / 87 / 8），恢复 476 / 0.9 / 竖屏
 3.88 回归              真机 `e` 查询 90 条 Notes → 收起键盘 → 上滑到 `Show all 90` / `Filter entries by “e”` → 下划回到 `Notes` 顶部且面板保持打开（修前会收起）；列表顶部继续下划 → 正常收起；恢复 476 / 0.9 / 竖屏 / English / Baidu IME / Home；DB 未变（919 / schema 16）
+3.89 回归              搜索页 919 entries；Account USD → 8 / + Transfer → 5 / + Date 2026-12-01 → 2 / + Keyword VPN → 0；Clear → 919；Keyword VPN → 2（AstrillVPN 高亮）；点结果 → Edit record（普通 / 转账 / 带键盘 320ms 延迟）→ 返回 / 保存 / 删除均回搜索页；Category Food 438、Amount 10–20 191、Merchant picker 搜索 Astrill 2、Tags AI 1（trip 0）、Type Expense 732、Date 12-01 2、Account 编辑替换 Cash→ICBC 789、Archive project `renox · Archived`；Home day 20 → `Date · 2026-12-20` 0 条；Date range 2026-11-01–12-20 → 346 条，回 Home 自动切 Nov 2026 且 chip 保留；Reports banner `»Account · Cash«`；强制横屏 2640×1216 后 chip / 10 条保留；临时 ZZTEST ¥12.34 保存更新原记录、删除生成红字冲销后清理；DB 919 / 1838 / schema 16；Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month；SelfTest 22 项 PASS；恢复 476 / 0.9 / 竖屏 / English / 深色 / Home / Baidu
 ```
 
 ## 11. 下一步 / 已知差距
 
-- **BottomSheet 拖拽（3.88）**：列表在顶部时继续向下拖仍会收起面板（标准 modal bottom sheet 行为）；只有「列表不在顶部」时下拉优先滚列表。拖到一半松手回弹 / 快速甩动收起沿用旧逻辑。
-- **搜索 / 备注（3.87）**：`NoteSearch` 是原文子串（大小写 / 全半角归一），空格分词 AND + 引号短语，不做备注拼音 / 模糊 / 正则 / 排除词；维度 chips 才走 `DimSearchEngine`（拼音 / 罗马字 / typo）。退款备注挂在原凭证（退款凭证本身不单独显示）；搜索覆盖全部可见凭证、不限月份；`Filter entries by` 备注筛选沿用现有口径（Home 当月 / Stats 区间 / Reports / Vouchers）。`Show all` 超过 6 条才出现；没有独立搜索历史 / 结果整页等。CSV 不涉及。
+- **BottomSheet 拖拽（3.88；3.89 起搜索已改为整页，此行为只关系 AmountPad / MoreSheet）**：列表在顶部时继续向下拖仍会收起面板（标准 modal bottom sheet 行为）；只有「列表不在顶部」时下拉优先滚列表。拖到一半松手回弹 / 快速甩动收起沿用旧逻辑。
+- **搜索页（3.89）**：关键字只搜备注文本（主 / 折扣 / 退款；原文子串、空白分词 AND、引号短语、大小写 / 全半角归一），不做备注拼音 / 模糊 / 正则 / 排除词；名称（项目 / 商户 / 标签 / 账户 / 科目）通过条件选择器搜索。条件 9 类：Keyword、Date range、Type、Project、Merchant、Tag、Account、Category、Amount range；Keyword / Date / Amount / Type 各只保留一条，项目 / 商户 / 账户 / 科目可多个 AND。结果跨全月、最多渲染 80 条，无分页 / 虚拟列表 / 搜索历史 / 保存搜索；退款凭证不单列，备注挂原凭证。日期 range 无快捷预设；金额按本位币绝对额（支出 + 收入都参与），转账 / 期初取借方腿；Category 仅汇总一层子分类；选项目 / 商户 / 账户 / 科目时含归档，但项目 / 商户 / 账户档案暂无快速筛选。条件写全局 dimFilters 后，Home 仍是当月视图（回 Home 会跳到 range 起始月），Stats 区间 / Reports / Vouchers 各自沿用旧口径；无「仅搜索页生效」模式。
 - **Not in budget（3.85）**：只在支出凭证显示开关（收入 / 转账本来不在预算口径）；只随同步 / 备份 JSON 走，CSV 暂不携带；周期规则生成凭证默认 in budget；退款继承 flag；红字冲销是隐藏凭证。若以后要给周期规则也加 flag，需要再扩规则表 / UI。
 - **子分类（3.85）**：只支持一层；只能从 top-level 科目菜单 Add subcategory，不能再给子分类加子分类；暂无删除科目（沿用隐藏）；继承父 legacyKey 的图标 / 颜色；Stats / 报表行仍按 legacyKey（自定义 / 子分类并入 Other）；CSV / Sprouts 不回写子分类；子分类排序仅同级上移 / 下移，无拖拽；隐藏父级时子树暂不显示（子项 archived 不写，父恢复后回来）。
 - **Recurring 多币种（3.85）**：使用记账时**最新汇率**，不是规则创建时快照，也无 per-rule 汇率编辑；缺汇率时整条规则不记、不推进，行内提示，补齐后下次启动补记；规则没有币种字段，金额跟随账户币种；到期自动生成凭证的 `notInBudget` 为 false。旧的跨币种规则金额以前被当本位币数字、现在按账户币种解释（与历史上写进外币账户的数字一致）。
@@ -220,10 +225,10 @@ build.ps1              MinamoLedger-3.81.apk；60 源文件 / 217 类 / 11,092 K
 
 - **container transform 的边界**：已用 `MorphContainer` 实现 clip-rect + 圆角 morph，但不是 Compose 的完整共享元素（无 elevation 动画 / 跨 Activity / 手势中断）；快速点返回时 `transforming` 锁会忽略（和之前一致）。改布局后要真机看首帧、关闭落点、行位置变化。
 - **完整 TalkBack / 大字模式审计**：本轮给 FAB / 返回 / 月份 / 图标按钮补了主要 contentDescription 与 48dp 触达，但手写 dialog / sheet / picker 的焦点顺序与语义仍不完整；未做逐页 TalkBack。
-- **宽屏 / 右栏**：分支保留，但 3.57 真机截图以竖屏为主；平板布局 / `inPane=true` 页面未逐页复验；nav rail 与 `inPane` 的 28dp 卡在新 token 下要再看。
+- **宽屏 / 右栏**：分支保留；3.89 真机补测了 2640×1216 横屏搜索页（nav rail、条件保留），但平板 `inPane=true` 页面 / 逐页截图未复验；nav rail 与 `inPane` 的 28dp 卡在新 token 下要再看。
 - **日语 / 拉丁语**：四语表齐，但 3.57 只截图了英文 / 中文；长文案页面（拉丁语尤其）可能换行 / 截断，发版前可跑一次。
 - **自定义科目 / 子分类独立图标**：仍按 `legacyKey`（子分类继承父级）；需要 schema 字段 + 图标选择 UI。
-- **报表按维度 / 标签筛选整页**：口径待定，未做（首页 / 筛选 / 流水已支持筛选）。
+- **报表 / 搜索口径**：Reports / Vouchers 读同一套全局 `dimFilters`（banner 可见条件），但页内没有筛选编辑入口（需回 Home 搜索按钮 / chip 进搜索页）；日期 range 跨月时 Home 只展示起始月，其它月需在搜索页查看或换月。
 - **WebDAV**：无字段级合并、无覆盖副本；整包同步；密码明文 prefs。
 - **图表 reveal**：`DonutView` / `TrendView` 已有 `reveal`（0..1），Stats 用 spatial 驱动并 clamp；改图表时保持 `reveal` 在 0..1（spatial 会过冲，画弧 / 柱前必须 clamp）。
 - **统计区间文案**：Stats hero / 趋势用 ISO 日期区间（`2026-12-01 – 2026-12-31`），尚未本地化成「12月1日 – 12月31日」；改时用现有 `L.shortDate` / `L.dayLabel`，别新增裸格式。

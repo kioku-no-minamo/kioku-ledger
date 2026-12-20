@@ -89,6 +89,7 @@ object Components {
                     setImageResource(R.drawable.ic_close)
                     setColorFilter(tint)
                     isClickable = true
+                    contentDescription = L.t("a11y_close")
                     val p = dp(Space.xs)
                     setPadding(p, p, p, p)
                     setOnClickListener { onClose() }

@@ -2,6 +2,81 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.89] — 2026-12-20 · versionCode 103 · schema 16（未变）
+
+### 搜索重构为独立整页 + 多条件 AND，每个条件都是 chip
+
+- **新页面**：新增 `SearchPage.kt`（页面 id 10，`SECONDARY_PAGES`），从 Home 月份条右侧搜索按钮 / 筛选 chip 主体
+  `SLIDE_FORWARD` 进入；大标题 `Search`，底部导航仍高亮 Home，系统返回回 Home。旧 931 行的
+  `FilterSheet.kt` 底部面板删除；`BottomSheet` 仍服务 AmountPad / MoreSheet，3.88 的滚动手势修复保留。
+- **关键字实时搜备注**：顶部输入框（140ms debounce，IME Search 立即生效）搜主备注 / 折扣备注 / 关联退款备注，
+  跨全部月份、**含转账与期初**；结果带 2 行高亮片段（`Note ·` / `Discount ·` / `Refund ·`）；退款凭证本身不单列，
+  退款备注挂原凭证。`NoteSearch` 的空白分词 AND / 引号短语 / 全角半角与大小写归一规则不变。
+- **条件即 chip，全部 AND**：`DimFilter` 扩展（`isAccount` / `isCategory` / `fromDate` / `toDate` /
+  `amountMinMinor` / `amountMaxMinor` / `entryKind`），`matchesFilters` 增加对应纯分支，`Store.matches` /
+  `filterContext` 按条件存在才计算事实。新 `SearchFacts.kt`（纯逻辑）提供 `entryKind`、`amountMinor`、
+  `categoryIds`（损益腿 + top-level 父科目，选父级命中子分类）。条件类型：
+  - **Date range**：`MiniDatePicker` 先选开始、再选结束；两端都包含；结束早于开始用 `positiveGuard`
+    留在对话框并 toast；同一天显示 `Date · YYYY-MM-DD`；可只删除 / 重选。
+  - **Type**：支出 / 收入 / 转账 / 期初；支出 / 收入写回既有 `kind`（Home 顶部 tile 的 `chosenKind` 仍可识别），
+    转账 / 期初写 `entryKind`。Home `toggleKind` 会替换掉任意 Type 条件。
+  - **Project / Merchant / Account / Category**：复用 `DimensionPickerDialog`（新增 `showNone=false, showAdd=false`
+    开关，仍保留搜索框与拼音 / 罗马字 / typo 引擎），选项**含归档 / 隐藏**并标 `· Archived`；
+    点 chip 编辑 = 替换该条件，`×` 删除；同类同值不重复添加；账户为资产 / 负债叶子（排除收支 / 权益根）；
+    科目为损益叶子并按父级汇总。选择器 hint 恢复通用的 `Search…`。
+  - **Tags**：多选 picker（无 None / Add，Done 应用）；一次勾选多个标签生成多个 chip，彼此 AND。
+  - **Amount range**：min / max 两个数字输入（本位币，可只填一边；自动交换 min > max；非法留在对话框）；
+    匹配 `SearchFacts.amountMinor`（损益取支出腿 / 全部损益腿的绝对额，转账 / 期初取借方正腿），
+    chip 显示 `Amount · ¥10.00 – ¥20.00` / `≥` / `≤`。
+  - **Keyword**：输入框内容自动成为 `Keyword · “…”` chip；点 keyword chip 聚焦输入框；点 `×` 同步清空输入框。
+  - `+ Add condition` 菜单含全部类型；点条件 chip 可编辑，`Clear` 清除全部（含输入框）；chip 行用
+    `ChipFlow` 自动换行；`m3InputChip` 的关闭图标补 `contentDescription`。
+- **结果区**：跨全部月份 `entriesMatching` 后排除退款 / 手续费自身，按日期新→旧、id 大→小；标题 / 原币或本位币金额 /
+  日期 / 账户（转账显示 `From → To`）/ 项目 / 商户 / 标签 / 备注都在行内；最多渲染 80 条，超出显示
+  `Showing first 80 of N — add conditions to narrow`；空态 `No entries match these filters`。结果计数用
+  `vouchers_count`。结果列表实时随条件 / 关键字刷新。
+- **全局条件联动**：条件仍写回 `act.dimFilters`，Home（hero / 预算 / 列表 / 日历）、Stats、Reports、Vouchers
+  自动沿用；Home 筛选 chip 主体现在**一律**进搜索页（旧 day / kind 快速筛选也在搜索页里编辑）；Home 日历选日后
+  打开搜索页会把当月日号换算成绝对日期 range；返回 Home 时若日期 range 生效，月份跳到 range 起始（或仅有结束）的月份。
+  旧 `Day ·` 相对日号在搜索页不再出现；`toggleDay` 会替换日期 range。
+- **任意凭证可编辑并回搜索页**：新增 `RightPane.openEditorEntry(entryId, origin)` →
+  记录 `act.editorReturnPage = 10`；`openEditor` 在无 `Record` 投影时从 `Entry` 还原草稿
+  （金额 / 分类 / 账户 / 日期 / 备注 / 维度 / 标签 / 折扣 / Not in budget / 时刻 / 汇率），
+  单腿转账通过 `SplitLedger.simpleDraft` 还原 `draftTransfer / draftFrom / draftTo / amount`，
+  多腿 / 期初走 `SplitEditorPage`。`RightPane.closeEditor`、`EditorView.saveEntry`、退款、
+  `SplitEditorPage.save`、`MainDialogs.confirmDeleteById` 都按 `editorReturnPage` 回搜索页；
+  `showPage` 记录来源时排除 editor(3)，避免搜索页再返回时回到编辑页；`onConfigurationChanged`
+  展开编辑时也把底页保持为搜索页。
+- **IME 修复**：从带系统键盘的搜索框点结果时，先 `flushSearchNow()`、`hideKeyboard()` 再清焦点，
+  并等 320ms 让 IME 真正退场再建编辑页（否则内置金额键盘按压缩后的宿主高度定高，编辑页只剩金额）；
+  `MainActivity.resetImeInset()` 在 `showPage` / `openEditor` 立刻复位残留的 host 底部 padding；
+  `hideKeyboard` 顺序修正为「先 hide 再 clearFocus」。三个退出点（关闭 / 保存 / 删除）均实测
+  回搜索页并保留条件；带键盘开结果走 320ms 延迟后编辑页完整（ScrollView 1216×1455）。
+- **无 schema / 数据迁移**；新增 14 个多语 key（`search_hint`, `search_and_hint`, `search_cond_keyword`,
+  `search_cond_type`, `search_add_condition`, `search_conditions`, `search_results`, `search_show_limited`,
+  `search_date_from/to/invalid`, `search_amount_min/max/hint`）；`filter_title` 改为 `Search`；删除旧 FilterSheet 后
+  实际使用 key 411 / 总 476。`noteFilterLabel` 改 `Keyword · “…”`。
+
+### 验证（真机 ColorOS / Android 16，1216×2640，English，深色，Baidu IME）
+
+- 打开搜索页显示 919 entries（退款 / 手续费已排除后的全部可见凭证）；Account 搜索 / 选择 USD 账户 → 8 条；
+  再 + Type=Transfer → 5 条；再加 Date 2026-12-01 → 2 条；加 Keyword “VPN” → 0 条（AND 生效）；Clear → 919。
+- 关键字 `VPN` → 2 条（AstrillVPN 原币 −$49.89 / −$40.00，高亮片段）；点结果打开编辑页；返回 / 保存 / 删除均回搜索页并保留
+  `Keyword · “VPN”` 与结果数。带系统键盘时点结果：320ms 延迟后编辑页完整（ScrollView 1216×1455，含 Category / Account / 金额键盘正常高度）；
+  关闭 / 保存 / 删除三种路径均回搜索页。
+- 条件逐项：Account 8 / Cash 10 / ICBC 789（编辑 chip 替换）；Category Food 438；Amount ¥10–20 → 191；
+  Merchant `Astrill` picker 搜索 → 2；Tags AI → 1（trip 无使用 0；trip+外卖 AND 0；取消一个后 0；改 AI 1）；
+  Type Expense 732 / Transfer / Opening 0（真机无期初数据）；Archive project picker 显示 `renox · Archived`；
+  Date 2026-12-01 → 2；Home 日 20 → 搜索页 `Date · 2026-12-20` 0 条，回 Home 显示 Date chip 并自动可重进。
+- 搜索页条件在 Reports 显示 `Filtered by »Account · Cash«…`；Home 筛选 chip（Keyword / Type / Date）点主体均回到搜索页；
+  2640×1216 强制横屏下搜索页重建、Account · Cash chip 与 10 条结果保留；恢复竖屏 / 476 / Home。
+- 临时 `ZZTEST` 支出（¥12.34，ICBC，Food）经搜索 → 编辑 → 保存（更新原记录，无重复）→ 删除（生成红字冲销）后清理；
+  DB 回到 919 entries / 1838 postings / schema 16；Home baseline ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month。
+  设备恢复 1216×2640 / density 476 / font_scale 0.9 / 竖屏 / English / 深色 / Home；Baidu IME。
+- **459 passed**（+23：SearchFacts 10 项 + 日期 / 账户 / 科目 / 金额 / 类型 filter 13 项）；i18n **476 / 411**；
+  `check_m3e.py` **0/0**；**67 源文件 / 246 类**；
+  `MinamoLedger-3.89.apk`（11,260 KB / 11,530,365 bytes；SHA-256 `26DC261B…BEBB50C`）。
+
 ## [3.88] — 2026-12-20 · versionCode 102 · schema 16（未变）
 
 ### 修复：Search & filter 列表内向下滑动会收起面板

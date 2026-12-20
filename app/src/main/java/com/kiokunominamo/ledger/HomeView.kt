@@ -45,15 +45,10 @@ internal class HomePage(private val act: MainActivity) {
                 m3InputChip(
                     label = f.label,
                     selected = true,
-                    // 维度 chip 点主体继续进面板；日/方向这两种快速筛选点主体就是取消
-                    onBody = {
-                        if (f.isDim) {
-                            openFilterSheet()
-                        } else {
-                            dimFilters = dimFilters.filterNot { it == f }
-                            showPage(0)
-                        }
-                    },
+                    // 所有条件 chip 点主体都进搜索页继续编辑（v3.89：日 / 方向快速筛选也是
+                    // 搜索页里的 Date / Type 条件；进页时 day 会换算成绝对日期 range）。
+                    // 只想移除时点 chip 右侧的 ×。
+                    onBody = { openSearchPage() },
                     onClose = {
                         dimFilters = dimFilters.filterNot { it == f }
                         showPage(0)
@@ -629,7 +624,8 @@ internal class HomePage(private val act: MainActivity) {
     fun toggleDay(dayOfMonth: Int) {
         act.run {
         val already = chosenDay == dayOfMonth
-        dimFilters = dimFilters.filterNot { it.day != null } +
+        // 选某一天 = 替换掉旧的日期 range / day；两者都表达「日期范围」。
+        dimFilters = dimFilters.filterNot { it.day != null || it.fromDate != null || it.toDate != null } +
             if (already) {
                 emptyList()
             } else {
@@ -650,7 +646,8 @@ internal class HomePage(private val act: MainActivity) {
     fun toggleKind(kind: FlowKind) {
         act.run {
         val already = chosenKind == kind
-        dimFilters = dimFilters.filterNot { it.kind != null } +
+        // 点收支 tile = 替换掉旧的 Type 条件（kind 或 transfer / opening）。
+        dimFilters = dimFilters.filterNot { it.kind != null || it.entryKind != null } +
             if (already) {
                 emptyList()
             } else {

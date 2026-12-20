@@ -17,7 +17,7 @@ import android.widget.LinearLayout
 /**
  * M3 modal bottom sheet 的公共骨架：**遮罩 + 面板 + 滑入滑出 + 下拉关闭**。
  *
- * 三个面板（金额 [AmountPad] / 维度筛选 [FilterSheet] / 更多 [MoreSheet]）都走这里，
+ * 底部面板（金额 [AmountPad] / 更多 [MoreSheet] 等）都走这里，
  * 各自只负责拼「面板内容」（背景、圆角、内边距、控件），公共部分统一在下面几条：
  *
  * - 叠在 Activity content 上；全屏对话框在显示时挂到对话框自己的窗口里（[MdDialog.hostFor]）
@@ -83,7 +83,7 @@ object BottomSheet {
             orientation = LinearLayout.VERTICAL
             layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
             // Android 15+ edge-to-edge：adjustResize 不再缩窗口，IME 只通过 insets 通知。
-            // 底部面板（FilterSheet 搜索 / AmountPad 备注）必须让出 IME 高度，否则搜索结果、
+            // 底部面板（AmountPad 备注等）必须让出 IME 高度，否则输入控件、
             // Clear / Apply 会落在键盘底下。给 overlay 底部加 padding，scrim 仍铺键盘上方，
             // holder 自然贴到键盘顶；overlay 高度仍是 MATCH，不影响面板滑动 / 拖拽测量。
             if (Build.VERSION.SDK_INT >= 35) {
@@ -189,7 +189,7 @@ object BottomSheet {
 
         /**
          * 屏幕坐标下最深的、可垂直滚动的子 View。
-         * 面板里是 ScrollView（FilterSheet 结果 / 维度列表），它不在 DragHolder 里自己处理下拉：
+         * 面板里是 ScrollView（例如 AmountPad 的长内容），它不在 DragHolder 里自己处理下拉：
          * 只要列表还没滚到顶，向下滑动必须优先还给列表；只有列表到顶后的下拉才拖 sheet。
          */
         private fun scrollableAt(rawX: Float, rawY: Float): View? {

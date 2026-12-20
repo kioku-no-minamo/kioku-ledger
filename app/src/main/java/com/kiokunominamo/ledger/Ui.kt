@@ -74,7 +74,31 @@ fun categoryPathLabel(a: Account, accounts: List<Account>): String {
 fun noteFilterLabel(query: String): String {
     val q = query.trim().replace(Regex("\\s+"), " ")
     val short = if (q.length > 24) q.take(24).trimEnd() + "…" else q
-    return L.t("note") + " · “" + short + "”"
+    return L.t("search_cond_keyword") + " · “" + short + "”"
+}
+
+/** 绝对日期 range chip：`Date · 2026-12-01 – 2026-12-20`（同一天只写一次）。 */
+fun searchDateLabel(from: String, to: String): String =
+    L.t("date") + " · " + if (from == to) from else "$from – $to"
+
+/** 类型条件 chip 的值：支出 / 收入 / 转账 / 期初。 */
+fun searchTypeLabel(code: String): String = when (code) {
+    SearchFacts.KIND_EXPENSE -> L.t("expense")
+    SearchFacts.KIND_INCOME -> L.t("income")
+    SearchFacts.KIND_TRANSFER -> L.t("voucher_transfer")
+    else -> L.t("voucher_opening")
+}
+
+/** 金额 range chip：`Amount · ¥10.00 – ¥50.00` / `≥ ¥10.00` / `≤ ¥50.00`。 */
+fun searchAmountLabel(minMinor: Long?, maxMinor: Long?, symbol: String): String {
+    val lo = minMinor?.let { moneyText(it, symbol) }
+    val hi = maxMinor?.let { moneyText(it, symbol) }
+    val body = when {
+        lo != null && hi != null -> "$lo – $hi"
+        lo != null -> "≥ $lo"
+        else -> "≤ $hi"
+    }
+    return L.t("amount") + " · " + body
 }
 
 /** 凭证列表标题：拆分类用「Split · N legs」；单腿优先用实际的科目 / 子分类名。 */

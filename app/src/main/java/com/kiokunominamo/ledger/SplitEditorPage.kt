@@ -610,13 +610,19 @@ internal class SplitEditorPage(private val act: MainActivity) {
         draftTransfer = false
         editId = -1L
         editorOpen = false
+        val returnPage = editorReturnPage
+        editorReturnPage = 0
         val wasPane = editingInPane
         if (wasPane) {
             editingInPane = false
             panes.dismissEditorPane()
         }
         month = YearMonth.from(draftDate)
-        showPage(0, if (wasPane) PageAnim.NONE else PageAnim.FADE_THROUGH)
+        if (returnPage != 0) {
+            showPage(returnPage, if (wasPane) PageAnim.NONE else PageAnim.SLIDE_BACK)
+        } else {
+            showPage(0, if (wasPane) PageAnim.NONE else PageAnim.FADE_THROUGH)
+        }
     }
 
     // ---------------------------------------------------------------- 表单小件

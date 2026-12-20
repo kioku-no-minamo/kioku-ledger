@@ -204,6 +204,8 @@ class MainActivity : Activity() {
     /** 列表顺序（键盘上下移动选中）与 id → Record。 */
     internal val rowOrder = ArrayList<Long>()
     internal val rowRecords = HashMap<Long, Record>()
+    /** 从搜索页打开凭证时，关闭 / 保存 / 删除后回搜索页（0 = 原 Home 流程）。 */
+    internal var editorReturnPage = 0
     /** 平板上的编辑是**贴右边栏**的面板（盖住首页右栏），列表在左边继续可见。 */
     internal var editingInPane = false
     /** 面板里表单列的宽度（px）。 */
@@ -297,7 +299,8 @@ class MainActivity : Activity() {
         if (wasEditor && isExpandedWindow()) {
             // 平板：先重建首页，再把编辑面板贴回右栏（草稿字段都在 Activity 上）
             editingInPane = false
-            showPage(0, PageAnim.NONE)
+            // 从搜索页打开的编辑，变宽后底页要保持搜索页；关闭面板仍回搜索页。
+            showPage(if (editorReturnPage != 0) editorReturnPage else 0, PageAnim.NONE)
             editingInPane = true
             editorOpen = true
             panes.showEditorPane()
@@ -389,16 +392,22 @@ class MainActivity : Activity() {
     internal fun dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     internal fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
-    /** 打开搜索与筛选面板（备注 + 维度，M3 bottom sheet，多选 AND）。 */
-    internal fun openFilterSheet() {
-        FilterSheet.show(
-            this, c, store, dimFilters,
-            onApply = { picked ->
-                dimFilters = picked
-                showPage(0)
-            },
-            onOpen = { rec -> panes.openEditor(rec, null) }
-        )
+    /**
+     * 打开搜索页（v3.89 从底部面板重构为独立整页）。入口仍是 Home 月份条右侧的搜索 / 筛选按钮，
+     * 以及 Home 的筛选 chip 主体。日历的「某一天」是当月相对筛选；进搜索页时先换算成绝对日期 range。
+     */
+    internal fun openSearchPage() {
+        val day = dimFilters.firstOrNull { it.day != null }?.day
+        if (day != null) {
+            val d = month.atDay(day.coerceIn(1, month.lengthOfMonth()))
+            dimFilters = dimFilters.filterNot { it.day != null } +
+                DimFilter(
+                    false, 0L, searchDateLabel(d.toString(), d.toString()),
+                    fromDate = d.toString(), toDate = d.toString()
+                )
+        }
+        hideKeyboard()
+        showPage(SearchPage.PAGE_ID, PageAnim.SLIDE_FORWARD)
     }
 
     internal fun money(v: Double): String = moneyText(v, store.currency)
@@ -470,6 +479,16 @@ class MainActivity : Activity() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         val f = currentFocus ?: return
         imm.hideSoftInputFromWindow(f.windowToken, 0)
+    }
+
+    /**
+     * 立刻清掉 host 上可能残留的 IME 底部 inset（hideKeyboard 是异步的）。
+     * 从搜索框带着系统键盘进编辑页 / 切页时，旧的 padding 会把新页压扁。
+     */
+    internal fun resetImeInset() {
+        lastImeBottom = 0
+        host.setPadding(railWidthPx(), statusInset, 0, 0)
+        applyAppBarHeight(lastScrollY)
     }
 
 
@@ -959,6 +978,7 @@ class MainActivity : Activity() {
             7 -> setAppBarTitle(L.t("vouchers"), null)
             8 -> setAppBarTitle(L.t("rate_label"), null)
             9 -> setAppBarTitle(L.t("backups"), null)
+            SearchPage.PAGE_ID -> setAppBarTitle(L.t("filter_title"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
@@ -977,6 +997,7 @@ class MainActivity : Activity() {
             7 -> VouchersPage(this, c, store, dimFilters) { showPage(7) }.build()
             8 -> panes.ratesPage()
             9 -> panes.backupsPage()
+            SearchPage.PAGE_ID -> SearchPage(this, c, store).build()
             else -> editor.editorPage()
         }
     }
@@ -987,7 +1008,7 @@ class MainActivity : Activity() {
      *
      * 只记一层：二级页之间不互相跳，够用，也不会像完整栈那样跟底部 tab 打架。
      */
-    internal val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9)
+    internal val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9, SearchPage.PAGE_ID)
     internal var pageOrigin = 0
     /** 从 Reports 的账户分组卡进入 Accounts 页时，直接滚到「账户」区而不是停在科目区。 */
     internal var accountsOpenAtAccountsSection = false
@@ -1099,11 +1120,28 @@ class MainActivity : Activity() {
         cancelPageTransition()
         val old = pageView ?: if (host.childCount > 0) host.getChildAt(0) else null
         // 只记「顶层 → 二级」这一次跃迁；二级页内部重建（保存后 showPage(4)）不改来源
-        if (p in SECONDARY_PAGES && page !in SECONDARY_PAGES) pageOrigin = page
+        // editor(3) 返回搜索页时不要把来源记成编辑页（否则搜索页再返回会回到编辑页）。
+        if (p in SECONDARY_PAGES && page !in SECONDARY_PAGES && page != 3) pageOrigin = page
+        // 搜索页设置了绝对日期 range 后回 Home：把 Home 的月份带到 range 开始（或仅有结束）的月份，
+        // 否则 Home 仍停在原来的当月，会出现「明明搜到了、回来却空空如也」的错觉。
+        if (p == 0 && page == SearchPage.PAGE_ID) {
+            val iso = dimFilters.firstOrNull { it.fromDate != null }?.fromDate
+                ?: dimFilters.firstOrNull { it.toDate != null }?.toDate
+            if (iso != null) {
+                try {
+                    month = YearMonth.from(LocalDate.parse(iso))
+                } catch (e: Exception) {
+                    // 非法 ISO 不应存在（日期选择器只会写合法值）；保持当前月即可。
+                }
+            }
+        }
         page = p
         // 转账的两步点击只在管理页内成立，离开就作废，避免下次进来还挂着半截状态
         if (p != 4) pendingTransferFrom = null
         hideKeyboard()
+        // IME 收起是异步的：立刻建新页时 host 可能还留着旧的底部 IME padding，
+        // 会把编辑页 / 搜索页压扁。先把旧 padding 复位，后续 insets 回调会再校正。
+        resetImeInset()
         val v = buildPage(p)
         // FAB 是 Home 记录流的页面级主操作（记一笔），不是全局悬浮入口：
         // 只在 Home 显示；Stats / Reports 是阅读分析页，Settings 及其二级页没有创建凭证的上下文

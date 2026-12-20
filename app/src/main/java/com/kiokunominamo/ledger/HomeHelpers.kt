@@ -73,7 +73,7 @@ internal fun MainActivity.monthSwitcher(showFilter: Boolean = false): LinearLayo
         val fg = if (active) c.onSecondaryContainer else c.onSurfaceVariant
         val fill = if (active) c.secondaryContainer else c.surfaceContainerHigh
         row.addView(
-            iconButton(R.drawable.ic_filter, tint = fg) { openFilterSheet() }.apply {
+            iconButton(R.drawable.ic_filter, tint = fg) { openSearchPage() }.apply {
                 background = rippleBg(fill, Shape.FULL, withAlpha(fg, StateLayer.PRESSED))
                 contentDescription = L.t("filter_title")
             },

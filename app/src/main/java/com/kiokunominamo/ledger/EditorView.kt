@@ -1217,13 +1217,19 @@ internal class EditorPage(private val act: MainActivity) {
                 val id = store.addRefund(original, minor, draftIncome, LocalDate.now().toString(), note)
                 if (id > 0) {
                     toast(L.t("saved"))
+                    val returnPage = editorReturnPage
+                    editorReturnPage = 0
                     editId = -1L
                     amountText = ""
                     draftNote = ""
                     draftDiscount = 0L
                     draftTagIds.clear()
-                    month = YearMonth.now()
-                    showPage(0, PageAnim.FADE_THROUGH)
+                    if (returnPage != 0) {
+                        showPage(returnPage, PageAnim.SLIDE_BACK)
+                    } else {
+                        month = YearMonth.now()
+                        showPage(0, PageAnim.FADE_THROUGH)
+                    }
                 } else {
                     toast(L.t("invalid_amount"))
                 }
@@ -1977,13 +1983,19 @@ internal class EditorPage(private val act: MainActivity) {
         draftSplit = false
         draftLegs = emptyList()
         editorOpen = false
+        val returnPage = editorReturnPage
+        editorReturnPage = 0
         val wasPane = editingInPane
         if (wasPane) {
             editingInPane = false
             panes.dismissEditorPane()
         }
         month = YearMonth.from(draftDate)
-        showPage(0, if (wasPane) PageAnim.NONE else PageAnim.FADE_THROUGH)
+        if (returnPage != 0) {
+            showPage(returnPage, if (wasPane) PageAnim.NONE else PageAnim.SLIDE_BACK)
+        } else {
+            showPage(0, if (wasPane) PageAnim.NONE else PageAnim.FADE_THROUGH)
+        }
         }
     }
 

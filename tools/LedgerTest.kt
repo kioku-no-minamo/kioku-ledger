@@ -1613,6 +1613,70 @@ fun main() {
         ok("filter: note is dim-like for calendar", nf.isDim)
         ok("filter: note + kind is not dim", !nf.copy(kind = FlowKind.EXPENSE).isDim)
     }
+    // ---- SearchPage 结构化条件（3.89）
+    run {
+        val accounts = mapOf(
+            1L to Account(1, "Cash", AccType.ASSET),
+            2L to Account(2, "Card", AccType.ASSET),
+            3L to Account(3, "Food", AccType.EXPENSE, legacyKey = "food"),
+            4L to Account(4, "Dining", AccType.EXPENSE, parentId = 3, legacyKey = "food"),
+            5L to Account(5, "Salary", AccType.INCOME),
+            6L to Account(6, "Opening", AccType.EQUITY)
+        )
+        val exp = Ledger.expense("2026-12-15", 1234L, 4L, 1L, "lunch")
+        val exp2 = Ledger.expense("2026-11-05", 2000L, 3L, 2L, "old")
+        val inc = Ledger.income("2026-12-01", 300000L, 5L, 1L, "pay")
+        val tr = Ledger.transfer("2026-12-10", 5000L, accounts[1]!!, accounts[2]!!, "move")
+        val op = Ledger.opening("2026-12-01", 1L, AccType.ASSET, 10000L, 6L, "start")!!
+
+        ok("search facts: expense kind", SearchFacts.entryKind(exp, accounts) == SearchFacts.KIND_EXPENSE)
+        ok("search facts: income kind", SearchFacts.entryKind(inc, accounts) == SearchFacts.KIND_INCOME)
+        ok("search facts: transfer kind", SearchFacts.entryKind(tr, accounts) == SearchFacts.KIND_TRANSFER)
+        ok("search facts: opening kind", SearchFacts.entryKind(op, accounts) == SearchFacts.KIND_OPENING)
+        ok("search facts: expense amount", SearchFacts.amountMinor(exp, accounts) == 1234L)
+        ok("search facts: income amount", SearchFacts.amountMinor(inc, accounts) == 300000L)
+        ok("search facts: transfer amount", SearchFacts.amountMinor(tr, accounts) == 5000L)
+        ok("search facts: opening amount", SearchFacts.amountMinor(op, accounts) == 10000L)
+        ok(
+            "search facts: child category adds parent root",
+            SearchFacts.categoryIds(exp, accounts) == setOf(3L, 4L),
+            SearchFacts.categoryIds(exp, accounts).toString()
+        )
+        ok("search facts: parent category matches child", SearchFacts.categoryIds(exp, accounts).contains(3L))
+        ok("search facts: transfer has no category", SearchFacts.categoryIds(tr, accounts).isEmpty())
+
+        val dateF = DimFilter(false, 0L, "Date", fromDate = "2026-12-01", toDate = "2026-12-15")
+        ok("filter: date range hits start/end", matchesFilters(listOf(dateF), EntryDims(), date = "2026-12-01") &&
+            matchesFilters(listOf(dateF), EntryDims(), date = "2026-12-15"))
+        ok("filter: date range excludes outside", !matchesFilters(listOf(dateF), EntryDims(), date = "2026-11-30") &&
+            !matchesFilters(listOf(dateF), EntryDims(), date = "2026-12-16"))
+        ok("filter: date range needs date", !matchesFilters(listOf(dateF), EntryDims()))
+        val openDate = DimFilter(false, 0L, "Date", fromDate = "2026-12-10")
+        ok("filter: open-ended date range", matchesFilters(listOf(openDate), EntryDims(), date = "2027-01-01"))
+
+        val accF = DimFilter(false, 1L, "Account", isAccount = true)
+        ok("filter: account condition", matchesFilters(listOf(accF), EntryDims(), accountIds = setOf(1L, 2L)) &&
+            !matchesFilters(listOf(accF), EntryDims(), accountIds = setOf(2L)))
+        val catF = DimFilter(false, 3L, "Category", isCategory = true)
+        ok("filter: category condition (parent includes child)", matchesFilters(
+            listOf(catF), EntryDims(), categoryIds = SearchFacts.categoryIds(exp, accounts)
+        ))
+        ok("filter: category condition excludes other", !matchesFilters(
+            listOf(catF), EntryDims(), categoryIds = SearchFacts.categoryIds(inc, accounts)
+        ))
+        val amtF = DimFilter(false, 0L, "Amount", amountMinMinor = 1000L, amountMaxMinor = 1500L)
+        ok("filter: amount range inclusive", matchesFilters(listOf(amtF), EntryDims(), amountMinor = 1000L) &&
+            matchesFilters(listOf(amtF), EntryDims(), amountMinor = 1500L))
+        ok("filter: amount range excludes outside", !matchesFilters(listOf(amtF), EntryDims(), amountMinor = 999L) &&
+            !matchesFilters(listOf(amtF), EntryDims(), amountMinor = 1501L))
+        val openAmt = DimFilter(false, 0L, "Amount", amountMinMinor = 1500L)
+        ok("filter: open-ended amount range", matchesFilters(listOf(openAmt), EntryDims(), amountMinor = 9999L))
+
+        val trF = DimFilter(false, 0L, "Type", entryKind = SearchFacts.KIND_TRANSFER)
+        ok("filter: type transfer", matchesFilters(listOf(trF), EntryDims(), entryKind = SearchFacts.entryKind(tr, accounts)) &&
+            !matchesFilters(listOf(trF), EntryDims(), entryKind = SearchFacts.entryKind(exp, accounts)))
+        ok("filter: structural conditions are dim-like", dateF.isDim && accF.isDim && catF.isDim && amtF.isDim && trF.isDim)
+    }
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

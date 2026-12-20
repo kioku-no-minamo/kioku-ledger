@@ -304,8 +304,11 @@ internal class MainDialogs(private val act: MainActivity) {
             .positive(L.t("delete"), c.error) {
                 store.deleteEntry(id)
                 toast(L.t("deleted"))
+                val returnPage = editorReturnPage
+                editorReturnPage = 0
                 editId = -1L
-                showPage(0)
+                editorOpen = false
+                showPage(returnPage, if (returnPage != 0) PageAnim.SLIDE_BACK else PageAnim.NONE)
             }
             .show()
         }

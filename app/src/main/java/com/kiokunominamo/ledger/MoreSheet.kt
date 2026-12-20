@@ -21,7 +21,7 @@ import java.time.LocalDate
  * 只是把「本来要去账户页才找得到」的几个动作收进一个 FAB 长按出来的 sheet，
  * 并且每一行都带当前状态（待还 / 待收），让入口本身有信息量。
  *
- * 与 AmountPad / FilterSheet 一样挂在 Activity content 上，返回键由 MainActivity 先收。
+ * 与 AmountPad 一样挂在 Activity content 上，返回键由 MainActivity 先收。
  */
 object MoreSheet {
 

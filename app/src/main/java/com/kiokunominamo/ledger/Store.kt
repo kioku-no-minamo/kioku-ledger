@@ -454,29 +454,47 @@ class Store(ctx: Context) {
         val noteFields = if (filters.any { it.note != null }) {
             NoteSearch.fields(e, refundNotes[e.id] ?: emptyList()).map { it.second }
         } else emptyList()
+        // v3.89 结构化条件：只在该条件存在时算，避免平时的列表筛选多跑账户 / 分录。
+        val accountIds = if (filters.any { it.isAccount }) {
+            e.postings.map { it.accountId }.toSet()
+        } else emptySet()
+        val categoryIds = if (filters.any { it.isCategory }) SearchFacts.categoryIds(e, acc) else emptySet()
+        val amount = if (filters.any { it.amountMinMinor != null || it.amountMaxMinor != null }) {
+            SearchFacts.amountMinor(e, acc)
+        } else null
+        val entryKind = if (filters.any { it.entryKind != null }) SearchFacts.entryKind(e, acc) else null
         return matchesFilters(
             filters, dims,
             dayOfMonth = if (filters.any { it.day != null }) e.day().dayOfMonth else null,
             kind = if (filters.any { it.kind != null }) kindOf(e, acc) else null,
-            noteFields = noteFields
+            noteFields = noteFields,
+            date = e.date,
+            accountIds = accountIds,
+            categoryIds = categoryIds,
+            amountMinor = amount,
+            entryKind = entryKind
         )
     }
 
     /**
-     * 查询前的准备：标签表只在带标签筛选时取；账户表只在带「方向」筛选时取
-     * （判断一条腿落在哪个类型的科目上）；备注筛选才取退款备注。都按查询取一次，不是每条凭证取一次。
+     * 查询前的准备：标签表只在带标签筛选时取；账户表只在带方向 / 类型 / 账户 / 科目 / 金额条件时取；
+     * 备注筛选才取退款备注。都按查询取一次，不是每条凭证取一次。
      */
     private fun filterContext(
         filters: List<DimFilter>
     ): Triple<Map<Long, List<Long>>, Map<Long, Account>, Map<Long, List<String>>> {
         val tagMap = if (filters.any { it.isTag }) db.entryTagMap() else emptyMap()
-        val acc = if (filters.any { it.kind != null }) accountMap() else emptyMap()
+        val acc = if (filters.any {
+                it.kind != null || it.entryKind != null || it.isAccount || it.isCategory ||
+                    it.amountMinMinor != null || it.amountMaxMinor != null
+            }
+        ) accountMap() else emptyMap()
         val refunds = if (filters.any { it.note != null }) refundNotesByEntry() else emptyMap()
         return Triple(tagMap, acc, refunds)
     }
 
     /** 原凭证 id → 关联退款凭证的备注（不含空白；重复文本保留给 NoteSearch 去重）。 */
-    private fun refundNotesByEntry(): Map<Long, List<String>> =
+    fun refundNotesByEntry(): Map<Long, List<String>> =
         entries().filter { it.refundOf != null && it.memo.isNotBlank() }
             .groupBy({ it.refundOf!! }, { it.memo })
 
@@ -495,32 +513,6 @@ class Store(ctx: Context) {
             .filter { matches(it, filters, tagMap, acc, refunds) }
             .sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.id })
             .take(limit)
-    }
-
-    /** 备注搜索结果：可见凭证 + 展示用 Record + 命中的备注字段（Note / Discount / Refund）。 */
-    data class NoteHit(
-        val entry: Entry,
-        val record: Record,
-        val matches: List<NoteSearch.Match>
-    )
-
-    /**
-     * 全账备注搜索（v3.87）：主备注、折扣备注、关联退款备注，空白分词 AND / 引号短语。
-     * 不限月份；只返回可见凭证（退款凭证本身不单独出现，命中时挂在原凭证的 Refund 行）。
-     * 结果按日期新 → 旧、id 大 → 小。
-     */
-    fun searchNotes(rawQuery: String): List<NoteHit> {
-        if (NoteSearch.parse(rawQuery).isEmpty()) return emptyList()
-        val acc = accountMap()
-        val dims = dimNames()
-        val refunds = refundNotesByEntry()
-        return visibleEntries()
-            .mapNotNull { e ->
-                val ms = NoteSearch.find(e, refunds[e.id] ?: emptyList(), rawQuery) ?: return@mapNotNull null
-                val rec = project(e, acc, dims) ?: return@mapNotNull null
-                NoteHit(e, rec, ms)
-            }
-            .sortedWith(compareByDescending<NoteHit> { it.entry.date }.thenByDescending { it.entry.id })
     }
 
     /** 按维度筛选后的各账户余额（只统计被筛中的凭证里的腿）。 */
