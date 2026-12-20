@@ -11,6 +11,10 @@ import android.graphics.fonts.FontFamily as AFontFamily
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.style.MetricAffectingSpan
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
@@ -115,13 +119,15 @@ fun recordTitle(r: Record): String {
  * 为什么要自带中文字体：Roboto 没有 CJK 字形，中文会回退到系统 `sans-serif`，
  * 而那台设备的 fonts.xml 把它指向了 ROM 自带的 SysFont，于是中英文像两个 App。
  *
- * API 29+ 用 [Typeface.CustomFallbackBuilder] 串成「Roboto → Noto SC」：
- * 拉丁取 Roboto，缺字回退到 Noto。API 26–28 没有多家族回退 API，
- * 直接用 Noto SC（它本身含拉丁字形，至少前后一致）。
+ * API 29+ 用 [Typeface.CustomFallbackBuilder] 串成「Roboto → 主 CJK → 另一套 CJK」：
+ * 拉丁取 Roboto；界面语言决定主 CJK（中文/英文/拉丁用 Noto Sans SC，日语用 Noto Sans JP）；
+ * 主字体缺字时（如中文界面里的日文汉字 / 日语界面里的简体中文店名）退回另一套打包字体，
+ * 而不是掉到 ROM 的 SysFont 造成混排。API 26–28 没有多家族回退 API，只能用主 CJK 单字体。
  */
 object Font {
     private val cache = HashMap<Int, Typeface>()
     private var cacheLang: String = ""
+    private var mincho: Typeface? = null
 
     fun of(ctx: Context, weight: Int): Typeface {
         // 语言一变，字体链也要换（中日共用汉字，但字形偏好不同），所以缓存按语言分组
@@ -130,6 +136,19 @@ object Font {
             cacheLang = L.lang
         }
         return cache.getOrPut(weight) { build(ctx, weight) }
+    }
+
+    /**
+     * 品牌署名「記憶の水面」的明朝体：只打包这 5 个字的 Noto Serif JP Medium 子集
+     * （`minamo_mincho.ttf`，~4 KB，见 tools/subset_minamo_mincho.py）。
+     * 只在 About 的 span 里用，不进整套正文的 fallback 链。
+     */
+    fun mincho(ctx: Context): Typeface {
+        mincho?.let { return it }
+        val tf = load(ctx, R.font.minamo_mincho)
+            ?: Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+        mincho = tf
+        return tf
     }
 
     private fun build(ctx: Context, weight: Int): Typeface {
@@ -143,25 +162,30 @@ object Font {
             500 -> R.font.roboto_medium
             else -> R.font.roboto_regular
         }
-        // 中日都只有 400 / 500 两档，700 时落到 500（CJK 的"粗"用 500 已经够）
-        // 日语界面用打包的 Noto Sans JP，汉字按日文字形渲染（SC 与 JP 的「直」「骨」等写法不同）
+        // 中日都只有 400 / 500 两档，700 时落到 500（CJK 的"粗"用 500 已经够）。
+        // 界面语言决定主 CJK：日语用 Noto Sans JP（「直」「骨」等按日文字形），
+        // 其它语言用 Noto Sans SC；另一套作为第二 fallback（3.90）。
         val jp = L.lang == "ja"
-        val cjkRes = when {
-            jp && w >= 500 -> R.font.noto_jp_medium
-            jp -> R.font.noto_jp_regular
-            w >= 500 -> R.font.noto_sc_medium
-            else -> R.font.noto_sc_regular
-        }
+        val scRes = if (w >= 500) R.font.noto_sc_medium else R.font.noto_sc_regular
+        val jpRes = if (w >= 500) R.font.noto_jp_medium else R.font.noto_jp_regular
+        val primaryCjkRes = if (jp) jpRes else scRes
+        val fallbackCjkRes = if (jp) scRes else jpRes
 
-        // API 29+：Roboto 打底，缺的 CJK 字形回退到 Noto Sans SC，
-        // 这样英文仍是 Roboto、中文不再落到 ROM 的 SysFont。
+        // API 29+：Roboto 打底 → 主 CJK → 另一套 CJK。英文仍是 Roboto，
+        // 中日文用户数据（中文店名在日语界面 / 日文备注在中文界面）也不会掉到 ROM 字体。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 val latin = AFontFamily.Builder(AFont.Builder(ctx.resources, latinRes).build()).build()
-                val cjk = AFontFamily.Builder(AFont.Builder(ctx.resources, cjkRes).build()).build()
-                return Typeface.CustomFallbackBuilder(latin)
-                    .addCustomFallback(cjk)
-                    .build()
+                val primary = AFontFamily.Builder(
+                    AFont.Builder(ctx.resources, primaryCjkRes).build()
+                ).build()
+                val fallback = AFontFamily.Builder(
+                    AFont.Builder(ctx.resources, fallbackCjkRes).build()
+                ).build()
+                val builder = Typeface.CustomFallbackBuilder(latin)
+                    .addCustomFallback(primary)
+                if (fallbackCjkRes != primaryCjkRes) builder.addCustomFallback(fallback)
+                return builder.build()
             } catch (e: Exception) {
                 // 落到下面的单字体路径
             }
@@ -169,7 +193,7 @@ object Font {
 
         // API 26–28 没有多家族回退 API：直接全用 Noto Sans SC（它自带拉丁字形，
         // 至少中英文出自同一套字）。
-        return load(ctx, cjkRes) ?: load(ctx, latinRes)
+        return load(ctx, primaryCjkRes) ?: load(ctx, latinRes)
             ?: Typeface.create(Typeface.SANS_SERIF, if (w >= 500) Typeface.BOLD else Typeface.NORMAL)
     }
 
@@ -178,6 +202,29 @@ object Font {
     } catch (e: Exception) {
         null
     }
+}
+
+/** 只换 Typeface、不改字号 / 字距的 span；用于品牌署名的 Mincho 子串。 */
+private class TypefaceOnlySpan(private val tf: Typeface) : MetricAffectingSpan() {
+    override fun updateMeasureState(paint: TextPaint) {
+        paint.typeface = tf
+    }
+
+    override fun updateDrawState(ds: TextPaint) {
+        ds.typeface = tf
+    }
+}
+
+/**
+ * 把 [raw] 里第一处 [target] 换成 [tf]，其余文字保持基础字体。
+ * target 不在 raw 中（例如拉丁语界面没有日文品牌语）时原样返回。
+ */
+fun styledSubstring(raw: String, target: String, tf: Typeface): CharSequence {
+    val at = raw.indexOf(target)
+    if (at < 0 || target.isEmpty()) return raw
+    val sp = SpannableString(raw)
+    sp.setSpan(TypefaceOnlySpan(tf), at, at + target.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    return sp
 }
 
 fun Context.dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()

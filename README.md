@@ -10,15 +10,20 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.89-6750A4)
+![version](https://img.shields.io/badge/version-3.90-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.89
+## 当前版本 · v3.90
 
-**versionCode 103**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 104**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.90（About「記憶の水面」明朝体 + CJK 字体体检）**
+- About 署名里的 **「記憶の水面」改用 Noto Serif JP Medium 明朝体**：新增仅含这 5 个字的 `minamo_mincho.ttf` 子集（4,228 bytes，改名 Minamo Mincho），只通过 span 替换该段；拉丁前缀 `kioku-no-minamo` 与拉丁语署名不变。根因是中文 / 英文界面用的 Noto Sans SC 子集没有「記 / 憶」，这两个字掉到 ROM 系统字体造成混排；专用子集后不再 fallback。
+- **CJK fallback 链**：API 29+ 从 Roboto → 单一 CJK 改为 **Roboto → 主 CJK → 另一套已打包 CJK**（日语界面 JP→SC，其余 SC→JP），中文店名 / 日文备注不再掉到系统字体；**Noto Sans SC 子集补 30 个现代常用字**（咖喱、嗨、哔哩哔哩、馄饨、螺蛳粉、栀栀、鳕、馍、阈等，来自真实账本与 Changelog），当前账本 941 个 CJK 字全部覆盖。
+- 新增 **`tools/check_fonts.py`** 守卫（四语主字体 + fallback + Mincho 5 字）；`THIRD_PARTY_NOTICES` / `licenses/NotoSerifJP-OFL.txt` / App 内许可同步。无 schema 变更。
 
 **3.89（搜索页重构 + 多条件 AND 搜索）**
 - 搜索从底部面板重构为**独立整页**：入口仍是 Home 月份条右侧搜索按钮与筛选 chip 主体；Home / Stats / Reports / Vouchers / 日历继续共用同一套条件。
@@ -141,6 +146,8 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
+**3.90 验证**：真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME——英文、日本語、中文三种界面的 About 署名 `kioku-no-minamo · 記憶の水面` 中 5 个日文字全部为明朝衬线，三种语言裁剪后的署名区域 SHA-256 完全一致；浅色模式（`cmd uimode night no` 后恢复深色）同样正常；英文 Home「原切猪排咖喱蛋包饭」与日文 Home 的同一批简体中文备注均由打包字体渲染。`check_fonts.py`：zh 514 / en 7 / ja 469 / la 0 主字体缺字 0，Changelog 1282 / hardcoded 243 fallback 缺字 0，Mincho 5 字 4,228 bytes；当前账本 941 个 CJK 字全部由 SC 覆盖（修前 29 字缺、SC+JP 仍缺 12 字）。App 内 Changelog 3.90 显示正常；SelfTest 22 项 PASS（schema 16，visible 919/919）；DB 919 entries / 1838 postings；Home baseline 恢复（Dec 2026 / ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month）；**459 passed**；i18n **476/411**；m3e **0/0**；**67 源文件 / 247 类**；`MinamoLedger-3.90.apk`（**11,280 KB / 11,550,917 bytes**）。
+
 **3.89 验证**：真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME——搜索页 919 entries；Account USD → 8 / + Type Transfer → 5 / + Date 2026-12-01 → 2 / + Keyword VPN → 0；Clear → 919；Keyword `VPN` → 2 条 AstrillVPN（高亮片段）；点结果打开 Edit record（含转账 / 带键盘 320ms 延迟路径），返回 / 保存 / 删除均回搜索页并保留条件；Category Food 438、Amount ¥10–20 → 191、Merchant picker 搜索 `Astrill` → 2、Tags AI → 1、Type Expense 732、Account Cash → 10 / 编辑替换 ICBC → 789、Category 父级纯逻辑断言、Archive project `renox · Archived`；Home 日 20 → `Date · 2026-12-20` 0 条；回 Home 的日期 range → 自动切到起始月 Nov 2026（346 条）；Reports banner `»Account · Cash«`；强制横屏 2640×1216 后搜索页条件 / 10 条结果保留；临时 `ZZTEST` ¥12.34 保存更新原记录、删除生成红字冲销后清理。DB 919 entries / 1838 postings / schema 16；Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month；SelfTest 22 项 PASS；恢复 476 / 0.9 / 竖屏 / English / 深色 / Home / Baidu IME；**459 passed**（+23）；i18n **476/411**；m3e **0/0**；**67 源文件 / 246 类**；`MinamoLedger-3.89.apk`（11,260 KB / 11,530,365 bytes）。
 
 **3.88 验证**：真机 `e` 查询 90 条 Notes，列表向上滚到 `Show all 90` / `Filter entries` 后向下滑 → 回到 `Notes` 顶部且面板保持打开；列表顶部继续向下滑 → 正常收起；0.9 / 476 / 竖屏 / English / Baidu 输入法 / Home；DB 仍 919 entries / schema 16；436 passed；i18n 462/408；m3e 0/0；66 源文件 / 247 类 / MinamoLedger-3.88.apk（11,248 KB）。
@@ -159,7 +166,7 @@
 
 **3.80 验证**：360dp density540 1.0/1.3（Home/Stats/Reports/Settings）；914dp expanded 1.0/1.3（Home/Stats/Reports/Settings）；800dp 平板、1280dp wide（含 3 列 Settings）、888×409dp 横屏（1.0 / 1.3）Home；360dp 1.3 Reports 窄屏修复（标题单行、状态第二行）与 hero 公式上下两行；FilterSheet 1.3 短 hint 完整。构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.80.apk`（11,092 KB）；纯逻辑 354 passed；i18n 441 / used=386；m3e 0/0；恢复 wm size reset / density 476 / font 0.9；DB 未变（919 / 0 / 0 / USD 6.703761）。
 
-近期版本：`3.89` 搜索页重构 + 多条件 AND / chip / 任意凭证编辑回搜索 → `3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.90` About 署名明朝体（5 字 Mincho 子集）+ CJK fallback 链 / 30 字补全 / 字体守卫 → `3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -179,6 +186,7 @@
 | 数据管理 | 单账本 SQLite；多账本；本地快照备份 / 预览 / 恢复；JSON 整包 WebDAV 同步；同步冲突提示（时间新者胜） |
 | 桌面小组件 | 3×2：本月支出 + 预算进度（与首页同口径）；深浅色 / 动态取色 / 四语 / 可缩放；点按回 App |
 | 语言 | 中文 / English / 日本語 应用内实时切换；另有 Latina（拉丁语）彩蛋 |
+| 字体 | 正文 Roboto + Noto Sans SC / JP（API 29+ 两套 CJK 互为 fallback；中文子集含 30 个现代常用字）；About「記憶の水面」专用 Noto Serif JP Medium 5 字明朝子集；`tools/check_fonts.py` 守卫 |
 | 设计 | **Material 3 Expressive 是全项目强制规范**，不是只做某一页；见 [docs/M3E_NOTES.md](docs/M3E_NOTES.md) |
 
 ## M3 Expressive 设计系统（强制）
@@ -207,7 +215,7 @@ cd ~/workspace/minamo-ledger
 ./build.sh
 ```
 
-产物 `MinamoLedger-<versionName>.apk`（约 10.7 MiB）。Termux 必须用其自带的原生 arm64 `aapt2`；Android SDK 里的 x86_64 `aapt2` 在手机上会 `Exec format error`。
+产物 `MinamoLedger-<versionName>.apk`（约 11.0 MiB）。Termux 必须用其自带的原生 arm64 `aapt2`；Android SDK 里的 x86_64 `aapt2` 在手机上会 `Exec format error`。
 
 ### Windows（不依赖设备）
 
@@ -222,7 +230,7 @@ Windows 默认工具链：`C:\ProgramData\minamo-ledger-toolchain`（`kotlinc` +
 - **keystore 必须与已装包一致**：换签名会 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`；Windows 侧用的是从设备复制的调试密钥。
 - `build.sh` 与 `build.ps1` 是同一链路的两份实现（`aapt2 compile --dir` → link → javac(R) → kotlinc → d8 → zipalign → apksigner），改参数时两边同步。
 - `deploy.ps1` 用于本机联调（构建 / 安装 / 启动 / 截图 / logcat）；具体 SSH / adb 地址走本机脚本参数，不写进公开文档。
-- 测试：`tools/test_ledger.ps1`（纯 JVM 逻辑断言，含 spring 曲线）、`python tools/check_i18n.py`、`python tools/check_m3e.py`、真机 `tools/verify_smoke.ps1`。真机冒烟 11 项需临时把 App 切中文，跑完切回用户语言；`verify_transfer.ps1` 仍只做过编译级维护、未整跑。
+- 测试：`tools/test_ledger.ps1`（纯 JVM 逻辑断言，含 spring 曲线）、`python tools/check_i18n.py`、`python tools/check_m3e.py`、`python tools/check_fonts.py`（四语 CJK 主字体 + fallback + Mincho 子集守卫）。真机 `tools/verify_smoke.ps1` **按用户要求暂停**（旧 3.57 的 11/11 仅历史记录）；`verify_transfer.ps1` 仍只做过编译级维护、未整跑。
 - 快速安装：`adb install -r MinamoLedger-<version>.apk`；或 `.\deploy.ps1 -SkipBuild -NoShot`。
 
 ### 为什么不用 Gradle
@@ -269,7 +277,7 @@ minamo-ledger/
 ├── LICENSE / THIRD_PARTY_NOTICES.md / licenses/   # MIT + Apache-2.0 + OFL-1.1
 ├── README.md / CHANGELOG.md / docs/               # 当前说明、历史、M3E / HANDOFF / COPY_STYLE
 ├── build.sh / build.ps1 / deploy.ps1               # 无 Gradle 构建 / 本机部署
-├── tools/                                          # 纯逻辑测试、i18n / M3E 守卫、图标生成、真机冒烟、davserver
+├── tools/                                          # 纯逻辑测试、i18n / M3E / 字体守卫、字体子集、图标生成、真机冒烟、davserver
 ├── preview/                                        # Minamo Drop 启动图标预览（SVG）
 └── app/src/main/
     ├── AndroidManifest.xml
@@ -289,7 +297,7 @@ minamo-ledger/
     └── res/
         ├── drawable/                               # Rounded 图标 + Minamo Drop 启动图标 / 品牌 mark
         ├── drawable-nodpi/widget_preview.png       # 小组件预览（固定样例数字）
-        ├── font/                                   # Roboto 400/500/700、Noto SC/JP 400/500
+        ├── font/                                   # Roboto 400/500/700、Noto SC/JP 400/500、Minamo Mincho 5 字子集
         ├── layout/ + xml/                          # 小组件布局与 appwidget-provider
         ├── raw/third_party_notices.txt             # App 内许可原文
         └── values*/ + mipmap-anydpi-v26/           # 颜色 / 字符串 / 主题 / adaptive icon
@@ -302,6 +310,7 @@ minamo-ledger/
 - debug keystore 签名，只适合自用；分发需自建 keystore。
 - 账户分组只有固定的 6 组 + Other，暂不支持自定义组名；只适用于资产 / 负债叶子账户；Split entry 的账户选择器与转账 To 行仍是平铺 chips（To 行是为了避免被数字键盘遮住）。
 - **搜索**：关键字只搜备注文本（主备注 / 折扣备注 / 关联退款备注；原文子串，空白分词 AND、`"引号短语"`、大小写 / 全角半角归一，不做拼音 / 模糊匹配）。项目 / 商户 / 标签 / 账户 / 科目通过各自条件选择器搜索（拼音 / 罗马字 / typo）。所有条件 AND；日期 / 金额 range、Type、Keyword 各只保留一个，项目 / 商户 / 账户 / 科目可各加多个（AND），标签一次多选；日期 / 金额 range 可只填一边；金额按**本位币**、支出与收入绝对额都参与（只看支出请再加 Type = Expense）；转账 / 期初金额取借方腿。结果跨全部月份、最多渲染 80 条；条件同时作用于 Home 当月 / 日历 / Stats 区间 / Reports / Vouchers；Home 回退时若日期 range 生效会跳到其起始月。
+- **CJK 字体**：正文主字体：中日文用 Noto Sans SC 子集 / Noto Sans JP（400/500），拉丁用 Roboto；API 29+ fallback 链为 Roboto → 主 CJK → 另一套 CJK，所以中 / 英文界面里的日文汉字、日文界面里的简体中文店名都尽量留在打包字体（API 26–28 无多家族 fallback，只能用主 CJK）。Noto Sans SC 只覆盖 GB2312 level-1 + 30 个现代常用字（不是全量汉字）；用户输入的更生僻字、emoji 仍按 Android 规则逐字回退系统字体。About「記憶の水面」用仅含 5 字的 Noto Serif JP Medium 子集（Minamo Mincho，4,228 bytes），**只用于这个品牌署名**，不能拿来排正文。桌面小组件走 RemoteViews，仍是系统 sans-serif 字体。
 - **Not in budget** 目前只在支出凭证显示（收入 / 转账本来不算预算）；只随同步 / 备份 JSON 走，CSV 导出 / 导入暂时不携带该属性；周期规则自动生成的凭证默认计入预算。
 - **子分类**只支持一层；暂不支持为子分类单独选图标（继承父级 legacyKey 的图标 / 色）、拖拽排序或 CSV 回写；Statistics 仍按 legacyKey 归类，自定义科目 / 子分类会并入 Other。父级预算自动汇总子分类花费，也可单独给子分类设预算。
 - **Recurring 多币种**按**记账时最新汇率**折算（不是创建规则时的汇率快照）；缺汇率时该规则不记、不推进，并在 Recurring 行提示，补齐后下次启动补记。规则没有单独币种字段，金额跟随账户币种。
@@ -326,7 +335,8 @@ minamo-ledger/
 随附第三方资产不适用 MIT，各自保留原许可：
 
 - **Roboto** 400/500/700 与 **Material Symbols Rounded**（生成的 `res/drawable` 图标）：Apache License 2.0，见 [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt)。
-- **Noto Sans SC / Noto Sans JP**：SIL Open Font License 1.1，见 [licenses/OFL-1.1.txt](licenses/OFL-1.1.txt)。
+- **Noto Sans SC / Noto Sans JP**：SIL Open Font License 1.1，见 [licenses/OFL-1.1.txt](licenses/OFL-1.1.txt)；Noto Sans SC 的 3.90 子集增补 30 字见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- **Noto Serif JP（Minamo Mincho 子集）**：仅用于 About「記憶の水面」的 5 字 Medium 子集，SIL Open Font License 1.1，见 [licenses/NotoSerifJP-OFL.txt](licenses/NotoSerifJP-OFL.txt) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - 完整归属、修改说明与文件清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)；App 内「设置 → 关于 → Licenses」也可查看。
 
 **品牌**：Minamo Ledger / minamo-ledger、Minamo Drop 标记与启动图标为 kioku-no-minamo 的原创作品，随项目按 MIT 发布。

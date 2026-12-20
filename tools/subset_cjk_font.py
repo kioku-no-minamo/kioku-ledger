@@ -10,10 +10,12 @@ committed; point NOTO_SC_VF at it, or drop it into the toolchain temp dir.
 
     python tools/subset_cjk_font.py path/to/NotoSansSC-VF.ttf
 
-The charset is GB2312 (6763 hanzi + 682 symbols) plus ASCII and the currency signs
-the app supports -- i.e. everything a Chinese ledger realistically contains.
-Characters outside it fall back to the system font per glyph, which is the normal
-Android behaviour for unlisted codepoints.
+The charset is GB2312 level-1 (3755 hanzi) plus ASCII, the currency signs the app
+supports, and a small `MODERN_EXTRA` set of modern characters observed in real
+books / UI that GB2312 level-1 lacks (e.g. 哔哩哔哩, 咖喱, 嗨, 嗲, 栀栀, 螺蛳粉,
+馄饨, 馍, 鲲, 鳕, 啰, ー, 阈).  `--full` adds GB2312 level-2 as well (~+1 MB per
+weight) if that trade-off is ever wanted.  Characters outside the bundled sets
+fall back to the system font per glyph, the normal Android behaviour.
 """
 import os
 import sys
@@ -27,6 +29,11 @@ OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "app",
 WEIGHTS = [(400, "noto_sc_regular.ttf"), (500, "noto_sc_medium.ttf")]
 FULL = "--full" in sys.argv
 EXTRA = "¥€£₩￥，。、；：？！“”‘’（）《》【】…—·～「」『』"
+# 3.90: 30 glyphs outside GB2312 level-1 that are actually used by the bundled
+# Japanese notes / Chinese merchant names / Changelog.  Adding them costs only
+# ~10 KB per weight and keeps those runs in Noto Sans SC instead of mixing in
+# the device's system CJK font.
+MODERN_EXTRA = "ー呱哔啰喱嗨嗲怡杞枸栀榻橘淇睿笠茉莓蛳豚遛饨馄馍馨鮐鮨鲲鳕阈"
 
 
 def gb2312_chars(full=False):
@@ -44,7 +51,7 @@ def gb2312_chars(full=False):
 
 
 def charset(full=False):
-    return "".join(chr(c) for c in range(0x20, 0x7F)) + gb2312_chars(full) + EXTRA
+    return "".join(chr(c) for c in range(0x20, 0x7F)) + gb2312_chars(full) + EXTRA + MODERN_EXTRA
 
 
 def build(src, weight, out_name):

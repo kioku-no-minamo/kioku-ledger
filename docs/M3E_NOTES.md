@@ -38,7 +38,7 @@
 
 ## 3. 排版：emphasized 不是「一律 700」
 
-项目本地字体只有 400 / 500 / 700 三档（Roboto + Noto SC/JP）。M3E 的 emphasized 映射：
+项目本地正文字体只有 400 / 500 / 700 三档（Roboto + Noto SC/JP）；另有一个仅 5 字（記憶の水面）的 Noto Serif JP Medium 子集，**只**用于 About 品牌署名这一处（见 3.90）。M3E 的 emphasized 映射：
 
 | 角色 | emphasized 字重 | 项目实现 |
 | --- | --- | --- |
@@ -211,7 +211,7 @@ python tools/check_i18n.py      # 四语表齐平 + 占位符
 ## 11. 刻意保留的近似与不引用的部分
 
 - 不引入 AndroidX `EdgeToEdge` / Compose / `androidx.dynamicanimation`；弹簧用闭式阻尼采样实现，够用且能跑纯 JVM 测试。
-- 没有 Google Sans Flex / Roboto Flex；沿用打包 Roboto + Noto SC/JP。
+- 没有 Google Sans Flex / Roboto Flex；正文沿用打包 Roboto + Noto SC/JP；About「記憶の水面」用 5 字 Noto Serif JP Medium 子集（Minamo Mincho，不是正文 fallback 链的一部分）。
 - 没有 MaterialShapes 的 35 个多边形与真正 shape morph 动画；用逐角圆角、connected button group 形状切换、FAB corner radius morph 表达。
 - 旧 `m3SegmentedButton` 仅保留 deprecated 兼容名；新代码用 `m3ConnectedButtonGroup`。
 - `Shape.M` 等旧值保留原名以免破坏 FAB / chip 依赖；通过语义表而不是改全局数值迁移。

@@ -2,6 +2,54 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.90] — 2026-12-20 · versionCode 104 · schema 16（未变）
+
+### About 品牌署名「記憶の水面」改用明朝体 + CJK 字体体检
+
+- **About「記憶の水面」→ Noto Serif JP Medium 子集（Minamo Mincho）**：
+  - 新增 `res/font/minamo_mincho.ttf`（**4,228 bytes**），只含 `記 / 憶 / の / 水 / 面` 五个字形；
+    由 Noto Serif JP 可变字体按 `wght=500`（Medium）实例化后子集并改名 Minamo Mincho
+    （`tools/subset_minamo_mincho.py`，从 `AppInfo.BRAND_JP` 读字符表）。
+  - `SettingsView` 的 About 署名仍是一行 `kioku-no-minamo · 記憶の水面`，只对 `記憶の水面`
+    这一段加 `TypefaceOnlySpan`（`Ui.kt` 的 `styledSubstring` + `Font.mincho`）；拉丁前缀仍走 Roboto；
+    拉丁语界面 `kioku-no-minamo · facies memoriae` 不变。字号 / 颜色 / 行高 / 位置保持
+    （中文 / 英文 / 日文 About 署名的截图裁剪像素完全一致）。
+  - **根因**：中文 / 英文界面原本用 Noto Sans SC 子集，它没有「記 / 憶」这两个繁体字 →
+    这两个字掉到 ROM 系统字体，而「の水面」来自 SC，整段变成多套字形混排（日文界面虽然
+    5 字齐全，也仍是黑体）。专用子集后这 5 字完全不走 fallback。
+- **CJK 字体链体检（发现并修复其它问题）**：
+  - `Font.of`（API 29+）从「Roboto → 单一 CJK」升级为 **Roboto → 主 CJK → 另一套已打包 CJK**：
+    日语界面 `JP → SC`，中 / 英 / 拉丁界面 `SC → JP`。此前日语界面显示简体中文店名 / 备注
+    （当前账本 941 个 CJK 字中 228 个）、中文界面显示日文汉字（17 个）会掉到 ROM 字体；
+    现在先由另一套打包字体接住（API 26–28 平台无多家族 fallback API，仍只能用主 CJK）。
+  - Noto Sans SC 子集从 GB2312 level-1（3,755 字）补 **30 个现代常用字**（`subset_cjk_font.py`
+    的 `MODERN_EXTRA`，来自当前账本真实备注与 Changelog）：ー呱哔啰喱嗨嗲怡杞枸栀榻橘淇睿笠茉莓蛳豚遛饨馄馍馨鮐鮨鲲鳕阈。
+    此前当前账本有 **29 个 CJK 字**（咖喱、嗨、哔哩哔哩、馄饨、螺蛳粉、栀栀、鳕、馍 等）不在 SC 子集，
+    会逐字回退系统字体；补完后 941 字全部在 SC 内，SC 两个 weight 各只增加约 10 KB
+    （regular 1,206,028→1,216,364 bytes；medium 1,205,432→1,215,760 bytes）。
+  - 新增 **`tools/check_fonts.py`**：四语 L 表按主字体检查（排除 About 品牌语）、Changelog /
+    硬编码字符串按 SC∪JP fallback 链检查、验证 Mincho 子集只含 5 字且 About 确实走
+    `styledSubstring(AppInfo.BRAND_JP, Font.mincho(ctx))`；当前输出：
+    `primary zh 514 / en 7 / ja 469 / la 0 missing=0`，`Changelog 1282 / hardcoded 243 missing=0`，
+    `Mincho chars=5 size=4228`。
+  - `THIRD_PARTY_NOTICES.md` / `res/raw/third_party_notices.txt` / `licenses/NotoSerifJP-OFL.txt`
+    补齐 Noto Serif JP 署名与 OFL；README / HANDOFF 同步。
+- **无 schema / 数据变更**；纯逻辑 / i18n 不变。
+
+### 验证（真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME）
+
+- About（英文、日本語、中文三种界面）截图：`kioku-no-minamo · 記憶の水面` 中 5 个日文字全部为
+  Mincho 衬线；三种语言裁剪后的署名区域 SHA-256 完全一致（`13223A6B…`）；浅色模式同样正常
+  （`cmd uimode night no` 验证后恢复深色）。Version 3.90 / About 布局 / 位置不变。
+- CJK 真实数据抽查：英文界面 Home 的「原切猪排咖喱蛋包饭」、日文界面同一批简体中文备注
+  （「咖喱」等）都由打包字体渲染；日文界面 About / Home / 菜单正常；切回英文后 Home baseline
+  恢复（Dec 2026 / ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month）。
+- Changelog 3.90 在 App 内正常显示；**SelfTest 22 项 PASS**（schema 16，visible 919/919）；
+  DB 919 entries / 1838 postings；`check_fonts.py` 通过；**459 passed**；i18n **476 / 411**；
+  `check_m3e.py` **0/0**；**67 源文件 / 247 类**；
+  `MinamoLedger-3.90.apk`（**11,280 KB / 11,550,917 bytes**；SHA-256 `709365…BF264`）。
+  设备恢复 476 / 0.9 / 竖屏 / English / 深色 / Home / Baidu IME；`verify_smoke.ps1` 仍暂停未运行。
+
 ## [3.89] — 2026-12-20 · versionCode 103 · schema 16（未变）
 
 ### 搜索重构为独立整页 + 多条件 AND，每个条件都是 chip

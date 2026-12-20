@@ -402,7 +402,13 @@ internal class SettingsPage(private val act: MainActivity) {
             ctx.txt(L.t("app_name"), TypeRole.TitleLarge.size, c.onSurface, heavy = true)
         )
         names.addView(
-            ctx.txt(L.t("about_credit"), TypeRole.LabelMedium.size, c.primary, heavy = true),
+            // 品牌日文署名用专门的 Mincho 子集（只含「記憶の水面」5 字）；拉丁前缀仍走 Roboto。
+            // 之前中文 / 英文界面用 Noto Sans SC 子集，而它没有「記 / 憶」→ 这两个字掉到
+            // ROM 系统字体，与「の水面」混出三套字形；3.90 用独立子集彻底避免 fallback。
+            ctx.txt(
+                styledSubstring(L.t("about_credit"), AppInfo.BRAND_JP, Font.mincho(ctx)),
+                TypeRole.LabelMedium.size, c.primary, heavy = true
+            ),
             LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dp(Space.xxs) }
         )
         brand.addView(

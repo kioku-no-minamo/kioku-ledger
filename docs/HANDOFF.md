@@ -1,4 +1,4 @@
-# 交接（v3.89 · M3E 全项目版）
+# 交接（v3.90 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
 > 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
@@ -8,17 +8,18 @@
 
 ```bash
 git log --oneline --decorate -5     # 最新 tag 与 HEAD 应一致
-git describe --tags --always        # 应为 v3.89
+git describe --tags --always        # 应为 v3.90
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
+python tools/check_fonts.py
 ```
 
 - 项目：**Minamo Ledger**（`minamo-ledger`），作者 / 版权：**kioku-no-minamo（記憶の水面）**；包名 `com.kiokunominamo.ledger`。
-- 版本：**3.89 / versionCode 103**（tag `v3.89`）。schema **16**；四语（zh / en / ja / la）。
+- 版本：**3.90 / versionCode 104**（tag `v3.90`）。schema **16**；四语（zh / en / ja / la）。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-20）：ColorOS / Android 16，1216×2640，真机数据 919 条 / 1838 postings / 32 账户 / 5 标签 / 87 商户 / 无预算 / 无周期规则，schema 16，App 语言 **English**，3.89 已覆盖安装；深色 / 当前；**wm size 默认（override reset）/ density 476 / font_scale 0.9 / 竖屏**；桌面第 5 页还留着 3.54 小组件样张。3.89 的临时 `ZZTEST` 支出与红字冲销已清理；3.87/3.88 的临时备注搜索凭证 / 退款 / 折扣备注已清理，3.85 的临时子分类 / 预算 / USD 规则也已还原。
-- 还没做的事在 §11。3.89 搜索页 / 条件 / 任意凭证编辑的实测记录在 §10。
+- 目标设备状态（2026-12-20）：ColorOS / Android 16，1216×2640，真机数据 919 条 / 1838 postings / 32 账户 / 5 标签 / 87 商户 / 无预算 / 无周期规则，schema 16，App 语言 **English**，3.90 已覆盖安装；深色 / 当前；**wm size 默认（override reset）/ density 476 / font_scale 0.9 / 竖屏**；桌面第 5 页还留着 3.54 小组件样张。3.89 的临时 `ZZTEST` 支出与红字冲销已清理；3.87/3.88 的临时备注搜索凭证 / 退款 / 折扣备注已清理，3.85 的临时子分类 / 预算 / USD 规则也已还原。
+- 还没做的事在 §11。3.89 搜索页 / 任意凭证编辑与 3.90 字体 / Mincho 的实测记录在 §10。
 
 ## 1. 这是什么
 
@@ -26,7 +27,7 @@ python tools/check_m3e.py
 
 ## 2. 构建、测试、真机
 
-Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 31s，67 源文件 / 246 类，APK 11,260 KB）。3.82 起 `build.ps1` 用 `-A` 把 `app/src/main/assets` 打进 APK；Kotlin 源文件用相对路径（cmd.exe 8K 限制）。
+Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 31s，67 源文件 / 247 类，APK 11,280 KB）。3.82 起 `build.ps1` 用 `-A` 把 `app/src/main/assets` 打进 APK；Kotlin 源文件用相对路径（cmd.exe 8K 限制）。
 
 - Termux：`./build.sh`（工具链见 README；必须用 Termux 原生 arm64 `aapt2`，SDK 里的 x86_64 版会 `Exec format error`）。
 - Windows 工具链默认 `C:\ProgramData\minamo-ledger-toolchain`：kotlinc、`android-37.0/android.jar`、`build-tools/36.0.0`、与设备同签名的 debug keystore。`build.ps1` / `build.sh` 两边参数要同步（`aapt2 compile --dir`、d8 参数、minSdk / targetSdk / jvm-target）。
@@ -37,19 +38,22 @@ Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .
 .\tools\test_ledger.ps1        # 纯 JVM（含 SpringCurve）；Windows 脚本会带齐所有纯逻辑源
 python tools\check_i18n.py      # 四语齐平 + 占位符
 python tools\check_m3e.py       # M3E 静态守卫
+python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子集（3.90 新增）
 .\tools\verify_smoke.ps1        # 真机 11 项；**按用户要求暂停，不要运行**
 ```
 
 - 真机自检：设置 → 关于 → **长按版本胶囊** → `adb logcat -d -s MinamoLedgerSelfTest`（22 项）。
 - 截图：`adb shell screencap -p /data/local/tmp/x.png` → pull → scp 到 `shots/`（gitignore）。测试期间改过的预算 / 规则 / 语言要还原；数据操作前先备份 DB（root `su`）。
 
-## 3. 当前基线（2026-12-20 · v3.89 实测）
+## 3. 当前基线（2026-12-20 · v3.90 实测）
 
 - 纯逻辑：**459 passed, 0 failed**（3.89 +23：`SearchFacts` 10 项 + 日期 range / 账户 / 科目 / 金额 range / 类型条件 13 项；3.87 的 `NoteSearch` 26 项仍保留）。
-- SelfTest（真机）：**22 项 PASS**，schema 16，`visible=919/919`（3.89 装好后复跑，以测试时数据为准）。
-- i18n：四语 **`zh=en=ja=la=476`，`used=411`**；3.89 新增 14 个 search key 并改 `filter_title` = Search / `filter_search_short` = 通用 `Search…`；旧 FilterSheet 专属 key 暂留表内（不再使用）。
+- SelfTest（真机）：**22 项 PASS**，schema 16，`visible=919/919`（3.90 装好后复跑，以测试时数据为准）。
+- i18n：四语 **`zh=en=ja=la=476`，`used=411`**；3.89 新增 14 个 search key 并改 `filter_title` = Search / `filter_search_short` = 通用 `Search…`；3.90 不新增 key（字体改动不涉及 i18n）；旧 FilterSheet 专属 key 暂留表内（不再使用）。
 - `check_m3e.py`：hard failures 0，warnings 0。
-- 构建：**67 源文件 / 246 类 / `MinamoLedger-3.89.apk`**（11,260 KB；assets 2 个 TSV，约 202KB raw / 100KB APK 内压缩）。
+- 字体守卫：`python tools/check_fonts.py` 通过——主字体 zh 514 / en 7 / ja 469 / la 0 缺字 0；Changelog 1282 / hardcoded 243 fallback 缺字 0；Mincho cmap 5 字 / 4,228 bytes。当前真机账本 941 个 CJK 字全部在 Noto Sans SC 内。
+- 字体文件：`noto_sc_regular.ttf` 1,216,364 bytes / `noto_sc_medium.ttf` 1,215,760 bytes（各比 3.89 +~10KB，含 30 个 `MODERN_EXTRA`）；`noto_jp_*.otf` 不变；`minamo_mincho.ttf` 4,228 bytes（Noto Serif JP Medium 5 字，About 专用）；Roboto 不变。
+- 构建：**67 源文件 / 247 类 / `MinamoLedger-3.90.apk`**（11,280 KB / 11,550,917 bytes；assets 2 个 TSV，约 202KB raw / 100KB APK 内压缩）。
 - `verify_smoke.ps1`：**按用户要求暂停**（不再运行；旧 3.57 记录保留在历史里）。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
 - 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）+ `shots/home-compact.png`（3.65 Home 紧凑栈）、`stats-compact.png`、`reports-compact.png`、`backups-compact.png`；`chord-total.png`（3.64 Chord Total 胶囊）；`ret.mp4` / `ret-f07.png`（3.66 修复前返回重影）与 `ret2.mp4` / `ret2-f06.png` / `ret2-f10.png` / `ret2-frames-a.png`（3.66 修复后）；`ret5.mp4` / `ret5-f14.png`（3.67 修复前：黑块停 FAB 下方）、用户截图 `user-return-ghost.jpg`、`ret6.mp4` / `ret6-f10.png` / `ret6-f20.png` / `ret6-f28.png`（坐标修复后普通路径）、`ret7.mp4` / `ret7-f20.png`（坐标修复后 stale 路径）；`ret8.mp4` / `ret8-f20.png` / `ret8-f26.png` / `after-edit-return.png`（3.68 编辑行返回：落点回原行 + 恢复滚动）；`ret9.mp4` / `ret9-f10.png` / `ret9-f12.png` / `ret9-f14.png` / `ret9-f20.png` / `ret9-frames.png`（3.69 container 收尾 incoming 行快照 + 无空板）；`preview/icon_*.svg`。
@@ -81,6 +85,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 
 ## 6. M3E、动效、图标、品牌（3.57 重点）
 
+- **CJK 字体链（3.90）**：`Ui.kt` 的 `Font.of` — API 29+ `CustomFallbackBuilder` = Roboto → 主 CJK → 另一套打包 CJK（`jp = L.lang == "ja"`；日语 JP→SC，其余 SC→JP）。主 CJK 权重映射 400/500（请求 700 时 CJK 仍落 500）；拉丁 400/500/700 = Roboto regular/medium/bold。API 26–28 没有多家族 fallback，只加载主 CJK 单字体。Noto Sans SC 子集由 `tools/subset_cjk_font.py`（源 `NotoSansSC[wght].ttf`，不提交）生成：GB2312 level-1 + 符号 + `MODERN_EXTRA` 30 字（来自当前账本真实备注与 Changelog；加字前先跑 `check_fonts.py`）。Noto Sans JP 是完整 OTF（~4.5 MB/weight）。**About「記憶の水面」**：`AppInfo.BRAND_JP` 5 字由 `tools/subset_minamo_mincho.py`（源 `NotoSerifJP[wght].ttf`，不提交；wght=500；改名 Minamo Mincho）生成 `res/font/minamo_mincho.ttf`；`Font.mincho(ctx)` 加载；`SettingsView` 用 `styledSubstring(L.t("about_credit"), AppInfo.BRAND_JP, Font.mincho(ctx))` 仅对该 span 换字体（`TypefaceOnlySpan`）。**Mincho 子集只含 5 字，不能用于正文**；brand string 改动要同步 `AppInfo.BRAND_JP` + 重跑字体脚本 + `check_fonts.py`。About 牌面在中文 / 英文 / 日文界面渲染像素一致（都是同一 span，拉丁前缀 Roboto）；拉丁语界面仍是 `facies memoriae`（无品牌日文，不换字体）。`tools/check_fonts.py` 是这项改动的回归守卫，发版必跑。
 - **规范**：[M3E_NOTES](M3E_NOTES.md) 是强制的。一屏一个 primaryContainer hero；组卡 28 / tonal 卡 32 / 嵌面板 16 / hero 48 非对称；section = primary 竖条 + TitleLarge；M3E emphasized 字重（≥22sp→500，<22sp→700；body emphasized 用 `medium=true`）；connected button group 取代 segmented；M3E chip（12↔FULL）；full-round fields；expressive list（2dp gap / 外 16 内 4 / 选中 secondaryContainer + 非颜色线索）。
 - **Motion**：`Spring.kt`（纯 JVM，13 项断言：token、过冲、effects 不过冲、settle、缓存）→ `Motion.kt`（`SpringInterpolator`、`MotionSpec`、`runSprings/spatial/effects`）。旧 `Motion.emphasized* / standard* / SHORT/MEDIUM/LONG / PathInterpolator` **已删除**，不要再加回来；`check_m3e.py` 会拦。
   - spatial = 位置 / scale / rotation / 圆角 / 高度；允许过冲；effects = alpha / color；ζ=1 永不过冲。`runSprings` 同时驱动两种曲线。
@@ -98,7 +103,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 1. `AndroidManifest.xml`：versionCode +1 / versionName；`AppInfo.FALLBACK_VERSION` 同步。
 2. `CHANGELOG.md` 顶部 + `Changelog.kt` 顶部 Entry（中 / 英 / 日；la 回落英文）同版本同日期。
 3. 更新 README（当前版本 / 功能 / 限制 / 许可）与 HANDOFF §0/§3/§10–§12 的数字；`docs/M3E_NOTES` 只在规范变化时改。
-4. 全量验证：`test_ledger.ps1`、`check_i18n.py`、`check_m3e.py`、`build.ps1`、装机、SelfTest、截图、`git diff --check`。`verify_smoke.ps1` **按用户要求暂停，不要运行**（3.57 的 11/11 仅是历史记录）。
+4. 全量验证：`test_ledger.ps1`、`check_i18n.py`、`check_m3e.py`、`check_fonts.py`、`build.ps1`、装机、SelfTest、截图、`git diff --check`。`verify_smoke.ps1` **按用户要求暂停，不要运行**（3.57 的 11/11 仅是历史记录）。
 5. `git add -A && git commit` → annotated tag `v3.89` → 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.89..HEAD` = 0。
 
 ## 8. 关键文件
@@ -108,7 +113,7 @@ python tools\check_m3e.py       # M3E 静态守卫
 | `MainActivity.kt` | 壳：AppBar、导航条 / 轨、FAB、页面切换（fade-through / shared-axis / container scale）、keyboard/insets、`navMotion/fabMotion/pillMotion`；不承载业务 |
 | `Spring.kt` / `Motion.kt` | M3E spring tokens + 闭式曲线（纯 JVM）/ Android 适配、`MotionSpec.runSprings` |
 | `Tokens.kt` / `Type.kt` / `Palette.kt` | Space/Size/Elev；15 个类型角色 + `emphasizedWeight`；Colors / Shape |
-| `Components.kt` / `Ui.kt` | M3E 组件工厂（button、connected group、chip、section、card、list、pressScale/pressMorph）/ 通用 View + `DonutView`/`TrendView` |
+| `Components.kt` / `Ui.kt` | M3E 组件工厂（button、connected group、chip、section、card、list、pressScale/pressMorph）/ 通用 View + `DonutView`/`TrendView` + `Font`（Roboto→CJK→CJK fallback、`Font.mincho`、`styledSubstring`） |
 | `HomeView` / `HomeHelpers` / `HomeCalendar` / `HomeDetail` | 首页与记录详情 |
 | `StatsView` / `ReportsPage` | 统计 / 报表 |
 | `StatsCharts.kt` / `StatsChartViews.kt` | Stats「更多视角」纯数据层（flows / slices / heat / weekday）+ 四张 Canvas 自绘图（Sankey / Chord / Heatmap / RadialBar） |
@@ -121,7 +126,8 @@ python tools\check_m3e.py       # M3E 静态守卫
 | `Store.kt` / `Db.kt` / `Sync.kt` / `RateFetch.kt` | 数据门面 / SQLite schema 16 / WebDAV / 汇率拉取 |
 | `Widget.kt` + `res/layout/widget_ledger.xml` | 桌面小组件 |
 | `Changelog.kt` / `SelfTest.kt` / `L*.kt` | 更新日志 / 真机自检 / 四语表 |
-| `tools/check_i18n.py` / `check_m3e.py` / `test_ledger.ps1` / `verify_smoke.ps1` / `fetch_material_icons.py` / `davserver.py` | 守卫、测试、图标生成、联调 |
+| `tools/check_i18n.py` / `check_m3e.py` / `check_fonts.py` / `test_ledger.ps1` / `verify_smoke.ps1` / `fetch_material_icons.py` / `davserver.py` | 守卫（含 CJK 字体覆盖）、测试、图标生成、联调 |
+| `tools/subset_cjk_font.py` / `subset_minamo_mincho.py` / `res/font/minamo_mincho.ttf` | Noto Sans SC 子集重建（GB2312 L1 + 30 现代字）/ Noto Serif JP 5 字 Mincho 子集重建 / About 专用明朝体 |
 | `docs/M3E_NOTES.md` / `COPY_STYLE.md` / `THIRD_PARTY_NOTICES.md` / `licenses/` | 设计规范 / 文案 / 归属 |
 
 ## 9. 坑（踩过的）
@@ -164,19 +170,21 @@ python tools\check_m3e.py       # M3E 静态守卫
 - **emoji**：不要用 emoji 当图标或装饰（`L.emoji` 已 dead；分类图标走 `cat_*`）。
 - **CSV / 账本口径**：`Record.category` 是 `legacyKey ?: "other"`，不是 account id；编辑旧凭证取真实 accountId 用 `discEntry.postings`；付款 / 收款账户也取 posting，不要沿用上次草稿。`importBundle` 合并账户用 `CategoryOrder.needsSync`。
 - **`aapt2 compile --dir`**：`res/raw/third_party_notices.txt`、字体、drawable 都随 `--dir` 进资源；不要退回只编 XML。
-- **`res/font` 名称**：`roboto_regular/medium/bold`、`noto_sc_*`、`noto_jp_*`；删字体会导致 `R.font` / `Ui.kt` 崩。
+- **CJK 字体 / About Mincho（3.90）**：① 根因：中文 / 英文的 `about_credit` 走 Noto Sans SC 子集，而 SC 子集没有「記 / 憶」→ 2 字掉到 ROM 系统字体、「の水面」仍是 SC → 一行三套字形（日语界面虽是整套 JP 但仍是黑体）。现在 `SettingsView` 只给 `AppInfo.BRAND_JP` 这段加 `TypefaceOnlySpan`（`Ui.kt` `styledSubstring` + `Font.mincho(ctx)`），字体是 `minamo_mincho.ttf`（Noto Serif JP Medium 子集，cmap 只有 5 字，4,228 bytes）。**不要**把它放进正文 fallback 链，也**不要**往这个文件里加别的字；`BRAND_JP` 变了就改 `AppInfo.kt` 后重跑 `tools/subset_minamo_mincho.py` + `check_fonts.py`。`about_credit` 的 L 文案仍保留「記憶の水面」全串（span 只会命中一次）；拉丁语界面没有该子串，原样返回。② fallback 链（API 29+）：`Font.of` = Roboto → 主 CJK → 另一套 CJK；日语 JP→SC，其余 SC→JP。`CustomFallbackBuilder.addCustomFallback` 可多次调用；不要退回单一 CJK（会让日文界面的简体店名和中文界面的日文汉字掉到系统字体）。**API 26–28 只有单 CJK**（平台限制）。③ SC 子集字符表在 `tools/subset_cjk_font.py`：GB2312 level-1 + 符号 + `MODERN_EXTRA` 30 字；源 `NotoSansSC[wght].ttf` 不进仓库；重新生成会重写两个 `noto_sc_*.ttf`（各 ~1.2 MB）。新增中文文案/真实数据若出现缺字，`check_fonts.py` 会报——补进 `MODERN_EXTRA` 重新生成，别只依赖 ROM fallback。④ 当前账本 941 个 CJK 字、Changelog 1282 字全部被 SC / SC∪JP 覆盖；用户以后输入的生僻字仍按 Android 逐字回退，这是预期。⑤ Noto Serif JP 的许可/署名在 `licenses/NotoSerifJP-OFL.txt`、`THIRD_PARTY_NOTICES.md`、`res/raw/third_party_notices.txt`；本地子集改名 Minamo Mincho，不沿用上游 family name。⑥ 字体素材下载源：`google/fonts` 的 `ofl/notosanssc/NotoSansSC[wght].ttf`、`ofl/notoserifjp/NotoSerifJP[wght].ttf`（不提交，放 `%TEMP%/noto/` 或传参给脚本）。
+- **`res/font` 名称**：`roboto_regular/medium/bold`、`noto_sc_*`、`noto_jp_*`、`minamo_mincho`；删字体会导致 `R.font` / `Ui.kt` 崩。
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-20 · v3.89 实测）
+## 10. 验证基线（2026-12-20 · v3.90 实测）
 
 ```
 纯逻辑                 459 passed, 0 failed（3.89 +23：SearchFacts 10 项 + filter 分支 13 项）
 check_i18n.py          zh=en=ja=la=476，used=411
 check_m3e.py           hard failures 0；warnings 0
-SelfTest（真机）       22 项 PASS，schema 16，visible=919/919（3.89 复跑，以测试时数据为准）
+check_fonts.py         primary zh 514 / en 7 / ja 469 / la 0 缺字 0；fallback Changelog 1282 / hardcoded 243 缺字 0；Mincho 5 字 4,228 bytes
+SelfTest（真机）       22 项 PASS，schema 16，visible=919/919（3.90 复跑，以测试时数据为准）
 verify_smoke.ps1       按用户要求暂停（未运行；旧 3.57 的 11/11 仅历史）
-build.ps1              MinamoLedger-3.89.apk；67 源文件 / 246 类 / 11,260 KB
+build.ps1              MinamoLedger-3.90.apk；67 源文件 / 247 类 / 11,280 KB / 11,550,917 bytes
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
 3.58 回归              输入框 56dp（New book EditText 167px、FilterSheet / 周期表单同）；页面过渡矩阵无残留
 3.59 回归              汇率弹窗两模式（$12→¥80.45 / ¥100→8.333333）；非法输入留窗；取消恢复键盘；原地更新保持滚动位置；新建项目后不压扁
@@ -210,6 +218,7 @@ build.ps1              MinamoLedger-3.89.apk；67 源文件 / 246 类 / 11,260 K
 3.87 回归              Search & filter：临时 3 原凭证 + 1 退款（主备注 / 折扣备注 / 退款备注）；`SEARCHNOTE` → 3 条 Notes（Note / Discount / Refund 高亮）、`REFU` → 仅 Refund 命中原凭证；点结果打开 Edit record；`REFUND` 备注筛选 → Home 1 条 / ¥15.00 / `Note · “REFUND”`；重开 chip 回填 / Clear+Apply 还原；`xingba` → 星巴克；键盘弹起 0.9 与 1.3 下结果与 Clear/Apply 均在键盘上方，收起键盘列表恢复 38%；临时数据已删（919 / 1838 / 32 / 0 / 0 / 5 / 87 / 8），恢复 476 / 0.9 / 竖屏
 3.88 回归              真机 `e` 查询 90 条 Notes → 收起键盘 → 上滑到 `Show all 90` / `Filter entries by “e”` → 下划回到 `Notes` 顶部且面板保持打开（修前会收起）；列表顶部继续下划 → 正常收起；恢复 476 / 0.9 / 竖屏 / English / Baidu IME / Home；DB 未变（919 / schema 16）
 3.89 回归              搜索页 919 entries；Account USD → 8 / + Transfer → 5 / + Date 2026-12-01 → 2 / + Keyword VPN → 0；Clear → 919；Keyword VPN → 2（AstrillVPN 高亮）；点结果 → Edit record（普通 / 转账 / 带键盘 320ms 延迟）→ 返回 / 保存 / 删除均回搜索页；Category Food 438、Amount 10–20 191、Merchant picker 搜索 Astrill 2、Tags AI 1（trip 0）、Type Expense 732、Date 12-01 2、Account 编辑替换 Cash→ICBC 789、Archive project `renox · Archived`；Home day 20 → `Date · 2026-12-20` 0 条；Date range 2026-11-01–12-20 → 346 条，回 Home 自动切 Nov 2026 且 chip 保留；Reports banner `»Account · Cash«`；强制横屏 2640×1216 后 chip / 10 条保留；临时 ZZTEST ¥12.34 保存更新原记录、删除生成红字冲销后清理；DB 919 / 1838 / schema 16；Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month；SelfTest 22 项 PASS；恢复 476 / 0.9 / 竖屏 / English / 深色 / Home / Baidu
+3.90 回归              About 署名在 English / 日本語 / 中文三套界面均为 5 字明朝体（裁剪 SHA-256 相同 `13223A6B…`）；浅色 / 深色正常并恢复深色；日文界面 Home 的简体「咖喱」与英文界面「原切猪排咖喱蛋包饭」由打包字体渲染；Changelog 3.90 显示正常；字体守卫全绿（主字体 0 缺字，当前账本 941 CJK 全部在 SC）；SelfTest 22 项 PASS；DB 919 / 1838 / schema 16；Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month；恢复 476 / 0.9 / 竖屏 / English / 深色 / Home / Baidu；`verify_smoke.ps1` 仍暂停
 ```
 
 ## 11. 下一步 / 已知差距
@@ -226,7 +235,8 @@ build.ps1              MinamoLedger-3.89.apk；67 源文件 / 246 类 / 11,260 K
 - **container transform 的边界**：已用 `MorphContainer` 实现 clip-rect + 圆角 morph，但不是 Compose 的完整共享元素（无 elevation 动画 / 跨 Activity / 手势中断）；快速点返回时 `transforming` 锁会忽略（和之前一致）。改布局后要真机看首帧、关闭落点、行位置变化。
 - **完整 TalkBack / 大字模式审计**：本轮给 FAB / 返回 / 月份 / 图标按钮补了主要 contentDescription 与 48dp 触达，但手写 dialog / sheet / picker 的焦点顺序与语义仍不完整；未做逐页 TalkBack。
 - **宽屏 / 右栏**：分支保留；3.89 真机补测了 2640×1216 横屏搜索页（nav rail、条件保留），但平板 `inPane=true` 页面 / 逐页截图未复验；nav rail 与 `inPane` 的 28dp 卡在新 token 下要再看。
-- **日语 / 拉丁语**：四语表齐，但 3.57 只截图了英文 / 中文；长文案页面（拉丁语尤其）可能换行 / 截断，发版前可跑一次。
+- **CJK 字体（3.90）**：Noto Sans SC 仍是「GB2312 level-1 + 30 个现代常用字」，不是全量汉字；更多生僻字 / emoji 按 Android 规则逐字回退系统字体（不崩，但字形可能不一致）。当前账本 941 字已全包；换一本含大量新字的账本后先导出文本跑覆盖审计，再决定是否补 `MODERN_EXTRA`（`--full` 会每 weight +~1MB，未采用）。API 26–28 没有多 family fallback，只能用主 CJK（日语界面中的简体字 / 中文界面中的日文汉字会走系统字体）；真机 Android 16 已走双 fallback。Mincho 子集只有 5 字，只用于 About 品牌署名；不要复用到别处。`check_fonts.py` 只检查文案表 / 源码，不读用户账本；桌面小组件 RemoteViews 仍用系统 sans-serif。拉丁前缀与 Mincho 的视觉字重：拉丁 700 / Mincho 500（与全站中日文 500 一致；若以后要更重，可改子集 wght 重生成，但需重新目检）。
+- **日语 / 拉丁语**：四语表齐；3.90 真机截图覆盖英文 / 中文 / 日文 About；拉丁语页面仍未逐页复验，长文案（拉丁语尤其）可能换行 / 截断，发版前可跑一次。
 - **自定义科目 / 子分类独立图标**：仍按 `legacyKey`（子分类继承父级）；需要 schema 字段 + 图标选择 UI。
 - **报表 / 搜索口径**：Reports / Vouchers 读同一套全局 `dimFilters`（banner 可见条件），但页内没有筛选编辑入口（需回 Home 搜索按钮 / chip 进搜索页）；日期 range 跨月时 Home 只展示起始月，其它月需在搜索页查看或换月。
 - **WebDAV**：无字段级合并、无覆盖副本；整包同步；密码明文 prefs。

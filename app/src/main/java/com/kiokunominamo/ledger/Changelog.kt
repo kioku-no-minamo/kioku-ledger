@@ -17,6 +17,33 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.90", "2026-12-20", listOf(
+            i(
+                "About 的「記憶の水面」改用明朝体：新增仅含这 5 个字的 Noto Serif JP Medium 子集（minamo_mincho.ttf，约 4 KB，重命名 Minamo Mincho），" +
+                    "只替换署名里「記憶の水面」这一段，拉丁前缀 kioku-no-minamo 仍用 Roboto。根因是中文 / 英文界面原本用 Noto Sans SC 子集，" +
+                    "而该子集没有「記 / 憶」→ 这两个字掉到 ROM 系统字体，与「の水面」混出多套字形；专用子集也彻底不再 fallback。" +
+                    "字体体检另发现并修复：① API 29+ 的 fallback 链现在为 Roboto → 主 CJK → 另一套 CJK（日语界面补 Noto Sans SC、其它语言补 Noto Sans JP），" +
+                    "中文店名 / 日文备注不再掉到系统字体；② Noto Sans SC 子集补了 30 个 GB2312 level-1 之外的现代常用字（来自当前账本真实备注与 Changelog：哔哩哔哩、咖喱、嗨、嗲、栀栀、螺蛳粉、馄饨、馍、鲲、鳕、啰、ー、阈等），当前 941 个账本 CJK 字全部被打包字体覆盖；" +
+                    "新增 tools/check_fonts.py 守卫；修复了中 / 英 / 日三种界面里 About 署名像素完全一致。无 schema 变更。",
+                "About's 「記憶の水面」 now uses a Mincho typeface: a new Noto Serif JP Medium subset containing only those five glyphs " +
+                    "(minamo_mincho.ttf, ~4 KB, renamed Minamo Mincho), applied only to that span of the credit line while the Latin prefix " +
+                    "kioku-no-minamo stays Roboto. Root cause: Chinese / English UIs used the Noto Sans SC subset, which lacks 「記 / 憶」, " +
+                    "so those two glyphs fell back to the ROM's system font and mixed with 「の水面」 from SC; the dedicated subset removes that fallback entirely. " +
+                    "A font audit also fixed: (1) the API 29+ fallback chain is now Roboto → primary CJK → the other bundled CJK family " +
+                    "(Noto Sans SC for Japanese UI, Noto Sans JP for the others), so Chinese shop names / Japanese notes no longer drop to the system font; " +
+                    "(2) the Noto Sans SC subsets gain 30 modern characters outside GB2312 level-1 (taken from real notes in this book and the Changelog: " +
+                    "哔哩哔哩, 咖喱, 嗨, 嗲, 栀栀, 螺蛳粉, 馄饨, 馍, 鲲, 鳕, 啰, ー, 阈, etc.), covering all 941 CJK characters currently in the ledger; " +
+                    "(3) a new tools/check_fonts.py guard; the About credit now renders pixel-identically in Chinese / English / Japanese UIs. No schema changes.",
+                "About の「記憶の水面」を明朝体に：この 5 文字だけの Noto Serif JP Medium サブセット（minamo_mincho.ttf、約 4 KB、Minamo Mincho に改名）を追加し、" +
+                    "署名のうち「記憶の水面」の部分だけに適用。ラテン語の接頭辞 kioku-no-minamo は Roboto のままです。原因は、中国語 / 英語 UI が使っていた " +
+                    "Noto Sans SC サブセットに「記 / 憶」がなく、その 2 文字だけ ROM のシステムフォントにフォールバックして「の水面」と混ざっていたこと。" +
+                    "専用サブセットによりフォールバックは完全に不要になりました。フォント監査で他にも修正：① API 29+ のフォールバック連鎖を " +
+                    "Roboto → 主 CJK → もう一方の同梱 CJK（日本語 UI には Noto Sans SC、それ以外には Noto Sans JP）に。中国語の店名や日本語メモが " +
+                    "システムフォントに落ちなくなります。② Noto Sans SC サブセットに GB2312 level-1 外の現代常用字を 30 字追加（実際の帳簿メモと " +
+                    "Changelog 由来：哔哩哔哩、咖喱、嗨、嗲、栀栀、螺蛳粉、馄饨、馍、鲲、鳕、啰、ー、阈 など）。現在帳簿にある 941 の CJK 字すべてを同梱フォントで網羅。" +
+                    "③ tools/check_fonts.py を追加。中 / 英 / 日 UI の About 署名がピクセル単位で同一になりました。schema 変更なし。"
+            )
+        )),
         Entry("3.89", "2026-12-20", listOf(
             i(
                 "搜索重构为独立整页：入口仍是 Home 月份条右侧的搜索按钮与筛选 chip 主体，旧「Search & filter」底部面板移除。" +
