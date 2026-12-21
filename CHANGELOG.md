@@ -13,6 +13,8 @@
 - **不向前兼容**：旧 `minamo-ledger-csv` 包、旧 `minamo-ledger.db` / `minamo-ledger-<id>.db` / prefs 名不会被自动识别；未做迁移代码。当前设备的库、books.json、prefs 已按新命名迁移，919 entries / 1838 postings 完整保留；导入去重引用为空（`import_refs` / `import_batches` 0）。
 - **验证**：schema 17 未改；真机升级到 3.93 后 Home baseline、账本、备份、语言 / 字体 / 密度等设置保持；见 README 的 3.93 验证记录。
 
+> **发布后维护（2026-12-22，无新 APK）**：三个远端仓库路径统一改为 `kioku-ledger`——GitHub `kioku-no-minamo/kioku-ledger`、Aliyun `/home/git/repositories/kioku-ledger.git`、Termux `~/workspace/kioku-ledger`（Termux 的 `origin` / `backup` 与 backup bare 仓库同步改名）。本地三个 remote、README / HANDOFF / `SettingsView.GITHUB_URL` 与 notices 全部指向新路径；GitHub 旧 URL 自动跳转，Aliyun / Termux 旧路径不再存在。v3.93 APK 的 About 链接原本已写成新 GitHub 地址，**无需重装**；版本、schema 与设备数据未变。
+
 ## [3.92] — 2026-12-21 · versionCode 106 · schema 17
 
 ### 导入 / 导出体系 + 稳定 UID

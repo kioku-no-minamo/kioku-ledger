@@ -1,11 +1,11 @@
 # Kioku Ledger · 記憶の水面
 
-**Kioku Ledger**（仓库 `minamo-ledger`，包名 `com.kiokunominamo.ledger`）是一个纯本地、严格复式的 Android 记账 App：用 Kotlin 手写 View，**不需要 Gradle / AndroidX / Compose**，在 Termux 里几条命令就能编译出 APK。
+**Kioku Ledger**（仓库 `kioku-ledger`，包名 `com.kiokunominamo.ledger`）是一个纯本地、严格复式的 Android 记账 App：用 Kotlin 手写 View，**不需要 Gradle / AndroidX / Compose**，在 Termux 里几条命令就能编译出 APK。
 
 > Kioku（記憶）· kioku-no-minamo（記憶の水面）—— 记忆落在水面上，两圈涟漪；每一笔账，都是水面上的一滴。
 > 品牌标记 **Kioku Drop · 一滴 · 二重波**（原 Minamo Drop，图形不变）由 `kioku-no-minamo` 设计：不含货币符号、不含文字。
 
-**GitHub**：<https://github.com/kioku-no-minamo/minamo-ledger> · **作者**：kioku-no-minamo（記憶の水面）
+**GitHub**：<https://github.com/kioku-no-minamo/kioku-ledger> · **作者**：kioku-no-minamo（記憶の水面）
 
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
@@ -23,8 +23,10 @@
 **3.93（改名 Kioku Ledger）**
 - 应用名、Launcher、About、小组件、四语界面与导出文件统一为 **Kioku Ledger**；署名保留 `kioku-no-minamo · 記憶の水面`。图标视觉不变（仅品牌资源改名 `brand_kioku_mark`）。
 - **原 Minamo 无损 CSV 包 → Kioku 无损 CSV 包**；**内部标识同步改为 Kioku**：`KiokuBundle` / `KiokuImport` / Kioku CSV 包（`format=kioku-ledger-csv`）/ `kioku_mincho` / `Theme.KiokuLedger` / `KiokuLedgerSelfTest` / `KiokuLedgerWidget`；数据库默认名 `kioku-ledger.db`（多账本 `kioku-ledger-<id>.db`）、prefs 与同步包标识 `kioku-ledger`、User-Agent、导出与 APK 文件名全部改 Kioku。
-- **保留**：包名 `com.kiokunominamo.ledger`、作者 `kioku-no-minamo`、域名 `kiokunominamo.com`、GitHub 仓库 URL `kioku-no-minamo/minamo-ledger`；历史 Changelog / 旧版本验证记录保留旧名。
+- **保留**：包名 `com.kiokunominamo.ledger`、作者 `kioku-no-minamo`、域名 `kiokunominamo.com`（3.93 发布时 GitHub 仓库 URL 仍为 `minamo-ledger`，随后已统一改为 `kioku-ledger`）；历史 Changelog / 旧版本验证记录保留旧名。
 - **不做向前兼容**：旧 `minamo-ledger-csv` 包、旧数据库与旧 prefs 不自动识别；本机数据已手动迁移到 Kioku 命名（919 entries / 1838 postings 完整保留，导入去重表 0/0）。schema 仍为 **17**。详见 [CHANGELOG.md](CHANGELOG.md) 3.93。
+
+**维护更新（2026-12-22，APK 仍为 v3.93 / 107，无需重装）**：三个远端路径统一改成 `kioku-ledger`——GitHub `kioku-no-minamo/kioku-ledger`、Aliyun `git@8.133.191.135:/home/git/repositories/kioku-ledger.git`、Termux `~/workspace/kioku-ledger`（Termux 本机还有 `backup` remote 的 bare 仓库同名改好）；本地三个 remote 已同步指向新路径，旧 Aliyun / Termux 路径已不存在，GitHub 旧 URL 由 GitHub 自动跳转。v3.93 APK 的 About GitHub 链接与 notices 已指向新 GitHub 地址；本次只改远端与文档，未重新打包。
 
 **3.92（导入 / 导出体系 + schema 17 稳定 UID）**
 - **Export CSV 两种格式**：Minamo 无损 CSV 包（`.zip`：`manifest.csv` + `files.csv` + 13 张表 accounts / entries / postings / tags / entry_tags / posting_tags / projects / merchants / budgets / recurring_rules / rates / rate_history / settings，含隐藏与冲销凭证、归档账户、预算、规则、汇率历史，带 SHA-256、引用与复式平衡校验）；或纯 Sprouts 兼容 19 列 CSV（UTF-16LE / Tab，保留原币与汇率、折扣、退款、转账，不再输出 Minamo 私有列）。旧 hybrid CSV 与 JSON 备份保留。
@@ -234,7 +236,7 @@
 ```bash
 pkg install openjdk-21 kotlin aapt2 d8 zipalign zip unzip
 # Android SDK: platforms/android-35/android.jar + build-tools 35.0.0（apksigner / d8）
-cd ~/workspace/minamo-ledger
+cd ~/workspace/kioku-ledger
 ./build.sh
 ```
 
@@ -243,7 +245,7 @@ cd ~/workspace/minamo-ledger
 ### Windows（不依赖设备）
 
 ```powershell
-cd minamo-ledger
+cd kioku-ledger
 .\build.ps1                # 产出 KiokuLedger-<versionName>.apk
 .\build.ps1 -KeepWork      # 保留 build/ 中间产物
 ```
@@ -302,7 +304,7 @@ Windows 默认工具链：`C:\ProgramData\kioku-ledger-toolchain`（`kotlinc` + 
 ## 项目结构（概览）
 
 ```
-minamo-ledger/
+kioku-ledger/
 ├── LICENSE / THIRD_PARTY_NOTICES.md / licenses/   # MIT + Apache-2.0 + OFL-1.1
 ├── README.md / CHANGELOG.md / docs/               # 当前说明、历史、M3E / HANDOFF / COPY_STYLE
 ├── build.sh / build.ps1 / deploy.ps1               # 无 Gradle 构建 / 本机部署
