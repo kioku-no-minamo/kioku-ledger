@@ -2,6 +2,22 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.92] — 2026-12-21 · versionCode 106 · schema 17
+
+### 导入 / 导出体系 + 稳定 UID
+
+- **Minamo 无损 CSV 包（.zip）**：`设置 → Export CSV` 新增。包内为 `manifest.csv`（format / format_version=1 / schema=17 / app_version / exported_at / base_currency / book_name）+ `files.csv`（行数、SHA-256）+ 13 张 UTF-8 RFC4180 CSV：`accounts` / `entries` / `postings` / `tags` / `entry_tags` / `posting_tags` / `projects` / `merchants` / `budgets` / `recurring_rules` / `rates` / `rate_history` / `settings`。包含归档 / 隐藏账户、隐藏与冲销凭证、退款 / 手续费 / 冲销链接、标签、预算、周期规则、汇率历史与旧预算；不含 WebDAV 凭据、语言、主题、多账本等设备偏好。读取时校验版本、行数、SHA-256、UID、外键与按账户 `balanceSign` 的复式平衡。
+- **回导合并 / 恢复**：按稳定 UID 合并——同 UID 同内容 SAME；包侧 `updatedAt` 较新才 UPDATE；本地较新 KEEP_LOCAL；只有空账本（无凭证）会清种子数据后完整恢复；本位币不一致直接拦截。预览按整张凭证列出 ADD / UPDATE / SAME / KEEP_LOCAL，ADD / UPDATE 可取消整笔；多腿 / 拆分类结构保持原样，复杂编辑请导入后在凭证编辑器修改。
+- **Sprouts 兼容纯 CSV**：`设置 → Export CSV → Sprouts-compatible CSV`。UTF-16LE + BOM、Tab、CRLF，固定 19 列；不再输出 `Entry ID` / `Base amount` / `Base currency`。保留原币、汇率、折扣行、退款与转账；旧 3.91 hybrid CSV 导入与 JSON 备份路径保持可用。
+- **统一导入页**（`设置 → Import CSV`，页面 id 12）：
+  - 四来源：Minamo CSV 包、Sprouts CSV、支付宝交易明细 CSV（GB18030）、微信支付账单 XLSX（当前样本无加密；Excel 日期序列转 `yyyy-MM-dd HH:mm:ss`）。
+  - **预览**：分页 25 行、跨页勾选、全选筛选结果 / 清空、全部 / 纳入 / 跳过 / 已导入 / 待处理筛选；点按单笔编辑全部字段（日期、时间、类型、金额、账户、转入账户、分类、商户、项目、标签、备注、是否纳入）；批量改账户 / 分类（仅支出）/ 商户 / 项目、加 / 移除 / 清空标签、纳入 / 跳过、清空维度；撤销与全部重置。
+  - **账户映射**：每个来源账户可映射到已有账户或新建；新账户可编辑名称 / 类型 / 分组 / 币种 / 显式汇率。微信 / 支付宝默认 CNY，改外币时要求显式汇率，不按 1:1；`零钱` 与 `微信零钱` 合并映射。
+  - **策略**：微信提现 / 充值生成转账候选，默认关闭，预览里显式开启「把内部转账一起导入」后才纳入（两侧账户都需映射）；退款默认配对原交易（本批或旧账本已有，找不到则待处理跳过）；支付宝不计收支 / 关闭 / 待付款默认跳过；`&` 组合支付按主账户并提示；Sprouts 折扣折入同日同商户支出、正数 Expense 作为退款；逐笔保存原币 / 汇率快照；缺汇率、跨币种不兼容、账户缺失、金额无效等就地提示并按待处理跳过，不猜汇率。Sprouts 旧支出 / 收入 / 转账按指纹识别为已导入；新导入也写 `import_refs`，同文件再导自动去重。
+  - 导入前自动生成 `backup-import-*.json`；提交在单事务内逐行校验，仅写纳入、非重复、无阻断警告的行；新建账户 / 科目 / 商户 / 项目 / 标签、支出 / 收入 / 转账 / 跨币种转账 / 退款都在同一事务；结果对话框显示各类数量、重复跳过、错误数与新建维度数。
+- **schema 17**：accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history 增加 `uid TEXT NOT NULL DEFAULT ''`（32 位小写 hex；迁移从旧数据 `randomblob(16)` 回填，唯一索引 + AFTER INSERT 触发器补空）；新增 `import_refs(source, external_id, entry_uid, file_hash, imported_at)` 与 `import_batches(...)`。旧 JSON 备份 / 恢复暂不携带 UID。
+- **真机实测**：schema 迁移成功；Minamo 导出 919 entries / 1838 postings 等，回导 919 unchanged；空账本恢复逐表一致；Sprouts 882 duplicate / 143 imported（含 18 转账、18 退款）/ 4 条跨币种转账不猜并归待处理；微信 723 imported（485 支出 / 221 收入 / 17 退款）、226 中性跳过；支付宝 277 imported（197 / 71 / 9 退款）、11 跳过、45 待处理。临时书与测试数据已清理，默认账本保持 919 / 1838。
+
 ## [3.91] — 2026-12-20 · versionCode 105 · schema 16（未变）
 
 ### Stats：时间范围联动 + 所有视图点击下钻

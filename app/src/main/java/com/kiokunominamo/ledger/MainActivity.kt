@@ -252,6 +252,12 @@ class MainActivity : Activity() {
 
     internal val REQ_CSV = 1701
     internal val REQ_IMPORT = 1702
+    /** 导出目的地：minamo = 无损 ZIP 包；sprouts = 纯 Sprouts 19 列 CSV。 */
+    internal var exportKind: String = "minamo"
+    /** 导入文件选择时用户点的来源：minamo / sprouts / alipay / wechat。 */
+    internal var importPick: String = ""
+    /** 导入预览会话（Activity 持有，切页 / 旋转不丢草稿与选择）。 */
+    internal var importSession: ImportSession? = null
 
     /** 维度选择里的「新增」哨兵（id 不会为负）。 */
     internal val NEW_DIM = -1L
@@ -985,6 +991,7 @@ class MainActivity : Activity() {
             9 -> setAppBarTitle(L.t("backups"), null)
             SearchPage.PAGE_ID -> setAppBarTitle(L.t("filter_title"), null)
             StatsDrillPage.PAGE_ID -> setAppBarTitle(L.t("stats_drill_title"), null)
+            ImportPage.PAGE_ID -> setAppBarTitle(L.t("import_title"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
@@ -1005,6 +1012,7 @@ class MainActivity : Activity() {
             9 -> panes.backupsPage()
             SearchPage.PAGE_ID -> SearchPage(this, c, store).build()
             StatsDrillPage.PAGE_ID -> StatsDrillPage(this, c, store).build()
+            ImportPage.PAGE_ID -> ImportPage(this, c, store).build()
             else -> editor.editorPage()
         }
     }
@@ -1015,7 +1023,7 @@ class MainActivity : Activity() {
      *
      * 只记一层：二级页之间不互相跳，够用，也不会像完整栈那样跟底部 tab 打架。
      */
-    internal val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9, SearchPage.PAGE_ID, StatsDrillPage.PAGE_ID)
+    internal val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9, SearchPage.PAGE_ID, StatsDrillPage.PAGE_ID, ImportPage.PAGE_ID)
     internal var pageOrigin = 0
     /** 从 Reports 的账户分组卡进入 Accounts 页时，直接滚到「账户」区而不是停在科目区。 */
     internal var accountsOpenAtAccountsSection = false
@@ -1720,8 +1728,8 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         when (requestCode) {
-            REQ_CSV -> dialogs.writeCsv(uri)
-            REQ_IMPORT -> dialogs.readCsv(uri)
+            REQ_CSV -> dialogs.writeExport(uri)
+            REQ_IMPORT -> ImportPage.onFilePicked(this, uri)
         }
     }
 }

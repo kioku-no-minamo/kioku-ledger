@@ -521,6 +521,81 @@ internal class MainDialogs(private val act: MainActivity) {
         }
     }
 
+    /** 3.92 导出：两个选项——Minamo 无损 CSV 包（ZIP）或纯 Sprouts 兼容 CSV。 */
+    fun exportChooser() {
+        act.run {
+            MdDialog(this, c)
+                .title(L.t("export"))
+                .body(L.t("export_choose_body"))
+                .items(listOf(L.t("export_minamo"), L.t("export_sprouts")), -1) { i ->
+                    act.exportKind = if (i == 0) "minamo" else "sprouts"
+                    val date = LocalDate.now().toString()
+                    val i2 = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        runCatching {
+                            putExtra(
+                                android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                                android.provider.DocumentsContract.buildDocumentUri(
+                                    "com.android.externalstorage.documents", "primary:Download"
+                                )
+                            )
+                        }
+                        if (i == 0) {
+                            type = "application/zip"
+                            putExtra(Intent.EXTRA_TITLE, "MinamoLedger_$date.zip")
+                        } else {
+                            type = "text/csv"
+                            putExtra(Intent.EXTRA_TITLE, "Sprouts_$date.csv")
+                        }
+                    }
+                    try {
+                        startActivityForResult(i2, REQ_CSV)
+                    } catch (e: Exception) {
+                        toast(L.t("export_fail"))
+                    }
+                }
+                .negative(L.t("cancel"))
+                .show()
+        }
+    }
+
+    /** onActivityResult(REQ_CSV) 的统一落点：按 exportKind 走无损包 / 纯 Sprouts。 */
+    fun writeExport(uri: Uri) {
+        if (act.exportKind == "sprouts") writeSproutsCsv(uri) else writeMinamoZip(uri)
+    }
+
+    fun writeMinamoZip(uri: Uri) {
+        act.run {
+            try {
+                val bundle = store.exportMinamoBundle(AppInfo.versionName(this))
+                val bytes = MinamoBundle.write(bundle)
+                contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(bytes); out.flush()
+                } ?: throw IllegalStateException("no stream")
+                toast(L.t("export_done"))
+            } catch (e: Exception) {
+                android.util.Log.e("MinamoExport", "minamo zip export failed", e)
+                toast(L.t("export_fail"))
+            }
+        }
+    }
+
+    fun writeSproutsCsv(uri: Uri) {
+        act.run {
+            try {
+                val rows = store.exportVouchers()
+                val bytes = SproutsExport.write(rows, store.currency, SproutsCsv.isoCurrency(store.currency))
+                contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(bytes); out.flush()
+                } ?: throw IllegalStateException("no stream")
+                toast(L.t("export_done"))
+            } catch (e: Exception) {
+                android.util.Log.e("MinamoExport", "sprouts csv export failed", e)
+                toast(L.t("export_fail"))
+            }
+        }
+    }
+
     fun importCsv() {
         act.run {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {

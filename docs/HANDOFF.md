@@ -1,4 +1,4 @@
-# 交接（v3.91 · M3E 全项目版）
+# 交接（v3.92 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
 > 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
@@ -8,7 +8,7 @@
 
 ```bash
 git log --oneline --decorate -5     # 最新 tag 与 HEAD 应一致
-git describe --tags --always        # 应为 v3.91
+git describe --tags --always        # 应为 v3.92
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
@@ -16,10 +16,10 @@ python tools/check_fonts.py
 ```
 
 - 项目：**Minamo Ledger**（`minamo-ledger`），作者 / 版权：**kioku-no-minamo（記憶の水面）**；包名 `com.kiokunominamo.ledger`。
-- 版本：**3.91 / versionCode 105**（tag `v3.91`）。schema **16**；四语（zh / en / ja / la）。
+- 版本：**3.92 / versionCode 106**（tag `v3.92`）。schema **17**；四语（zh / en / ja / la）。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-20）：ColorOS / Android 16，1216×2640，真机数据 919 条 / 1838 postings / 32 账户 / 5 标签 / 87 商户 / 无预算 / 无周期规则，schema 16，App 语言 **English**，3.91 已覆盖安装；深色 / 当前；**wm size 默认（override reset）/ density 476 / font_scale 0.9 / 竖屏**；桌面第 5 页还留着 3.54 小组件样张。3.89 的临时 `ZZTEST` 支出与红字冲销已清理；3.87/3.88 的临时备注搜索凭证 / 退款 / 折扣备注已清理，3.85 的临时子分类 / 预算 / USD 规则也已还原。
-- 还没做的事在 §11。3.89 搜索页 / 任意凭证编辑、3.90 字体 / Mincho 与 3.91 联动 / 下钻的实测记录在 §10。
+- 目标设备状态（2026-12-21）：ColorOS / Android 16，1216×2640，真机数据 919 条 / 1838 postings / 32 账户 / 5 标签 / 87 商户 / 无预算 / 无周期规则，schema 17，`import_refs` / `import_batches` 均 0，books.json 只有 default，Backups 1 份（`backup-relabel-1796578394938.json`），App 语言 **English**，3.92 已覆盖安装；深色 / 当前；**wm size 默认 / density 476 / font_scale 0.9 / 竖屏**。3.92 的测试书、测试备份、临时输入文件与 Download 测试副本均已清理；Home 恢复 Dec 2026 ¥1,070.79 / ¥200.02 / −¥870.77 / 41。
+- 还没做的事在 §11。3.92 导入 / 导出实测在 §10。
 
 ## 1. 这是什么
 
@@ -27,7 +27,7 @@ python tools/check_fonts.py
 
 ## 2. 构建、测试、真机
 
-Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 30s，69 源文件 / 257 类，APK 11,312 KB）。3.82 起 `build.ps1` 用 `-A` 把 `app/src/main/assets` 打进 APK；Kotlin 源文件用相对路径（cmd.exe 8K 限制）。
+Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .\build.ps1`（约 40s，77 源文件 / 316 类，APK 11,468 KB）。3.82 起 `build.ps1` 用 `-A` 把 `app/src/main/assets` 打进 APK；Kotlin 源文件用相对路径（cmd.exe 8K 限制）。
 
 - Termux：`./build.sh`（工具链见 README；必须用 Termux 原生 arm64 `aapt2`，SDK 里的 x86_64 版会 `Exec format error`）。
 - Windows 工具链默认 `C:\ProgramData\minamo-ledger-toolchain`：kotlinc、`android-37.0/android.jar`、`build-tools/36.0.0`、与设备同签名的 debug keystore。`build.ps1` / `build.sh` 两边参数要同步（`aapt2 compile --dir`、d8 参数、minSdk / targetSdk / jvm-target）。
@@ -36,6 +36,7 @@ Windows（本工作区）：`Set-ExecutionPolicy -Scope Process Bypass -Force; .
 
 ```powershell
 .\tools\test_ledger.ps1        # 纯 JVM（含 SpringCurve）；Windows 脚本会带齐所有纯逻辑源
+.\tools\table_parser_test.ps1  # ImportTable 解析（真实样本 171 项；独立于 test_ledger）
 python tools\check_i18n.py      # 四语齐平 + 占位符
 python tools\check_m3e.py       # M3E 静态守卫
 python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子集（3.90 新增）
@@ -45,15 +46,16 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 - 真机自检：设置 → 关于 → **长按版本胶囊** → `adb logcat -d -s MinamoLedgerSelfTest`（22 项）。
 - 截图：`adb shell screencap -p /data/local/tmp/x.png` → pull → scp 到 `shots/`（gitignore）。测试期间改过的预算 / 规则 / 语言要还原；数据操作前先备份 DB（root `su`）。
 
-## 3. 当前基线（2026-12-20 · v3.91 实测）
+## 3. 当前基线（2026-12-21 · v3.92 实测）
 
-- 纯逻辑：**473 passed, 0 failed**（3.91 +14：`StatsDrillMatch` 的 all / categoryKey / expenseAccounts / weekday / flow / dateRange / distinct；3.89 的 +23 与 3.87 的 `NoteSearch` 26 项仍保留）。
-- SelfTest（真机）：**22 项 PASS**，schema 16，`visible=919/919`（3.90 装好后复跑，以测试时数据为准）。
-- i18n：四语 **`zh=en=ja=la=488`，`used=420`**；3.91 新增 12 个 stats key（period_range / range_prev / range_next / range_pick / trend_daily~yearly / drill_title / drill_expenses_only / tap_drill / drill_all_hint），并改 `stats_tap_enlarge`（点图形看凭证 · 空白放大）与 `stats_no_data`（No expenses in this range / 该区间暂无支出）；3.90 未动 key。
-- `check_m3e.py`：hard failures 0，warnings 0。
-- 字体守卫：`python tools/check_fonts.py` 通过——主字体 zh 514 / en 7 / ja 469 / la 0 缺字 0；Changelog **1290** / hardcoded 243 fallback 缺字 0；Mincho cmap 5 字 / 4,228 bytes。当前真机账本 941 个 CJK 字全部在 Noto Sans SC 内。
-- 字体文件：`noto_sc_regular.ttf` 1,216,364 bytes / `noto_sc_medium.ttf` 1,215,760 bytes（各比 3.89 +~10KB，含 30 个 `MODERN_EXTRA`）；`noto_jp_*.otf` 不变；`minamo_mincho.ttf` 4,228 bytes（Noto Serif JP Medium 5 字，About 专用）；Roboto 不变。
-- 构建：**69 源文件 / 257 类 / `MinamoLedger-3.91.apk`**（11,312 KB / 11,583,685 bytes；SHA-256 `9C210446E06F612A9BD7198E20A4FB89000917F3711CE84A7EFD077CCAD2ACF`；assets 2 个 TSV，约 202KB raw / 100KB APK 内压缩）。
+- 纯逻辑：**482 passed, 0 failed**（3.92 +9：Minamo bundle 往返 / 多行备注 / 标签链接汇率 / settings & rates & history / write→read→write 字节稳定 / 3 类坏包拒绝；3.91 的 `StatsDrillMatch` 等全部保留）。
+- 解析测试：**171 passed, 0 failed**（`tools/table_parser_test.ps1`，真实 Sprouts / Alipay / WeChat 样本；ImportTable 单独编译，不依赖 Android）。
+- SelfTest（真机）：**22 项 PASS**，schema 17，entries 919，failures=0（3.92 装好后复跑）。
+- i18n：四语 **`zh=en=ja=la=600`，`used=534`**；3.92 新增 112 个 import / export key（四个表各 +112，补齐全部 `imp_*` / `import_source_*` / `export_*`）与 1 个 `imp_warn_transfer_currency`。
+- `check_m3e.py`：hard failures 0，warnings 0（ImportPage 的 bare dp 已改 Space token）。
+- 字体守卫：`python tools/check_fonts.py` 通过——主字体 zh 541 / en 7 / ja 500 / la 0 缺字 0；Changelog **1300** / hardcoded 317 fallback 缺字 0；Mincho cmap 5 字 / 4,228 bytes。当前真机账本 941 个 CJK 字全部在 Noto Sans SC 内。
+- 字体文件未改：`noto_sc_regular.ttf` 1,216,364 / `noto_sc_medium.ttf` 1,215,760 / `noto_jp_*.otf` / `minamo_mincho.ttf` 4,228 bytes；Roboto 不变。
+- 构建：**77 源文件 / 316 类 / `MinamoLedger-3.92.apk`**（11,468 KB / 11,743,429 bytes；SHA-256 `7F7F2867A4DECE76AC466A282CA83FDB166AD0FDFEEE921BC3AD0911FEBE2C66`）。
 - `verify_smoke.ps1`：**按用户要求暂停**（不再运行；旧 3.57 记录保留在历史里）。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
 - 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）+ `shots/home-compact.png`（3.65 Home 紧凑栈）、`stats-compact.png`、`reports-compact.png`、`backups-compact.png`；`chord-total.png`（3.64 Chord Total 胶囊）；`ret.mp4` / `ret-f07.png`（3.66 修复前返回重影）与 `ret2.mp4` / `ret2-f06.png` / `ret2-f10.png` / `ret2-frames-a.png`（3.66 修复后）；`ret5.mp4` / `ret5-f14.png`（3.67 修复前：黑块停 FAB 下方）、用户截图 `user-return-ghost.jpg`、`ret6.mp4` / `ret6-f10.png` / `ret6-f20.png` / `ret6-f28.png`（坐标修复后普通路径）、`ret7.mp4` / `ret7-f20.png`（坐标修复后 stale 路径）；`ret8.mp4` / `ret8-f20.png` / `ret8-f26.png` / `after-edit-return.png`（3.68 编辑行返回：落点回原行 + 恢复滚动）；`ret9.mp4` / `ret9-f10.png` / `ret9-f12.png` / `ret9-f14.png` / `ret9-f20.png` / `ret9-frames.png`（3.69 container 收尾 incoming 行快照 + 无空板）；`preview/icon_*.svg`。
@@ -76,11 +78,14 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 
 ## 5. 数据 / 币种 / 同步 / 备份
 
-- schema **16**：`meta / accounts / entries / postings / projects / merchants / tags / entry_tags / budgets / recurring_rules / rates / rate_history`（`books.json` 账本注册表在 `files/`）。v15 新增 `accounts.group_key`；**v16 新增 `entries.not_in_budget INTEGER NOT NULL DEFAULT 0`**（支出可选 Not in budget；只影响预算口径，不改分录 / 报表；README / 备份 JSON 带 `notInBudget`）。子分类不加列，复用 `accounts.parent_id`。
+- schema **17**：`meta / accounts / entries / postings / projects / merchants / tags / entry_tags / budgets / recurring_rules / rates / rate_history / import_refs / import_batches`（`books.json` 账本注册表在 `files/`）。v15 新增 `accounts.group_key`；v16 新增 `entries.not_in_budget`；**v17** 给 accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history 加 `uid TEXT NOT NULL DEFAULT ''`（32 位小写 hex；迁移用 `randomblob(16)` 回填 + 唯一索引 + `AFTER INSERT` 触发器补空值）。新建 `import_refs(source, external_id, entry_uid, file_hash, imported_at)` 与 `import_batches(id, source, file_name, file_hash, imported_at, total_rows, added, updated, skipped, note)`。UID 在 `Db.uidMap/uidOf/setUid/ensureUids`；`entries()` 读出的 Entry 不带 uid，需查 uidMap。被冲销原件 / 隐藏凭证也保留 uid。`wipeBook` 不会清 `import_refs`（导入建 refs 时若需要重来，请从导入前备份恢复）。旧 JSON 备份 / 恢复不携带 UID。
 - 多币种关键列：`accounts.currency`；`entries.base_currency`（记账时本位币，切本位币不重算）；`postings.orig_minor/orig_currency/rate_micro`；`rates.currency/rate_micro`；`rate_history`。改汇率不重写历史；`relabel` 重标历史会写快照。
 - **同步**：`bundleJson` 整包；`importBundle` 按 `id` + `updatedAt` 取新（同时间墓碑优先）；账户合并必须用 `CategoryOrder.needsSync`（name / archived / sortOrder / parentId / groupKey），否则排序 / 分组 / 子分类同步不过去；凭证带 `notInBudget`。冲突弹提示但只保留最新覆盖、无冲突副本保留。删除用 90 天墓碑；`sync_conflict` 文案 / 逻辑在 `Store` + `MainDialogs`。**3.87 备注搜索不加列、不同步**：全部读已有 `memo` / `discount_note` / 退款 `memo`，内存扫描。
-- **CSV**：见 README；`Vouchers.kt` 导 / 回导带 `Entry ID` 与 `Base amount`；Sprouts 行解析在 `SproutsCsv.kt`；导入幂等按 `Entry ID`，无 ID 时按出现次数保留真实重复；多行备注 RFC4180 简化切分。**3.85 起 CSV 不携带 `notInBudget`，也不回写子分类 id（仍按 `Record.category` = legacyKey 导出）**；重导时 `keepTime` 保留本地 flag，`Ledger.differs` 比较 flag。需要完整属性用同步 / 备份 JSON。
-- **备份**：`BackupsPage` + `Store` / `Db`；整本 JSON 快照存 `files/`，恢复前自动快照当前状态；schema / 账本不匹配拒绝恢复。
+- **导入 / 导出（3.92）关键文件**：`MinamoBundle.kt`（纯格式：manifest.csv + files.csv + 13 表、SHA-256 / 外键 / 复式平衡校验；`MBundle.write/read/validate`）；`LedgerCsv.kt`（`exportMinamoBundle`、复用旧 Vouchers 的旧 CSV）；`SproutsExport.kt`（纯 19 列 Sprouts CSV，不含 Entry ID / Base amount / Base currency）；`MinamoImport.kt`（preview / apply：UID 合并、空账本清种子后完整恢复、base mismatch 拦截）；`ImportTable.kt`（xlsx zip / sharedStrings / inlineStr、Sprouts Tab、Alipay GB18030、RFC4180）+ `ImportDraft.kt`（纯草稿模型 / 四来源 build / validate / 账号重映射 / 转账开关）+ `ImportStore.kt`（prepare / commit / 去重 / legacy 匹配）；`ImportPage.kt`（页面 id 12，四来源选择、外部与 Minamo 预览）。旧 `Vouchers` / `SproutsCsv` 保留给旧 hybrid CSV 与 SelfTest，不要删。
+- **导入流程不变量**：先 `ImportOps.prepare(store, source, bytes, name)` 产生 `ImportDraft`，预览只改内存；commit 前自动 `backupJson("import")`；commit 单事务、仅写 include 且无 validate 警告且非 duplicate 行、逐行 try/catch 累计错误。行状态是干净分区：INCLUDE（include + 非重复 + 无阻断警告）/ SKIP（!include + 非重复 + 无警告；微信中性转账候选落这里）/ DUPLICATE（duplicateEntryUid 非空，锁 include=false）/ WARN（非重复 + valMap 非空）。不要再用 `rows.size - included` 当 Skipped（会把 dups / 警告重复计数）。账户映射按 raw 名；`new:` 选项在 builder 阶段建 account option，commit 时才落库。
+- **Minamo 合并规则**：条目按 UID + 内容签名比较；同 UID 同内容 = SAME；包 `updatedAt` ≥ 本地才 UPDATE；本地更新 = KEEP_LOCAL；包内新 = ADD；预览对 ADD / UPDATE 可取消（`excludeEntryUids`），SAME / KEEP 锁定。空账本（`entries` 为空）会先清 accounts / projects / merchants / tags / budgets / recurring_rules / rates / rate_history / import_refs 再恢复整包（基线快照不要误用为 `base_currency` 不同的包）；有凭证时只合并、不删本地多出的行。`MBundle.validate` 必须按 `balanceSign(type)` 判平衡——**不能用原始 amount 求和**：收入两条腿都正，原始 sum≠0 是合法的（首次实测踩过）。
+- **外部来源 / 旧账本**：`Store` 构造 `legacySproutsMatches`（旧 3.91 无 UID 数据）：支出 / 收入键 `date|income|amount|categoryLegacy|note-or-merchant`，**转账键 `transfer|date|fromAccountName|toAccountName|origAmount|currency`**（旧转账取 orig，否则 base + 账户币种）；旧账本匹配到的行标 DUPLICATE 并锁 exclude。退款配对后若原交易是旧凭证，post-pass 把 `refundOfKey` 改为 `refundOfEntryUid`（否则 commit 会在 `original == null` 处失败）。交易账号 / 汇率约束：`validate` 对 TRANSFER 检查两侧账户与币种兼容；Sprouts CNY 行跨外币账户、缺汇率等不猜，转 WARN。微信 `零钱` 与 `微信零钱` 归一映射，`/` / 空支付方式归零钱；支付宝 `账户余额` / `余额` 可归一到 `支付宝余额`；不计收支 / 关闭交易不进行；微信提现 / 充值候选默认 `include=false`，打开 `transfersEnabled` 后才纳入并校验两侧账户。
+- **旧 CSV / 备份**：`Vouchers.kt` 旧 hybrid CSV 仍带 Entry ID / Base amount / Base currency，走旧 `importVouchers` 路径；新 `ImportPage` 只走新系统（Minamo ZIP / Sprouts / Alipay / WeChat）。旧 `Sprouts` 解析在 `SproutsCsv.kt`。**旧 CSV 仍不携带 `notInBudget`，不回写子分类 id**；需要完整属性用 Minamo 包 / 同步 / 备份 JSON。**备份**：`BackupsPage` + `Store` / `Db`；整本 JSON 快照存 `files/`，恢复前自动快照当前状态；schema / 账本不匹配拒绝恢复。3.92 导入前也会生成 `backup-import-*.json`。
 - **桌面小组件**：`Widget.kt` + `res/layout/widget_ledger.xml` + `res/xml/ledger_widget_info.xml` + `values/widget_*`；3×2、`previewLayout`（31+）+ `previewImage`（26–30）；`onUpdate` / options changed 用 `goAsync()` + 单线程队列；品牌行带 16dp `brand_minamo_mark`，运行时 `setColorFilter(c.primary)`；预览样例数字必须固定、不能放真实账务数据。
 
 ## 6. M3E、动效、图标、品牌（3.57 重点）
@@ -104,8 +109,8 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 2. `CHANGELOG.md` 顶部 + `Changelog.kt` 顶部 Entry（中 / 英 / 日；la 回落英文）同版本同日期。
 3. 更新 README（当前版本 / 功能 / 限制 / 许可）与 HANDOFF §0/§3/§10–§12 的数字；`docs/M3E_NOTES` 只在规范变化时改。
 4. 全量验证：`test_ledger.ps1`、`check_i18n.py`、`check_m3e.py`、`check_fonts.py`、`build.ps1`、装机、SelfTest、截图、`git diff --check`。`verify_smoke.ps1` **按用户要求暂停，不要运行**（3.57 的 11/11 仅是历史记录）。
-5. `git add -A && git commit`（不得含 `Co-Authored-By: Claude`）→ annotated tag `v3.91` → 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.91..HEAD` = 0。
-6. 本次 schema 仍为 16，未新增迁移。若 Termux `adb connect localhost:9999` 被拒（设备端 adbd 掉了），先 `su -c "setprop service.adb.tcp.port 9999; stop adbd; start adbd"` 再连；重启 adbd 后系统 IME 可能被切回 Gboard，结束前用 `adb shell ime set com.baidu.input_oppo/.ImeService` 恢复。
+5. `git add -A && git commit`（不得含 `Co-Authored-By: Claude`）→ annotated tag `v3.92` → 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.92..HEAD` = 0。
+6. **v3.92 schema 16→17** 在真机已迁移一次（`Db.addUidSupport`；`uidMap/uidOf/setUid/ensureUids`）。若 Termux `adb connect localhost:9999` 被拒（设备端 adbd 掉了），先 `su -c "setprop service.adb.tcp.port 9999; stop adbd; start adbd"` 再连；重启 adbd 后系统 IME 可能被切回 Gboard，结束前用 `adb shell ime set com.baidu.input_oppo/.ImeService` 恢复。
 
 ## 8. 关键文件
 
@@ -170,6 +175,7 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 - **真机改数据的自保**：先 `su -c` 备份 DB；测完 `am force-stop` → 拷回 → 删 journal/wal/shm → 重启 App；App 运行时直接覆盖 DB 会被旧连接写回。测试语言后确认 prefs `lang=en`。
 - **Stats 时间范围 / 全图下钻（3.91）**：①状态在 Activity：`statsPeriod` 0 月 / 1 周 / 2 年 / 3 自定义，`statsFrom`/`statsTo`（ISO），`statsDrill`；`StatsView.ensureRange()` 是唯一解析入口——周必须 7 天，年必须 Jan 1–Dec 31，自定义任意合法起止。月仍由 `month` 派生。切周锚点「当前月→今天，其它月→该月 1 日」，切年取 `month.year`；月箭头仍改 `act.month` 并清 `day` 筛选；自定义按跨度平移。**不要**在 `selectPeriod(3)` 里先改 `statsPeriod` 再弹 picker——取消必须保持原口径；Range 标签直接 `pickStatsRange(ensureRange())`，Apply 才设 3。②趋势 `buildTrend` 用已筛过的 `exp`（Record）按日期分桶：≤14 天日、≤62 天每 7 天、≤400 天自然月、更长自然年；桶和必须 = hero 总额；旧 `fillTrend`/`expenseOf(m)` 已删（它忽略 dimFilters）。桶覆盖 range，标签稀疏时整列仍按索引下钻。③`StatsDrillMatch` 入参必须是当前同一批 `expEntries`（`exp.mapNotNull { byId[it.id] }`）——分类按 `account.legacyKey` 的任何费用腿命中（拆分类整张凭证在分类下出现一次）；`byExpenseAccounts` 按费用腿 accountId；`byFlow` 对每条 Entry 单独跑 `StatsCharts.expenseFlows(listOf(e), accMap)` 再按 source/target 命中（空集 = 不限），所以一张凭证可能进多条丝带结果，和整图贪心配对同口径；Other 节点 / Heat 行的 `accountIds` 必须带上全部被合并 id。④`ChartNode.accountIds` / `HeatRow.accountIds` 都有默认空集，别丢；`ChartTapHandler` **总是**装在四个 Canvas 图 + Donut + Trend 上，命中返回 false 时走 `onMissTap` → 卡片放大（focus 里为 null）；`onTouch` 只认 slop 内抬起，纵向拖动交给 ScrollView。Radial 命中要选**最近一圈**（环 gap 5dp + slop 10dp 会重叠；第一版按「首个在容差内」导致第二圈误中 Mon）。⑤下钻页 id 11 在 `SECONDARY_PAGES`、buildPage、AppBar；`StatsDrillPage` 复用 `VouchersPage(entries, header, bannerText, onOpen, onReload)`，这些可选参数必须放在 `onReload` **之前**（否则 `{ showPage(7) }` 尾随 lambda 失效）；row 里用 `this` 传给 `onOpen`，不要引用自身初始化变量 `line`。⑥`RightPane.openEditorEntry` 已有 `returnPage` 参数，默认为搜索页 10；下钻传 `StatsDrillPage.PAGE_ID`（11），编辑关闭 / 保存 / 删除后经 `editorReturnPage` 回 11，再返回由 pageOrigin=1 回 Stats；`showPage` 的 `page != 3` 保护仍不能动。⑦放大面板内点图形：`openDrill` 先 `if (BottomSheet.isShowing()) BottomSheet.dismiss()` 再 `showPage(11, SLIDE_FORWARD)`（已实测 Chord 丝带），否则 sheet 会盖住下钻页。⑧空态英文已由 “this month” 改 “in this range”，别改回；下钻列表上限 400（`VouchersPage.LIMIT`），下钻页 banner 的 `· Category / · Tue / · Account → Category` 由 extra 传入。⑨重启 Termux adbd 后 IME 会被切回 Gboard：结束前 `adb shell ime set com.baidu.input_oppo/.ImeService`。
 - **`check_i18n.py`**：新增 key 必须四语齐；`%1$d` 占位符集合一致；英文不要写 you/your（3.57 已清完三处）；中文不要「你 / 您」。
+- **导入 / 导出（3.92）踩过 / 注意**：① `MinamoBundle.validate` 的平衡必须按账户类型 `balanceSign` 求和，不能 raw sum——真实账本有 100+ 条收入凭证两条腿都为正，首版导出直接 `unbalanced:<uid>` 抛错；② 空账本恢复必须**先清种子** accounts / projects / merchants / tags / budgets / rules / rates / rate_history / import_refs，否则会和包内科目、默认账户重复；清表与插入同事务；③ 外部导入只改内存草稿，commit 前 `backupJson("import")`；不要绕过 `validate` 直接 commit；④ Sprouts 旧账本的转账没有损益腿，早先只按支出 / 收入指纹匹配 → 首次实测 115 条旧转账全部重导；现在 `legacySproutsMatches` 有 `transfer|date|from|to|orig|currency` 键，同时退款原交易若是旧凭证要把 `refundOfKey` 换成 `refundOfEntryUid`；⑤ 微信 `零钱` 与 `微信零钱` 是两个支付方式字符串，必须归一到同一钱包账户（否则 80 行拆到新账户）；⑥ `validate` 必须在预览阶段拦下不兼容的跨币种转账（如 CNY 行配 USD 账户），只靠 commit 分支会变成 4 行 errors；⑦ 行统计分区：INCLUDE / SKIP / DUPLICATE / WARN 互斥（见 §5），否则 Needs attention 会把 duplicates 重复算进去；⑧ `EXTRA_INITIAL_URI` 仅作为文件选择器的起点（`primary:Download`），不同 ROM 的 DocumentsUI 行为不一致；真机验证优先把短名 ASCII 副本放 Download 测试，测完删除；⑨ 不要提交测试样本或 `backup-import-*.json`；本机测试书 `ImportTest` 已删，books.json 只有 default。
 - **emoji**：不要用 emoji 当图标或装饰（`L.emoji` 已 dead；分类图标走 `cat_*`）。
 - **CSV / 账本口径**：`Record.category` 是 `legacyKey ?: "other"`，不是 account id；编辑旧凭证取真实 accountId 用 `discEntry.postings`；付款 / 收款账户也取 posting，不要沿用上次草稿。`importBundle` 合并账户用 `CategoryOrder.needsSync`。
 - **`aapt2 compile --dir`**：`res/raw/third_party_notices.txt`、字体、drawable 都随 `--dir` 进资源；不要退回只编 XML。
@@ -178,17 +184,19 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-20 · v3.91 实测）
+## 10. 验证基线（2026-12-21 · v3.92 实测）
 
 ```
-纯逻辑                 473 passed, 0 failed（3.91 +14：StatsDrillMatch；3.89 +23 与 NoteSearch 26 项保留）
-check_i18n.py          zh=en=ja=la=488，used=420
+纯逻辑                 482 passed, 0 failed（3.92 +9：MinamoBundle 往返 / 坏包拒绝；3.91 起全部保留）
+ImportTableTest        171 passed, 0 failed（真实 Sprouts / Alipay / WeChat 样本；独立脚本）
+check_i18n.py          zh=en=ja=la=600，used=534
 check_m3e.py           hard failures 0；warnings 0
-check_fonts.py         primary zh 514 / en 7 / ja 469 / la 0 缺字 0；fallback Changelog 1290 / hardcoded 243 缺字 0；Mincho 5 字 4,228 bytes
-SelfTest（真机）       22 项 PASS，schema 16，visible=919/919（3.91 复跑，failures=0）
+check_fonts.py         primary zh 541 / en 7 / ja 500 / la 0 缺字 0；fallback Changelog 1300 / hardcoded 317 缺字 0；Mincho 5 字 4,228 bytes
+SelfTest（真机）       22 项 PASS，schema 17，entries 919，failures=0（3.92 复跑）
 verify_smoke.ps1       按用户要求暂停（未运行；旧 3.57 的 11/11 仅历史）
-build.ps1              MinamoLedger-3.91.apk；69 源文件 / 257 类 / 11,312 KB / 11,583,685 bytes
+build.ps1              MinamoLedger-3.92.apk；77 源文件 / 316 类 / 11,468 KB / 11,743,429 bytes；SHA-256 7F7F2867…BEBE2C66
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
+3.92 回归              schema 16→17 迁移（32/32 accounts UID，919/919 entries UID）；Minamo 导出 118,167 bytes / 15 条目 / 919-1838-32-5-34-87-8-11；同账本回导 0 new / 0 update / 919 unchanged；临时空书恢复 919 added + 32 accounts，计数逐表一致；Sprouts 882 duplicate / 143 imported（104 支出 + 3 收入 + 18 转账 + 18 退款）/ 4 条跨币种转账归待处理；WeChat 723 imported（485 / 221 / 17 退款）/ 226 skipped / 2 attention；Alipay 277 imported（197 / 71 / 9 退款）/ 11 skipped / 45 attention + 38 closed + 413 neutral；单笔编辑、全选 1042、批量改商户 → Undo、分页实测；测试书与测试文件清理后默认 DB 919 / 1838 / refs 0 / batches 0，Home baseline 恢复
 3.58 回归              输入框 56dp（New book EditText 167px、FilterSheet / 周期表单同）；页面过渡矩阵无残留
 3.59 回归              汇率弹窗两模式（$12→¥80.45 / ¥100→8.333333）；非法输入留窗；取消恢复键盘；原地更新保持滚动位置；新建项目后不压扁
 3.60 回归              收起态星期表头 + 锚点周；screenrecord 10fps 收起无重影 / 无结束跳行（不透明 overlay）；展开 / 收起 / 4 连点正常
@@ -227,6 +235,7 @@ build.ps1              MinamoLedger-3.91.apk；69 源文件 / 257 类 / 11,312 K
 
 ## 11. 下一步 / 已知差距
 
+- **导入 / 导出（3.92）**：Minamo 包按整张凭证合并，预览只能整笔排除，**没有逐笔改 Minamo 凭证字段**；多腿 / 拆分类结构保留，复杂修改请导入后在凭证编辑器做。Minamo 包只包含账本数据（不含 WebDAV 凭据、语言、主题、多账本等设备偏好）；没有加密、压缩以外的保护，包内是明文 CSV。旧 JSON 备份 / 恢复（`bundleJson` / `importBundle` / `wipeBook`）尚未携带 schema 17 UID，`wipeBook` 也不清 `import_refs` / `import_batches`：恢复旧备份后 UID 会重新生成，Minamo / 微信 / 支付宝已导入引用可能对不上；需要完全幂等时请用 Minamo 包而不是旧 JSON 备份。外部导入只适配提供的当前样本：微信无加密 `.xlsx`、支付宝 GB18030 CSV、Sprouts UTF-16 TSV；不解析旧 `.xls`、加密 xlsx、其它银行账单；支付宝「不计收支」暂不提供转账开关；微信提现服务费只写备注不自动生成手续费凭证；未配对退款 / 缺汇率 / 跨币种不匹配行默认进待处理并跳过。账户映射默认用 Sprouts 旧别名归一（如 `WeChat` / `微信零钱` → 微信、`Alipay` / `支付宝余额` → 支付宝）；「余额宝」等未单独区分，用户可在映射里改。外部导入的 preview / 大列表是 ScrollView 里的 25 行分页（不是虚拟列表）；跨页选择与批量只在当前草稿，不跨文件。
 - **Stats 联动 / 下钻（3.91）**：下钻仅支出、最多 400 条（VouchersPage.LIMIT，无分页 / 虚拟列表）；下钻列表按整张凭证展示，拆分类凭证在对应分类下出现一次但图表按费用腿计；一张多来源凭证可能出现在多条相关丝带结果里（按配对，不是集合去重）。Chord / Sankey 仅纯支出凭证，图合计 < hero 是预期；Other 聚合节点 / 行下钻会展开全部底层账户 / 科目。趋势分桶阈值固定 14 / 62 / 400 天，不支持用户自定义桶；自定义范围不保存为预设，切回 Range 默认带当前范围；周 / 年没有「上周 / 去年」记忆，切换口径按锚点重置；月范围仍跟随 Home 的 `month`（改 Stats 月也会改 Home 月，与旧 monthSwitcher 一致）。四图 Canvas 图元对 TalkBack 仍是整体 contentDescription（已写「点按图形下钻」提示），无逐图元可访问节点；图例 / 分类行 / 下钻凭证列表是真实可点 View。Range / Donut / Trend 的自定义点按区域没有逐像素全量 fuzz；窄屏 360dp + 大字号、横屏、拉丁语界面本轮未逐页复验（411dp 0.9 英文已验）。
 - **BottomSheet 拖拽（3.88；3.89 起搜索已改为整页，此行为只关系 AmountPad / MoreSheet）**：列表在顶部时继续向下拖仍会收起面板（标准 modal bottom sheet 行为）；只有「列表不在顶部」时下拉优先滚列表。拖到一半松手回弹 / 快速甩动收起沿用旧逻辑。
 - **搜索页（3.89）**：关键字只搜备注文本（主 / 折扣 / 退款；原文子串、空白分词 AND、引号短语、大小写 / 全半角归一），不做备注拼音 / 模糊 / 正则 / 排除词；名称（项目 / 商户 / 标签 / 账户 / 科目）通过条件选择器搜索。条件 9 类：Keyword、Date range、Type、Project、Merchant、Tag、Account、Category、Amount range；Keyword / Date / Amount / Type 各只保留一条，项目 / 商户 / 账户 / 科目可多个 AND。结果跨全月、最多渲染 80 条，无分页 / 虚拟列表 / 搜索历史 / 保存搜索；退款凭证不单列，备注挂原凭证。日期 range 无快捷预设；金额按本位币绝对额（支出 + 收入都参与），转账 / 期初取借方腿；Category 仅汇总一层子分类；选项目 / 商户 / 账户 / 科目时含归档，但项目 / 商户 / 账户档案暂无快速筛选。条件写全局 dimFilters 后，Home 仍是当月视图（回 Home 会跳到 range 起始月），Stats 区间 / Reports / Vouchers 各自沿用旧口径；无「仅搜索页生效」模式。

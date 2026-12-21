@@ -1717,6 +1717,60 @@ fun main() {
             StatsDrillMatch.inDateRange(entries, java.time.LocalDate.of(2026, 12, 1), java.time.LocalDate.of(2026, 12, 2)) == listOf(101L, 102L, 103L))
         ok("drill: distinct ids", StatsDrillMatch.distinct(listOf(1L, 2L, 1L)) == listOf(1L, 2L))
     }
+    // ---- Minamo CSV 包（3.92 / schema 17）：无损往返 / 校验
+    run {
+        fun u(n: Int): String = n.toString(16).padStart(32, '0')
+        val accA = u(1); val accB = u(2); val cat = u(3); val entry1 = u(10); val entry2 = u(11)
+        val p1 = u(101); val p2 = u(102); val p3 = u(103); val p4 = u(104)
+        val tag1 = u(201); val proj = u(301); val merch = u(401); val hist = u(501)
+        val no = "\n含 \"引号\", 逗号和换行"
+        val bundle = MBundle(
+            bookName = "Sample, Book", baseCurrency = "CNY", exportedAt = 123456L, appVersion = "3.92",
+            accounts = listOf(
+                MAccount(accA, name = "Cash", type = AccType.ASSET, currency = "CNY"),
+                MAccount(accB, name = "Food", type = AccType.EXPENSE, currency = "CNY"),
+                MAccount(cat, name = "ICBC Visa", type = AccType.ASSET, currency = "USD", channel = "bank")
+            ),
+            entries = listOf(
+                MEntry(entry1, "2026-12-21", "12:34", "lunch$no", discountMinor = 50, discountNote = "券",
+                    updatedAt = 111L),
+                MEntry(entry2, "2026-12-21", "12:35", "refund", refundOfUid = entry1, baseCurrency = "USD", updatedAt = 222L)
+            ),
+            postings = listOf(
+                MPosting(p1, entry1, 1, accB, 1000, projectUid = proj, merchantUid = merch),
+                MPosting(p2, entry1, 2, accA, -1000),
+                MPosting(p3, entry2, 1, accB, -300),
+                MPosting(p4, entry2, 2, accA, 300, origMinor = 45, origCurrency = "USD", rateMicro = 6_666_667)
+            ),
+            tags = listOf(MTag(tag1, "trip")),
+            entryTags = listOf(entry1 to tag1), postingTags = listOf(p1 to tag1),
+            projects = listOf(MProject(proj, "Project")), merchants = listOf(MMerchant(merch, "Shop")),
+            budgets = listOf(MBudget(u(601), accB, "2026-12", 5000)),
+            rules = listOf(MRule(u(701), "rent", accB, accA, 1000, nextDate = "2027-01-01")),
+            rates = listOf(MRate("USD", 6_666_667, 1L)), rateHistory = listOf(MRateHistory(hist, "USD", 6_666_667, 5L, "manual")),
+            settings = mapOf("legacy_budget" to "0")
+        )
+        val z = MinamoBundle.write(bundle)
+        val back = MinamoBundle.read(z)
+        ok("bundle: roundtrip zip", back.entries.size == 2 && back.postings.size == 4 && back.accounts.size == 3)
+        ok("bundle: keeps multiline note", back.entries.first { it.uid == entry1 }.memo == "lunch$no")
+        ok("bundle: keeps tags/links/fx", back.entryTags == listOf(entry1 to tag1) &&
+            back.entries.first { it.uid == entry2 }.refundOfUid == entry1 &&
+            back.postings.first { it.uid == p4 }.origCurrency == "USD")
+        ok("bundle: settings/rates/history", back.settings["legacy_budget"] == "0" &&
+            back.rates.single().rateMicro == 6_666_667L && back.rateHistory.single().uid == hist)
+        val stable = MinamoBundle.write(back).contentEquals(z)
+        ok("bundle: write→read→write byte stable", stable)
+        fun bad(msg: String, edit: (MBundle) -> MBundle) {
+            val b = edit(bundle); val bytes = MinamoBundle.write(b)
+            val err = runCatching { MinamoBundle.read(bytes) }.exceptionOrNull()
+            ok("bundle rejects $msg", err is MinamoBundle.BundleException)
+        }
+        bad("dangling posting account") { it.copy(postings = it.postings.mapIndexed { i, p -> if (i == 0) p.copy(accountUid = u(999)) else p }) }
+        bad("unbalanced entry") { it.copy(postings = it.postings.mapIndexed { i, p -> if (i == 0) p.copy(amountMinor = 999) else p }) }
+        bad("duplicate uid") { it.copy(tags = it.tags + MTag(tag1, "dup")) }
+        bad("dangling tag ref") { it.copy(entryTags = listOf(entry1 to u(888))) }
+    }
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

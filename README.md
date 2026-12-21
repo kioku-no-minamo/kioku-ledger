@@ -10,15 +10,21 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.91-6750A4)
+![version](https://img.shields.io/badge/version-3.92-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.91
+## 当前版本 · v3.92
 
-**versionCode 105**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 106**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.92（导入 / 导出体系 + schema 17 稳定 UID）**
+- **Export CSV 两种格式**：Minamo 无损 CSV 包（`.zip`：`manifest.csv` + `files.csv` + 13 张表 accounts / entries / postings / tags / entry_tags / posting_tags / projects / merchants / budgets / recurring_rules / rates / rate_history / settings，含隐藏与冲销凭证、归档账户、预算、规则、汇率历史，带 SHA-256、引用与复式平衡校验）；或纯 Sprouts 兼容 19 列 CSV（UTF-16LE / Tab，保留原币与汇率、折扣、退款、转账，不再输出 Minamo 私有列）。旧 hybrid CSV 与 JSON 备份保留。
+- **统一 Import CSV 页**：Minamo 包按稳定 UID 合并或对空账本完整恢复（本位币不一致会拦截），预览可排除整笔；Sprouts / 支付宝 GB18030 CSV / 微信 XLSX 四来源统一预览：分页、跨页勾选、单笔全字段编辑、批量改账户 / 分类 / 商户 / 项目 / 标签 / 纳入状态、账户映射（类型 / 分组 / 币种 / 显式汇率）、转账开关、撤销 / 重置、导入前自动 JSON 备份、单事务写入。
+- **整包导入策略**：微信 / 支付宝默认 CNY 可改；微信提现 / 充值默认跳过，显式开启后才作为内部转账；退款默认配对原交易（可挂本批新凭证或旧账本已有凭证）；支付宝不计收支 / 关闭交易默认跳过；Sprouts 折扣折入原支出、正数 Expense 转为退款；逐笔保留原币 / 汇率；组合支付 / 缺汇率 / 跨币种不匹配会提示或跳过，不猜汇率。
+- **schema 17**：accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history 增加稳定 UID（旧数据自动回填）；新增 `import_refs` / `import_batches`，同一文件再导入自动去重；旧 Sprouts 账本按支出 / 收入 / 转账指纹识别。旧 JSON 备份 / 恢复暂不携带 UID。
 
 **3.91（Stats 时间范围联动 + 全图点击下钻）**
 - Stats 口径条新增 **Range**：月 / 周 / 年 / Range 共用一条范围栏（‹ › 平移 + 点中间选自定义开始 / 结束日期 + 搜索筛选入口）；周 / 年可翻周 / 翻年，自定义按跨度平移，月仍跟随 Home 月份。趋势图改为跟随所选范围自适应分桶（日 / 7 天 / 月 / 年），柱子合计 = hero，修掉月趋势忽略筛选的旧问题。
@@ -151,6 +157,8 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
+**3.92 验证**：真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME——schema 16→17 迁移成功（accounts 32/32 有 32 位 UID，entries 919/919 有 UID；`import_refs` / `import_batches` 建表，UID 触发器存在）。**Minamo 导出**：`.zip` 118,167 bytes，15 个条目（manifest / files + 13 表），919 entries / 1838 postings / 32 accounts / 5 tags / 34 entry_tags / 87 merchants / 8 rates / 11 rate_history；回导预览 **0 new / 0 update / 919 unchanged**。**空账本恢复**：新建临时书 → 预览 919 new、+32 accounts、+93 维 / 商户 / 标签 → Import 919，DB 计数与基线逐表一致（919 / 1838 / 32 / 5 / 87 / 1 / 8 / 11）。**Sprouts**（1133 行 → 1042 draft）：旧账本识别 882 行已导入；提交 143 行（104 支出 / 3 收入 / 18 转账 / 18 退款，退款挂旧交易成功）；4 条 CNY 行跨外币账户的转账在补上币种校验后归待处理（不落账）。**微信**（951 行）：723 纳入 / 226 中性跳过 / 2 待处理；提交 723 行（485 支出 / 221 收入 / 17 退款）、0 失败、新建 3 账户 + 87 商户；`零钱` 与 `微信零钱` 已合并映射到微信。**支付宝**（784 行）：277 纳入 / 11 跳过 / 45 待处理，另提示 38 关闭 / 413 不计收支；提交 277 行（197 支出 / 71 收入 / 9 退款）、0 失败、新建 2 账户 + 1 科目 + 99 商户。预览交互：单笔全字段编辑、全选 1042、批量改商户 → Undo 恢复、账户映射、分页均实测；临时书 / 测试备份 / 测试文件已删除，默认账本恢复 919 / 1838 / 0 refs / 0 batches 与 Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41。**482 passed**（+9 bundle）；**ImportTableTest 171 passed**；i18n **600/534**；`check_m3e.py` 0/0；`check_fonts.py` 通过（Changelog 1300 CJK 全覆盖）；SelfTest 22 项 PASS（entries 919，failures=0）；**77 源文件 / 316 类**；`MinamoLedger-3.92.apk`（**11,468 KB / 11,743,429 bytes**，SHA-256 `7F7F2867A4DECE76AC466A282CA83FDB166AD0FDFEEE921BC3AD0911FEBE2C66`）。
+
 **3.91 验证**：真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME——Month 范围栏 Dec 2026 ‹ → Nov 2026；Week → Dec 14–20（空态 “No expenses in this range”）‹‹ → Nov 30–Dec 6（有数据）；Range → 起止选择 Dec 1–Dec 6 → 自定义 chip / Range 选中；Year → 2026-01-01–12-31 且 trend 标题 Monthly spending；Week 下 Daily spending。下钻：Hero 38 entries；分类行 Food 26；趋势 12/1 8；Donut Other 10；Chord 面板内丝带 `ICBC Visa Dollars → Other` 44；Sankey 丝带 `ICBC → Other` 44；Heatmap Leisure×Tue 2；Radial 第二圈 Tue 8（修前误中 Mon）。下钻页行 → 编辑 → 返回 → 下钻 → 返回 Stats，周期 / 范围 / 图表 tab 保留；筛选从 SearchPage 返回仍回 Stats 且范围保留；清除后恢复。**473 passed**；i18n **488/420**；`check_m3e.py` 0/0；`check_fonts.py` 通过；SelfTest 22 项 PASS（919/919，failures=0）；DB 919 / 1838 / schema 16；**69 源文件 / 257 类**；`MinamoLedger-3.91.apk`（**11,312 KB / 11,583,685 bytes**）。
 
 **3.90 验证**：真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME——英文、日本語、中文三种界面的 About 署名 `kioku-no-minamo · 記憶の水面` 中 5 个日文字全部为明朝衬线，三种语言裁剪后的署名区域 SHA-256 完全一致；浅色模式（`cmd uimode night no` 后恢复深色）同样正常；英文 Home「原切猪排咖喱蛋包饭」与日文 Home 的同一批简体中文备注均由打包字体渲染。`check_fonts.py`：zh 514 / en 7 / ja 469 / la 0 主字体缺字 0，Changelog 1282 / hardcoded 243 fallback 缺字 0，Mincho 5 字 4,228 bytes；当前账本 941 个 CJK 字全部由 SC 覆盖（修前 29 字缺、SC+JP 仍缺 12 字）。App 内 Changelog 3.90 显示正常；SelfTest 22 项 PASS（schema 16，visible 919/919）；DB 919 entries / 1838 postings；Home baseline 恢复（Dec 2026 / ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month）；**459 passed**；i18n **476/411**；m3e **0/0**；**67 源文件 / 247 类**；`MinamoLedger-3.90.apk`（**11,280 KB / 11,550,917 bytes**）。
@@ -173,7 +181,7 @@
 
 **3.80 验证**：360dp density540 1.0/1.3（Home/Stats/Reports/Settings）；914dp expanded 1.0/1.3（Home/Stats/Reports/Settings）；800dp 平板、1280dp wide（含 3 列 Settings）、888×409dp 横屏（1.0 / 1.3）Home；360dp 1.3 Reports 窄屏修复（标题单行、状态第二行）与 hero 公式上下两行；FilterSheet 1.3 短 hint 完整。构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.80.apk`（11,092 KB）；纯逻辑 354 passed；i18n 441 / used=386；m3e 0/0；恢复 wm size reset / density 476 / font 0.9；DB 未变（919 / 0 / 0 / USD 6.703761）。
 
-近期版本：`3.91` Stats 时间范围联动（月/周/年/Range + 自适应趋势）+ 全图点击下钻 / 下钻凭证页 → `3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.92` 导入 / 导出体系（Minamo 无损 CSV 包 + Sprouts / 支付宝 / 微信预览与合并）+ schema 17 稳定 UID → `3.91` Stats 时间范围联动（月/周/年/Range + 自适应趋势）+ 全图点击下钻 / 下钻凭证页 → `3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Minamo Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -189,7 +197,7 @@
 | 周期记账 | 每月、每周、每两周、每年、按工作日（跳过周末与法定节假日，调休算工作日）；支持暂停 / 次数 / 自动补记 |
 | 报表 | 净资产 hero、试算平衡、会计等式（两项体检卡）、按类型分组的账户余额、按币种、凭证流水 / 回收站工具卡 |
 | 凭证流水 / 回收站 | 所有凭证（含转账 / 期初 / 周期）可查看；删除是红字冲销，可在回收站恢复 |
-| 导入 / 导出 | 与 Sprouts 兼容的 CSV（UTF-16LE / Tab / 19 列）；凭证级导出可回导（幂等）；支持多币种原币、汇率快照 |
+| 导入 / 导出 | 两种导出：**Minamo 无损 CSV 包**（`.zip`，整本账本含预算 / 规则 / 汇率历史 / 隐藏凭证，可回导合并或空账本完整恢复）与 **Sprouts 兼容 19 列 CSV**。统一导入页支持 Minamo 包、Sprouts、支付宝 GB18030 CSV、微信 XLSX：分页可编辑预览、跨页多选、批量维度 / 纳入状态、账户映射与币种 / 显式汇率、内部转账开关、退款配对、先预览再事务写入、导入前 JSON 备份；同文件重导 / 旧 Sprouts 账本去重 |
 | 数据管理 | 单账本 SQLite；多账本；本地快照备份 / 预览 / 恢复；JSON 整包 WebDAV 同步；同步冲突提示（时间新者胜） |
 | 桌面小组件 | 3×2：本月支出 + 预算进度（与首页同口径）；深浅色 / 动态取色 / 四语 / 可缩放；点按回 App |
 | 语言 | 中文 / English / 日本語 应用内实时切换；另有 Latina（拉丁语）彩蛋 |
@@ -237,7 +245,7 @@ Windows 默认工具链：`C:\ProgramData\minamo-ledger-toolchain`（`kotlinc` +
 - **keystore 必须与已装包一致**：换签名会 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`；Windows 侧用的是从设备复制的调试密钥。
 - `build.sh` 与 `build.ps1` 是同一链路的两份实现（`aapt2 compile --dir` → link → javac(R) → kotlinc → d8 → zipalign → apksigner），改参数时两边同步。
 - `deploy.ps1` 用于本机联调（构建 / 安装 / 启动 / 截图 / logcat）；具体 SSH / adb 地址走本机脚本参数，不写进公开文档。
-- 测试：`tools/test_ledger.ps1`（纯 JVM 逻辑断言，含 spring 曲线）、`python tools/check_i18n.py`、`python tools/check_m3e.py`、`python tools/check_fonts.py`（四语 CJK 主字体 + fallback + Mincho 子集守卫）。真机 `tools/verify_smoke.ps1` **按用户要求暂停**（旧 3.57 的 11/11 仅历史记录）；`verify_transfer.ps1` 仍只做过编译级维护、未整跑。
+- 测试：`tools/test_ledger.ps1`（纯 JVM 逻辑断言，含 spring 曲线与 MinamoBundle 往返校验）、`tools/table_parser_test.ps1`（ImportTable 解析，真实样本 171 项）、`python tools/check_i18n.py`、`python tools/check_m3e.py`、`python tools/check_fonts.py`（四语 CJK 主字体 + fallback + Mincho 子集守卫）。真机 `tools/verify_smoke.ps1` **按用户要求暂停**（旧 3.57 的 11/11 仅历史记录）；`verify_transfer.ps1` 仍只做过编译级维护、未整跑。
 - 快速安装：`adb install -r MinamoLedger-<version>.apk`；或 `.\deploy.ps1 -SkipBuild -NoShot`。
 
 ### 为什么不用 Gradle
@@ -250,24 +258,30 @@ Windows 默认工具链：`C:\ProgramData\minamo-ledger-toolchain`（`kotlinc` +
 ## 数据与隐私
 
 - 默认完全离线；只有主动配置 WebDAV 同步才联网；Manifest 只申请 `INTERNET`，无存储权限、无统计 / 广告 SDK。
-- 每个账本一个 SQLite 库（`files/books/…` + `files/books.json` 注册表）；schema **16**：
-  `meta / accounts / entries / postings / projects / merchants / tags / entry_tags / budgets / recurring_rules / rates / rate_history`。
+- 每个账本一个 SQLite 库（`files/books/…` + `files/books.json` 注册表）；schema **17**：
+  `meta / accounts / entries / postings / projects / merchants / tags / entry_tags / budgets / recurring_rules / rates / rate_history / import_refs / import_batches`。accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history 有稳定 32 位 hex UID（旧行自动回填；INSERT 触发器补空值），供 Minamo 包按 UID 合并与导入去重。
 - 旧版 `records.json` 首次启动迁移为凭证，保留 `records.v1.json` 快照。
 - 设置（语言、旧预算、WebDAV）在 `SharedPreferences("minamo-ledger")`；密码明文保存（本机私有目录）。
 - **删除 = 红字冲销**：原件保留，回收站可撤回；WebDAV 删除用 90 天墓碑防旧设备复活。
 - **严格复式**：每证 `Σ balanceSign(type)·amount = 0`；`Ledger` 是唯一校验与聚合入口，纯 JVM 可测。
 - **多币种**：每笔凭证保存记账时的本位币、原币金额 / 汇率快照；改汇率不重写历史；报表同时看本位币与账户原币。
 - **账户分组**：资产 / 负债账户可手动归入 Cash / Debit card / Credit card / Online payment / Account receivable / Account payable / Other；New record 的 Account 按组 tab 展示，Accounts & categories 行内显示当前组。只影响展示与查找，不参与余额 / 分录 / 报表口径。
-- **备份**：整本 JSON 本地快照（`files/`，不参与同步）；恢复前自动备份当前状态。
+- **备份**：整本 JSON 本地快照（`files/`，不参与同步）；恢复前自动备份当前状态。导入前也会自动写 `backup-import-*.json`。旧 JSON 备份 / 恢复暂不携带 schema 17 UID。
 
-### CSV
+### 导出 / 导入
 
-与 Sprouts 导出格式兼容：UTF-16LE + BOM、Tab 分隔、LF；19 列固定表头（Type / Currency / Amount / Currency rate / Project / Category / Parent Category / Account / Payment account / Account receivable / Merchant / Address / Date time / Tags / Author / Note / Image 1~3），本库导出末尾追加 `Entry ID` 与 `Base amount`。
+**Minamo 无损 CSV 包**（`设置 → Export CSV → Minamo CSV bundle (.zip)`）：`manifest.csv`（format / format_version=1 / schema=17 / app_version / exported_at / base_currency）+ `files.csv`（行数与 SHA-256）+ 13 张 UTF-8 RFC4180 CSV（accounts / entries / postings / tags / entry_tags / posting_tags / projects / merchants / budgets / recurring_rules / rates / rate_history / settings）。包含归档 / 隐藏账户、隐藏与冲销凭证、标签关联、退款 / 冲销 / 手续费链接、预算、周期规则、汇率历史与旧预算；不含 WebDAV 凭据、语言、主题、多账本等设备偏好。读取时校验格式版本、行数 / SHA-256、UID、外键与按账户类型的复式平衡。回导按 UID 合并：内容相同的凭证跳过、包侧较新才更新、本地较新保留本地；空账本会清空种子数据后完整恢复；本位币不一致直接拦截。包内按整张凭证合并，预览可排除整笔；多腿 / 拆分类凭证需导入后在凭证编辑器修改。
 
-- 转账写 `Payment account → Account receivable`；折扣单独 `Transfer / Discount` 行；退款是正数 Expense。
-- 导入按 `Entry ID` 幂等替换；无 ID 按 Sprouts 原生解析；同商户同日同额的多笔真实重复按出现次数保留。
-- 多币种：`Currency` + `Currency rate` 保存原币与汇率快照；缺率行跳过并计入结果；多行备注按 RFC4180 简化版保留。
-- 导出走系统「保存到」文件选择器（无需存储权限）。
+**Sprouts 兼容 CSV**：UTF-16LE + BOM、Tab 分隔、CRLF，19 列（Type / Currency / Amount / Currency rate / Project / Category / Parent Category / Account / Payment account / Account receivable / Merchant / Address / Date time / Tags / Author / Note / Image 1~3）；不再输出旧 `Entry ID` / `Base amount` / `Base currency` 私有列。转账写 `Payment account → Account receivable`；折扣单独 `Transfer / Discount` 行；退款是正数 Expense；原币与汇率逐笔保留。旧 3.91 hybrid CSV 导入路径继续保留。
+
+**统一导入页**（`设置 → Import CSV`）：
+
+- **Minamo ZIP**：整本导入（见上）。
+- **Sprouts CSV**：折扣行折入同日同商户原支出；正数 Expense 按退款配对；旧账本已有支出 / 收入 / 转账按稳定指纹识别为「已导入」；转账需两侧账户，外币转账保留原币 / 汇率；无法判定汇率的跨币种行归待处理。
+- **支付宝 CSV**（GB18030，header 前有说明行）：支出 / 收入纳入；交易关闭 / 等待付款 / 其他与「不计收支」默认跳过；退款按订单号前缀 / 已有引用配对原交易，未配对为待处理；`&` 组合支付取主账户并提示；退款整笔与原交易冲减。
+- **微信 XLSX**（当前无加密样本格式，支持内联 / 共享字符串与 Excel 日期序号）：支出 / 收入纳入；`/` 中性行跳过；零钱提现 / 充值生成转账候选，默认关闭，预览里显式开启「把内部转账一起导入」后才要求两侧账户；退款收入按原交易配对；`零钱` / `微信零钱` 合并映射到微信；手续费只保留在来源字段，不自动生成手续费凭证。
+- **预览**：分页 25 行、跨页勾选、全选筛选结果 / 清空、按全部 / 纳入 / 跳过 / 已导入 / 待处理筛选；点按单笔编辑日期、时间、类型、金额、账户、转入账户、分类、商户、项目、标签、备注与纳入状态；批量设置账户 / 分类（仅支出）/ 商户 / 项目、加 / 移除 / 清空标签、纳入 / 跳过、清空维度；撤销与全部重置；账户映射（已有或新建，新账户可改名称 / 类型 / 分组 / 币种 / 显式汇率）；币种不匹配 / 缺汇率 / 金额无效 / 组合支付等就地提示。导入前自动 JSON 备份；写入在单事务内逐行校验，重复行补写引用不重复落账。
+- 旧 3.91 hybrid CSV（带 Entry ID 的幂等替换）与 JSON 备份 / WebDAV 未删除；新导入页不接管旧 hybrid CSV 的旧入口行为。
 
 ### WebDAV
 
@@ -288,15 +302,17 @@ minamo-ledger/
 ├── preview/                                        # Minamo Drop 启动图标预览（SVG）
 └── app/src/main/
     ├── AndroidManifest.xml
-    ├── java/com/kiokunominamo/ledger/              # 69 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
+    ├── java/com/kiokunominamo/ledger/              # 77 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
     │   ├── MainActivity.kt                         # 壳：AppBar / 导航 / FAB / 页面与容器过渡 / 面板
     │   ├── Spring.kt / Motion.kt                   # M3E 弹簧曲线 + Android 适配
     │   ├── Tokens.kt / Type.kt / Palette.kt        # 尺寸 / 字阶 / 动态色与形状
     │   ├── Components.kt / Ui.kt                   # 组件工厂 / 通用 View 与自绘图表
     │   ├── Ledger.kt / Vouchers.kt / CategoryOrder.kt / Currency.kt / Holidays.kt   # 纯逻辑
-    │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 16 / WebDAV / 汇率
+    │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 17 / WebDAV / 汇率
     │   ├── HomeView.kt / StatsView.kt / StatsDrillPage.kt / StatsDrill.kt / ReportsPage.kt / SettingsView.kt / EditorView.kt
     │   ├── AccountsPage.kt / RecurringPage.kt / VouchersPage.kt / RatesPage.kt / BackupsPage.kt
+    │   ├── ImportPage.kt / ImportDraft.kt / ImportStore.kt / ImportTable.kt   # 导入 UI / 统一草稿模型 / 提交与去重 / 表格解析
+    │   ├── MinamoBundle.kt / MinamoImport.kt / LedgerCsv.kt / SproutsExport.kt # 无损包格式 / 合并与恢复 / 导出 / Sprouts 纯 CSV
     │   ├── Dialogs.kt / MainDialogs.kt / DatePicker.kt / TimePicker.kt
     │   ├── AmountPad.kt / MoreSheet.kt / BottomSheet.kt / Keypad.kt / SearchPage.kt / SearchFacts.kt
     │   ├── Widget.kt / HomeCalendar.kt / HomeDetail.kt / RightPane.kt / SelfTest.kt / Changelog.kt
@@ -320,6 +336,7 @@ minamo-ledger/
 - **CJK 字体**：正文主字体：中日文用 Noto Sans SC 子集 / Noto Sans JP（400/500），拉丁用 Roboto；API 29+ fallback 链为 Roboto → 主 CJK → 另一套 CJK，所以中 / 英文界面里的日文汉字、日文界面里的简体中文店名都尽量留在打包字体（API 26–28 无多家族 fallback，只能用主 CJK）。Noto Sans SC 只覆盖 GB2312 level-1 + 30 个现代常用字（不是全量汉字）；用户输入的更生僻字、emoji 仍按 Android 规则逐字回退系统字体。About「記憶の水面」用仅含 5 字的 Noto Serif JP Medium 子集（Minamo Mincho，4,228 bytes），**只用于这个品牌署名**，不能拿来排正文。桌面小组件走 RemoteViews，仍是系统 sans-serif 字体。
 - **Stats 联动 / 下钻**：所有下钻都只列**支出**凭证，范围 / 筛选与当前图表相同；拆分类凭证按费用腿计图表，但下钻列表展示整张凭证（可在分类下出现一次）。Chord/Sankey 的 Other 聚合项、Heatmap `Other +N` 行点开时展开为底层账户 / 科目；丝带按 `StatsCharts.expenseFlows` 的精确配对，一张多来源凭证可能出现在多条相关丝带的结果里。下钻页最多渲染 `VouchersPage.LIMIT = 400` 条；趋势分桶阈值固定（14 / 62 / 400 天）；自定义范围不保存为预设，每次切回 Range 默认带当前范围；周 / 年切回时按锚点重置（不记忆上次浏览）；Stats 页没有筛选 chip（通过范围栏右侧搜索图标进 SearchPage，返回仍回 Stats）。
 - **Not in budget** 目前只在支出凭证显示（收入 / 转账本来不算预算）；只随同步 / 备份 JSON 走，CSV 导出 / 导入暂时不携带该属性；周期规则自动生成的凭证默认计入预算。
+- **导入 / 导出边界**：Minamo 包只看账本数据，不含 WebDAV 凭据、语言、主题、多账本等设备偏好；Minamo 包按整张凭证合并，预览只能排除、不能逐笔改多腿 / 拆分类结构；未解析加密 XLSX / 旧 `.xls`，只适配当前提供的微信 `.xlsx` 与支付宝 CSV 样本格式；支付宝「不计收支」没有转账开启开关；微信提现服务费只留在备注字段，不自动生成手续费凭证；退款跨旧账本时只能匹配已识别到旧凭证或本批原交易，找不到的原交易默认跳过；旧 JSON 备份 / 恢复暂不携带 schema 17 UID（恢复后 re-import 去重可能退化为旧指纹匹配）。
 - **子分类**只支持一层；暂不支持为子分类单独选图标（继承父级 legacyKey 的图标 / 色）、拖拽排序或 CSV 回写；Statistics 仍按 legacyKey 归类，自定义科目 / 子分类会并入 Other。父级预算自动汇总子分类花费，也可单独给子分类设预算。
 - **Recurring 多币种**按**记账时最新汇率**折算（不是创建规则时的汇率快照）；缺汇率时该规则不记、不推进，并在 Recurring 行提示，补齐后下次启动补记。规则没有单独币种字段，金额跟随账户币种。
 - 科目可增删改名 / 排序 / 隐藏，但**自定义科目没有独立图标选择器**：按 `legacyKey`，自建 / 改名后的科目与 `other` 共用图标与分类色；独立图标需要 schema 字段。

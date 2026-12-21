@@ -117,9 +117,12 @@ internal class SettingsPage(private val act: MainActivity) {
                     L.t("export"), "${store.live().size} · ${L.t("scope_live_vouchers")}",
                     R.drawable.ui_export
                 ) {
-                    act.dialogs.exportCsv()
+                    act.dialogs.exportChooser()
                 },
-                Setting(L.t("import_csv"), "", R.drawable.ui_import) { act.dialogs.importCsv() },
+                Setting(L.t("import_csv"), "", R.drawable.ui_import) {
+                    act.importSession = null
+                    act.showPage(ImportPage.PAGE_ID, PageAnim.SLIDE_FORWARD)
+                },
                 // 备份与恢复：快照只在本机，跟导出/导入不是一回事（那是搬数据，这是回滚）
                 Setting(
                     L.t("backups"),

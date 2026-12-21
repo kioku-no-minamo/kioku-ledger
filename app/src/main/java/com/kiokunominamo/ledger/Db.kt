@@ -32,6 +32,12 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         )
         val DEFAULT_ACCOUNTS = listOf("现金", "微信", "支付宝", "银行卡")
         val DEFAULT_LIABILITIES = listOf("信用卡", "借入款")
+
+        /** v17：带稳定 `uid` 的表（导出 / 合并 / 重复导入幂等）。 */
+        val UID_TABLES = setOf(
+            "accounts", "entries", "postings", "projects", "merchants", "tags",
+            "budgets", "recurring_rules", "rate_history"
+        )
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -83,6 +89,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             put("rate_micro", MICRO)
             put("updated_at", System.currentTimeMillis())
         })
+        // v17：稳定 UID + 导入幂等（新库也统一走同一套 helper，DDL 与老库升级保持一致）
+        addUidSupport(db)
     }
 
     /**
@@ -294,6 +302,109 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             // v16：每笔凭证可选属性「Not in budget」；只影响预算进度口径，不改分录 / 报表。
             db.execSQL("ALTER TABLE entries ADD COLUMN not_in_budget INTEGER NOT NULL DEFAULT 0")
             db.execSQL("UPDATE meta SET value='16' WHERE key='schema'")
+        }
+        if (oldV < 17) {
+            // v17：稳定 UID（跨设备合并 / 重复导入幂等）与 import_refs / import_batches。
+            // 逐表 ALTER，保持旧行原 id；UID 用 randomblob(16) 回填，之后新行由触发器自动补。
+            addUidSupport(db)
+            db.execSQL("UPDATE meta SET value='17' WHERE key='schema'")
+        }
+    }
+
+    /**
+     * v17 的 UID / 导入幂等支撑：
+     * - 给所有可跨设备合并、需要稳定身份的表加 `uid`（32 位 lowercase hex，128-bit）；
+     * - 回填旧行的 uid，之后任何插入（旧代码路径）由 AFTER INSERT 触发器自动补；
+     * - `import_refs` 保存外部单号 / 旧版指纹 → entry_uid，用来做重复导入幂等；
+     * - `import_batches` 保存文件级导入摘要（同文件再次导入时提示）。
+     *
+     * 纯 SQL，不依赖 Android API；新库 onCreate 与老库 onUpgrade(→17) 共用。
+     */
+    private fun addUidSupport(db: SQLiteDatabase) {
+        val tables = listOf(
+            "accounts", "entries", "postings", "projects", "merchants", "tags",
+            "budgets", "recurring_rules", "rate_history"
+        )
+        fun hasCol(table: String, col: String): Boolean =
+            db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+                var found = false
+                while (c.moveToNext()) {
+                    if (c.getString(1) == col) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
+        for (t in tables) {
+            if (!hasCol(t, "uid")) {
+                db.execSQL("ALTER TABLE $t ADD COLUMN uid TEXT NOT NULL DEFAULT ''")
+            }
+            db.execSQL("UPDATE $t SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL OR uid = ''")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_${t}_uid ON $t(uid)")
+            db.execSQL("DROP TRIGGER IF EXISTS trg_${t}_uid")
+            db.execSQL(
+                """CREATE TRIGGER trg_${t}_uid AFTER INSERT ON $t
+                   WHEN NEW.uid IS NULL OR NEW.uid = ''
+                   BEGIN
+                     UPDATE $t SET uid = lower(hex(randomblob(16))) WHERE id = NEW.id;
+                   END"""
+            )
+        }
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS import_refs(
+                 source TEXT NOT NULL,
+                 external_id TEXT NOT NULL,
+                 entry_uid TEXT NOT NULL,
+                 file_hash TEXT NOT NULL DEFAULT '',
+                 imported_at INTEGER NOT NULL,
+                 PRIMARY KEY(source, external_id))"""
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_import_refs_entry ON import_refs(entry_uid)")
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS import_batches(
+                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 source TEXT NOT NULL,
+                 file_name TEXT NOT NULL DEFAULT '',
+                 file_hash TEXT NOT NULL DEFAULT '',
+                 imported_at INTEGER NOT NULL,
+                 total_rows INTEGER NOT NULL DEFAULT 0,
+                 added INTEGER NOT NULL DEFAULT 0,
+                 updated INTEGER NOT NULL DEFAULT 0,
+                 skipped INTEGER NOT NULL DEFAULT 0,
+                 note TEXT NOT NULL DEFAULT '')"""
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_import_batches_hash ON import_batches(file_hash)")
+    }
+
+    /** 表的 id→uid 映射（导出 / 合并用）。表名只来自内部常量，不接受外部输入。 */
+    fun uidMap(table: String): Map<Long, String> {
+        val t = table.takeIf { it in UID_TABLES } ?: return emptyMap()
+        return readableDatabase.rawQuery("SELECT id, uid FROM $t", null).use { c ->
+            val out = HashMap<Long, String>(c.count)
+            while (c.moveToNext()) out[c.getLong(0)] = c.getString(1)
+            out
+        }
+    }
+
+    fun uidOf(table: String, id: Long): String? {
+        val t = table.takeIf { it in UID_TABLES } ?: return null
+        return readableDatabase.rawQuery("SELECT uid FROM $t WHERE id=?", arrayOf(id.toString())).use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    }
+
+    fun setUid(table: String, id: Long, uid: String) {
+        val t = table.takeIf { it in UID_TABLES } ?: return
+        if (uid.isEmpty()) return
+        writableDatabase.update(t, ContentValues().apply { put("uid", uid) }, "id=?", arrayOf(id.toString()))
+    }
+
+    /** 补齐任何历史空 uid（正常由迁移回填 / 触发器生成；导出 / 合并前再兜底一次）。 */
+    fun ensureUids() {
+        val w = writableDatabase
+        for (t in UID_TABLES) {
+            w.execSQL("UPDATE $t SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL OR uid = ''")
         }
     }
 
