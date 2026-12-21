@@ -1,6 +1,6 @@
-MINAMO LEDGER — LICENSE NOTICES
+KIOKU LEDGER — LICENSE NOTICES
 
-Minamo Ledger
+Kioku Ledger
 Copyright (c) 2026 kioku-no-minamo (記憶の水面)
 Licensed under the MIT License. See the LICENSE file in the source repository.
 
@@ -21,18 +21,18 @@ Copyright 2014–2021 Adobe (http://www.adobe.com/), with Reserved Font Name
 License 1.1. Subset for this app's Chinese / Japanese UI.
 https://github.com/notofonts/noto-cjk
 
-— Noto Serif JP (Minamo Mincho subset) —
+— Noto Serif JP (Kioku Mincho subset) —
 Copyright 2012 Google Inc. All Rights Reserved.
 © 2017–2024 Adobe (http://www.adobe.com/). Noto is a trademark of Google LLC.
 Licensed under the SIL Open Font License 1.1. The variable Noto Serif JP
 font was instantiated at Medium (500), subset to five glyphs (記憶の水面) and
-renamed "Minamo Mincho" for the About brand credit only.
+renamed "Kioku Mincho" for the About brand credit only.
 https://github.com/google/fonts/tree/main/ofl/notoserifjp
 
 — Brand —
-The Minamo Drop mark (bead + two ripples) and launcher icon are original works
-for Minamo Ledger / kioku-no-minamo, licensed under the MIT License.
+The Kioku Drop mark (bead + two ripples) and launcher icon are original works
+for Kioku Ledger / kioku-no-minamo, licensed under the MIT License.
 
 Full license texts: LICENSE, THIRD_PARTY_NOTICES.md, licenses/Apache-2.0.txt,
 licenses/OFL-1.1.txt and licenses/NotoSerifJP-OFL.txt in the source repository.
-https://github.com/kioku-no-minamo/minamo-ledger
+https://github.com/kioku-no-minamo/kioku-ledger

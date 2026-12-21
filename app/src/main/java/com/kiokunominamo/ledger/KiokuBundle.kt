@@ -8,7 +8,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * Minamo Ledger 自己的无损 CSV 包（3.92 / schema 17）。
+ * Kioku Ledger 自己的无损 CSV 包（3.92 / schema 17）。
  *
  * 一个 `.zip`，里面是若干 RFC 4180 标准 CSV（UTF-8，不带 BOM）：
  * - manifest.csv：格式版本 / schema / app 版本 / 导出时间 / 账本名 / 本位币；
@@ -85,8 +85,8 @@ data class MBundle(
         get() = postingTags.groupBy({ it.first }, { it.second })
 }
 
-object MinamoBundle {
-    const val FORMAT = "minamo-ledger-csv"
+object KiokuBundle {
+    const val FORMAT = "kioku-ledger-csv"
     const val FORMAT_VERSION = 1
     const val MANIFEST = "manifest.csv"
     const val FILES = "files.csv"

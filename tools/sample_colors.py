@@ -1,4 +1,4 @@
-"""Sample rendered colors from a Minamo Ledger screenshot and dump the dominant palette."""
+"""Sample rendered colors from a Kioku Ledger screenshot and dump the dominant palette."""
 import sys
 from collections import Counter
 from PIL import Image

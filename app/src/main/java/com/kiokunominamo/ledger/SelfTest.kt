@@ -5,14 +5,14 @@ import android.util.Log
 /**
  * 真机自检：不依赖测试框架，直接把断言结果写进 logcat。
  *
- *   adb logcat -s MinamoLedgerSelfTest
+ *   adb logcat -s KiokuLedgerSelfTest
  *
  * 触发方式：设置页长按版本号。检查的是**真实数据**上的不变式——
  * 纯逻辑已经被 tools/test_ledger.ps1 覆盖，这里查的是「库里的数据有没有坏」。
  */
 object SelfTest {
 
-    private const val TAG = "MinamoLedgerSelfTest"
+    private const val TAG = "KiokuLedgerSelfTest"
 
     fun run(store: Store) {
         val acc = store.accountMap()

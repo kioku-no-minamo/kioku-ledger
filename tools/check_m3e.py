@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static M3 Expressive guardrails for Minamo Ledger (v3.57+).
+"""Static M3 Expressive guardrails for Kioku Ledger (v3.57+).
 
 Runs fast, no Android SDK needed. Hard failures = retired APIs / patterns that
 must not come back; warnings = cleanup opportunities tracked in docs/HANDOFF.
@@ -57,7 +57,7 @@ for path in sorted(SRC.glob("*.kt")):
 
     # 4) About brand mark must follow dynamic colour, not embed the static launcher bitmap.
     if name == "SettingsView.kt" and "R.mipmap.ic_launcher" in code:
-        failures.append(f"{rel(path)} embeds R.mipmap.ic_launcher in the About card; use brand_minamo_mark + tint")
+        failures.append(f"{rel(path)} embeds R.mipmap.ic_launcher in the About card; use brand_kioku_mark + tint")
 
     # 5) Raw floating font sizes in txt(...) (warnings; agents may still be cleaning).
     for m in re.finditer(r"\btxt\(\s*[^,\n]+,\s*([0-9]+(?:\.[0-9]+)?)f", code):
@@ -89,7 +89,7 @@ for stem in ("ic_home_fill", "ic_stats_fill", "ic_reports_fill", "ic_settings_fi
         failures.append(f"missing selected-state icon res/drawable/{stem}.xml")
 
 # 10) Brand assets must exist.
-for stem in ("brand_minamo_mark", "ic_launcher_foreground", "ic_launcher_background", "ic_launcher_monochrome"):
+for stem in ("brand_kioku_mark", "ic_launcher_foreground", "ic_launcher_background", "ic_launcher_monochrome"):
     if not (DRAWABLE / f"{stem}.xml").exists():
         failures.append(f"missing brand asset res/drawable/{stem}.xml")
 

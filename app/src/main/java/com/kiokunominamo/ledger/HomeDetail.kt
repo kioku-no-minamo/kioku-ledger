@@ -18,7 +18,7 @@ import kotlin.math.abs
  *
  * 3.57 的 M3E 层级：
  * - 头部 = secondaryContainer 的非对称 48/48/16/48 圆角 hero（与左栏 primaryContainer hero 对仗，
- *   但轻一档）：48dp 返回 + Minamo Drop 品牌圆钮、TitleLarge 分类、DisplaySmall 自动缩字金额、日期 / 原币说明；
+ *   但轻一档）：48dp 返回 + Kioku Drop 品牌圆钮、TitleLarge 分类、DisplaySmall 自动缩字金额、日期 / 原币说明；
  * - 明细 = surfaceContainerLow 的 28dp 分组卡，行内是 label / value 的 M3E detail row + hairline 分隔；
  * - 操作 = m3Button FILLED（编辑）与 TEXT（删除，error 色）；删除按钮仍是 40dp 高 + 全圆 ripple。
  *
@@ -84,13 +84,13 @@ object HomeDetail {
         }
         top.addView(back, LinearLayout.LayoutParams(act.dp(Size.touchMin), act.dp(Size.touchMin)))
         top.addView(View(act), LinearLayout.LayoutParams(0, 1, 1f))
-        // 品牌细节：Minamo Drop 的低透明度圆钮水印，不抢金额与操作。
+        // 品牌细节：Kioku Drop 的低透明度圆钮水印，不抢金额与操作。
         val brand = FrameLayout(act).apply {
             background = act.roundBg(withAlpha(c.onSecondaryContainer, 0.10f), Shape.FULL)
         }
         brand.addView(
             ImageView(act).apply {
-                setImageResource(R.drawable.brand_minamo_mark)
+                setImageResource(R.drawable.brand_kioku_mark)
                 setColorFilter(withAlpha(c.onSecondaryContainer, 0.72f))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },

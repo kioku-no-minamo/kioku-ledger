@@ -1,4 +1,4 @@
-﻿# MinamoLedger - 真机验证转账（Windows 侧，经 SSH 驱动 adb）。
+﻿# KiokuLedger - 真机验证转账（Windows 侧，经 SSH 驱动 adb）。
 #
 #   .\tools\verify_transfer.ps1                                  # 银行卡 → 支付宝 500，验完反向转回
 #   .\tools\verify_transfer.ps1 -From 现金 -To 微信 -Amount 100 -NoRevert
@@ -38,7 +38,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $script:RemoteUi = "$RemoteDir/ui.xml"
-$script:LocalUi = Join-Path $env:TEMP "minamo-ledger-ui.xml"
+$script:LocalUi = Join-Path $env:TEMP "kioku-ledger-ui.xml"
 $script:Checks = New-Object System.Collections.ArrayList
 
 # ------------------------------------------------------------------ 外部命令
@@ -327,7 +327,7 @@ function Get-SelfTest {
     Start-Sleep -Milliseconds 1000
     Adb "shell input motionevent UP $($v.X) $($v.Y)" | Out-Null
     Start-Sleep -Seconds 2
-    $lines = Adb "logcat -d -s MinamoLedgerSelfTest"
+    $lines = Adb "logcat -d -s KiokuLedgerSelfTest"
 
     $r = [pscustomobject]@{
         Accounts = $null; Net = $null; Entries = $null; Visible = $null
@@ -341,8 +341,8 @@ function Get-SelfTest {
             $r.Visible = [int]$Matches[1]
             $r.Failures = [int]$Matches[3]
         }
-        if ($l -match 'MinamoLedgerSelfTest: OK') { $r.Ok = $true }
-        if ($l -match 'MinamoLedgerSelfTest: FAIL ') { $r.FailLines += $l }
+        if ($l -match 'KiokuLedgerSelfTest: OK') { $r.Ok = $true }
+        if ($l -match 'KiokuLedgerSelfTest: FAIL ') { $r.FailLines += $l }
     }
     return $r
 }
@@ -357,7 +357,7 @@ function Invoke-Round([string]$from, [string]$to, [string]$fromType, [string]$to
     if ($null -eq $expBefore) { throw "首页读不到「本月支出」" }
 
     $stBefore = Get-SelfTest
-    if ($null -eq $stBefore.Net) { throw "自检没有输出净资产（查看 adb logcat -s MinamoLedgerSelfTest）" }
+    if ($null -eq $stBefore.Net) { throw "自检没有输出净资产（查看 adb logcat -s KiokuLedgerSelfTest）" }
     Write-Host ("   基线：净资产 " + $stBefore.Net + "，凭证 " + $stBefore.Entries + "，本月支出 " + (Money $expBefore))
 
     Open-Accounts

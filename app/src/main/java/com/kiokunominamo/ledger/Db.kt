@@ -16,11 +16,11 @@ object Ids {
  * SQLite 存储：`accounts` 一张表五类（科目与账户共用），`entries` 凭证头，
  * `postings` 分录行（一行一账户）。聚合查询交给 SQL，业务规则在 [Ledger]。
  */
-/** 一本账一个库文件：文件名由 [Books] 决定，默认是历史上的 `minamo-ledger.db`。 */
+/** 一本账一个库文件：文件名由 [Books] 决定，默认是历史上的 `kioku-ledger.db`。 */
 class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName, null, Ledger.SCHEMA) {
 
     companion object {
-        const val NAME = "minamo-ledger.db"
+        const val NAME = "kioku-ledger.db"
 
         // 旧分类键 → 名称/图标/配色沿用，迁移时按这些 key 建默认科目
         val DEFAULT_CATEGORIES = listOf(

@@ -3,7 +3,7 @@
 #   .\tools\table_parser_test.ps1
 #
 # 只编译 ImportTable.kt + tools/ImportTableTest.kt。真实样本从
-# %TEMP%\minamo-import-samples 读取；目录/文件不存在时测试自身会跳过（SKIP）。
+# %TEMP%\kioku-import-samples 读取；目录/文件不存在时测试自身会跳过（SKIP）。
 # 不改 tools/test_ledger.ps1。
 #
 # 外部命令的 stderr 会被 PowerShell 5.1 当成 NativeCommandError，所以统一用
@@ -11,14 +11,14 @@
 
 [CmdletBinding()]
 param(
-    [string]$Toolchain = $(if ($env:MINAMO_TOOLCHAIN) { $env:MINAMO_TOOLCHAIN } else { "C:\ProgramData\minamo-ledger-toolchain" })
+    [string]$Toolchain = $(if ($env:KIOKU_TOOLCHAIN) { $env:KIOKU_TOOLCHAIN } else { "C:\ProgramData\kioku-ledger-toolchain" })
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $kotlinc = Join-Path $Toolchain "kotlin\kotlinc\bin\kotlinc.bat"
 $stdlib = Join-Path $Toolchain "kotlin\kotlinc\lib\kotlin-stdlib.jar"
-$out = Join-Path $env:TEMP "minamo-import-table-test.jar"
+$out = Join-Path $env:TEMP "kioku-import-table-test.jar"
 $log = Join-Path $env:TEMP "import-table-test-kotlinc.log"
 $err = Join-Path $env:TEMP "import-table-test-kotlinc.err.log"
 $runOut = Join-Path $env:TEMP "import-table-test.out.log"

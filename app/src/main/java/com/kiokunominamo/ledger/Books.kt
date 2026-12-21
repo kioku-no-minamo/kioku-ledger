@@ -25,7 +25,7 @@ class Book(val id: String, val name: String, val file: String) {
  * 账本注册表（`files/books.json`）：账本清单 + 当前账本。
  *
  * 为什么一个账本一个库文件，而不是单库加 `book_id` 列：
- * 表结构和现有 `minamo-ledger.db` 都不用动——老库自动成为第一本，新账本是同结构的新文件；
+ * 表结构和现有 `kioku-ledger.db` 都不用动——老库自动成为第一本，新账本是同结构的新文件；
  * 切换账本只是换一个 [Db]，删账本就是删文件，也不会有一条写错的 `where book_id` 把两本
  * 账串在一起。
  */
@@ -40,12 +40,12 @@ object Books {
     private val LEGACY_DEFAULT_NAMES = setOf(
         "默认账本", "Default book", "既定の帳簿", "Codex praedefinitus"
     )
-    private const val LEGACY_FILE = "minamo-ledger.db"
+    private const val LEGACY_FILE = "kioku-ledger.db"
     const val DEFAULT_ID = "default"
 
     private fun path(ctx: Context): File = File(ctx.filesDir, FILE)
 
-    /** 读注册表；不存在就建一本「默认账本」，沿用旧的 minamo-ledger.db。 */
+    /** 读注册表；不存在就建一本「默认账本」，沿用旧的 kioku-ledger.db。 */
     fun load(ctx: Context): List<Book> {
         val f = path(ctx)
         if (f.exists()) {
@@ -116,7 +116,7 @@ object Books {
     fun create(ctx: Context, name: String): Book {
         val books = load(ctx).toMutableList()
         val id = "b" + System.currentTimeMillis().toString(36)
-        val book = Book(id, name, "minamo-ledger-$id.db")
+        val book = Book(id, name, "kioku-ledger-$id.db")
         books.add(book)
         write(ctx, books, id)
         return book

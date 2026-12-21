@@ -8,14 +8,14 @@
 
 [CmdletBinding()]
 param(
-    [string]$Toolchain = $(if ($env:MINAMO_TOOLCHAIN) { $env:MINAMO_TOOLCHAIN } else { "C:\ProgramData\minamo-ledger-toolchain" })
+    [string]$Toolchain = $(if ($env:KIOKU_TOOLCHAIN) { $env:KIOKU_TOOLCHAIN } else { "C:\ProgramData\kioku-ledger-toolchain" })
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $kotlinc = Join-Path $Toolchain "kotlin\kotlinc\bin\kotlinc.bat"
 $stdlib = Join-Path $Toolchain "kotlin\kotlinc\lib\kotlin-stdlib.jar"
-$out = Join-Path $env:TEMP "minamo-ledger-test.jar"
+$out = Join-Path $env:TEMP "kioku-ledger-test.jar"
 $log = Join-Path $env:TEMP "ledger-test-kotlinc.log"
 $err = Join-Path $env:TEMP "ledger-test-kotlinc.err.log"
 $runOut = Join-Path $env:TEMP "ledger-test.out.log"
@@ -29,7 +29,7 @@ $sources = @(
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\SplitLedger.kt"),
 (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\StatsCharts.kt"),
 (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\StatsDrill.kt"),
-(Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\MinamoBundle.kt"),
+(Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\KiokuBundle.kt"),
 (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Vouchers.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Calc.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Money.kt"),

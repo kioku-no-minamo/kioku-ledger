@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Minamo Ledger — 手动构建链（无需 Gradle/网络）
+# Kioku Ledger — 手动构建链（无需 Gradle/网络）
 set -euo pipefail
 
 PROJ="$(cd "$(dirname "$0")" && pwd)"
@@ -77,7 +77,7 @@ cp "$OUT/base.apk" "$OUT/app-unsigned.apk"
 zipalign -f -p 4 "$OUT/app-unsigned.apk" "$OUT/app-aligned.apk"
 
 echo "==> sign"
-APK="$PROJ/MinamoLedger-$VERSION_NAME.apk"
+APK="$PROJ/KiokuLedger-$VERSION_NAME.apk"
 rm -f "$APK"
 "$BT/apksigner" sign \
   --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \

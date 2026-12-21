@@ -25,7 +25,7 @@ data class ImportTable(
 )
 
 /**
- * 表格读取层：把 Sprouts / 支付宝 / 微信 / Minamo 导出的表格读成统一的 [ImportTable]。
+ * 表格读取层：把 Sprouts / 支付宝 / 微信 / Kioku 导出的表格读成统一的 [ImportTable]。
  *
  * 这里只做「文件 → 行列字符串」的机械转换，不识别金额、币种等字段语义（xlsx 日期归一除外），
  * 也不依赖 Android API，方便在 JVM 上用 kotlinc 单独测试。
@@ -177,11 +177,11 @@ object ImportTableReader {
         return csvTable(parsed, headerIndex, ',')
     }
 
-    /** Minamo 自己的标准 CSV：UTF-8（通常带 BOM）、逗号 RFC 4180；第一行非空记录是表头。 */
-    fun readMinamoCsv(bytes: ByteArray): ImportTable {
+    /** Kioku 自己的标准 CSV：UTF-8（通常带 BOM）、逗号 RFC 4180；第一行非空记录是表头。 */
+    fun readKiokuCsv(bytes: ByteArray): ImportTable {
         val parsed = parseDelimited(decode(bytes), ',')
         val headerIndex = parsed.indexOfFirst { row -> row.any { it.isNotBlank() } }
-        require(headerIndex >= 0) { "Minamo CSV 为空，找不到表头" }
+        require(headerIndex >= 0) { "Kioku CSV 为空，找不到表头" }
         return csvTable(parsed, headerIndex, ',')
     }
 

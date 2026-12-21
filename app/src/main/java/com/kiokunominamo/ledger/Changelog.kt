@@ -17,11 +17,18 @@ object Changelog {
     private fun i(zh: String, en: String, ja: String = en) = Item(zh, en, ja)
 
     val entries: List<Entry> = listOf(
+        Entry("3.93", "2026-12-22", listOf(
+            i(
+                "应用改名 Kioku Ledger（原 Minamo Ledger）。Launcher、About、小组件与四语界面统一改 Kioku；内部标识也一并改名：KiokuBundle / KiokuImport / Kioku CSV 包（format=kioku-ledger-csv）/ kioku_mincho / brand_kioku_mark / Theme.KiokuLedger / KiokuLedgerSelfTest / KiokuLedgerWidget；数据库默认名 kioku-ledger.db（多账本 kioku-ledger-<id>.db）、SharedPreferences 与同步包标识 kioku-ledger、User-Agent、导出文件名与 APK 文件名全部改为 Kioku。保留：包名 com.kiokunominamo.ledger、图标（视觉不变，仅资源名改为 brand_kioku_mark）、作者署名 kioku-no-minamo · 記憶の水面、域名 kiokunominamo.com 与 GitHub 仓库 URL；Changelog 里旧版本的记录保留旧名。按决定不做向前兼容：旧 Minamo CSV 包 / 旧数据库 / 旧 prefs 不自动识别；本机现有账本、books.json 与 prefs 已迁移到 Kioku 命名，919 条凭证完整保留。schema 仍为 17。",
+                "Renamed to Kioku Ledger (formerly Minamo Ledger). Launcher, About, widget and all four language tables now say Kioku; internal identifiers follow: KiokuBundle / KiokuImport / Kioku CSV bundle (format=kioku-ledger-csv) / kioku_mincho / brand_kioku_mark / Theme.KiokuLedger / KiokuLedgerSelfTest / KiokuLedgerWidget; the default database is kioku-ledger.db (extra books: kioku-ledger-<id>.db), SharedPreferences and sync bundle id are kioku-ledger, and User-Agent, export file names and APK names all use Kioku. Kept: package com.kiokunominamo.ledger, the icon (visually unchanged; resource renamed brand_kioku_mark), the credit kioku-no-minamo · 記憶の水面, the kiokunominamo.com domain and the GitHub repository URL; older Changelog entries retain the old name. As agreed, no backward compatibility: old Minamo CSV bundles, databases and prefs are not auto-detected; this device's ledger, books.json and prefs were migrated to the Kioku names with all 919 entries retained. Schema remains 17.",
+                "アプリ名を Kioku Ledger（旧 Minamo Ledger）に変更しました。ランチャー、About、ウィジェット、四言語の表示を Kioku に統一し、内部識別子も KiokuBundle / KiokuImport / Kioku CSV パッケージ（format=kioku-ledger-csv）/ kioku_mincho / brand_kioku_mark / Theme.KiokuLedger / KiokuLedgerSelfTest / KiokuLedgerWidget に改名。既定のデータベースは kioku-ledger.db（追加の帳本は kioku-ledger-<id>.db）、SharedPreferences と同期パッケージの識別子は kioku-ledger、User-Agent・エクスポート名・APK 名も Kioku に揃えました。パッケージ com.kiokunominamo.ledger、アイコン（見た目は不変、リソース名のみ brand_kioku_mark）、作者署名 kioku-no-minamo · 記憶の水面、ドメイン kiokunominamo.com、GitHub リポジトリ URL は維持し、過去の Changelog は旧名のまま残しています。合意どおり前方互換は取らず、旧 Minamo CSV パッケージ・旧データベース・旧 prefs は自動認識しません。本端末の帳本・books.json・prefs は Kioku 名へ移行済みで、919 件の仕訳はすべて保持されています。schema は 17 のままです。"
+            )
+        )),
         Entry("3.92", "2026-12-21", listOf(
             i(
-                "导入 / 导出体系与 schema 17。设置 → Export CSV 现在可选：① Minamo 无损 CSV 包（.zip，manifest.csv + files.csv + 13 张表：accounts / entries / postings / tags / entry_tags / posting_tags / projects / merchants / budgets / recurring_rules / rates / rate_history / settings；包含隐藏与冲销凭证、归档账户、预算、规则、汇率历史；带 SHA-256、引用与复式平衡校验）；② Sprouts 兼容 19 列 CSV（UTF-16LE、Tab 分隔，保留原币 / 汇率 / 折扣 / 退款 / 转账，不再输出 Minamo 私有列）。旧 hybrid CSV 导入与备份保持可用。新增 Settings → Import CSV 导入页：Minamo 包按稳定 UID 合并或空账本完整恢复（本位币不一致会拦截），预览可排除整笔；Sprouts / 支付宝 GB18030 CSV / 微信 XLSX 统一进入可编辑预览——分页、跨页选择、单笔全字段编辑、批量改账户 / 分类 / 商户 / 项目 / 标签与纳入状态、账户映射（可改类型 / 分组 / 币种 / 显式汇率）、转账开关、撤销与重置；先预览再单事务写入，并在导入前自动生成 JSON 备份。Schema 17：accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history 加稳定 UID（旧数据自动回填），新增 import_refs / import_batches，支持同一文件重复导入去重与旧 Sprouts 支出 / 收入 / 转账指纹匹配。默认策略：微信 / 支付宝默认 CNY 且可改币种；微信提现 / 充值默认跳过，显式开启后才作为转账；退款默认配对原交易（可挂旧账本或本批新交易）；支付宝不计收支 / 关闭交易默认跳过；Sprouts 折扣并入原支出、正数 Expense 作为退款、逐笔原币与汇率进入凭证；组合支付 / 缺汇率 / 跨币种不匹配等给出提示或跳过，不猜汇率。限制：Minamo 包按整张凭证合并，预览仅可排除，多腿 / 拆分类凭证请导入后在凭证编辑器修改；不解析加密 XLSX 或旧 XLS；包内不含 WebDAV 凭据 / 语言 / 主题等设备偏好；旧 JSON 备份 / 恢复暂不携带 UID（尚未做迁移）。",
-                "Import and export overhaul with schema 17. Settings → Export CSV now offers: (1) a lossless Minamo CSV bundle (.zip: manifest.csv + files.csv + 13 tables — accounts, entries, postings, tags, entry_tags, posting_tags, projects, merchants, budgets, recurring_rules, rates, rate_history, settings — including hidden/reversal vouchers, archived accounts, budgets, rules and rate history, with SHA-256, reference and double-entry balance checks); or (2) a Sprouts-compatible 19-column CSV (UTF-16LE, tab-separated; keeps original currency, rate, discounts, refunds and transfers, and drops Minamo-only columns). The old hybrid CSV import and JSON backups still work. The new Settings → Import CSV page: Minamo bundles merge by stable UID or fully restore an empty book (base-currency mismatch is blocked), and whole vouchers can be excluded in preview; Sprouts, Alipay GB18030 CSV and WeChat XLSX share an editable preview with paging, cross-page selection, full per-row editing, bulk account / category / merchant / project / tag and inclusion changes, account mapping (type, group, currency and explicit rate), the transfer switch, undo and reset. Preview first, then one transaction; a JSON backup is written before importing. Schema 17 adds stable UIDs to accounts, entries, postings, projects, merchants, tags, budgets, recurring_rules and rate_history (old rows are backfilled), plus import_refs / import_batches for same-file deduplication and legacy Sprouts expense / income / transfer fingerprints. Defaults: WeChat / Alipay use CNY unless changed; WeChat withdrawals and top-ups are skipped until the transfer switch is enabled; refunds pair with the original (in this batch or an existing ledger); Alipay neutral and closed rows are skipped; Sprouts discounts fold into the original expense, positive Expense rows become refunds, and each FX row keeps its original amount and rate; combined payments, missing rates and currency mismatches are flagged or skipped rather than guessed. Limits: Minamo bundles merge whole vouchers and can only be excluded in preview — edit multi-leg or split vouchers after import; encrypted XLSX and legacy XLS are not parsed; the bundle excludes device preferences such as WebDAV credentials, language or theme; old JSON backup / restore does not yet carry UIDs.",
-                "インポート / エクスポート体系と schema 17。設定 → Export CSV で 2 種類を選べます：① Minamo 無損失 CSV パッケージ（.zip。manifest.csv + files.csv + 13 テーブル：accounts / entries / postings / tags / entry_tags / posting_tags / projects / merchants / budgets / recurring_rules / rates / rate_history / settings。非表示・取消仕訳、アーカイブ口座、予算、ルール、為替履歴を含み、SHA-256・参照・複式バランスを検証）。② Sprouts 互換 19 列 CSV（UTF-16LE・Tab 区切り。原通貨・レート・割引・返金・振替を保持し、Minamo 専用列は出さない）。旧 hybrid CSV インポートとバックアップは引き続き使えます。新しい Settings → Import CSV ページ：Minamo パッケージは安定 UID で統合、空の帳本では完全復元（本位通貨の不一致は拒否）、プレビューで仕訳単位の除外が可能。Sprouts / Alipay GB18030 CSV / WeChat XLSX は共通の編集可能プレビューへ——ページング、ページをまたぐ選択、1 件ごとの全項目編集、口座 / 分類 / 店舗 / プロジェクト / タグと取込状態の一括変更、口座マッピング（種類・グループ・通貨・明示レート）、振替スイッチ、元に戻す / リセット。プレビュー後に 1 トランザクションで書き込み、インポート前に JSON バックアップを自動作成。Schema 17：accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history に安定 UID を追加（旧行は自動補完）、import_refs / import_batches を新設し、同一ファイルの重複取込と旧 Sprouts の支出 / 収入 / 振替フィンガープリントを照合。既定：WeChat / Alipay は CNY（変更可能）、WeChat の出金 / 入金は既定でスキップしスイッチを入れた時だけ振替に、返金は原取引へ対応付け（本バッチまたは既存帳本）、Alipay の収支対象外・閉じた取引はスキップ、Sprouts の割引は元支出へ合算・正の Expense は返金・為替は 1 件ごとの原通貨とレートを保持、複合支払い / レート不足 / 通貨不整合は推測せず警告またはスキップ。制限：Minamo パッケージは仕訳単位の統合で、プレビューでは除外のみ。多脚・分割仕訳は取込後に編集。暗号化 XLSX と旧 XLS は非対応。WebDAV 認証情報・言語・テーマなど端末設定は含まない。旧 JSON バックアップ / 復元は UID をまだ保持しません。"
+                "导入 / 导出体系与 schema 17。设置 → Export CSV 现在可选：① Kioku 无损 CSV 包（.zip，manifest.csv + files.csv + 13 张表：accounts / entries / postings / tags / entry_tags / posting_tags / projects / merchants / budgets / recurring_rules / rates / rate_history / settings；包含隐藏与冲销凭证、归档账户、预算、规则、汇率历史；带 SHA-256、引用与复式平衡校验）；② Sprouts 兼容 19 列 CSV（UTF-16LE、Tab 分隔，保留原币 / 汇率 / 折扣 / 退款 / 转账，不再输出 Kioku 私有列）。旧 hybrid CSV 导入与备份保持可用。新增 Settings → Import CSV 导入页：Kioku 包按稳定 UID 合并或空账本完整恢复（本位币不一致会拦截），预览可排除整笔；Sprouts / 支付宝 GB18030 CSV / 微信 XLSX 统一进入可编辑预览——分页、跨页选择、单笔全字段编辑、批量改账户 / 分类 / 商户 / 项目 / 标签与纳入状态、账户映射（可改类型 / 分组 / 币种 / 显式汇率）、转账开关、撤销与重置；先预览再单事务写入，并在导入前自动生成 JSON 备份。Schema 17：accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history 加稳定 UID（旧数据自动回填），新增 import_refs / import_batches，支持同一文件重复导入去重与旧 Sprouts 支出 / 收入 / 转账指纹匹配。默认策略：微信 / 支付宝默认 CNY 且可改币种；微信提现 / 充值默认跳过，显式开启后才作为转账；退款默认配对原交易（可挂旧账本或本批新交易）；支付宝不计收支 / 关闭交易默认跳过；Sprouts 折扣并入原支出、正数 Expense 作为退款、逐笔原币与汇率进入凭证；组合支付 / 缺汇率 / 跨币种不匹配等给出提示或跳过，不猜汇率。限制：Kioku 包按整张凭证合并，预览仅可排除，多腿 / 拆分类凭证请导入后在凭证编辑器修改；不解析加密 XLSX 或旧 XLS；包内不含 WebDAV 凭据 / 语言 / 主题等设备偏好；旧 JSON 备份 / 恢复暂不携带 UID（尚未做迁移）。",
+                "Import and export overhaul with schema 17. Settings → Export CSV now offers: (1) a lossless Kioku CSV bundle (.zip: manifest.csv + files.csv + 13 tables — accounts, entries, postings, tags, entry_tags, posting_tags, projects, merchants, budgets, recurring_rules, rates, rate_history, settings — including hidden/reversal vouchers, archived accounts, budgets, rules and rate history, with SHA-256, reference and double-entry balance checks); or (2) a Sprouts-compatible 19-column CSV (UTF-16LE, tab-separated; keeps original currency, rate, discounts, refunds and transfers, and drops Kioku-only columns). The old hybrid CSV import and JSON backups still work. The new Settings → Import CSV page: Kioku bundles merge by stable UID or fully restore an empty book (base-currency mismatch is blocked), and whole vouchers can be excluded in preview; Sprouts, Alipay GB18030 CSV and WeChat XLSX share an editable preview with paging, cross-page selection, full per-row editing, bulk account / category / merchant / project / tag and inclusion changes, account mapping (type, group, currency and explicit rate), the transfer switch, undo and reset. Preview first, then one transaction; a JSON backup is written before importing. Schema 17 adds stable UIDs to accounts, entries, postings, projects, merchants, tags, budgets, recurring_rules and rate_history (old rows are backfilled), plus import_refs / import_batches for same-file deduplication and legacy Sprouts expense / income / transfer fingerprints. Defaults: WeChat / Alipay use CNY unless changed; WeChat withdrawals and top-ups are skipped until the transfer switch is enabled; refunds pair with the original (in this batch or an existing ledger); Alipay neutral and closed rows are skipped; Sprouts discounts fold into the original expense, positive Expense rows become refunds, and each FX row keeps its original amount and rate; combined payments, missing rates and currency mismatches are flagged or skipped rather than guessed. Limits: Kioku bundles merge whole vouchers and can only be excluded in preview — edit multi-leg or split vouchers after import; encrypted XLSX and legacy XLS are not parsed; the bundle excludes device preferences such as WebDAV credentials, language or theme; old JSON backup / restore does not yet carry UIDs.",
+                "インポート / エクスポート体系と schema 17。設定 → Export CSV で 2 種類を選べます：① Kioku 無損失 CSV パッケージ（.zip。manifest.csv + files.csv + 13 テーブル：accounts / entries / postings / tags / entry_tags / posting_tags / projects / merchants / budgets / recurring_rules / rates / rate_history / settings。非表示・取消仕訳、アーカイブ口座、予算、ルール、為替履歴を含み、SHA-256・参照・複式バランスを検証）。② Sprouts 互換 19 列 CSV（UTF-16LE・Tab 区切り。原通貨・レート・割引・返金・振替を保持し、Kioku 専用列は出さない）。旧 hybrid CSV インポートとバックアップは引き続き使えます。新しい Settings → Import CSV ページ：Kioku パッケージは安定 UID で統合、空の帳本では完全復元（本位通貨の不一致は拒否）、プレビューで仕訳単位の除外が可能。Sprouts / Alipay GB18030 CSV / WeChat XLSX は共通の編集可能プレビューへ——ページング、ページをまたぐ選択、1 件ごとの全項目編集、口座 / 分類 / 店舗 / プロジェクト / タグと取込状態の一括変更、口座マッピング（種類・グループ・通貨・明示レート）、振替スイッチ、元に戻す / リセット。プレビュー後に 1 トランザクションで書き込み、インポート前に JSON バックアップを自動作成。Schema 17：accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history に安定 UID を追加（旧行は自動補完）、import_refs / import_batches を新設し、同一ファイルの重複取込と旧 Sprouts の支出 / 収入 / 振替フィンガープリントを照合。既定：WeChat / Alipay は CNY（変更可能）、WeChat の出金 / 入金は既定でスキップしスイッチを入れた時だけ振替に、返金は原取引へ対応付け（本バッチまたは既存帳本）、Alipay の収支対象外・閉じた取引はスキップ、Sprouts の割引は元支出へ合算・正の Expense は返金・為替は 1 件ごとの原通貨とレートを保持、複合支払い / レート不足 / 通貨不整合は推測せず警告またはスキップ。制限：Kioku パッケージは仕訳単位の統合で、プレビューでは除外のみ。多脚・分割仕訳は取込後に編集。暗号化 XLSX と旧 XLS は非対応。WebDAV 認証情報・言語・テーマなど端末設定は含まない。旧 JSON バックアップ / 復元は UID をまだ保持しません。"
             )
         )),
         Entry("3.91", "2026-12-20", listOf(
@@ -61,14 +68,14 @@ object Changelog {
         )),
         Entry("3.90", "2026-12-20", listOf(
             i(
-                "About 的「記憶の水面」改用明朝体：新增仅含这 5 个字的 Noto Serif JP Medium 子集（minamo_mincho.ttf，约 4 KB，重命名 Minamo Mincho），" +
+                "About 的「記憶の水面」改用明朝体：新增仅含这 5 个字的 Noto Serif JP Medium 子集（kioku_mincho.ttf，约 4 KB，重命名 Kioku Mincho），" +
                     "只替换署名里「記憶の水面」这一段，拉丁前缀 kioku-no-minamo 仍用 Roboto。根因是中文 / 英文界面原本用 Noto Sans SC 子集，" +
                     "而该子集没有「記 / 憶」→ 这两个字掉到 ROM 系统字体，与「の水面」混出多套字形；专用子集也彻底不再 fallback。" +
                     "字体体检另发现并修复：① API 29+ 的 fallback 链现在为 Roboto → 主 CJK → 另一套 CJK（日语界面补 Noto Sans SC、其它语言补 Noto Sans JP），" +
                     "中文店名 / 日文备注不再掉到系统字体；② Noto Sans SC 子集补了 30 个 GB2312 level-1 之外的现代常用字（来自当前账本真实备注与 Changelog：哔哩哔哩、咖喱、嗨、嗲、栀栀、螺蛳粉、馄饨、馍、鲲、鳕、啰、ー、阈等），当前 941 个账本 CJK 字全部被打包字体覆盖；" +
                     "新增 tools/check_fonts.py 守卫；修复了中 / 英 / 日三种界面里 About 署名像素完全一致。无 schema 变更。",
                 "About's 「記憶の水面」 now uses a Mincho typeface: a new Noto Serif JP Medium subset containing only those five glyphs " +
-                    "(minamo_mincho.ttf, ~4 KB, renamed Minamo Mincho), applied only to that span of the credit line while the Latin prefix " +
+                    "(kioku_mincho.ttf, ~4 KB, renamed Kioku Mincho), applied only to that span of the credit line while the Latin prefix " +
                     "kioku-no-minamo stays Roboto. Root cause: Chinese / English UIs used the Noto Sans SC subset, which lacks 「記 / 憶」, " +
                     "so those two glyphs fell back to the ROM's system font and mixed with 「の水面」 from SC; the dedicated subset removes that fallback entirely. " +
                     "A font audit also fixed: (1) the API 29+ fallback chain is now Roboto → primary CJK → the other bundled CJK family " +
@@ -76,7 +83,7 @@ object Changelog {
                     "(2) the Noto Sans SC subsets gain 30 modern characters outside GB2312 level-1 (taken from real notes in this book and the Changelog: " +
                     "哔哩哔哩, 咖喱, 嗨, 嗲, 栀栀, 螺蛳粉, 馄饨, 馍, 鲲, 鳕, 啰, ー, 阈, etc.), covering all 941 CJK characters currently in the ledger; " +
                     "(3) a new tools/check_fonts.py guard; the About credit now renders pixel-identically in Chinese / English / Japanese UIs. No schema changes.",
-                "About の「記憶の水面」を明朝体に：この 5 文字だけの Noto Serif JP Medium サブセット（minamo_mincho.ttf、約 4 KB、Minamo Mincho に改名）を追加し、" +
+                "About の「記憶の水面」を明朝体に：この 5 文字だけの Noto Serif JP Medium サブセット（kioku_mincho.ttf、約 4 KB、Kioku Mincho に改名）を追加し、" +
                     "署名のうち「記憶の水面」の部分だけに適用。ラテン語の接頭辞 kioku-no-minamo は Roboto のままです。原因は、中国語 / 英語 UI が使っていた " +
                     "Noto Sans SC サブセットに「記 / 憶」がなく、その 2 文字だけ ROM のシステムフォントにフォールバックして「の水面」と混ざっていたこと。" +
                     "専用サブセットによりフォールバックは完全に不要になりました。フォント監査で他にも修正：① API 29+ のフォールバック連鎖を " +
@@ -762,19 +769,19 @@ object Changelog {
                 "修复 New Record → Home 的 container transform 时序（3.57 弹簧化后回归）：" +
                     "① 编辑页收拢期间保持不透明（原来 alpha 用 fast effects 马上变透明，Home 会从裁剪矩形里透出来、重影）；" +
                     "② FAB 等 spatial 进度 0.80→1 才淡入（原来 fast effects 一开始就出现，浮在编辑页键盘的 = 键上）；" +
-                    "③ Home 顶栏先隐藏，裁剪越过顶栏后再随 spatial 淡入（原来 Minamo Ledger 立刻盖住编辑页的 New record 顶栏）；" +
+                    "③ Home 顶栏先隐藏，裁剪越过顶栏后再随 spatial 淡入（原来 Kioku Ledger 立刻盖住编辑页的 New record 顶栏）；" +
                     "④ morph 收拢期间 Home 列表行跳过 stagger 入场，不再返回后整列记录重新淡入上浮",
                 "Fixed the New Record → Home container-transform timing regression from the 3.57 spring rewrite: " +
                     "(1) the editor stays opaque while it shrinks — its alpha previously used fast effects and turned " +
                     "transparent immediately, letting Home ghost through the clip rectangle; (2) the FAB now fades in only " +
                     "at spatial 0.80→1 instead of floating over the editor's = key from the start; (3) the Home app bar starts " +
-                    "hidden and fades with spatial progress once the clip clears the top, rather than Minamo Ledger instantly " +
+                    "hidden and fades with spatial progress once the clip clears the top, rather than Kioku Ledger instantly " +
                     "covering New record; (4) Home's row stagger entrance is skipped during the morph, so the list no longer " +
                     "re-fades and rises after returning",
                 "New Record → Home の container transform のタイミングを修正（3.57 のスプリング化で戻った問題）：" +
                     "① 編集ページは収まる間ずっと不透明のまま（これまでは fast effects ですぐ透明になり、Home がクリップから透けて二重写しに）；" +
                     "② FAB は spatial 0.80→1 でようやくフェードイン（以前は最初から編集ページの = キーの上に浮いていた）；" +
-                    "③ Home のトップバーは隠しておき、クリップが上を越えてから spatial でフェードイン（Minamo Ledger が " +
+                    "③ Home のトップバーは隠しておき、クリップが上を越えてから spatial でフェードイン（Kioku Ledger が " +
                     "New record をすぐ覆っていた）；④ モーフ収束中は Home の行スタッガー入場をスキップし、戻った後にリストが再び" +
                     "フェードアップしないようにしました"
             )
@@ -1005,12 +1012,12 @@ object Changelog {
                     "リストの登場をすべて移行。旧 cubic-bezier／固定時間のトークンは削除しました"
             ),
             i(
-                "品牌细节：新的 Minamo Drop（一滴 · 二重波）应用图标与动态色品牌标记；关于页写「kioku-no-minamo · 記憶の水面」，" +
+                "品牌细节：新的 Kioku Drop（一滴 · 二重波）应用图标与动态色品牌标记；关于页写「kioku-no-minamo · 記憶の水面」，" +
                     "GitHub 外链换专属图标；小组件、空状态与报表也呼应水面母题",
-                "New brand details: the Minamo Drop app icon (one bead, two ripples) and a dynamic-color brand mark; About now " +
+                "New brand details: the Kioku Drop app icon (one bead, two ripples) and a dynamic-color brand mark; About now " +
                     "says “kioku-no-minamo · 記憶の水面”, GitHub has its own external-link icon, and the widget, empty states " +
                     "and reports echo the water-surface motif",
-                "新しいブランドの細部：Minamo Drop（一滴と二重波）のアプリアイコンとダイナミックカラーのブランドマーク。" +
+                "新しいブランドの細部：Kioku Drop（一滴と二重波）のアプリアイコンとダイナミックカラーのブランドマーク。" +
                     "アプリについて に「kioku-no-minamo · 記憶の水面」を記載し、GitHub には専用の外部リンクアイコンを用意。" +
                     "ウィジェット・空の状態・レポートにも水面のモチーフを添えました"
             ),
@@ -1066,12 +1073,12 @@ object Changelog {
         )),
         Entry("3.53", "2026-12-19", listOf(
             i(
-                "项目改名为 Minamo Ledger（包名 com.kiokunominamo.ledger）；修好点 Optional note 时输入法盖住备注和 Save 的毛病；" +
+                "项目改名为 Kioku Ledger（包名 com.kiokunominamo.ledger）；修好点 Optional note 时输入法盖住备注和 Save 的毛病；" +
                     "设置 → 关于里加了 GitHub 链接",
-                "The project is now Minamo Ledger (package com.kiokunominamo.ledger); fixed the keyboard " +
+                "The project is now Kioku Ledger (package com.kiokunominamo.ledger); fixed the keyboard " +
                     "covering the note field and Save button when Optional note is tapped; added a GitHub " +
                     "link under Settings → About",
-                "プロジェクト名を Minamo Ledger（パッケージ com.kiokunominamo.ledger）に変更しました。" +
+                "プロジェクト名を Kioku Ledger（パッケージ com.kiokunominamo.ledger）に変更しました。" +
                     "「Optional note」をタップしたときにキーボードがメモ欄と Save ボタンを隠す不具合を修正し、" +
                     "設定 → このアプリ に GitHub リンクを追加しました"
             )

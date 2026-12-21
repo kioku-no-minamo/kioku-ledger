@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Launcher label follows the system language: English by default, 中文 in values-zh. -->
-    <string name="app_name">Minamo Ledger</string>
-    <string name="widget_brand">Minamo Ledger</string>
+    <string name="app_name">Kioku Ledger</string>
+    <string name="widget_brand">Kioku Ledger</string>
     <string name="widget_name">Monthly spending</string>
     <string name="widget_description">This month\'s spending and budget progress</string>
     <string name="widget_month_placeholder">This month</string>

@@ -3,7 +3,7 @@ package com.kiokunominamo.ledger
 import java.security.MessageDigest
 import java.util.Locale
 
-/** 外部来源（Minamo 自己的 ZIP 包走 MinamoBundle / MinamoImport，不走这里）。 */
+/** 外部来源（Kioku 自己的 ZIP 包走 KiokuBundle / KiokuImport，不走这里）。 */
 enum class ImportSource { SPROUTS, ALIPAY, WECHAT }
 
 enum class ImportKind { EXPENSE, INCOME, TRANSFER, REFUND }

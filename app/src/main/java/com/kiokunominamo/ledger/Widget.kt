@@ -49,7 +49,7 @@ class LedgerWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        private const val TAG = "MinamoLedgerWidget"
+        private const val TAG = "KiokuLedgerWidget"
 
         /**
          * Activity 退出到桌面 / 语言或本位币切换后刷新所有已放置的小组件。
@@ -72,14 +72,14 @@ class LedgerWidgetProvider : AppWidgetProvider() {
 }
 
 internal object WidgetUpdater {
-    private const val TAG = "MinamoLedgerWidget"
+    private const val TAG = "KiokuLedgerWidget"
 
     /**
      * 单线程队列：onUpdate / optionsChanged / onResume / onStop 可能挤在一起，
      * 串行执行保证最后一次刷新一定最后落到 launcher，旧结果不会覆盖新结果。
      */
     private val worker = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "minamo-widget").apply { isDaemon = true }
+        Thread(r, "kioku-widget").apply { isDaemon = true }
     }
 
     fun refreshAsync(context: Context, ids: IntArray, done: (() -> Unit)?) {

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Minamo Drop · 一滴 · 二重波
+  Kioku Drop · 一滴 · 二重波
   A memory drop (bead) lands on the water surface; two ripples spread inside a pale disc.
-  Motif for kioku-no-minamo (記憶の水面) / minamo-ledger. No ¥, no text, no currency.
+  Motif for kioku-no-minamo (記憶の水面) / kioku-ledger. No ¥, no text, no currency.
   Everything stays inside the 66dp adaptive-icon safe circle (r = 33 around 54,54).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"

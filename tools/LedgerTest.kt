@@ -1717,7 +1717,7 @@ fun main() {
             StatsDrillMatch.inDateRange(entries, java.time.LocalDate.of(2026, 12, 1), java.time.LocalDate.of(2026, 12, 2)) == listOf(101L, 102L, 103L))
         ok("drill: distinct ids", StatsDrillMatch.distinct(listOf(1L, 2L, 1L)) == listOf(1L, 2L))
     }
-    // ---- Minamo CSV 包（3.92 / schema 17）：无损往返 / 校验
+    // ---- Kioku CSV 包（3.92 / schema 17）：无损往返 / 校验
     run {
         fun u(n: Int): String = n.toString(16).padStart(32, '0')
         val accA = u(1); val accB = u(2); val cat = u(3); val entry1 = u(10); val entry2 = u(11)
@@ -1750,8 +1750,8 @@ fun main() {
             rates = listOf(MRate("USD", 6_666_667, 1L)), rateHistory = listOf(MRateHistory(hist, "USD", 6_666_667, 5L, "manual")),
             settings = mapOf("legacy_budget" to "0")
         )
-        val z = MinamoBundle.write(bundle)
-        val back = MinamoBundle.read(z)
+        val z = KiokuBundle.write(bundle)
+        val back = KiokuBundle.read(z)
         ok("bundle: roundtrip zip", back.entries.size == 2 && back.postings.size == 4 && back.accounts.size == 3)
         ok("bundle: keeps multiline note", back.entries.first { it.uid == entry1 }.memo == "lunch$no")
         ok("bundle: keeps tags/links/fx", back.entryTags == listOf(entry1 to tag1) &&
@@ -1759,12 +1759,12 @@ fun main() {
             back.postings.first { it.uid == p4 }.origCurrency == "USD")
         ok("bundle: settings/rates/history", back.settings["legacy_budget"] == "0" &&
             back.rates.single().rateMicro == 6_666_667L && back.rateHistory.single().uid == hist)
-        val stable = MinamoBundle.write(back).contentEquals(z)
+        val stable = KiokuBundle.write(back).contentEquals(z)
         ok("bundle: write→read→write byte stable", stable)
         fun bad(msg: String, edit: (MBundle) -> MBundle) {
-            val b = edit(bundle); val bytes = MinamoBundle.write(b)
-            val err = runCatching { MinamoBundle.read(bytes) }.exceptionOrNull()
-            ok("bundle rejects $msg", err is MinamoBundle.BundleException)
+            val b = edit(bundle); val bytes = KiokuBundle.write(b)
+            val err = runCatching { KiokuBundle.read(bytes) }.exceptionOrNull()
+            ok("bundle rejects $msg", err is KiokuBundle.BundleException)
         }
         bad("dangling posting account") { it.copy(postings = it.postings.mapIndexed { i, p -> if (i == 0) p.copy(accountUid = u(999)) else p }) }
         bad("unbalanced entry") { it.copy(postings = it.postings.mapIndexed { i, p -> if (i == 0) p.copy(amountMinor = 999) else p }) }

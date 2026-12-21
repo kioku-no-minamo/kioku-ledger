@@ -1,4 +1,4 @@
-﻿# MinamoLedger - 真机冒烟验证（Windows 侧，经 SSH 驱动 adb）。
+﻿# KiokuLedger - 真机冒烟验证（Windows 侧，经 SSH 驱动 adb）。
 #
 #   .\tools\verify_smoke.ps1              # 跑全部检查
 #   .\tools\verify_smoke.ps1 -SkipBooks   # 跳过会切账本的那一项
@@ -25,7 +25,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $script:RemoteUi = "$RemoteDir/ui.xml"
-$script:LocalUi = Join-Path $env:TEMP "minamo-ledger-smoke-ui.xml"
+$script:LocalUi = Join-Path $env:TEMP "kioku-ledger-smoke-ui.xml"
 $script:Results = New-Object System.Collections.ArrayList
 
 # ------------------------------------------------------------------ 外部命令
@@ -330,7 +330,7 @@ function Self-Test {
     Start-Sleep -Milliseconds 1000
     Adb "shell input motionevent UP $($ver.X) $($ver.Y)" | Out-Null
     Start-Sleep -Seconds 2
-    $log = (Adb "logcat -d -s MinamoLedgerSelfTest") -join "`n"
+    $log = (Adb "logcat -d -s KiokuLedgerSelfTest") -join "`n"
     $fails = ([regex]::Matches($log, "FAIL ")).Count
     $pass = ([regex]::Matches($log, "PASS ")).Count
     $summary = ($log -split "`n" | Where-Object { $_ -match "schema=" }) | Select-Object -Last 1

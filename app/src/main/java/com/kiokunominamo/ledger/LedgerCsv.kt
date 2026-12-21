@@ -1,12 +1,12 @@
 package com.kiokunominamo.ledger
 
 /**
- * Minamo CSV 包与 SQLite 之间的转换（Android 侧）。
- * 纯格式 / 校验在 [MinamoBundle]；这里只负责把 DB 行读成 MBundle，以及把 MBundle 合并回 DB。
+ * Kioku CSV 包与 SQLite 之间的转换（Android 侧）。
+ * 纯格式 / 校验在 [KiokuBundle]；这里只负责把 DB 行读成 MBundle，以及把 MBundle 合并回 DB。
  */
 
 /** 把当前账本的**全部账务数据**读成无损包（含隐藏 / 冲销凭证、归档 / 删除账户、预算、规则、汇率历史）。 */
-fun Store.exportMinamoBundle(appVersion: String = AppInfo.FALLBACK_VERSION): MBundle {
+fun Store.exportKiokuBundle(appVersion: String = AppInfo.FALLBACK_VERSION): MBundle {
     db.ensureUids()
     val d = db.readableDatabase
     val accUid = HashMap<Long, String>()
@@ -207,5 +207,5 @@ fun Store.exportMinamoBundle(appVersion: String = AppInfo.FALLBACK_VERSION): MBu
         tags = tags, entryTags = entryTags, postingTags = postingTagsFixed,
         projects = projects, merchants = merchants, budgets = budgets, rules = rules,
         rates = rates, rateHistory = history, settings = settings
-    ).also { MinamoBundle.validate(it) }
+    ).also { KiokuBundle.validate(it) }
 }

@@ -10,7 +10,7 @@ import java.util.zip.ZipOutputStream
  * ImportTable.kt 的纯 JVM 断言：不需要 Gradle / Android，用 `tools/table_parser_test.ps1` 编译执行。
  *
  * - 合成 fixture 覆盖编码、RFC 4180、多行备注、日期样式、rich text、跳列/跳行等边界；
- * - 真实样本只从 %TEMP%\minamo-import-samples 读取，缺文件就跳过；绝不把原始样本复制进仓库。
+ * - 真实样本只从 %TEMP%\kioku-import-samples 读取，缺文件就跳过；绝不把原始样本复制进仓库。
  */
 private var passed = 0
 private var failed = 0
@@ -279,8 +279,8 @@ private fun testAlipaySynthetic() {
     eq("第二行备注 / 末列为空", t.rows[1].subList(11, 13), listOf("", ""))
 }
 
-private fun testMinamoSynthetic() {
-    section("readMinamoCsv（合成：UTF-8 BOM / 逗号 RFC 4180）")
+private fun testKiokuSynthetic() {
+    section("readKiokuCsv（合成：UTF-8 BOM / 逗号 RFC 4180）")
     val note = "多行\n备注,带逗号"
     val text = listOf(
         "Date,Type,Amount,Note,Extra",
@@ -289,7 +289,7 @@ private fun testMinamoSynthetic() {
         "",
         ""
     ).joinToString("\n")
-    val t = ImportTableReader.readMinamoCsv(utf8Bom(text))
+    val t = ImportTableReader.readKiokuCsv(utf8Bom(text))
 
     eq("header 原样（trim）", t.header, listOf("Date", "Type", "Amount", "Note", "Extra"))
     eq("preamble 为空", t.preamble, emptyList<String>())
@@ -572,7 +572,7 @@ private fun testXlsxSynthetic() {
 private fun sampleDir(): File? {
     val bases = listOfNotNull(System.getenv("TEMP"), System.getenv("TMP"), System.getProperty("java.io.tmpdir")).distinct()
     for (base in bases) {
-        val dir = File(base, "minamo-import-samples")
+        val dir = File(base, "kioku-import-samples")
         if (dir.isDirectory) return dir
     }
     return null
@@ -686,10 +686,10 @@ private fun testRealWeChat(file: File) {
 }
 
 private fun testRealSamples() {
-    section("真实样本（%TEMP%\\minamo-import-samples；缺文件则跳过）")
+    section("真实样本（%TEMP%\\kioku-import-samples；缺文件则跳过）")
     val dir = sampleDir()
     if (dir == null) {
-        println("  SKIP  找不到 minamo-import-samples 目录，跳过真实样本断言")
+        println("  SKIP  找不到 kioku-import-samples 目录，跳过真实样本断言")
         return
     }
     val sprouts = File(dir, "sprouts.csv")
@@ -705,7 +705,7 @@ fun main() {
     testParseDelimited()
     testSproutsSynthetic()
     testAlipaySynthetic()
-    testMinamoSynthetic()
+    testKiokuSynthetic()
     testXlsxSynthetic()
     testRealSamples()
     println("\n$passed passed, $failed failed")

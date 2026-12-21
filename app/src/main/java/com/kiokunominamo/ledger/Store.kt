@@ -18,7 +18,7 @@ import kotlin.math.abs
 class Store(ctx: Context) {
 
     private val app = ctx.applicationContext
-    private val prefs = app.getSharedPreferences("minamo-ledger", Context.MODE_PRIVATE)
+    private val prefs = app.getSharedPreferences("kioku-ledger", Context.MODE_PRIVATE)
 
     /** 当前账本；数据全部落在它自己的库文件里。 */
     val book: Book = Books.current(app)
@@ -26,7 +26,7 @@ class Store(ctx: Context) {
 
     /**
      * 首次启动时把 v1 的 records.json 迁进来；返回迁移报告（无迁移时为 null）。
-     * 只有默认账本（沿用 minamo-ledger.db 的那本）才接收旧数据，新账本永远从空开始。
+     * 只有默认账本（沿用 kioku-ledger.db 的那本）才接收旧数据，新账本永远从空开始。
      */
     fun migrateIfNeeded(): Migration.Result? =
         if (book.id == Books.DEFAULT_ID) Migration.run(app, db) else null
@@ -1340,7 +1340,7 @@ class Store(ctx: Context) {
             }
         }
         return JSONObject().apply {
-            put("app", "minamo-ledger")
+            put("app", "kioku-ledger")
             put("schema", Ledger.SCHEMA)
             // 一个端点可能被多本账共用：带上账本 id，导入时拒绝串账
             put("book", book.id)

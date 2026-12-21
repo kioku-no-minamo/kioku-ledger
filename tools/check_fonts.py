@@ -82,7 +82,7 @@ def main() -> int:
     roboto = cmap("roboto_regular.ttf", "roboto_medium.ttf", "roboto_bold.ttf")
     sc = cmap("noto_sc_regular.ttf", "noto_sc_medium.ttf")
     jp = cmap("noto_jp_regular.otf", "noto_jp_medium.otf")
-    mincho = cmap("minamo_mincho.ttf")
+    mincho = cmap("kioku_mincho.ttf")
     chain_zh = roboto | sc | jp
     chain_ja = roboto | jp | sc
 
@@ -132,7 +132,7 @@ def main() -> int:
     if "styledSubstring(" not in settings or "AppInfo.BRAND_JP" not in settings or "Font.mincho(ctx)" not in settings:
         problems.append("SettingsView 未通过 styledSubstring(AppInfo.BRAND_JP, Font.mincho(ctx)) 渲染品牌语")
 
-    mincho_size = (FONTS / "minamo_mincho.ttf").stat().st_size
+    mincho_size = (FONTS / "kioku_mincho.ttf").stat().st_size
     extra_cmap = set(mincho) - {ord(c) for c in brand}
     print(f"Mincho     chars={len(mincho)} expected={len(brand)} size={mincho_size} bytes"
           + (f" extra_cmap={sorted(extra_cmap)}" if extra_cmap else ""))

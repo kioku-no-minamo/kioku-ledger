@@ -17,7 +17,7 @@ object WebDav {
             val token = basicToken(user, pass)
             c.setRequestProperty("Authorization", "Basic $token")
         }
-        c.setRequestProperty("User-Agent", "MinamoLedger/" + AppInfo.FALLBACK_VERSION)
+        c.setRequestProperty("User-Agent", "KiokuLedger/" + AppInfo.FALLBACK_VERSION)
         return c
     }
 

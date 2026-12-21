@@ -266,7 +266,7 @@ object ImportOps {
                             Ledger.transferFx(date, r.amountMinor, cur, r.rateMicro, acct, to, note, origIsFrom = true)
                         } else {
                             // 两边币种 / 行币种 / 汇率对不上：不猜，记错误并跳过
-                            android.util.Log.w("MinamoImport", "transfer mismatch ${r.key} cur=${r.currency} rate=${r.rateMicro} ${acct.currency}->${to.currency}")
+                            android.util.Log.w("KiokuImport", "transfer mismatch ${r.key} cur=${r.currency} rate=${r.rateMicro} ${acct.currency}->${to.currency}")
                             errors++; continue
                         }
                         xferCount++
@@ -275,7 +275,7 @@ object ImportOps {
                         val baseCur = draft.baseCurrency.uppercase(Locale.ROOT)
                         val cur = r.currency.uppercase(Locale.ROOT)
                         if (!cur.equals(acct.currency, true)) {
-                            android.util.Log.w("MinamoImport", "account currency mismatch ${r.key} $cur != ${acct.currency}")
+                            android.util.Log.w("KiokuImport", "account currency mismatch ${r.key} $cur != ${acct.currency}")
                             errors++; continue
                         }
                         val income = r.kind == ImportKind.INCOME
@@ -300,7 +300,7 @@ object ImportOps {
                     putRef(r, uid, draft.fileHash)
                     added++
                 } catch (ex: Exception) {
-                    android.util.Log.e("MinamoImport", "row ${r.key} failed", ex)
+                    android.util.Log.e("KiokuImport", "row ${r.key} failed", ex)
                     errors++
                 }
             }
@@ -320,7 +320,7 @@ object ImportOps {
                         else -> null
                     }
                     if (original == null) {
-                        android.util.Log.w("MinamoImport", "refund original missing ${r.key} key=${r.refundOfKey} uid=${r.refundOfEntryUid}")
+                        android.util.Log.w("KiokuImport", "refund original missing ${r.key} key=${r.refundOfKey} uid=${r.refundOfEntryUid}")
                         errors++; continue
                     }
                     val accMap = store.accountMap()
@@ -343,7 +343,7 @@ object ImportOps {
                     refundCount++
                     added++
                 } catch (ex: Exception) {
-                    android.util.Log.e("MinamoImport", "refund ${r.key} failed", ex)
+                    android.util.Log.e("KiokuImport", "refund ${r.key} failed", ex)
                     errors++
                 }
             }

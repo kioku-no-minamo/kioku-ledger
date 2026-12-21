@@ -12,7 +12,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 
 /** 项目仓库地址（设置 → 关于 → GitHub）。 */
-private const val GITHUB_URL = "https://github.com/kioku-no-minamo/minamo-ledger"
+private const val GITHUB_URL = "https://github.com/kioku-no-minamo/kioku-ledger"
 
 /**
  * 设置页（3.45 起是真正的页面类——原来是一组挂在 MainActivity 上的扩展函数）。
@@ -393,7 +393,7 @@ internal class SettingsPage(private val act: MainActivity) {
         top.addView(versionPill, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.touchMin)))
         card.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        // 品牌行：动态色的 Minamo Drop 标记 + 应用名 + GitHub / 水面署名。
+        // 品牌行：动态色的 Kioku Drop 标记 + 应用名 + GitHub / 水面署名。
         // 不再把 launcher 位图嵌在设置卡里——品牌标记应该跟随当前动态主题色。
         val brand = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -486,7 +486,7 @@ internal class SettingsPage(private val act: MainActivity) {
         return card
     }
 
-    /** 品牌标记：primaryContainer 圆 + tint 的 Minamo Drop（bead + 两圈涟漪）；跟随动态色。 */
+    /** 品牌标记：primaryContainer 圆 + tint 的 Kioku Drop（bead + 两圈涟漪）；跟随动态色。 */
     private fun brandMark(): FrameLayout {
         val mark = FrameLayout(ctx).apply {
             background = ctx.roundBg(c.primaryContainer, Shape.FULL)
@@ -494,7 +494,7 @@ internal class SettingsPage(private val act: MainActivity) {
         }
         mark.addView(
             ImageView(ctx).apply {
-                setImageResource(R.drawable.brand_minamo_mark)
+                setImageResource(R.drawable.brand_kioku_mark)
                 setColorFilter(c.onPrimaryContainer)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },

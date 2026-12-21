@@ -27,7 +27,7 @@ import java.util.Locale
  * - 口径切换改用 M3E connected button group：仍在页首，但比 hero 退后一档；
  * - 环形图 / 趋势 / 分类明细各自是 28dp 中性卡，标题统一 primary 竖条 + TitleLarge，
  *   图例 / 图表 / 分类行用 Shape.L 的 surfaceContainerHigh 内嵌面板；
- * - 空状态是带 Minamo Drop 水印的 28dp 卡片，不再是只有一行灰字。
+ * - 空状态是带 Kioku Drop 水印的 28dp 卡片，不再是只有一行灰字。
  */
 internal class StatsPage(private val act: MainActivity) {
 
@@ -614,13 +614,13 @@ internal class StatsPage(private val act: MainActivity) {
                 rightMargin = ctx.dp(Size.heroOrb + Space.m)
             }
         )
-        // 品牌细节：与 Reports hero 一致，用 tertiaryContainer 圆盘装 Minamo Drop。
+        // 品牌细节：与 Reports hero 一致，用 tertiaryContainer 圆盘装 Kioku Drop。
         val orb = FrameLayout(ctx).apply {
             background = ctx.roundBg(c.tertiaryContainer, Shape.FULL)
         }
         orb.addView(
             ImageView(ctx).apply {
-                setImageResource(R.drawable.brand_minamo_mark)
+                setImageResource(R.drawable.brand_kioku_mark)
                 setColorFilter(c.onTertiaryContainer)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
@@ -1601,7 +1601,7 @@ internal class StatsPage(private val act: MainActivity) {
     // ---------------------------------------------------------------- 空状态
 
     /**
-     * 空状态：28dp 中性卡 + 大号 Minamo Drop 水印（onSurfaceVariant 低透明度）+ TitleMedium 说明
+     * 空状态：28dp 中性卡 + 大号 Kioku Drop 水印（onSurfaceVariant 低透明度）+ TitleMedium 说明
      * + 当前区间。不再是一张只有一行灰字的小卡；也不放 emoji。
      */
     private fun emptyState(range: Pair<LocalDate, LocalDate>): LinearLayout {
@@ -1611,7 +1611,7 @@ internal class StatsPage(private val act: MainActivity) {
         }
         card.addView(
             ImageView(ctx).apply {
-                setImageResource(R.drawable.brand_minamo_mark)
+                setImageResource(R.drawable.brand_kioku_mark)
                 setColorFilter(withAlpha(c.onSurfaceVariant, 0.16f))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },

@@ -59,7 +59,7 @@
 - 不卖萌、不用 emoji 充当文案（图标走矢量资源）。
 - 不承诺未实现的能力；不写营销词（`powerful`、`effortless`）。
 - 错误提示陈述事实，不指责用户：`金额无效` / `Invalid amount`。
-- **品牌名不翻译**：`Minamo Ledger`、`minamo-ledger`、`kioku-no-minamo`、`記憶の水面`、`Minamo Drop` 保持原样；
+- **品牌名不翻译**：`Kioku Ledger`、`kioku-ledger`、`kioku-no-minamo`、`記憶の水面`、`Kioku Drop` 保持原样；
   拉丁语彩蛋可写 `facies memoriae` 作为释义，但 GitHub 用户名 `kioku-no-minamo` 不改。
 - **法务文本例外**：`LICENSE`、`THIRD_PARTY_NOTICES.md`、`licenses/`、App 内 license 原文是法律声明，
   不要求去人称 / 四语 / 短句；保持英文原文与版权方 notice。

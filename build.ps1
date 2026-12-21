@@ -1,10 +1,10 @@
-# Minamo Ledger - manual build chain for Windows (no Gradle, no network).
+# Kioku Ledger - manual build chain for Windows (no Gradle, no network).
 # Mirrors build.sh step by step:
 #   aapt2 compile -> aapt2 link -> javac(R.java) -> kotlinc -> d8 -> zip(classes.dex)
 #   -> zipalign -> apksigner
 #
 # Toolchain locations can be overridden with environment variables:
-#   MINAMO_TOOLCHAIN  root holding kotlin\kotlinc and keystore\debug.keystore
+#   KIOKU_TOOLCHAIN  root holding kotlin\kotlinc and keystore\debug.keystore
 #   ANDROID_SDK_ROOT    Android SDK root (falls back to ANDROID_HOME, then
 #                       %LOCALAPPDATA%\Android\Sdk)
 #   ANDROID_PLATFORM    platform dir name, e.g. android-37.0
@@ -20,12 +20,12 @@ $ErrorActionPreference = "Stop"
 $Proj = $PSScriptRoot
 
 # ------------------------------------------------------------------ config
-$Toolchain = if ($env:MINAMO_TOOLCHAIN) { $env:MINAMO_TOOLCHAIN } else { "C:\ProgramData\minamo-ledger-toolchain" }
+$Toolchain = if ($env:KIOKU_TOOLCHAIN) { $env:KIOKU_TOOLCHAIN } else { "C:\ProgramData\kioku-ledger-toolchain" }
 $PlatformName = if ($env:ANDROID_PLATFORM) { $env:ANDROID_PLATFORM } else { "android-37.0" }
 $BuildToolsVer = if ($env:ANDROID_BUILD_TOOLS) { $env:ANDROID_BUILD_TOOLS } else { "36.0.0" }
 
 # SDK lookup order: explicit env var, then the machine-wide copy that ships with
-# this toolchain (C:\ProgramData\minamo-ledger-toolchain\android-sdk, readable by every
+# this toolchain (C:\ProgramData\kioku-ledger-toolchain\android-sdk, readable by every
 # user), then a per-user Android Studio install.
 $BundledSdk = Join-Path $Toolchain "android-sdk"
 $Sdk = if ($env:ANDROID_SDK_ROOT) {
@@ -136,10 +136,10 @@ if (-not (Get-Command java -ErrorAction SilentlyContinue)) { throw "java not fou
 $versionName = "1.0"
 $m = [regex]::Match((Get-Content -Raw -Encoding UTF8 $Manifest), 'android:versionName="([^"]+)"')
 if ($m.Success) { $versionName = $m.Groups[1].Value }
-$apkPath = if ($OutDir) { Join-Path $OutDir "MinamoLedger-$versionName.apk" } else { Join-Path $Proj "MinamoLedger-$versionName.apk" }
+$apkPath = if ($OutDir) { Join-Path $OutDir "KiokuLedger-$versionName.apk" } else { Join-Path $Proj "KiokuLedger-$versionName.apk" }
 
 $started = Get-Date
-Write-Host "MinamoLedger $versionName  (minSdk $MinSdk, targetSdk $TargetSdk)" -ForegroundColor Green
+Write-Host "KiokuLedger $versionName  (minSdk $MinSdk, targetSdk $TargetSdk)" -ForegroundColor Green
 Write-Host "  kotlin : $KotlinHome"
 Write-Host "  sdk    : $Sdk ($PlatformName / build-tools $BuildToolsVer)"
 

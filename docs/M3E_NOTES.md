@@ -100,7 +100,7 @@
 - 语义映射：预算 `ui_budget`；账户 `ui_accounts`；周期 `ui_recurring`；账本 `ui_books`；备份 `ui_backups`；清空 `ui_delete_forever`；流水 `ui_vouchers`；Changelog `ui_history`；回收站 `ui_delete`；GitHub `ui_open_in_new`；状态 `ui_check_circle_fill` / `ui_error_fill`。不要再拿一个图标硬兼三职。
 - 分类图标：`categoryIconRes`（filled）/ `categoryIconLineRes`（outline）。`legacyKey` 不改；自定义科目共享 `cat_other`（`more_horiz`），独立图标需 schema 字段，属未来工作。
 - 图标按钮触摸目标 ≥48dp；纯装饰 ImageView 设 `importantForAccessibility = NO`；图标按钮必须有 `contentDescription`（FAB 用 `new_entry`；返回用 `back`；月份用 `a11y_prev_month/a11y_next_month` 等）。
-- **品牌母题 Minamo Drop · 一滴 · 二重波**（`kioku-no-minamo` = 記憶の水面；项目 `minamo-ledger`）：一滴「记忆」落在水面，两圈涟漪。应用图标 = 深靛蓝→水青渐变 + 浅水色圆盘 + 靛蓝 bead/双涟漪；不含 ¥、不含文字、不押注货币。`ic_launcher_monochrome` 用同一几何的线描。`brand_minamo_mark.xml` 是 24dp 单色可 tint 版本，用于 About 品牌圆盘、Reports hero orb、空状态水印、小组件品牌行。About 写 `kioku-no-minamo · 記憶の水面`；README / LICENSE / 版权归属用 kioku-no-minamo；仓库 `github.com/kioku-no-minamo/minamo-ledger`。
+- **品牌母题 Kioku Drop · 一滴 · 二重波**（`kioku-no-minamo` = 記憶の水面；项目 `kioku-ledger`）：一滴「记忆」落在水面，两圈涟漪。应用图标 = 深靛蓝→水青渐变 + 浅水色圆盘 + 靛蓝 bead/双涟漪；不含 ¥、不含文字、不押注货币。`ic_launcher_monochrome` 用同一几何的线描。`brand_kioku_mark.xml` 是 24dp 单色可 tint 版本，用于 About 品牌圆盘、Reports hero orb、空状态水印、小组件品牌行。About 写 `kioku-no-minamo · 記憶の水面`；README / LICENSE / 版权归属用 kioku-no-minamo；仓库 `github.com/kioku-no-minamo/kioku-ledger`。
 
 ## 8. 动效：物理弹簧，不是时长表
 
@@ -145,7 +145,7 @@
 
 > Container transform 用 `MorphContainer` 真正裁剪目标页（内容按最终尺寸布局，clip rect 从来源记录行 / FAB 展开到全屏，圆角 16→0）；不是整页缩放。来源坐标用 window→host 换算并 clamp；关闭时回到保存的起点。
 >
-> **返回方向（3.66 修）**：editor 收拢期间保持不透明，spatial **0.60→1** 才淡出；FAB 只在 **0.80→1** 淡入（不能一开始就浮在键盘上）；Home AppBar 在 host 之外，`buildPage(0)` 后先 `alpha=0`，spatial **0.25→0.60** 淡入（`onEnd` 复位 1），否则 `Minamo Ledger` 会立刻盖住 `New record`；`transforming` 期间 `HomeView` 的行 stagger 跳过，避免返回后列表重新入场。用 root `screenrecord` 逐帧看，不要只看结束截图。
+> **返回方向（3.66 修）**：editor 收拢期间保持不透明，spatial **0.60→1** 才淡出；FAB 只在 **0.80→1** 淡入（不能一开始就浮在键盘上）；Home AppBar 在 host 之外，`buildPage(0)` 后先 `alpha=0`，spatial **0.25→0.60** 淡入（`onEnd` 复位 1），否则 `Kioku Ledger` 会立刻盖住 `New record`；`transforming` 期间 `HomeView` 的行 stagger 跳过，避免返回后列表重新入场。用 root `screenrecord` 逐帧看，不要只看结束截图。
 >
 > **返回落点**：FAB 来源别用打开时保存的 `lastMorphRect`（可能带滚动收起位移）。`lastMorphFromFab` 标记来源；`closing` 在 `transforming=true` 前 `resetFabScroll()` 复位位移，终点取 live `rectInHost(fab)`；记录行来源仍回原行。
 >
@@ -171,7 +171,7 @@
 - **Stats**：总支出 hero → 环图 / 趋势（28dp 卡 + 嵌面板）→ 分类分段行；connected group 选周期。
 - **Reports**：净资产 hero → trial / equation tonal 体检卡（宽屏并排）→ 账户分组（大号小计 + 下嵌明细）→ 按币种 → 两张 tonal 工具卡。
 - **Editor**：金额 hero + 收支 connected group → 一组 details → 一组 meta → note；M3E full-round fields；Save/Delete 用按钮工厂；keypad 弹性。
-- **Settings**：偏好 / 账本管理 / 数据 / WebDAV 四组（`settings_group_*` 标题），28dp 组 + 分段行 + 图标井；About 品牌卡（Minamo Drop、`kioku-no-minamo · 記憶の水面`、版本胶囊长按自检、Changelog/GitHub、MIT caption）。
+- **Settings**：偏好 / 账本管理 / 数据 / WebDAV 四组（`settings_group_*` 标题），28dp 组 + 分段行 + 图标井；About 品牌卡（Kioku Drop、`kioku-no-minamo · 記憶の水面`、版本胶囊长按自检、Changelog/GitHub、MIT caption）。
 - **二级页**：Accounts / Recurring / Vouchers / Rates / Backups 都按分组卡 + 分段行 / 嵌面板；Backups 当前状态 hero；空状态 28dp + brand 水印。
 - **Overlay**：Dialog 28dp + 角色化标题/动作；BottomSheet 拖拽 + spring；DatePicker 48dp 日期格；TimePicker M3E 输入；Filter / More 用 M3E 列表与 chip。
 
@@ -211,7 +211,7 @@ python tools/check_i18n.py      # 四语表齐平 + 占位符
 ## 11. 刻意保留的近似与不引用的部分
 
 - 不引入 AndroidX `EdgeToEdge` / Compose / `androidx.dynamicanimation`；弹簧用闭式阻尼采样实现，够用且能跑纯 JVM 测试。
-- 没有 Google Sans Flex / Roboto Flex；正文沿用打包 Roboto + Noto SC/JP；About「記憶の水面」用 5 字 Noto Serif JP Medium 子集（Minamo Mincho，不是正文 fallback 链的一部分）。
+- 没有 Google Sans Flex / Roboto Flex；正文沿用打包 Roboto + Noto SC/JP；About「記憶の水面」用 5 字 Noto Serif JP Medium 子集（Kioku Mincho，不是正文 fallback 链的一部分）。
 - 没有 MaterialShapes 的 35 个多边形与真正 shape morph 动画；用逐角圆角、connected button group 形状切换、FAB corner radius morph 表达。
 - 旧 `m3SegmentedButton` 仅保留 deprecated 兼容名；新代码用 `m3ConnectedButtonGroup`。
 - `Shape.M` 等旧值保留原名以免破坏 FAB / chip 依赖；通过语义表而不是改全局数值迁移。

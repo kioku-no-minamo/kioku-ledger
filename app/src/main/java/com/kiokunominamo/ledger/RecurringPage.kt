@@ -242,7 +242,7 @@ class RecurringPage(
         }
         box.addView(
             ImageView(ctx).apply {
-                setImageResource(R.drawable.brand_minamo_mark)
+                setImageResource(R.drawable.brand_kioku_mark)
                 setColorFilter(withAlpha(c.primary, 0.26f))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },

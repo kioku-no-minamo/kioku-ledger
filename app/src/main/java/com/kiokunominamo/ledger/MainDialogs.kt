@@ -419,7 +419,7 @@ internal class MainDialogs(private val act: MainActivity) {
     fun askDav() {
         act.run {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val urlField = fieldInput(store.davUrl, numeric = false, hint = "https://host/dav/minamo-ledger.json")
+        val urlField = fieldInput(store.davUrl, numeric = false, hint = "https://host/dav/kioku-ledger.json")
         val userField = fieldInput(store.davUser, numeric = false, hint = L.t("dav_user"))
         val passField = fieldInput(store.davPass, numeric = false, password = true, hint = L.t("dav_pass"))
         box.addView(urlField, lpw(bottom = Space.xs))
@@ -507,7 +507,7 @@ internal class MainDialogs(private val act: MainActivity) {
 
     fun exportCsv() {
         act.run {
-        val name = "MinamoLedger_" + LocalDate.now().toString() + ".csv"
+        val name = "KiokuLedger_" + LocalDate.now().toString() + ".csv"
         val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "text/csv"
@@ -521,14 +521,14 @@ internal class MainDialogs(private val act: MainActivity) {
         }
     }
 
-    /** 3.92 导出：两个选项——Minamo 无损 CSV 包（ZIP）或纯 Sprouts 兼容 CSV。 */
+    /** 3.92 导出：两个选项——Kioku 无损 CSV 包（ZIP）或纯 Sprouts 兼容 CSV。 */
     fun exportChooser() {
         act.run {
             MdDialog(this, c)
                 .title(L.t("export"))
                 .body(L.t("export_choose_body"))
-                .items(listOf(L.t("export_minamo"), L.t("export_sprouts")), -1) { i ->
-                    act.exportKind = if (i == 0) "minamo" else "sprouts"
+                .items(listOf(L.t("export_kioku"), L.t("export_sprouts")), -1) { i ->
+                    act.exportKind = if (i == 0) "kioku" else "sprouts"
                     val date = LocalDate.now().toString()
                     val i2 = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
@@ -542,7 +542,7 @@ internal class MainDialogs(private val act: MainActivity) {
                         }
                         if (i == 0) {
                             type = "application/zip"
-                            putExtra(Intent.EXTRA_TITLE, "MinamoLedger_$date.zip")
+                            putExtra(Intent.EXTRA_TITLE, "KiokuLedger_$date.zip")
                         } else {
                             type = "text/csv"
                             putExtra(Intent.EXTRA_TITLE, "Sprouts_$date.csv")
@@ -561,20 +561,20 @@ internal class MainDialogs(private val act: MainActivity) {
 
     /** onActivityResult(REQ_CSV) 的统一落点：按 exportKind 走无损包 / 纯 Sprouts。 */
     fun writeExport(uri: Uri) {
-        if (act.exportKind == "sprouts") writeSproutsCsv(uri) else writeMinamoZip(uri)
+        if (act.exportKind == "sprouts") writeSproutsCsv(uri) else writeKiokuZip(uri)
     }
 
-    fun writeMinamoZip(uri: Uri) {
+    fun writeKiokuZip(uri: Uri) {
         act.run {
             try {
-                val bundle = store.exportMinamoBundle(AppInfo.versionName(this))
-                val bytes = MinamoBundle.write(bundle)
+                val bundle = store.exportKiokuBundle(AppInfo.versionName(this))
+                val bytes = KiokuBundle.write(bundle)
                 contentResolver.openOutputStream(uri)?.use { out ->
                     out.write(bytes); out.flush()
                 } ?: throw IllegalStateException("no stream")
                 toast(L.t("export_done"))
             } catch (e: Exception) {
-                android.util.Log.e("MinamoExport", "minamo zip export failed", e)
+                android.util.Log.e("KiokuExport", "kioku zip export failed", e)
                 toast(L.t("export_fail"))
             }
         }
@@ -590,7 +590,7 @@ internal class MainDialogs(private val act: MainActivity) {
                 } ?: throw IllegalStateException("no stream")
                 toast(L.t("export_done"))
             } catch (e: Exception) {
-                android.util.Log.e("MinamoExport", "sprouts csv export failed", e)
+                android.util.Log.e("KiokuExport", "sprouts csv export failed", e)
                 toast(L.t("export_fail"))
             }
         }

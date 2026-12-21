@@ -28,24 +28,24 @@ internal class ImportSession {
     var external: ImportDraft? = null
     var originalExternal: ImportDraft? = null
     var undo: ArrayDeque<ImportDraft> = ArrayDeque()
-    var minamo: MBundle? = null
-    var minamoPlan: MinamoImportPlan? = null
-    var minamoOriginal: MBundle? = null
-    var minamoExclude: MutableSet<String> = mutableSetOf()
+    var kioku: MBundle? = null
+    var kiokuPlan: KiokuImportPlan? = null
+    var kiokuOriginal: MBundle? = null
+    var kiokuExclude: MutableSet<String> = mutableSetOf()
     var page: Int = 0
     var filter: ImportFilter = ImportFilter.ALL
     var selected: MutableSet<String> = mutableSetOf()
     var scrollY: Int = 0
-    var minamoUndo: ArrayDeque<MBundle> = ArrayDeque()
+    var kiokuUndo: ArrayDeque<MBundle> = ArrayDeque()
 }
 
 /**
  * 导入 / 导出中心（3.92，页面 id 12）。
  *
- * 顶层：四个来源卡片（Minamo 无损 ZIP 包 / Sprouts CSV / 支付宝 CSV / 微信 XLSX）。
+ * 顶层：四个来源卡片（Kioku 无损 ZIP 包 / Sprouts CSV / 支付宝 CSV / 微信 XLSX）。
  * 外部来源预览：分页列表 + 跨页选择 + 单笔编辑 + 批量只改维度 / 纳入状态 +
  * 账户映射（含新建账户的币种 / 类型 / 汇率）。
- * Minamo 包：整本账本摘要 + 逐笔新增 / 更新 / 不变 / 保留本地 + 可选排除。
+ * Kioku 包：整本账本摘要 + 逐笔新增 / 更新 / 不变 / 保留本地 + 可选排除。
  */
 class ImportPage(
     private val act: MainActivity,
@@ -99,11 +99,11 @@ class ImportPage(
             }
             val session = ImportSession()
             try {
-                if (kind == "minamo") {
-                    val b = MinamoBundle.read(bytes)
-                    session.minamo = b
-                    session.minamoOriginal = b
-                    session.minamoPlan = MinamoImport.preview(act.store, b)
+                if (kind == "kioku") {
+                    val b = KiokuBundle.read(bytes)
+                    session.kioku = b
+                    session.kiokuOriginal = b
+                    session.kiokuPlan = KiokuImport.preview(act.store, b)
                 } else {
                     val source = when (kind) {
                         "sprouts" -> ImportSource.SPROUTS
@@ -128,8 +128,8 @@ class ImportPage(
         sv.setOnScrollChangeListener { _, _, y, _, _ -> act.importSession?.scrollY = y }
         val session = act.importSession
         when {
-            session == null || (session.external == null && session.minamo == null) -> sourceChooser(col)
-            session.minamo != null -> buildMinamo(col, session)
+            session == null || (session.external == null && session.kioku == null) -> sourceChooser(col)
+            session.kioku != null -> buildKioku(col, session)
             else -> buildExternal(col, session, session.external!!)
         }
         sv.post {
@@ -145,7 +145,7 @@ class ImportPage(
         col.addView(section(L.t("import_choose_source"), top = 0f))
         col.addView(hint(L.t("import_choose_source_hint")))
         val cards = listOf(
-            Triple("minamo", L.t("import_source_minamo"), L.t("import_source_minamo_desc")),
+            Triple("kioku", L.t("import_source_kioku"), L.t("import_source_kioku_desc")),
             Triple("sprouts", L.t("import_source_sprouts"), L.t("import_source_sprouts_desc")),
             Triple("alipay", L.t("import_source_alipay"), L.t("import_source_alipay_desc")),
             Triple("wechat", L.t("import_source_wechat"), L.t("import_source_wechat_desc"))
@@ -937,17 +937,17 @@ class ImportPage(
         }.show()
     }
 
-    // ================================================================ Minamo 无损包预览
+    // ================================================================ Kioku 无损包预览
 
-    private fun buildMinamo(col: LinearLayout, session: ImportSession) {
-        val bundle = session.minamo ?: return
-        val plan = session.minamoPlan ?: MinamoImport.preview(store, bundle).also { session.minamoPlan = it }
+    private fun buildKioku(col: LinearLayout, session: ImportSession) {
+        val bundle = session.kioku ?: return
+        val plan = session.kiokuPlan ?: KiokuImport.preview(store, bundle).also { session.kiokuPlan = it }
         val info = with(Components) { ctx.m3Card(c.surfaceContainerLow) }
-        info.addView(act.txt(L.t("import_source_minamo"), TypeRole.TitleMedium.size, c.onSurface, heavy = true))
-        info.addView(act.txt(bundle.bookName.ifBlank { "Minamo Ledger" }, TypeRole.BodySmall.size, c.onSurfaceVariant))
+        info.addView(act.txt(L.t("import_source_kioku"), TypeRole.TitleMedium.size, c.onSurface, heavy = true))
+        info.addView(act.txt(bundle.bookName.ifBlank { "Kioku Ledger" }, TypeRole.BodySmall.size, c.onSurfaceVariant))
         info.addView(
             act.txt(
-                String.format(L.t("imp_minamo_summary"), bundle.entries.size, bundle.accounts.size,
+                String.format(L.t("imp_kioku_summary"), bundle.entries.size, bundle.accounts.size,
                     bundle.budgets.size, bundle.rules.size, bundle.rates.size),
                 TypeRole.BodyMedium.size, c.onSurface
             ).apply { setPadding(0, act.dp(Space.s), 0, 0) }
@@ -955,14 +955,14 @@ class ImportPage(
         if (bundle.exportedAt > 0L) {
             val t = java.time.Instant.ofEpochMilli(bundle.exportedAt).atZone(java.time.ZoneId.systemDefault())
                 .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-            info.addView(act.txt(String.format(L.t("imp_minamo_exported"), t), TypeRole.BodySmall.size, c.onSurfaceVariant))
+            info.addView(act.txt(String.format(L.t("imp_kioku_exported"), t), TypeRole.BodySmall.size, c.onSurfaceVariant))
         }
         if (plan.blocked == "base_currency") {
-            info.addView(banner(String.format(L.t("imp_minamo_base_mismatch"), bundle.baseCurrency, store.baseCurrency), c.errorContainer, c.onErrorContainer), act.lpw(top = Space.s))
+            info.addView(banner(String.format(L.t("imp_kioku_base_mismatch"), bundle.baseCurrency, store.baseCurrency), c.errorContainer, c.onErrorContainer), act.lpw(top = Space.s))
         } else if (!plan.hadEntries) {
-            info.addView(banner(L.t("imp_minamo_will_replace"), c.tertiaryContainer, c.onTertiaryContainer), act.lpw(top = Space.s))
+            info.addView(banner(L.t("imp_kioku_will_replace"), c.tertiaryContainer, c.onTertiaryContainer), act.lpw(top = Space.s))
         } else {
-            info.addView(banner(L.t("imp_minamo_merge_note"), c.secondaryContainer, c.onSecondaryContainer), act.lpw(top = Space.s))
+            info.addView(banner(L.t("imp_kioku_merge_note"), c.secondaryContainer, c.onSecondaryContainer), act.lpw(top = Space.s))
         }
         col.addView(info, act.lpw(top = Space.m))
 
@@ -974,17 +974,17 @@ class ImportPage(
                 v.addView(act.txt(label, TypeRole.LabelSmall.size, c.onSurfaceVariant))
                 stat.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
-            cell(L.t("imp_minamo_new"), plan.addCount, c.primary)
-            cell(L.t("imp_minamo_update"), plan.updateCount, c.primary)
-            cell(L.t("imp_minamo_same"), plan.sameCount, c.onSurfaceVariant)
-            cell(L.t("imp_minamo_keep"), plan.keepCount + session.minamoExclude.size, c.onSurfaceVariant)
+            cell(L.t("imp_kioku_new"), plan.addCount, c.primary)
+            cell(L.t("imp_kioku_update"), plan.updateCount, c.primary)
+            cell(L.t("imp_kioku_same"), plan.sameCount, c.onSurfaceVariant)
+            cell(L.t("imp_kioku_keep"), plan.keepCount + session.kiokuExclude.size, c.onSurfaceVariant)
             col.addView(stat, act.lpw(top = Space.m))
             if (plan.accountsAdd + plan.accountsUpdate + plan.projectsAdd + plan.merchantsAdd + plan.tagsAdd + plan.budgetsAdd + plan.rulesAdd > 0) {
-                col.addView(hint(String.format(L.t("imp_minamo_assets"),
+                col.addView(hint(String.format(L.t("imp_kioku_assets"),
                     plan.accountsAdd, plan.projectsAdd + plan.merchantsAdd + plan.tagsAdd)), act.lpw(top = Space.s))
             }
         } else {
-            col.addView(hint(L.t("imp_minamo_base_hint")), act.lpw(top = Space.s))
+            col.addView(hint(L.t("imp_kioku_base_hint")), act.lpw(top = Space.s))
         }
 
         if (plan.blocked == null) {
@@ -994,18 +994,18 @@ class ImportPage(
             if (session.page >= pages) session.page = pages - 1
             val pageRows = entries.drop(session.page * pageSize).take(pageSize)
             for (p in pageRows) {
-                val excluded = p.uid in session.minamoExclude
+                val excluded = p.uid in session.kiokuExclude
                 val card = with(Components) { ctx.m3Card(c.surfaceContainerLow) }.apply {
                     setPadding(act.dp(Space.m), act.dp(Space.m), act.dp(Space.m), act.dp(Space.m))
                 }
                 val line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 val cb = CheckBox(ctx).apply {
-                    isChecked = !excluded && p.action != MinamoAction.SAME && p.action != MinamoAction.KEEP_LOCAL
-                    isEnabled = p.action == MinamoAction.ADD || p.action == MinamoAction.UPDATE
+                    isChecked = !excluded && p.action != KiokuAction.SAME && p.action != KiokuAction.KEEP_LOCAL
+                    isEnabled = p.action == KiokuAction.ADD || p.action == KiokuAction.UPDATE
                     buttonTintList = android.content.res.ColorStateList.valueOf(c.primary)
                     setOnCheckedChangeListener { _, v ->
-                        if (p.action == MinamoAction.ADD || p.action == MinamoAction.UPDATE) {
-                            if (v) session.minamoExclude.remove(p.uid) else session.minamoExclude.add(p.uid)
+                        if (p.action == KiokuAction.ADD || p.action == KiokuAction.UPDATE) {
+                            if (v) session.kiokuExclude.remove(p.uid) else session.kiokuExclude.add(p.uid)
                         }
                     }
                     contentDescription = L.t("imp_select_row")
@@ -1013,13 +1013,13 @@ class ImportPage(
                 line.addView(cb, LinearLayout.LayoutParams(act.dp(Size.touchMin), act.dp(Size.touchMin)))
                 val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
                 val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                top.addView(act.txt(p.date + (if (p.time.isNotEmpty()) " " + p.time else "") + " · " + minamoKindLabel(p.kind), TypeRole.LabelMedium.size, c.onSurfaceVariant, heavy = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                top.addView(act.txt(p.date + (if (p.time.isNotEmpty()) " " + p.time else "") + " · " + kiokuKindLabel(p.kind), TypeRole.LabelMedium.size, c.onSurfaceVariant, heavy = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 top.addView(act.txt(moneyIn(p.amountMinor, bundle.baseCurrency, bundle.baseCurrency, MICRO), TypeRole.TitleMedium.size, c.onSurface, heavy = true))
                 body.addView(top)
                 val detail = (p.categories + p.accounts).joinToString(" · ")
                 if (detail.isNotEmpty()) body.addView(act.txt(detail, TypeRole.BodySmall.size, c.onSurface))
                 if (p.memo.isNotEmpty()) body.addView(act.txt(p.memo.replace("\n", " "), TypeRole.BodySmall.size, c.onSurfaceVariant).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-                body.addView(act.txt(actionLabel(p.action), TypeRole.LabelSmall.size, if (p.action == MinamoAction.KEEP_LOCAL) c.error else c.onSurfaceVariant, heavy = true).apply { setPadding(0, act.dp(Space.xxs), 0, 0) })
+                body.addView(act.txt(actionLabel(p.action), TypeRole.LabelSmall.size, if (p.action == KiokuAction.KEEP_LOCAL) c.error else c.onSurfaceVariant, heavy = true).apply { setPadding(0, act.dp(Space.xxs), 0, 0) })
                 line.addView(body, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 card.addView(line)
                 col.addView(card, act.lpw(top = Space.s))
@@ -1039,38 +1039,38 @@ class ImportPage(
         }
         actions.addView(choose)
         val imp = pill(
-            String.format(L.t("imp_import_n"), plan.addCount + plan.updateCount - session.minamoExclude.count { uid ->
-                plan.entries.any { it.uid == uid && (it.action == MinamoAction.ADD || it.action == MinamoAction.UPDATE) }
+            String.format(L.t("imp_import_n"), plan.addCount + plan.updateCount - session.kiokuExclude.count { uid ->
+                plan.entries.any { it.uid == uid && (it.action == KiokuAction.ADD || it.action == KiokuAction.UPDATE) }
             }),
             true
-        ) { doMinamoImport(session, bundle, plan) }
-        imp.isEnabled = plan.blocked == null && (plan.addCount + plan.updateCount - session.minamoExclude.size) > 0
+        ) { doKiokuImport(session, bundle, plan) }
+        imp.isEnabled = plan.blocked == null && (plan.addCount + plan.updateCount - session.kiokuExclude.size) > 0
         imp.alpha = if (imp.isEnabled) 1f else 0.4f
         actions.addView(imp, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = act.dp(Space.s) })
         col.addView(actions, act.lpw(top = Space.l))
         if (plan.blocked == null) {
-            col.addView(hint(L.t("imp_minamo_edit_hint")), act.lpw(top = Space.m))
+            col.addView(hint(L.t("imp_kioku_edit_hint")), act.lpw(top = Space.m))
         }
     }
 
-    private fun doMinamoImport(session: ImportSession, bundle: MBundle, plan: MinamoImportPlan) {
+    private fun doKiokuImport(session: ImportSession, bundle: MBundle, plan: KiokuImportPlan) {
         if (plan.blocked != null) return
-        val includedCount = plan.addCount + plan.updateCount - session.minamoExclude.count { uid ->
-            plan.entries.any { it.uid == uid && (it.action == MinamoAction.ADD || it.action == MinamoAction.UPDATE) }
+        val includedCount = plan.addCount + plan.updateCount - session.kiokuExclude.count { uid ->
+            plan.entries.any { it.uid == uid && (it.action == KiokuAction.ADD || it.action == KiokuAction.UPDATE) }
         }
         if (includedCount <= 0) { act.toast(L.t("import_none")); return }
         try { store.backupJson("import") } catch (e: Exception) { }
         val res = try {
-            MinamoImport.apply(store, bundle, excludeEntryUids = session.minamoExclude, fileHash = "")
+            KiokuImport.apply(store, bundle, excludeEntryUids = session.kiokuExclude, fileHash = "")
         } catch (e: Exception) {
             act.toast(L.t("import_fail")); return
         }
         if (res.blocked != null) { act.toast(L.t("import_fail")); return }
         act.importSession = null
         val lines = ArrayList<String>()
-        lines.add(String.format(L.t("imp_minamo_result"), res.added, res.updated, res.same, res.keptLocal))
+        lines.add(String.format(L.t("imp_kioku_result"), res.added, res.updated, res.same, res.keptLocal))
         if (res.accountsAdded + res.accountsUpdated > 0) lines.add(String.format(L.t("imp_result_accounts"), res.accountsAdded, res.accountsUpdated))
-        lines.add(L.t("imp_minamo_result_note"))
+        lines.add(L.t("imp_kioku_result_note"))
         MdDialog(act, c).title(L.t("import_done")).body(lines.joinToString("\n")).positive(L.t("ok")) {
             act.showPage(if (act.pageOrigin != PAGE_ID) act.pageOrigin else 2, PageAnim.SLIDE_BACK)
         }.show()
@@ -1091,16 +1091,16 @@ class ImportPage(
         ImportKind.REFUND -> L.t("refund")
     }
 
-    private fun minamoKindLabel(k: String): String = when (k) {
+    private fun kiokuKindLabel(k: String): String = when (k) {
         "expense" -> L.t("expense"); "income" -> L.t("income"); "transfer" -> L.t("transfer")
         "refund" -> L.t("refund"); "reversal" -> L.t("imp_reversal"); else -> k
     }
 
-    private fun actionLabel(a: MinamoAction): String = when (a) {
-        MinamoAction.ADD -> L.t("imp_minamo_new")
-        MinamoAction.UPDATE -> L.t("imp_minamo_update")
-        MinamoAction.SAME -> L.t("imp_minamo_same")
-        MinamoAction.KEEP_LOCAL -> L.t("imp_minamo_keep")
+    private fun actionLabel(a: KiokuAction): String = when (a) {
+        KiokuAction.ADD -> L.t("imp_kioku_new")
+        KiokuAction.UPDATE -> L.t("imp_kioku_update")
+        KiokuAction.SAME -> L.t("imp_kioku_same")
+        KiokuAction.KEEP_LOCAL -> L.t("imp_kioku_keep")
     }
 
     private fun moneyIn(m: Long, cur: String, base: String, rate: Long): String {

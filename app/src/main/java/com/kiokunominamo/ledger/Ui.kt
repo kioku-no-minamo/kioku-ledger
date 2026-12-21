@@ -140,12 +140,12 @@ object Font {
 
     /**
      * 品牌署名「記憶の水面」的明朝体：只打包这 5 个字的 Noto Serif JP Medium 子集
-     * （`minamo_mincho.ttf`，~4 KB，见 tools/subset_minamo_mincho.py）。
+     * （`kioku_mincho.ttf`，~4 KB，见 tools/subset_kioku_mincho.py）。
      * 只在 About 的 span 里用，不进整套正文的 fallback 链。
      */
     fun mincho(ctx: Context): Typeface {
         mincho?.let { return it }
-        val tf = load(ctx, R.font.minamo_mincho)
+        val tf = load(ctx, R.font.kioku_mincho)
             ?: Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         mincho = tf
         return tf

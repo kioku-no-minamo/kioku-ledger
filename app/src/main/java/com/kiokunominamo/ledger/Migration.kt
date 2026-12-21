@@ -27,7 +27,7 @@ object Migration {
      */
     private const val MARK = "migrated_v1"
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("minamo-ledger", Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("kioku-ledger", Context.MODE_PRIVATE)
 
     private fun entriesBalanced(db: Db): Boolean {
         val acc = db.accounts().associateBy { it.id }
@@ -124,7 +124,7 @@ object Migration {
         val newExp = Ledger.monthTotalAll(accounts2, visible, AccType.EXPENSE)
         val newInc = Ledger.monthTotalAll(accounts2, visible, AccType.INCOME)
         Log.i(
-            "MinamoLedgerMigration",
+            "KiokuLedgerMigration",
             "records=${raw.length()} entries=$entries oldExp=$oldExp newExp=$newExp " +
                 "oldInc=$oldInc newInc=$newInc balanced=${entriesBalanced(db)}"
         )

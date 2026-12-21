@@ -4,7 +4,7 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 
 /**
- * Minamo CSV 包 → 当前账本的预演与合并（3.92 / schema 17）。
+ * Kioku CSV 包 → 当前账本的预演与合并（3.92 / schema 17）。
  *
  * 以稳定 uid 为第一身份：
  * - 包里有、账本没有 → 新增；
@@ -16,9 +16,9 @@ import android.database.sqlite.SQLiteDatabase
  *
  * 合并不会删除账本里多出来的行（不是 restore 镜像）；空账本导入即完整恢复。
  */
-data class MinamoEntryPlan(
+data class KiokuEntryPlan(
     val uid: String,
-    val action: MinamoAction,
+    val action: KiokuAction,
     val date: String,
     val time: String,
     val memo: String,
@@ -31,11 +31,11 @@ data class MinamoEntryPlan(
     val localUpdatedAt: Long
 )
 
-enum class MinamoAction { ADD, UPDATE, SAME, KEEP_LOCAL }
+enum class KiokuAction { ADD, UPDATE, SAME, KEEP_LOCAL }
 
-data class MinamoImportPlan(
+data class KiokuImportPlan(
     val blocked: String? = null,
-    val entries: List<MinamoEntryPlan> = emptyList(),
+    val entries: List<KiokuEntryPlan> = emptyList(),
     val accountsAdd: Int = 0,
     val accountsUpdate: Int = 0,
     val accountsSame: Int = 0,
@@ -57,13 +57,13 @@ data class MinamoImportPlan(
     val legacyBudgetAfter: String = "",
     val hadEntries: Boolean = false
 ) {
-    val addCount: Int get() = entries.count { it.action == MinamoAction.ADD }
-    val updateCount: Int get() = entries.count { it.action == MinamoAction.UPDATE }
-    val sameCount: Int get() = entries.count { it.action == MinamoAction.SAME }
-    val keepCount: Int get() = entries.count { it.action == MinamoAction.KEEP_LOCAL }
+    val addCount: Int get() = entries.count { it.action == KiokuAction.ADD }
+    val updateCount: Int get() = entries.count { it.action == KiokuAction.UPDATE }
+    val sameCount: Int get() = entries.count { it.action == KiokuAction.SAME }
+    val keepCount: Int get() = entries.count { it.action == KiokuAction.KEEP_LOCAL }
 }
 
-data class MinamoApplyResult(
+data class KiokuApplyResult(
     val blocked: String? = null,
     val added: Int = 0,
     val updated: Int = 0,
@@ -109,10 +109,10 @@ private fun entrySig(bundle: MBundle, e: MEntry): String {
     return entryCore(e) + "\u001e" + pSig + "\u001e" + et.joinToString(",") + "\u001e" + pt.joinToString(",")
 }
 
-object MinamoImport {
+object KiokuImport {
 
-    fun preview(store: Store, bundle: MBundle): MinamoImportPlan {
-        val local = store.exportMinamoBundle()
+    fun preview(store: Store, bundle: MBundle): KiokuImportPlan {
+        val local = store.exportKiokuBundle()
         val had = local.entries.isNotEmpty()
         val blocked = if (had && local.baseCurrency != bundle.baseCurrency) "base_currency" else null
 
@@ -172,10 +172,10 @@ object MinamoImport {
         val entries = bundle.entries.map { e ->
             val l = localEntry[e.uid]
             val action = when {
-                l == null -> MinamoAction.ADD
-                entrySig(local, l) == entrySig(bundle, e) -> MinamoAction.SAME
-                newer(e.updatedAt, l.updatedAt) && blocked == null -> MinamoAction.UPDATE
-                else -> MinamoAction.KEEP_LOCAL
+                l == null -> KiokuAction.ADD
+                entrySig(local, l) == entrySig(bundle, e) -> KiokuAction.SAME
+                newer(e.updatedAt, l.updatedAt) && blocked == null -> KiokuAction.UPDATE
+                else -> KiokuAction.KEEP_LOCAL
             }
             val kind: String
             val categories: List<String>
@@ -198,14 +198,14 @@ object MinamoImport {
                 "refund" -> kotlin.math.abs(ePosts.sumOf { it.amountMinor })
                 else -> ePosts.filter { it.amountMinor > 0 }.sumOf { it.amountMinor }
             }
-            MinamoEntryPlan(
+            KiokuEntryPlan(
                 uid = e.uid, action = action, date = e.date, time = e.time, memo = e.memo,
                 kind = kind, amountMinor = amount, categories = categories, accounts = accounts,
                 localId = null,
                 bundleUpdatedAt = e.updatedAt, localUpdatedAt = l?.updatedAt ?: 0L
             )
         }
-        return MinamoImportPlan(
+        return KiokuImportPlan(
             blocked = blocked, entries = entries,
             accountsAdd = aAdd, accountsUpdate = aUpd, accountsSame = aSame, accountsKeep = aKeep,
             projectsAdd = pAdd, projectsUpdate = pUpd,
@@ -234,11 +234,11 @@ object MinamoImport {
         bundle: MBundle,
         excludeEntryUids: Set<String> = emptySet(),
         fileHash: String = ""
-    ): MinamoApplyResult {
-        val local = store.exportMinamoBundle()
+    ): KiokuApplyResult {
+        val local = store.exportKiokuBundle()
         val hadEntries = local.entries.isNotEmpty()
         if (hadEntries && local.baseCurrency != bundle.baseCurrency) {
-            return MinamoApplyResult(blocked = "base_currency")
+            return KiokuApplyResult(blocked = "base_currency")
         }
         val w = store.db.writableDatabase
         w.beginTransaction()
@@ -456,8 +456,8 @@ object MinamoImport {
             }
 
             w.insertOrThrow("import_batches", null, ContentValues().apply {
-                put("source", "minamo")
-                put("file_name", "MinamoLedger.zip")
+                put("source", "kioku")
+                put("file_name", "KiokuLedger.zip")
                 put("file_hash", fileHash)
                 put("imported_at", System.currentTimeMillis())
                 put("total_rows", bundle.entries.size)
@@ -466,7 +466,7 @@ object MinamoImport {
             })
 
             w.setTransactionSuccessful()
-            return MinamoApplyResult(
+            return KiokuApplyResult(
                 added = added, updated = updated, same = same, keptLocal = kept, excluded = excluded,
                 accountsAdded = addAccounts.size,
                 accountsUpdated = accUpdatedIds.size

@@ -15,7 +15,7 @@ import android.widget.TextView
  *
  * - [monthSwitcher]：M3E tonal 月份条（Home 带筛选圆钮，Stats 只换月）；
  * - [iconButton]：图标按钮（尺寸由调用方的 LayoutParams 决定，Home 用 48dp）；
- * - [emptyCard]：带 Minamo Drop 水印的空状态卡；
+ * - [emptyCard]：带 Kioku Drop 水印的空状态卡；
  * - [autoAmountTxt]：首页 hero / 详情 / 行金额共用的自动缩字金额。
  */
 
@@ -106,7 +106,7 @@ internal fun MainActivity.sectionLabel(s: String): TextView =
     txt(s, TypeRole.LabelMedium.size, c.onSurfaceVariant, true)
 
 /**
- * 空状态卡：surfaceContainerLow + 28dp 圆角 + Minamo Drop 水印（onSurfaceVariant、低透明度）。
+ * 空状态卡：surfaceContainerLow + 28dp 圆角 + Kioku Drop 水印（onSurfaceVariant、低透明度）。
  * 文案按换行拆成 TitleMedium 标题 + BodyMedium 说明；只有一行时也按标题呈现。
  */
 internal fun MainActivity.emptyCard(msg: String): LinearLayout {
@@ -118,7 +118,7 @@ internal fun MainActivity.emptyCard(msg: String): LinearLayout {
     }
     v.addView(
         ImageView(this).apply {
-            setImageResource(R.drawable.brand_minamo_mark)
+            setImageResource(R.drawable.brand_kioku_mark)
             setColorFilter(withAlpha(c.onSurfaceVariant, 0.30f))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         },

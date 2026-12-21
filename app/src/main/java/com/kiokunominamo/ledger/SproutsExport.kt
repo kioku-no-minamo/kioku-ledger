@@ -4,11 +4,11 @@ import java.util.Locale
 
 /**
  * 纯 Sprouts 兼容导出（3.92）：只写 Sprouts 的 19 列，不再混入 Entry ID / Base amount /
- * Base currency 等 Minamo 私有列；扩展名 `.csv`，实际仍是 Sprouts 自己的方言：
+ * Base currency 等 Kioku 私有列；扩展名 `.csv`，实际仍是 Sprouts 自己的方言：
  * UTF-16LE + BOM、Tab 分隔、金额带货币符号、退款 = 正数 Expense、折扣 = Transfer + Discount。
  *
  * 这不是无损备份：拆分类 / 多腿凭证、notInBudget、逐腿标签 / 维度等 Sprouts 模型
- * 表达不了的信息会按既有约定退化；需要无损请用 Minamo CSV 包。
+ * 表达不了的信息会按既有约定退化；需要无损请用 Kioku CSV 包。
  */
 object SproutsExport {
 

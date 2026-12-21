@@ -252,9 +252,9 @@ class MainActivity : Activity() {
 
     internal val REQ_CSV = 1701
     internal val REQ_IMPORT = 1702
-    /** 导出目的地：minamo = 无损 ZIP 包；sprouts = 纯 Sprouts 19 列 CSV。 */
-    internal var exportKind: String = "minamo"
-    /** 导入文件选择时用户点的来源：minamo / sprouts / alipay / wechat。 */
+    /** 导出目的地：kioku = 无损 ZIP 包；sprouts = 纯 Sprouts 19 列 CSV。 */
+    internal var exportKind: String = "kioku"
+    /** 导入文件选择时用户点的来源：kioku / sprouts / alipay / wechat。 */
     internal var importPick: String = ""
     /** 导入预览会话（Activity 持有，切页 / 旋转不丢草稿与选择）。 */
     internal var importSession: ImportSession? = null
@@ -1387,7 +1387,7 @@ class MainActivity : Activity() {
             val targetRadius = if (lastMorphRect != null) lastMorphRadius else dpf(Shape.L)
             host.removeAllViews()
             host.addView(home, pageParams(0))
-            // 顶栏在 host 之外：buildPage(0) 会立刻把它切成 Home 的「Minamo Ledger」，
+            // 顶栏在 host 之外：buildPage(0) 会立刻把它切成 Home 的「Kioku Ledger」，
             // 盖住仍在收拢的编辑页标题（New record）。先藏起来，等裁剪矩形越过顶栏后再淡入。
             appBar.alpha = 0f
             editor.setBackgroundColor(c.surface)

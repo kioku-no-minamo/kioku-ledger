@@ -1,6 +1,6 @@
 # Third-party notices
 
-Minamo Ledger itself is licensed under the [MIT License](LICENSE) —
+Kioku Ledger itself is licensed under the [MIT License](LICENSE) —
 Copyright (c) 2026 kioku-no-minamo (記憶の水面).
 
 The application bundles the following third-party assets. Their licenses remain
@@ -11,7 +11,7 @@ in effect; nothing in the MIT license overrides them.
 | **Roboto** (Regular / Medium / Bold) | `res/font/roboto_regular.ttf`, `roboto_medium.ttf`, `roboto_bold.ttf` | [googlefonts/roboto](https://github.com/googlefonts/roboto) | Apache License 2.0 | [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt) · [Roboto-LICENSE.txt](Roboto-LICENSE.txt) |
 | **Material Symbols Rounded** | all `res/drawable/cat_*.xml`, `ui_*.xml`, `ic_*.xml` except brand / launcher marks | [google/material-design-icons](https://github.com/google/material-design-icons) | Apache License 2.0 | [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt) |
 | **Noto Sans SC / Noto Sans JP** | `res/font/noto_sc_*.ttf`, `noto_jp_*.otf` | [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk) · [google/fonts](https://github.com/google/fonts) | SIL Open Font License 1.1 | [licenses/OFL-1.1.txt](licenses/OFL-1.1.txt) |
-| **Noto Serif JP** (Medium subset: 記憶の水面) | `res/font/minamo_mincho.ttf` | [google/fonts/ofl/notoserifjp](https://github.com/google/fonts/tree/main/ofl/notoserifjp) · [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk) | SIL Open Font License 1.1 | [licenses/NotoSerifJP-OFL.txt](licenses/NotoSerifJP-OFL.txt) |
+| **Noto Serif JP** (Medium subset: 記憶の水面) | `res/font/kioku_mincho.ttf` | [google/fonts/ofl/notoserifjp](https://github.com/google/fonts/tree/main/ofl/notoserifjp) · [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk) | SIL Open Font License 1.1 | [licenses/NotoSerifJP-OFL.txt](licenses/NotoSerifJP-OFL.txt) |
 
 ## Modifications and attribution notes
 
@@ -34,10 +34,10 @@ in effect; nothing in the MIT license overrides them.
   the device's system CJK font. Copyright 2014–2021 Adobe
   (http://www.adobe.com/), with Reserved Font Name "Source"; Noto is a
   trademark of Google LLC. Licensed under SIL OFL 1.1.
-- **Noto Serif JP (Minamo Mincho subset).** The variable Noto Serif JP font is
+- **Noto Serif JP (Kioku Mincho subset).** The variable Noto Serif JP font is
   instantiated at weight 500 (Medium), subset to only five glyphs
-  `記 憶 の 水 面`, and renamed **Minamo Mincho** by
-  [`tools/subset_minamo_mincho.py`](tools/subset_minamo_mincho.py); this is a
+  `記 憶 の 水 面`, and renamed **Kioku Mincho** by
+  [`tools/subset_kioku_mincho.py`](tools/subset_kioku_mincho.py); this is a
   modified version permitted by the OFL (the upstream family name is not
   reused for the modified subset). Used only for the Japanese brand credit
   "記憶の水面" in About. Copyright 2012 Google Inc. All Rights Reserved /
@@ -45,8 +45,8 @@ in effect; nothing in the MIT license overrides them.
   LLC. Licensed under SIL OFL 1.1; upstream license text in
   [licenses/NotoSerifJP-OFL.txt](licenses/NotoSerifJP-OFL.txt).
 - **Brand marks.** `ic_launcher_foreground.xml`, `ic_launcher_background.xml`,
-  `ic_launcher_monochrome.xml` and `brand_minamo_mark.xml` ("Minamo Drop · 一滴 ·
-  二重波") are original works for Minamo Ledger / kioku-no-minamo and are covered
+  `ic_launcher_monochrome.xml` and `brand_kioku_mark.xml` ("Kioku Drop · 一滴 ·
+  二重波") are original works for Kioku Ledger / kioku-no-minamo and are covered
   by the project's MIT license.
 - **No other third-party code or libraries are bundled.** The app has no Gradle
   dependencies; Android framework classes are used under the Android SDK terms.

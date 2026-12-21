@@ -231,8 +231,8 @@ class ReportsPage(
         }
         orb.addView(
             ImageView(ctx).apply {
-                // 品牌细节：报表 hero 用 Minamo Drop（bead + 双涟漪），不用通用天平。
-                setImageResource(R.drawable.brand_minamo_mark)
+                // 品牌细节：报表 hero 用 Kioku Drop（bead + 双涟漪），不用通用天平。
+                setImageResource(R.drawable.brand_kioku_mark)
                 setColorFilter(c.onTertiaryContainer)
             },
             FrameLayout.LayoutParams(dp(Size.icon + Space.m), dp(Size.icon + Space.m), Gravity.CENTER)

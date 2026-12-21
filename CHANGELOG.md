@@ -2,6 +2,17 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.93] — 2026-12-22 · versionCode 107 · schema 17（未变）
+
+### 改名 Kioku Ledger（原 Minamo Ledger）
+
+- **对外显示**：App 名、Launcher、About、小组件、四语界面与导出文件统一为 **Kioku Ledger**；`Kioku Ledger · kioku-no-minamo · 記憶の水面` 保留作者署名。
+- **内部标识全部改为 Kioku**：`KiokuBundle` / `KiokuImport` / `KiokuEntryPlan` / `KiokuImportPlan` / `KiokuAction` / `KiokuApplyResult`、`Kioku CSV 包`（`format=kioku-ledger-csv`）、`readKiokuCsv`、`kioku_mincho` / `brand_kioku_mark`、`Theme.KiokuLedger`、`KiokuLedgerSelfTest` / `KiokuLedgerWidget` / `KiokuLedgerMigration`、`exportKind=kioku`、`import_source_kioku` / `imp_kioku_*` 等 key。
+- **数据与工具链**：默认库 `kioku-ledger.db`，多账本 `kioku-ledger-<id>.db`，`SharedPreferences("kioku-ledger")`，同步包 `app=kioku-ledger`，WebDAV 示例 `kioku-ledger.json`，User-Agent `KiokuLedger/…`，导出 `KiokuLedger_*.zip` / `.csv`，APK `KiokuLedger-3.93.apk`，工具链 `C:\ProgramData\kioku-ledger-toolchain` 与环境变量 `KIOKU_TOOLCHAIN`。
+- **保留**：包名 `com.kiokunominamo.ledger`、图标视觉（仅资源改名 `brand_kioku_mark`；Minamo Drop / 水纹 motif 仍在）、作者 `kioku-no-minamo`、域名 `kiokunominamo.com`、GitHub 仓库 URL `kioku-no-minamo/minamo-ledger`。`README` 当前文档用新名；历史 Changelog 与旧版本验证记录保留旧名。
+- **不向前兼容**：旧 `minamo-ledger-csv` 包、旧 `minamo-ledger.db` / `minamo-ledger-<id>.db` / prefs 名不会被自动识别；未做迁移代码。当前设备的库、books.json、prefs 已按新命名迁移，919 entries / 1838 postings 完整保留；导入去重引用为空（`import_refs` / `import_batches` 0）。
+- **验证**：schema 17 未改；真机升级到 3.93 后 Home baseline、账本、备份、语言 / 字体 / 密度等设置保持；见 README 的 3.93 验证记录。
+
 ## [3.92] — 2026-12-21 · versionCode 106 · schema 17
 
 ### 导入 / 导出体系 + 稳定 UID

@@ -191,13 +191,13 @@ internal class EditorPage(private val act: MainActivity) {
             txt(L.t("amount"), TypeRole.LabelLarge.size, c.onPrimaryContainer, heavy = true),
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        // 品牌母题 Minamo Drop：hero 右上角的 tertiaryContainer 圆盘（与 Reports hero 同一语言）
+        // 品牌母题 Kioku Drop：hero 右上角的 tertiaryContainer 圆盘（与 Reports hero 同一语言）
         val orb = FrameLayout(this).apply {
             background = roundBg(c.tertiaryContainer, Shape.FULL)
         }
         orb.addView(
             ImageView(this).apply {
-                setImageResource(R.drawable.brand_minamo_mark)
+                setImageResource(R.drawable.brand_kioku_mark)
                 setColorFilter(c.onTertiaryContainer)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
