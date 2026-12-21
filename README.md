@@ -10,15 +10,20 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.93-6750A4)
+![version](https://img.shields.io/badge/version-3.94-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.93
+## 当前版本 · v3.94
 
-**versionCode 107**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 108**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.94（外观设置：Theme 预设 / Dynamic Color / Color Mode / AMOLED Dark Mode）**
+- `设置 → Preferences → Appearance` 新增二级页（id 13）：顶部当前外观预览 + 7 套 **Theme** 预设（Kioku / Sakura / Matcha / Ocean / Amber / Lavender / Graphite；只换 seed，角色结构 / 明度映射 / 版式不变）。
+- **Dynamic Color**：Android 12+ 支持时默认开启（系统 Material You 色阶）；关闭或设备不支持时用所选预设。点预设会自动关闭 Dynamic Color 并立即生效，之后可再开。**Color Mode**：Follow system（默认）/ Light / Dark（强制覆盖系统深浅色，页面 / 状态栏 / 小组件同步）。**AMOLED Dark Mode**：默认关闭，仅在深色模式把 surface / 容器压到纯黑—近黑（`#000000` / `#080808` / `#0D0D0D` / `#151515` / `#1D1D1D`）。
+- 外观偏好只存本机 `SharedPreferences("kioku-ledger")`（`theme_preset` / `dynamic_color` / `color_mode` / `amoled_dark`），不进账本、同步或导出包；无 schema 变更（仍 17）。
 
 **3.93（改名 Kioku Ledger）**
 - 应用名、Launcher、About、小组件、四语界面与导出文件统一为 **Kioku Ledger**；署名保留 `kioku-no-minamo · 記憶の水面`。图标视觉不变（仅品牌资源改名 `brand_kioku_mark`）。
@@ -165,6 +170,8 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
+**3.94 验证**：真机 ColorOS / Android 16（API 36），1216×2640，English / 深色 / density 476 / font 0.9 / Baidu IME——Settings → Preferences 新增 Appearance 行（摘要 Dynamic · Follow system）；进入 Appearance 二级页无截断、无 crash；默认 Dynamic Color 开 / Follow system / Kioku / AMOLED 关。点 **Sakura**：停留在 Appearance，实时换粉调、选中卡 / 色片 / 导航更新，`dynamic_color=false`，`theme_preset=sakura`；重新打开 Dynamic Color 即回系统 Material You（预设仍为 sakura）。**Color Mode**：Light → 浅色页面与深色状态栏图标；Dark → 深色；Follow system → 回系统深色。**AMOLED**：开启后背景像素 `(0,0,0)`、分组容器 `(13,13,13)` 仍分层，当前卡显示 Dark · AMOLED；再切回 Kioku / Dynamic on / Follow system / AMOLED off，Settings 摘要恢复 Dynamic · Follow system；force-stop 重启后仍为默认动态深色，DB **919 entries / 1838 postings** 与 `import_refs` / `import_batches` 0 未变；SelfTest **22 项 PASS**（`KiokuLedgerSelfTest`）；**490 passed**（+8 appearance）；i18n **626/552**；m3e **0/0**；字体守卫通过（zh 556 / en 7 / ja 512 / la 0；Changelog 1307；Mincho 4,220）；`table_parser_test` 合成 98 passed；**79 源文件 / 325 类**；`KiokuLedger-3.94.apk`（**11,484 KB / 11,759,958 bytes**，SHA-256 `262628016363B1F1CF465776FA04D993B173B5F2A162F2D9090C0458D2A4A3DD`）。
+
 **3.93 验证**：真机 ColorOS / Android 16，1216×2640，当前语言 中文 / 深色 / Baidu IME / density 476 / font 0.9——数据库、books.json 与 prefs 从 `minamo-*` 迁移为 `kioku-ledger.db` / `kioku-ledger.xml`，app 数据目录 grep 无 `minamo` 残留；升级 3.93 后 Home 2026年12月 **¥1,070.79 / ¥200.02 / −¥870.77 / 41 · 本月**；DB **919 entries / 1838 postings / 32 accounts / 5 tags / 87 merchants / 1 project / 8 rates / 11 rate_history / import_refs 0 / import_batches 0**；About 显示 **Kioku Ledger**、版本 3.93（versionCode 107）、`kioku-no-minamo · 記憶の水面`；APK badging `application-label: Kioku Ledger`；SelfTest **22 项 PASS**（`KiokuLedgerSelfTest`，failures=0）；**482 passed**；i18n **600/534**；`check_m3e.py` 0/0；字体守卫通过（Changelog 1301，Mincho 重新生成为 Kioku Mincho，4,220 bytes）；`table_parser_test` 合成 98 passed（真实样本副本已清理）；**77 源文件 / 316 类**；`KiokuLedger-3.93.apk`（**11,468 KB / 11,743,427 bytes**，SHA-256 `8B3679AAB2A17AD7F1D602F0C871985FD8FFFFAA64DEB72F2534194B7E0BBD77`）。
 
 **3.92 验证**：真机 ColorOS / Android 16，1216×2640，English / 深色 / Baidu IME——schema 16→17 迁移成功（accounts 32/32 有 32 位 UID，entries 919/919 有 UID；`import_refs` / `import_batches` 建表，UID 触发器存在）。**Minamo 导出**：`.zip` 118,167 bytes，15 个条目（manifest / files + 13 表），919 entries / 1838 postings / 32 accounts / 5 tags / 34 entry_tags / 87 merchants / 8 rates / 11 rate_history；回导预览 **0 new / 0 update / 919 unchanged**。**空账本恢复**：新建临时书 → 预览 919 new、+32 accounts、+93 维 / 商户 / 标签 → Import 919，DB 计数与基线逐表一致（919 / 1838 / 32 / 5 / 87 / 1 / 8 / 11）。**Sprouts**（1133 行 → 1042 draft）：旧账本识别 882 行已导入；提交 143 行（104 支出 / 3 收入 / 18 转账 / 18 退款，退款挂旧交易成功）；4 条 CNY 行跨外币账户的转账在补上币种校验后归待处理（不落账）。**微信**（951 行）：723 纳入 / 226 中性跳过 / 2 待处理；提交 723 行（485 支出 / 221 收入 / 17 退款）、0 失败、新建 3 账户 + 87 商户；`零钱` 与 `微信零钱` 已合并映射到微信。**支付宝**（784 行）：277 纳入 / 11 跳过 / 45 待处理，另提示 38 关闭 / 413 不计收支；提交 277 行（197 支出 / 71 收入 / 9 退款）、0 失败、新建 2 账户 + 1 科目 + 99 商户。预览交互：单笔全字段编辑、全选 1042、批量改商户 → Undo 恢复、账户映射、分页均实测；临时书 / 测试备份 / 测试文件已删除，默认账本恢复 919 / 1838 / 0 refs / 0 batches 与 Home ¥1,070.79 / ¥200.02 / −¥870.77 / 41。**482 passed**（+9 bundle）；**ImportTableTest 171 passed**；i18n **600/534**；`check_m3e.py` 0/0；`check_fonts.py` 通过（Changelog 1300 CJK 全覆盖）；SelfTest 22 项 PASS（entries 919，failures=0）；**77 源文件 / 316 类**；`MinamoLedger-3.92.apk`（**11,468 KB / 11,743,429 bytes**，SHA-256 `7F7F2867A4DECE76AC466A282CA83FDB166AD0FDFEEE921BC3AD0911FEBE2C66`）。
@@ -191,7 +198,7 @@
 
 **3.80 验证**：360dp density540 1.0/1.3（Home/Stats/Reports/Settings）；914dp expanded 1.0/1.3（Home/Stats/Reports/Settings）；800dp 平板、1280dp wide（含 3 列 Settings）、888×409dp 横屏（1.0 / 1.3）Home；360dp 1.3 Reports 窄屏修复（标题单行、状态第二行）与 hero 公式上下两行；FilterSheet 1.3 短 hint 完整。构建 `60` 源文件 / `217` 类 / `MinamoLedger-3.80.apk`（11,092 KB）；纯逻辑 354 passed；i18n 441 / used=386；m3e 0/0；恢复 wm size reset / density 476 / font 0.9；DB 未变（919 / 0 / 0 / USD 6.703761）。
 
-近期版本：`3.93` 改名 Kioku Ledger（内部标识 / 数据文件 / 工具链同步改名）→ `3.92` 导入 / 导出体系（Kioku 无损 CSV 包 + Sprouts / 支付宝 / 微信预览与合并）+ schema 17 稳定 UID → `3.91` Stats 时间范围联动（月/周/年/Range + 自适应趋势）+ 全图点击下钻 / 下钻凭证页 → `3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Kioku Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
+近期版本：`3.94` 外观设置（Theme 预设 / Dynamic Color / Color Mode / AMOLED Dark Mode）→ `3.93` 改名 Kioku Ledger（内部标识 / 数据文件 / 工具链同步改名）→ `3.92` 导入 / 导出体系（Kioku 无损 CSV 包 + Sprouts / 支付宝 / 微信预览与合并）+ schema 17 稳定 UID → `3.91` Stats 时间范围联动（月/周/年/Range + 自适应趋势）+ 全图点击下钻 / 下钻凭证页 → `3.87` Search & filter：备注 / 退款备注 / 折扣备注搜索 + 维度拼音搜索 → `3.86` Home 统计卡等高 → `3.85` Not in budget + 子分类 + Recurring 多币种（schema 16）→ `3.84` 账户分组（schema 15）→ `3.83` New record Split / Note 修正 → `3.82` 维度选择器统一 + 搜索 → `3.81` 1.5 字体收尾 → `3.80` 多屏幕 / 多倍率审计 → `3.79` FAB 安全区 + 1.3 弹层 / 1.5 Home 审计 → `3.78` Reports 头部自适应 + 1.3 审计 → `3.77` 小屏/标准字体适配 → `3.76` FAB 只保留在 Home → `3.75` P0 无障碍 + P1 打磨 → `3.74` Expressive 卡片交互（Stats 放大图 / Reports 展开 / 导航） → `3.73` Home 数字抬头排版 → `3.72` B 完成：日历/container + 实时 runSprings → `3.71` SpringValue 页面/nav/sheet 迁移 → `3.70` SpringValue 实时弹簧 + FAB/press 迁移 → `3.69` container 收尾 incoming + 官方时长 → `3.68` 编辑 entry 返回：落点回原行 + 恢复滚动 → `3.67` 返回落点坐标空间修正 → `3.66` 返回动画落点 / 时序修复 → `3.65` Hero 紧凑左栈 + 浮盘 → `3.64` Chord Total 移出圆心 → `3.63` Stats 更多视角（Sankey / Chord / Heatmap / Radial） → `3.62` 多腿分录 / 拆分为多腿 → `3.61` 首页日历垂直留白 → `3.60` 首页日历收起态 / 动画 → `3.59` 汇率折算 / 编辑页显示修复 → `3.58` 输入框 / 切页修复 → `3.57` 全项目 M3E / 弹簧动效 / Kioku Drop / MIT → `3.56` M3E Reports / About → `3.55` 科目排序与隐藏 → `3.54` 桌面小组件。更早历史全部在 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -209,7 +216,8 @@
 | 凭证流水 / 回收站 | 所有凭证（含转账 / 期初 / 周期）可查看；删除是红字冲销，可在回收站恢复 |
 | 导入 / 导出 | 两种导出：**Kioku 无损 CSV 包**（`.zip`，整本账本含预算 / 规则 / 汇率历史 / 隐藏凭证，可回导合并或空账本完整恢复）与 **Sprouts 兼容 19 列 CSV**。统一导入页支持 Kioku 包、Sprouts、支付宝 GB18030 CSV、微信 XLSX：分页可编辑预览、跨页多选、批量维度 / 纳入状态、账户映射与币种 / 显式汇率、内部转账开关、退款配对、先预览再事务写入、导入前 JSON 备份；同文件重导 / 旧 Sprouts 账本去重 |
 | 数据管理 | 单账本 SQLite；多账本；本地快照备份 / 预览 / 恢复；JSON 整包 WebDAV 同步；同步冲突提示（时间新者胜） |
-| 桌面小组件 | 3×2：本月支出 + 预算进度（与首页同口径）；深浅色 / 动态取色 / 四语 / 可缩放；点按回 App |
+| 外观 | `设置 → Preferences → Appearance`（id 13）：**Theme** 7 套预设（Kioku / Sakura / Matcha / Ocean / Amber / Lavender / Graphite；只换 seed，角色 / 结构 / 明度不变）、**Dynamic Color**（Android 12+ 默认开，跟随系统 Material You；点预设自动关闭，可再开）、**Color Mode**（Follow system / Light / Dark）、**AMOLED Dark Mode**（默认关；深色下纯黑 surface + 近黑容器）；当前外观预览；只存本机偏好，不进账本 / 同步 / 导出 |
+| 桌面小组件 | 3×2：本月支出 + 预算进度（与首页同口径）；跟随主题预设 / Dynamic Color / Color Mode / AMOLED；四语 / 可缩放；点按回 App |
 | 语言 | 中文 / English / 日本語 应用内实时切换；另有 Latina（拉丁语）彩蛋 |
 | 字体 | 正文 Roboto + Noto Sans SC / JP（API 29+ 两套 CJK 互为 fallback；中文子集含 30 个现代常用字）；About「記憶の水面」专用 Noto Serif JP Medium 5 字明朝子集；`tools/check_fonts.py` 守卫 |
 | 设计 | **Material 3 Expressive 是全项目强制规范**，不是只做某一页；见 [docs/M3E_NOTES.md](docs/M3E_NOTES.md) |
@@ -271,7 +279,7 @@ Windows 默认工具链：`C:\ProgramData\kioku-ledger-toolchain`（`kotlinc` + 
 - 每个账本一个 SQLite 库（`files/books/…` + `files/books.json` 注册表）；schema **17**：
   `meta / accounts / entries / postings / projects / merchants / tags / entry_tags / budgets / recurring_rules / rates / rate_history / import_refs / import_batches`。accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history 有稳定 32 位 hex UID（旧行自动回填；INSERT 触发器补空值），供 Kioku 包按 UID 合并与导入去重。
 - 旧版 `records.json` 首次启动迁移为凭证，保留 `records.v1.json` 快照。
-- 设置（语言、旧预算、WebDAV）在 `SharedPreferences("kioku-ledger")`；密码明文保存（本机私有目录）。
+- 设置（语言、旧预算、WebDAV、外观 `theme_preset` / `dynamic_color` / `color_mode` / `amoled_dark`）在 `SharedPreferences("kioku-ledger")`；密码明文保存（本机私有目录）。外观偏好是设备级设置，不进账本、同步 JSON 或导出包。
 - **删除 = 红字冲销**：原件保留，回收站可撤回；WebDAV 删除用 90 天墓碑防旧设备复活。
 - **严格复式**：每证 `Σ balanceSign(type)·amount = 0`；`Ledger` 是唯一校验与聚合入口，纯 JVM 可测。
 - **多币种**：每笔凭证保存记账时的本位币、原币金额 / 汇率快照；改汇率不重写历史；报表同时看本位币与账户原币。
@@ -312,10 +320,11 @@ kioku-ledger/
 ├── preview/                                        # Kioku Drop 启动图标预览（SVG）
 └── app/src/main/
     ├── AndroidManifest.xml
-    ├── java/com/kiokunominamo/ledger/              # 77 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
+    ├── java/com/kiokunominamo/ledger/              # 79 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
     │   ├── MainActivity.kt                         # 壳：AppBar / 导航 / FAB / 页面与容器过渡 / 面板
     │   ├── Spring.kt / Motion.kt                   # M3E 弹簧曲线 + Android 适配
-    │   ├── Tokens.kt / Type.kt / Palette.kt        # 尺寸 / 字阶 / 动态色与形状
+    │   ├── Tokens.kt / Type.kt / Palette.kt        # 尺寸 / 字阶 / 动态色与形状 / AppTheme（Dynamic、预设 seed、AMOLED）
+    │   ├── Appearance.kt / AppearancePage.kt      # 外观偏好 / 预设 / 模式 / AMOLED 规则 + 外观二级页（id 13）
     │   ├── Components.kt / Ui.kt                   # 组件工厂 / 通用 View 与自绘图表
     │   ├── Ledger.kt / Vouchers.kt / CategoryOrder.kt / Currency.kt / Holidays.kt   # 纯逻辑
     │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 17 / WebDAV / 汇率
@@ -344,6 +353,7 @@ kioku-ledger/
 - 账户分组只有固定的 6 组 + Other，暂不支持自定义组名；只适用于资产 / 负债叶子账户；Split entry 的账户选择器与转账 To 行仍是平铺 chips（To 行是为了避免被数字键盘遮住）。
 - **搜索**：关键字只搜备注文本（主备注 / 折扣备注 / 关联退款备注；原文子串，空白分词 AND、`"引号短语"`、大小写 / 全角半角归一，不做拼音 / 模糊匹配）。项目 / 商户 / 标签 / 账户 / 科目通过各自条件选择器搜索（拼音 / 罗马字 / typo）。所有条件 AND；日期 / 金额 range、Type、Keyword 各只保留一个，项目 / 商户 / 账户 / 科目可各加多个（AND），标签一次多选；日期 / 金额 range 可只填一边；金额按**本位币**、支出与收入绝对额都参与（只看支出请再加 Type = Expense）；转账 / 期初金额取借方腿。结果跨全部月份、最多渲染 80 条；条件同时作用于 Home 当月 / 日历 / Stats 区间 / Reports / Vouchers；Home 回退时若日期 range 生效会跳到其起始月。
 - **CJK 字体**：正文主字体：中日文用 Noto Sans SC 子集 / Noto Sans JP（400/500），拉丁用 Roboto；API 29+ fallback 链为 Roboto → 主 CJK → 另一套 CJK，所以中 / 英文界面里的日文汉字、日文界面里的简体中文店名都尽量留在打包字体（API 26–28 无多家族 fallback，只能用主 CJK）。Noto Sans SC 只覆盖 GB2312 level-1 + 30 个现代常用字（不是全量汉字）；用户输入的更生僻字、emoji 仍按 Android 规则逐字回退系统字体。About「記憶の水面」用仅含 5 字的 Noto Serif JP Medium 子集（Kioku Mincho，4,220 bytes），**只用于这个品牌署名**，不能拿来排正文。桌面小组件走 RemoteViews，仍是系统 sans-serif 字体。
+- **外观（3.94）**：Theme 7 套预设只换 primary / secondary / tertiary 的 seed 色相与彩度（neutral 随 primary 色相低彩度合成），不提供自定义 seed / 取色器；分类固定色、错误红、图表色不随主题变。Dynamic Color 依赖 Android 12+ 的 system accent / neutral 资源；Android 11 及以下该开关禁用并只用预设（未在 API<31 真机复验，纯逻辑已测回退分支）。预设与 Color Mode / AMOLED 修改会 `recreate()` Activity 并回到 Appearance 页（滚动位置回到顶部）；外观偏好只在本机 prefs，不随同步 / 备份 / 导出迁移，也不含 per-book 主题。AMOLED 只替换深色 surface / 容器五个层级，浅色下无效；小组件随下次刷新（App 退到后台 / 前台 / 30 分钟周期）更新，未做单独的 widget 截图审计。
 - **Stats 联动 / 下钻**：所有下钻都只列**支出**凭证，范围 / 筛选与当前图表相同；拆分类凭证按费用腿计图表，但下钻列表展示整张凭证（可在分类下出现一次）。Chord/Sankey 的 Other 聚合项、Heatmap `Other +N` 行点开时展开为底层账户 / 科目；丝带按 `StatsCharts.expenseFlows` 的精确配对，一张多来源凭证可能出现在多条相关丝带的结果里。下钻页最多渲染 `VouchersPage.LIMIT = 400` 条；趋势分桶阈值固定（14 / 62 / 400 天）；自定义范围不保存为预设，每次切回 Range 默认带当前范围；周 / 年切回时按锚点重置（不记忆上次浏览）；Stats 页没有筛选 chip（通过范围栏右侧搜索图标进 SearchPage，返回仍回 Stats）。
 - **Not in budget** 目前只在支出凭证显示（收入 / 转账本来不算预算）；只随同步 / 备份 JSON 走，CSV 导出 / 导入暂时不携带该属性；周期规则自动生成的凭证默认计入预算。
 - **导入 / 导出边界**：Kioku 包只看账本数据，不含 WebDAV 凭据、语言、主题、多账本等设备偏好；Kioku 包按整张凭证合并，预览只能排除、不能逐笔改多腿 / 拆分类结构；未解析加密 XLSX / 旧 `.xls`，只适配当前提供的微信 `.xlsx` 与支付宝 CSV 样本格式；支付宝「不计收支」没有转账开启开关；微信提现服务费只留在备注字段，不自动生成手续费凭证；退款跨旧账本时只能匹配已识别到旧凭证或本批原交易，找不到的原交易默认跳过；旧 JSON 备份 / 恢复暂不携带 schema 17 UID（恢复后 re-import 去重可能退化为旧指纹匹配）。

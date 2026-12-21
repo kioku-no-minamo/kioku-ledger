@@ -1771,6 +1771,38 @@ fun main() {
         bad("duplicate uid") { it.copy(tags = it.tags + MTag(tag1, "dup")) }
         bad("dangling tag ref") { it.copy(entryTags = listOf(entry1 to u(888))) }
     }
+    // ---- 外观设置（3.94）：偏好解析 / 预设 / 深色 / AMOLED 规则
+    run {
+        ok("appearance: default color mode system",
+            ColorMode.of(null) == ColorMode.SYSTEM && ColorMode.of("bogus") == ColorMode.SYSTEM)
+        ok("appearance: color modes roundtrip", ColorMode.entries.all { ColorMode.of(it.key) == it })
+        ok("appearance: default theme kioku",
+            ThemePreset.of(null) == ThemePreset.DEFAULT && ThemePreset.DEFAULT.id == "kioku")
+        ok("appearance: seven unique presets",
+            ThemePreset.entries.size == 7 &&
+                ThemePreset.entries.map { it.id }.toSet().size == 7 &&
+                ThemePreset.of("sakura") == ThemePreset.SAKURA)
+        ok("appearance: dynamic needs support and pref",
+            AppearanceRules.dynamicActive(true, true) &&
+                !AppearanceRules.dynamicActive(false, true) &&
+                !AppearanceRules.dynamicActive(true, false))
+        ok("appearance: color mode resolution",
+            AppearanceRules.darkFor(ColorMode.SYSTEM, true) &&
+                !AppearanceRules.darkFor(ColorMode.SYSTEM, false) &&
+                !AppearanceRules.darkFor(ColorMode.LIGHT, true) &&
+                AppearanceRules.darkFor(ColorMode.DARK, false))
+        ok("appearance: amoled dark only",
+            AppearanceRules.amoledFor(true, true) &&
+                !AppearanceRules.amoledFor(true, false) &&
+                !AppearanceRules.amoledFor(false, true))
+        fun unsigned(c: Int): Long = c.toLong() and 0xFFFFFFFFL
+        ok("appearance: amoled surfaces black to layered",
+            AmoledColors.SURFACE == 0xFF000000.toInt() &&
+                AmoledColors.CONTAINER_LOWEST == 0xFF000000.toInt() &&
+                unsigned(AmoledColors.CONTAINER_LOW) > 0 &&
+                unsigned(AmoledColors.CONTAINER_LOW) < unsigned(AmoledColors.CONTAINER_HIGH) &&
+                unsigned(AmoledColors.CONTAINER_HIGH) < unsigned(AmoledColors.CONTAINER_HIGHEST))
+    }
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

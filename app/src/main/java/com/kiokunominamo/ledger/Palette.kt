@@ -244,26 +244,39 @@ object AppTheme {
         return Ramps(a1, a2, a3, n1, n2)
     }
 
-    fun of(ctx: Context, dark: Boolean): Colors {
-        val sys = dynamicRamps(ctx)
-        val ramps: Ramps = sys ?: run {
-            // 兜底：Android 11 及以下没有动态取色，用种子色相合成色阶
-            val hue = 262f
-            Ramps(
-                syntheticRamp(hue, 0.55f),
-                syntheticRamp(hue + 12f, 0.28f),
-                syntheticRamp(hue + 96f, 0.42f),
-                syntheticRamp(hue, 0.06f),
-                syntheticRamp(hue, 0.12f)
-            )
-        }
+    /**
+     * 用预设 seed 合成同一套 M3 色阶。预设只换色相 / 彩度，角色与明度映射完全一致。
+     */
+    private fun presetRamps(preset: ThemePreset): Ramps = Ramps(
+        syntheticRamp(preset.primaryHue, preset.primaryChroma),
+        syntheticRamp(preset.secondaryHue, preset.secondaryChroma),
+        syntheticRamp(preset.tertiaryHue, preset.tertiaryChroma),
+        syntheticRamp(preset.primaryHue, preset.neutralChroma),
+        syntheticRamp(preset.primaryHue, preset.neutral2Chroma)
+    )
+
+    /**
+     * @param themeId 预设 id；仅当 Dynamic Color 关闭 / 不支持时生效
+     * @param dynamicEnabled 是否允许使用系统 Dynamic Color（支持时默认 true）
+     * @param amoled 深色模式下是否使用 AMOLED 纯黑 surface
+     */
+    fun of(
+        ctx: Context,
+        dark: Boolean,
+        themeId: String = ThemePreset.DEFAULT.id,
+        dynamicEnabled: Boolean = true,
+        amoled: Boolean = false
+    ): Colors {
+        val preset = ThemePreset.of(themeId)
+        val sys = if (dynamicEnabled) dynamicRamps(ctx) else null
+        val ramps: Ramps = sys ?: presetRamps(preset)
         val a1 = ramps.a1
         val a2 = ramps.a2
         val a3 = ramps.a3
         val n1 = ramps.n1
         val n2 = ramps.n2
 
-        return if (!dark) Colors(
+        val base = if (!dark) Colors(
             primary = a1.at(40f), onPrimary = a1.at(100f),
             primaryContainer = a1.at(90f), onPrimaryContainer = a1.at(10f),
             secondary = a2.at(40f), onSecondary = a2.at(100f),
@@ -298,6 +311,14 @@ object AppTheme {
             inverseSurface = n1.at(90f), inverseOnSurface = n1.at(20f),
             dark = true
         )
+        return if (dark && amoled) base.copy(
+            surface = AmoledColors.SURFACE,
+            surfaceContainerLowest = AmoledColors.CONTAINER_LOWEST,
+            surfaceContainerLow = AmoledColors.CONTAINER_LOW,
+            surfaceContainer = AmoledColors.CONTAINER,
+            surfaceContainerHigh = AmoledColors.CONTAINER_HIGH,
+            surfaceContainerHighest = AmoledColors.CONTAINER_HIGHEST
+        ) else base
     }
 }
 

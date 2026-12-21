@@ -138,8 +138,14 @@ internal object WidgetUpdater {
             )
             val c = AppTheme.of(
                 context,
-                (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                    Configuration.UI_MODE_NIGHT_YES
+                AppearanceRules.darkFor(
+                    store.colorMode,
+                    (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                        Configuration.UI_MODE_NIGHT_YES
+                ),
+                store.themePreset,
+                store.dynamicColor,
+                store.amoledDark
             )
             val currency = store.currency
             val locale = L.moneyLocale()

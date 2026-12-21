@@ -272,13 +272,19 @@ class MainActivity : Activity() {
         L.lang = store.lang
         L.langPrefProvider = { store.langPref }
         month = YearMonth.now()
-        c = AppTheme.of(this, isDark())
+        c = themeColors()
         // 周期/分期：启动时补记到今天（凭证日期取到期日），数条数给个提示
         val posted = try { store.postDueRules() } catch (e: Exception) { 0 }
         applySystemBars()
         buildShell()
         layoutKey = layoutKeyOf(resources.configuration)
-        showPage(0)
+        if (AppearancePage.reopenAfterRecreate) {
+            AppearancePage.reopenAfterRecreate = false
+            showPage(AppearancePage.PAGE_ID, PageAnim.NONE)
+            pageOrigin = 2
+        } else {
+            showPage(0)
+        }
         if (posted > 0) toast(String.format(L.t("recurring_posted"), posted))
     }
 
@@ -302,7 +308,7 @@ class MainActivity : Activity() {
         secondaryPane = null
         secondaryPaneW = 0
         Adaptive.reserveWidthDp = 0
-        c = AppTheme.of(this, isDark())
+        c = themeColors()
         applySystemBars()
         lastScrollY = 0
         buildShell()
@@ -363,9 +369,14 @@ class MainActivity : Activity() {
         try { LedgerWidgetProvider.requestRefresh(applicationContext) } catch (_: Throwable) { }
     }
 
-    internal fun isDark(): Boolean =
+    private fun themeColors(): Colors =
+        AppTheme.of(this, isDark(), store.themePreset, store.dynamicColor, store.amoledDark)
+
+    /** 生效的深浅色：Color Mode 跟随系统时读系统配置，否则由用户偏好强制。 */
+    internal fun isDark(): Boolean = store.resolvedDark(
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
+    )
 
     internal fun applySystemBars() {
         window.statusBarColor = 0x00000000
@@ -992,6 +1003,7 @@ class MainActivity : Activity() {
             SearchPage.PAGE_ID -> setAppBarTitle(L.t("filter_title"), null)
             StatsDrillPage.PAGE_ID -> setAppBarTitle(L.t("stats_drill_title"), null)
             ImportPage.PAGE_ID -> setAppBarTitle(L.t("import_title"), null)
+            AppearancePage.PAGE_ID -> setAppBarTitle(L.t("appearance_title"), null)
             else -> setAppBarVisible(false)
         }
         return when (p) {
@@ -1013,6 +1025,7 @@ class MainActivity : Activity() {
             SearchPage.PAGE_ID -> SearchPage(this, c, store).build()
             StatsDrillPage.PAGE_ID -> StatsDrillPage(this, c, store).build()
             ImportPage.PAGE_ID -> ImportPage(this, c, store).build()
+            AppearancePage.PAGE_ID -> AppearancePage(this, c, store).build()
             else -> editor.editorPage()
         }
     }
@@ -1023,7 +1036,7 @@ class MainActivity : Activity() {
      *
      * 只记一层：二级页之间不互相跳，够用，也不会像完整栈那样跟底部 tab 打架。
      */
-    internal val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9, SearchPage.PAGE_ID, StatsDrillPage.PAGE_ID, ImportPage.PAGE_ID)
+    internal val SECONDARY_PAGES = intArrayOf(4, 6, 7, 8, 9, SearchPage.PAGE_ID, StatsDrillPage.PAGE_ID, ImportPage.PAGE_ID, AppearancePage.PAGE_ID)
     internal var pageOrigin = 0
     /** 从 Reports 的账户分组卡进入 Accounts 页时，直接滚到「账户」区而不是停在科目区。 */
     internal var accountsOpenAtAccountsSection = false

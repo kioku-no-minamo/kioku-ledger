@@ -2,6 +2,18 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.94] — 2026-12-22 · versionCode 108 · schema 17（未变）
+
+### 外观设置：Theme 预设 / Dynamic Color / Color Mode / AMOLED Dark Mode
+
+- **新二级页**：`设置 → 偏好 → 外观`（`AppearancePage`，页面 id 13）。顶部是当前外观预览（名称 + 当前生效色片）。
+- **Theme（7 套预设）**：Kioku（默认）/ Sakura / Matcha / Ocean / Amber / Lavender / Graphite。预设只换 seed（色相与彩度），Material 角色结构、色阶明度映射与版式完全不变；一套 2 列色片卡片，选中态用 `secondaryContainer` + 勾选。
+- **Dynamic Color**：Android 12（API 31）及以上且系统提供 system accent / neutral 色阶时默认开启，使用系统 Material You 配色；关闭或设备不支持时退回所选 Theme 预设。点选任一预设会自动关闭 Dynamic Color（立即可见），之后可随时重新打开。Android 11 及以下该行走禁用态并说明不支持，只使用预设。
+- **Color Mode**：`跟随系统`（默认）/ `浅色` / `深色`。`跟随系统` 读系统 night 配置；`浅色` / `深色` 强制覆盖，影响整个 App 的 `Colors`、系统栏图标与桌面小组件。系统深/浅色变化仍由 Activity 重建处理，不会回退用户强制值。
+- **AMOLED Dark Mode**：默认关闭；仅在生效的深色模式下把 `surface` / `surfaceContainerLowest` 设为 `#000000`，`Low / Container / High / Highest` 压到 `#080808 / #0D0D0D / #151515 / #1D1D1D`，保留卡片层级；浅色模式下不生效。
+- **持久化与边界**：外观偏好只写入本机 `SharedPreferences("kioku-ledger")`：`theme_preset` / `dynamic_color` / `color_mode` / `amoled_dark`；不进入账本、同步 JSON、Kioku CSV 包或备份。无 schema 变更（仍 17）。切换后 `recreate()` 并回到外观页（`reopenAfterRecreate`），不丢当前设置入口。新增 `ui_theme`（palette）/ `ui_theme_fill` 图标（Material Symbols Rounded，Apache-2.0），`tools/fetch_material_icons.py` 映射同步。
+- **验证**：真机（Android 16 / API 36，English、深色、density 476、font 0.9）检查 7 套预设色片与选中态（实测 Sakura 切换 → Dynamic Color 自动关 → 重开 → Light / Dark / Follow system → AMOLED → 恢复默认 → force-stop 重启持久化）；页面在 1216×2640 下无截断；schema 17、账本数据不变。见 README 3.94 验证。
+
 ## [3.93] — 2026-12-22 · versionCode 107 · schema 17（未变）
 
 ### 改名 Kioku Ledger（原 Minamo Ledger）

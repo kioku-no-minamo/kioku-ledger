@@ -69,6 +69,7 @@ UI_ICONS = {
     "info": ("info", "help"),
     "link": ("link", "link"),
     "open_in_new": ("open_in_new", "north_east"),
+    "theme": ("palette", "palette"),
 }
 
 # output file stem -> (symbol, fill, fallback symbol)

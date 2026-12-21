@@ -30,6 +30,7 @@ $sources = @(
 (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\StatsCharts.kt"),
 (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\StatsDrill.kt"),
 (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\KiokuBundle.kt"),
+(Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Appearance.kt"),
 (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Vouchers.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Calc.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Money.kt"),

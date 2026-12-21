@@ -53,11 +53,17 @@ internal class SettingsPage(private val act: MainActivity) {
     fun build(): View {
         val (sv, col) = act.pageScroll()
 
-        // 偏好：语言 / 本位币 / 汇率 / 预算。图标井用 primary 容器，和页面标题的 primary 竖条呼应。
+        // 偏好：外观 / 语言 / 本位币 / 汇率 / 预算。图标井用 primary 容器，和页面标题的 primary 竖条呼应。
+        // 外观的四个选项（主题 / Dynamic Color / Color Mode / AMOLED）收在二级页 13。
         val g1 = settingsSection(
             L.t("settings_group_preferences"),
             settingsGroup(
                 c.primaryContainer, c.onPrimaryContainer,
+                Setting(
+                    L.t("appearance_title"),
+                    AppearancePage.summary(store),
+                    R.drawable.ui_theme
+                ) { act.showPage(AppearancePage.PAGE_ID, PageAnim.SLIDE_FORWARD) },
                 Setting(
                     L.t("language"),
                     when (store.langPref) {

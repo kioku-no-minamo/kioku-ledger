@@ -45,6 +45,31 @@ class Store(ctx: Context) {
         get() = langPref ?: if (Locale.getDefault().language.startsWith("zh")) "zh" else "en"
         set(v) = run { langPref = v }
 
+    // ---------------------------------------------------------------- 外观（3.94）
+    // 全部是设备级偏好，不进账本 / 同步 / 导入导出包。
+
+    /** 主题预设 id；Dynamic Color 关闭 / 不支持时使用。 */
+    var themePreset: String
+        get() = ThemePreset.of(prefs.getString(AppearanceRules.KEY_THEME, null)).id
+        set(v) = prefs.edit().putString(AppearanceRules.KEY_THEME, ThemePreset.of(v).id).apply()
+
+    /** Dynamic Color 开关：默认开启；不支持时由 AppTheme / UI 忽略。 */
+    var dynamicColor: Boolean
+        get() = prefs.getBoolean(AppearanceRules.KEY_DYNAMIC, true)
+        set(v) = prefs.edit().putBoolean(AppearanceRules.KEY_DYNAMIC, v).apply()
+
+    /** 颜色模式：跟随系统（默认）/ 浅色 / 深色。 */
+    var colorMode: ColorMode
+        get() = ColorMode.of(prefs.getString(AppearanceRules.KEY_COLOR_MODE, null))
+        set(v) = prefs.edit().putString(AppearanceRules.KEY_COLOR_MODE, v.key).apply()
+
+    /** AMOLED 纯黑深色模式，默认关闭。 */
+    var amoledDark: Boolean
+        get() = prefs.getBoolean(AppearanceRules.KEY_AMOLED, false)
+        set(v) = prefs.edit().putBoolean(AppearanceRules.KEY_AMOLED, v).apply()
+
+    fun resolvedDark(systemDark: Boolean): Boolean = AppearanceRules.darkFor(colorMode, systemDark)
+
     /**
      * 本位币的**显示符号**。从 v13 起本位币是 `meta.base_currency`（ISO），
      * 符号由 [Currencies] 决定——符号不再是独立设置（以前那个「只改符号」的选项

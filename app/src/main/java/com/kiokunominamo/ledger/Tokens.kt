@@ -72,6 +72,10 @@ const val calendarRow = 48f
     const val buttonGroupInner = 8f
     /** 图标按钮（含 40dp 容器）。 */
     const val iconButton = 40f
+    /** 外观设置的开关：48+4dp 宽轨道 / 32dp 高 / 24dp 滑块。 */
+    const val switchWidth = 52f
+    const val switchHeight = 32f
+    const val switchKnob = 24f
 
     // ---- Chip ----
     const val chip = 32f
