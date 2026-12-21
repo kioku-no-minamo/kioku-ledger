@@ -1,5 +1,7 @@
 package com.kiokunominamo.ledger
 
+import com.kiokunominamo.design.*
+
 import android.animation.ValueAnimator
 import android.graphics.drawable.Drawable
 import android.text.TextUtils

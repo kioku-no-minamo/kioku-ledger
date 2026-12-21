@@ -1,5 +1,7 @@
 package com.kiokunominamo.ledger
 
+import com.kiokunominamo.design.*
+
 import android.content.Context
 import android.graphics.Typeface
 import android.text.Editable

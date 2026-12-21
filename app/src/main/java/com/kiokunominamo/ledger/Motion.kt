@@ -1,5 +1,7 @@
 package com.kiokunominamo.ledger
 
+import com.kiokunominamo.design.*
+
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.TimeInterpolator

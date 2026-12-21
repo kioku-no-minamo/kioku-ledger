@@ -185,7 +185,11 @@ Invoke-Tool -Exe "javac" -LogName "javac" -Arguments (@(
 Write-Step "kotlinc"
 # Pass paths relative to the project and run kotlinc there: with 60+ files the
 # absolute D:\... paths push cmd.exe past its ~8K command-line limit.
-$ktFiles = Get-ChildItem -Recurse -Path $SrcDir -Filter "*.kt" |
+$SharedSrcDir = Join-Path $Proj "shared\src"
+if (-not (Test-Path $SharedSrcDir)) {
+    throw "shared submodule missing: run git submodule update --init --recursive"
+}
+$ktFiles = Get-ChildItem -Recurse -Path $SrcDir, $SharedSrcDir -Filter "*.kt" |
     ForEach-Object { $_.FullName.Substring($Proj.Length + 1) }
 Write-Host "  sources: $($ktFiles.Count) files"
 Push-Location $Proj

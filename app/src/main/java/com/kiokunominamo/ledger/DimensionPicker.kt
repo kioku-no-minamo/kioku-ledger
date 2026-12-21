@@ -1,5 +1,7 @@
 package com.kiokunominamo.ledger
 
+import com.kiokunominamo.design.*
+
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Color

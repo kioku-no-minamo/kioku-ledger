@@ -1,14 +1,14 @@
-# 交接（v3.94 · M3E 全项目版）
+# 交接（v3.95 · M3E 全项目版）
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
-> 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](M3E_NOTES.md)（强制）和 [COPY_STYLE](COPY_STYLE.md)。
+> 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](../shared/docs/M3E_NOTES.md)（强制）和 [COPY_STYLE](../shared/docs/COPY_STYLE.md)。
 > 历史细节看 [CHANGELOG](../CHANGELOG.md)；本文件只保留 **HEAD 仍然成立的事实**，不写逐版本流水账。
 
 ## 0. 30 秒确认
 
 ```bash
 git log --oneline --decorate -5     # HEAD 应为 tag v3.94
-git describe --tags --always        # 应为 v3.94
+git describe --tags --always        # 应为 v3.95
 git status --short                  # 应为空
 python tools/check_i18n.py
 python tools/check_m3e.py
@@ -16,11 +16,11 @@ python tools/check_fonts.py
 ```
 
 - 项目：**Kioku Ledger**（2026-12-22 由 Minamo Ledger 改名；三个远端与仓库名已统一为 `kioku-ledger`：GitHub `kioku-no-minamo/kioku-ledger`、Aliyun `/home/git/repositories/kioku-ledger.git`、Termux `~/workspace/kioku-ledger`；本地 Windows 检出目录仍是 `minamo-ledger`；包名 `com.kiokunominamo.ledger` 不变），作者 / 版权：**kioku-no-minamo（記憶の水面）**。
-- 版本：**3.94 / versionCode 108**（tag `v3.94`）。schema **17**；四语（zh / en / ja / la）。
+- 版本：**3.95 / versionCode 109**（tag `v3.95`）。schema **17**；四语（zh / en / ja / la）。设计内核通过 **submodule `shared/`** 指向 [kioku-design](https://github.com/kioku-no-minamo/kioku-design) `v0.1.0`（`0f78423`）。
 - 仓库路径：本地 `aliyun` / `github` / `termux` 三个 remote 已指向新路径；Termux 本机 `origin` / `backup` 与 `remotes/kioku-ledger.git` 同步改好。GitHub 旧 URL 自动跳转；Aliyun / Termux 旧路径不再存在。v3.93 APK **无需重打**——它的 About GitHub 链接与 notices 早已是 `https://github.com/kioku-no-minamo/kioku-ledger`。
 - 硬约束：**无 Gradle、无 AndroidX、无 Compose、无 Material Components、无第三方运行时依赖**。手写 framework View；构建 `aapt2 → javac(R) → kotlinc → d8 → zipalign → apksigner`。
-- 目标设备状态（2026-12-22，3.94 验完）：ColorOS / Android 16（API 36），1216×2640，真机数据 919 条 / 1838 postings / 32 账户 / 5 标签 / 87 商户 / 1 项目 / 8 汇率 / 11 汇率历史 / 无预算 / 无周期规则，schema 17，`import_refs` / `import_batches` 均 0，books.json 只有 default，Backups 1 份（`backup-relabel-1796578394938.json`，旧 coinbook 时代快照，勿删也勿误认）；App 语言 **English**（验外观时已是 en，保留现状）、深色、**density 476 / font_scale 0.9 / 竖屏**、Baidu IME，3.94 已覆盖安装。外观恢复默认：`theme_preset=kioku`、`dynamic_color=true`、`color_mode=system`、`amoled_dark=false`。设备数据文件仍是 `databases/kioku-ledger.db`、`shared_prefs/kioku-ledger.xml`、`books.json` → `kioku-ledger.db`；旧 `minamo-*` 数据文件无残留；Home Dec 2026 ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month。
-- 还没做的事在 §11。3.92 导入 / 导出、3.93 改名 / 数据迁移、3.94 外观实测在 §10。
+- 目标设备状态（2026-12-22，3.95 验完）：ColorOS / Android 16（API 36），1216×2640，真机数据 919 条 / 1838 postings / 32 账户 / 5 标签 / 87 商户 / 1 项目 / 8 汇率 / 11 汇率历史 / 无预算 / 无周期规则，schema 17，`import_refs` / `import_batches` 均 0，books.json 只有 default，Backups 1 份（`backup-relabel-1796578394938.json`，旧 coinbook 时代快照，勿删也勿误认）；App 语言 **English**、深色、**density 476 / font_scale 0.9 / 竖屏**、Baidu IME，3.95 已覆盖安装。外观恢复默认：`theme_preset=kioku`、`dynamic_color=true`、`color_mode=system`、`amoled_dark=false`。设备数据文件仍是 `databases/kioku-ledger.db`、`shared_prefs/kioku-ledger.xml`、`books.json` → `kioku-ledger.db`；旧 `minamo-*` 数据文件无残留；Home Dec 2026 ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · this month。
+- 还没做的事在 §11。3.92 导入 / 导出、3.93 改名 / 数据迁移、3.94 外观、3.95 设计内核抽取实测在 §10。
 
 ## 1. 这是什么
 
@@ -47,16 +47,16 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 - 真机自检：设置 → 关于 → **长按版本胶囊** → `adb logcat -d -s KiokuLedgerSelfTest`（22 项）。
 - 截图：`adb shell screencap -p /data/local/tmp/x.png` → pull → scp 到 `shots/`（gitignore）。测试期间改过的预算 / 规则 / 语言要还原；数据操作前先备份 DB（root `su`）。
 
-## 3. 当前基线（2026-12-22 · v3.94 实测）
+## 3. 当前基线（2026-12-22 · v3.95 实测）
 
-- 纯逻辑：**490 passed, 0 failed**（3.94 +8：外观 `ColorMode` / `ThemePreset` 7 套 / Dynamic Color 支持门控 / 深色解析 / AMOLED 仅深色 + 容器层级；3.92 的 Kioku bundle 9 项与 3.91 的 `StatsDrillMatch` 全部保留）。
+- 纯逻辑：**490 passed, 0 failed**（ledger，含 `shared/src` 的 5 个设计内核源；3.95 抽取后数量不变）+ **kioku-design 29 passed**（独立 `shared/tools/test_design.ps1`：token / 色彩数学 / ThemeResolver / 外观规则 / M3E 弹簧）。
 - 解析测试：改名后无样本副本时 **98 passed, 0 failed + 真实样本 SKIP**；改名前的样本副本上曾 **171 passed, 0 failed**（目录已改名为 `%TEMP%\kioku-import-samples`，测试后已清理；未提交原始样本）。
-- SelfTest（真机）：**22 项 PASS**，schema 17，entries 919，failures=0（3.94 装好后复跑；log tag `KiokuLedgerSelfTest`）。
+- SelfTest（真机）：**22 项 PASS**，schema 17，entries 919，failures=0（3.95 装好后复跑；log tag `KiokuLedgerSelfTest`）。
 - i18n：四语 **`zh=en=ja=la=626`，`used=552`**；3.94 新增 25 个 appearance / theme key（appearance_title / theme_current / theme_section / theme_presets_hint / theme_dynamic* / theme_color_mode / theme_mode_* / theme_amoled* / theme_footnote / 7 个 theme_preset_*）。
 - `check_m3e.py`：hard failures 0，warnings 0（ImportPage 的 bare dp 已改 Space token）。
-- 字体守卫：`python tools/check_fonts.py` 通过——主字体 zh 556 / en 7 / ja 512 / la 0 缺字 0；Changelog **1307** / hardcoded 317 fallback 缺字 0；Mincho cmap 5 字 / **4,220 bytes**。当前真机账本 941 个 CJK 字全部在 Noto Sans SC 内。
+- 字体守卫：`python tools/check_fonts.py` 通过——主字体 zh 556 / en 7 / ja 512 / la 0 缺字 0；Changelog **1312** / hardcoded 317 fallback 缺字 0；Mincho cmap 5 字 / **4,220 bytes**。当前真机账本 941 个 CJK 字全部在 Noto Sans SC 内。
 - 字体文件：`noto_sc_regular.ttf` 1,216,364 / `noto_sc_medium.ttf` 1,215,760 / `noto_jp_*.otf` / `kioku_mincho.ttf` 4,220 bytes（由 `tools/subset_kioku_mincho.py` 从 NotoSerifJP 重新生成）；Roboto 不变。
-- 构建：**79 源文件 / 325 类 / `KiokuLedger-3.94.apk`**（11,484 KB / 11,759,958 bytes；SHA-256 `262628016363B1F1CF465776FA04D993B173B5F2A162F2D9090C0458D2A4A3DD`）；旧 `KiokuLedger-3.93.apk` / `MinamoLedger-3.92.apk` 保留在工作区作历史包。
+- 构建：**80 源文件（75 ledger + 5 shared）/ 327 类 / `KiokuLedger-3.95.apk`**（11,484 KB / 11,759,958 bytes；SHA-256 `10375ACEDA460A79CFC426B6CDD7ABC90F4B4C9F9508CD09E5FFF59C54463437`）；旧 `KiokuLedger-3.94.apk` 等保留在工作区作历史包。
 - `verify_smoke.ps1`：**按用户要求暂停**（不再运行；旧 3.57 记录保留在历史里）。
 - `verify_transfer.ps1`：只做了脚本维护，未整跑。
 - 真机截图：`shots/final-357-*.png`（3.57 全页）+ `shots/bookdlg2.png`、`shots/filter2.png`、`shots/recur.png`、`shots/stress.png`（3.58）+ `shots/rateauto.png` / `ratebase.png` / `ratebase100.png` / `aftersave3.png`（3.59）+ `shots/cal2.png` / `cal-expanded.png` / `cal-collapse2-sheet.png`（3.60）+ `shots/final-361-home.png` / `cal361-amounts2.png`（3.61）+ `shots/split1.png` / `split4.png` / `fx-legs.png` / `after-split-save.png` / `after-salary.png` / `after-fx.png` / `stats-split2.png`（3.62）+ `shots/stats-sankey2.png` / `stats-chord2.png` / `stats-heat2.png` / `stats-radial2.png`、`stats-light-sankey.png` / `stats-light-heat.png` / `stats-light-radial2.png`、`stats-year.png`（3.63）+ `shots/home-compact.png`（3.65 Home 紧凑栈）、`stats-compact.png`、`reports-compact.png`、`backups-compact.png`；`chord-total.png`（3.64 Chord Total 胶囊）；`ret.mp4` / `ret-f07.png`（3.66 修复前返回重影）与 `ret2.mp4` / `ret2-f06.png` / `ret2-f10.png` / `ret2-frames-a.png`（3.66 修复后）；`ret5.mp4` / `ret5-f14.png`（3.67 修复前：黑块停 FAB 下方）、用户截图 `user-return-ghost.jpg`、`ret6.mp4` / `ret6-f10.png` / `ret6-f20.png` / `ret6-f28.png`（坐标修复后普通路径）、`ret7.mp4` / `ret7-f20.png`（坐标修复后 stale 路径）；`ret8.mp4` / `ret8-f20.png` / `ret8-f26.png` / `after-edit-return.png`（3.68 编辑行返回：落点回原行 + 恢复滚动）；`ret9.mp4` / `ret9-f10.png` / `ret9-f12.png` / `ret9-f14.png` / `ret9-f20.png` / `ret9-frames.png`（3.69 container 收尾 incoming 行快照 + 无空板）；`preview/icon_*.svg`。
@@ -88,14 +88,16 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 - **外部来源 / 旧账本**：`Store` 构造 `legacySproutsMatches`（旧 3.91 无 UID 数据）：支出 / 收入键 `date|income|amount|categoryLegacy|note-or-merchant`，**转账键 `transfer|date|fromAccountName|toAccountName|origAmount|currency`**（旧转账取 orig，否则 base + 账户币种）；旧账本匹配到的行标 DUPLICATE 并锁 exclude。退款配对后若原交易是旧凭证，post-pass 把 `refundOfKey` 改为 `refundOfEntryUid`（否则 commit 会在 `original == null` 处失败）。交易账号 / 汇率约束：`validate` 对 TRANSFER 检查两侧账户与币种兼容；Sprouts CNY 行跨外币账户、缺汇率等不猜，转 WARN。微信 `零钱` 与 `微信零钱` 归一映射，`/` / 空支付方式归零钱；支付宝 `账户余额` / `余额` 可归一到 `支付宝余额`；不计收支 / 关闭交易不进行；微信提现 / 充值候选默认 `include=false`，打开 `transfersEnabled` 后才纳入并校验两侧账户。
 - **3.93 改名 / 当前设备数据迁移（2026-12-22）**：v3.93 不写迁移代码，当前设备手动迁移并已核对：`am force-stop` → root 备份 `databases/minamo-ledger.db`、`shared_prefs/minamo-ledger.xml`、`files/books.json` → `mv` 为 `databases/kioku-ledger.db` / `shared_prefs/kioku-ledger.xml`；`books.json` 写成 `{"current":"default","books":[{"id":"default","name":"","file":"kioku-ledger.db"}]}`（保留 u0_a508 属主 / 660–600 权限）；旧 `files/backup-relabel-1796578394938.json` 是 coinbook 时代 `schema 13` 快照（非 Minamo），保留未改；`import_refs` / `import_batches` 为 0。随后覆盖安装 `KiokuLedger-3.93.apk`（包名不变），Home / DB 919-1838-32-5-87-1-8-11 / prefs（`lang=zh`、`rates_cache_CNY`、`migrated_v1`、`budget`）全部保持，旧 `minamo-*` 数据文件无残留。若要重做：先备份再按此顺序迁移，App 未启动时改文件；新代码不会自动升级旧命名。**有意保留的 `minamo`**：包名 `com.kiokunominamo.ledger`、作者 `kioku-no-minamo` / 域名 `kiokunominamo.com`、GitHub 仓库（3.93 时仍叫 `minamo-ledger`，随后已统一改名 `kioku-ledger`）、历史 `CHANGELOG.md` / `Changelog.kt` 旧条目与旧版本验证行、`.idea`/工作区目录；`dim_ja.tsv` 的 `minamoto` 是读音，不是品牌。**不要**再把数据文件叫回 `minamo-*`：`KiokuBundle.FORMAT = "kioku-ledger-csv"`，只认 `kioku-ledger.db` 与 `SharedPreferences("kioku-ledger")`。
 - **仓库路径统一（post-3.93，docs-only，2026-12-22）**：GitHub repo 用 `gh repo rename` 从 `minamo-ledger` 改成 `kioku-ledger`（旧 URL 由 GitHub 自动跳转）；Aliyun bare 仓库 `git@8.133.191.135:/home/git/repositories/kioku-ledger.git`（旧目录已 mv，无旧路径）；Termux 工作区 `~/workspace/kioku-ledger`，其 `origin` / `backup` remote 与 `~/workspace/remotes/kioku-ledger.git` 同步改名。Windows 本地 `git remote set-url` 三个 remote 已更新；`ls-remote` 三端 main = `270db66`、tag v3.93 = `d6e8e25…`。此提交只动 README / HANDOFF / CHANGELOG，无代码 / APK 变化；v3.93 APK 的 About GitHub 链接原本已是新地址。
+- **共享设计内核（3.95）**：`kioku-design`（[GitHub](https://github.com/kioku-no-minamo/kioku-design)，tag `v0.1.0` / `0f78423`）以 **git submodule** 挂在 `shared/`；只含纯 Kotlin（`Type.kt` / `Tokens.kt` / `Appearance.kt` / `Colors.kt` / `Spring.kt`）和 `docs/M3E_NOTES.md`、`docs/COPY_STYLE.md`，零 `import android.*`。`build.ps1` / `build.sh` 同时编译 `app/src/main/java` + `shared/src`（80 文件 = 75 ledger + 5 shared）；`test_ledger.ps1` 显式加共享 5 源；共享仓库有独立 `tools/test_design.ps1`（29 项）。App 侧 `Palette.kt` 的 `AppTheme.dynamicRamps(ctx)` 读 Android system_accent*/system_neutral* → `Ramps`，`ThemeResolver.resolve(dark, preset, systemRamps, amoled)` 做全部纯解析；`AppearancePage` / 组件 / `MotionSpec` 仍是 App 代码。更新共享库：在 `kioku-design` 提交并 push → 在 ledger 的 `shared/` 切到新 commit → 提交 gitlink；`git submodule update --init --recursive` 初始化。**不要**把业务逻辑 / UI 组件 / 文案 strings 塞进共享库。
 - **旧 CSV / 备份**：`Vouchers.kt` 旧 hybrid CSV 仍带 Entry ID / Base amount / Base currency，走旧 `importVouchers` 路径；新 `ImportPage` 只走新系统（Kioku ZIP / Sprouts / Alipay / WeChat）。旧 `Sprouts` 解析在 `SproutsCsv.kt`。**旧 CSV 仍不携带 `notInBudget`，不回写子分类 id**；需要完整属性用 Kioku 包 / 同步 / 备份 JSON。**备份**：`BackupsPage` + `Store` / `Db`；整本 JSON 快照存 `files/`，恢复前自动快照当前状态；schema / 账本不匹配拒绝恢复；3.92 导入前也会生成 `backup-import-*.json`。旧 JSON 备份里的 `"app":"minamo-ledger"` 不参与校验（只看 schema/book），仍可列表 / 恢复。
+- **设计内核 / submodule（3.95）**：共享层目前只有纯 Kotlin 设计内核 + 2 份风格文档；Android 组件、资源字体 / 图标、文案 strings 不共享，所以两个 App 的组件行为仍需各自按 M3E 规范实现（Ledger 是 reference）。`Tokens.kt` 仍带着少数账本图表 / 右侧面板的尺寸 token（如 donutChart / paneMin）；对 intake 无害，后续需要更精简时再拆通用 / App 专属，不要动现有值。submodule 版本需手动推进；共享库变更先 push 共享仓库，否则 ledger 的 gitlink 指向远端不存在的 commit。`build.ps1` / `build.sh` 要求已 `git submodule update --init --recursive`；当前 Termux 工作区的 shared/ 需初始化（或用 GitHub HTTPS 拉取）。包装脚本 `test_design.ps1` 依赖同一套 `KIOKU_TOOLCHAIN`；未做 CI，靠各 App 本地脚本。
 - **外观（3.94）**：`Appearance.kt` 纯逻辑（`ColorMode` / 7 套 `ThemePreset` seed / `AppearanceRules` / `AmoledColors`）；`Palette.kt` 的 `AppTheme.of(ctx, dark, themeId, dynamicEnabled, amoled)` 同一套角色 / 明度映射，仅取色来源在 `dynamicRamps`（系统 accent/neutral）与 `presetRamps(preset)` 间切换；深色且 AMOLED 时覆盖 surface / 5 个 surfaceContainer 层级。`AppearancePage.kt`（id 13）四段 + 顶部当前外观卡：Theme 2 列色片、Dynamic Color 开关、Color Mode connected group、AMOLED 开关。`Store.themePreset/dynamicColor/colorMode/amoledDark` 读写 prefs（`theme_preset` 默认 kioku、`dynamic_color` 默认 true、`color_mode` 默认 system、`amoled_dark` 默认 false）；修改 → 存 prefs → `reopenAfterRecreate=true; act.recreate()` → `onCreate` 直接 `showPage(13)` 且 `pageOrigin=2`（返回回 Settings）。`MainActivity.isDark()` 用 `store.resolvedDark(systemDark)`；`themeColors()` 传三偏好；Widget 用同样解析。Dynamic Color 仅 API 31+ 且系统提供 ramp 时生效；选预设时若 Dynamic 开着自动写 `false`；不支持时开关禁用 + 说明。外观偏好设备级，不写 DB / 同步 / 导出包。
 - **桌面小组件**：`Widget.kt` + `res/layout/widget_ledger.xml` + `res/xml/ledger_widget_info.xml` + `values/widget_*`；3×2、`previewLayout`（31+）+ `previewImage`（26–30）；`onUpdate` / options changed 用 `goAsync()` + 单线程队列；品牌行带 16dp `brand_kioku_mark`，运行时 `setColorFilter(c.primary)`；预览样例数字必须固定、不能放真实账务数据。
 
 ## 6. M3E、动效、图标、品牌（3.57 重点）
 
 - **CJK 字体链（3.90）**：`Ui.kt` 的 `Font.of` — API 29+ `CustomFallbackBuilder` = Roboto → 主 CJK → 另一套打包 CJK（`jp = L.lang == "ja"`；日语 JP→SC，其余 SC→JP）。主 CJK 权重映射 400/500（请求 700 时 CJK 仍落 500）；拉丁 400/500/700 = Roboto regular/medium/bold。API 26–28 没有多家族 fallback，只加载主 CJK 单字体。Noto Sans SC 子集由 `tools/subset_cjk_font.py`（源 `NotoSansSC[wght].ttf`，不提交）生成：GB2312 level-1 + 符号 + `MODERN_EXTRA` 30 字（来自当前账本真实备注与 Changelog；加字前先跑 `check_fonts.py`）。Noto Sans JP 是完整 OTF（~4.5 MB/weight）。**About「記憶の水面」**：`AppInfo.BRAND_JP` 5 字由 `tools/subset_kioku_mincho.py`（源 `NotoSerifJP[wght].ttf`，不提交；wght=500；改名 Kioku Mincho）生成 `res/font/kioku_mincho.ttf`；`Font.mincho(ctx)` 加载；`SettingsView` 用 `styledSubstring(L.t("about_credit"), AppInfo.BRAND_JP, Font.mincho(ctx))` 仅对该 span 换字体（`TypefaceOnlySpan`）。**Mincho 子集只含 5 字，不能用于正文**；brand string 改动要同步 `AppInfo.BRAND_JP` + 重跑字体脚本 + `check_fonts.py`。About 牌面在中文 / 英文 / 日文界面渲染像素一致（都是同一 span，拉丁前缀 Roboto）；拉丁语界面仍是 `facies memoriae`（无品牌日文，不换字体）。`tools/check_fonts.py` 是这项改动的回归守卫，发版必跑。
-- **规范**：[M3E_NOTES](M3E_NOTES.md) 是强制的。一屏一个 primaryContainer hero；组卡 28 / tonal 卡 32 / 嵌面板 16 / hero 48 非对称；section = primary 竖条 + TitleLarge；M3E emphasized 字重（≥22sp→500，<22sp→700；body emphasized 用 `medium=true`）；connected button group 取代 segmented；M3E chip（12↔FULL）；full-round fields；expressive list（2dp gap / 外 16 内 4 / 选中 secondaryContainer + 非颜色线索）。
+- **规范**：[M3E_NOTES](../shared/docs/M3E_NOTES.md) 是强制的。一屏一个 primaryContainer hero；组卡 28 / tonal 卡 32 / 嵌面板 16 / hero 48 非对称；section = primary 竖条 + TitleLarge；M3E emphasized 字重（≥22sp→500，<22sp→700；body emphasized 用 `medium=true`）；connected button group 取代 segmented；M3E chip（12↔FULL）；full-round fields；expressive list（2dp gap / 外 16 内 4 / 选中 secondaryContainer + 非颜色线索）。
 - **Motion**：`Spring.kt`（纯 JVM，13 项断言：token、过冲、effects 不过冲、settle、缓存）→ `Motion.kt`（`SpringInterpolator`、`MotionSpec`、`runSprings/spatial/effects`）。旧 `Motion.emphasized* / standard* / SHORT/MEDIUM/LONG / PathInterpolator` **已删除**，不要再加回来；`check_m3e.py` 会拦。
   - spatial = 位置 / scale / rotation / 圆角 / 高度；允许过冲；effects = alpha / color；ζ=1 永不过冲。`runSprings` 同时驱动两种曲线。
   - **不要双倍缩放系统动画倍率**：`Motion.scaled` 不再乘 `ANIMATOR_DURATION_SCALE`；framework 自己做。`Motion.enabled` = `ValueAnimator.areAnimatorsEnabled()`；减少动态效果直接落终态。
@@ -111,9 +113,9 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 
 1. `AndroidManifest.xml`：versionCode +1 / versionName；`AppInfo.FALLBACK_VERSION` 同步。
 2. `CHANGELOG.md` 顶部 + `Changelog.kt` 顶部 Entry（中 / 英 / 日；la 回落英文）同版本同日期。
-3. 更新 README（当前版本 / 功能 / 限制 / 许可）与 HANDOFF §0/§3/§10–§12 的数字；`docs/M3E_NOTES` 只在规范变化时改。
+3. 更新 README（当前版本 / 功能 / 限制 / 许可）与 HANDOFF §0/§3/§10–§12 的数字；`shared/docs/M3E_NOTES.md` 只在规范变化时改。
 4. 全量验证：`test_ledger.ps1`、`check_i18n.py`、`check_m3e.py`、`check_fonts.py`、`build.ps1`、装机、SelfTest、截图、`git diff --check`。`verify_smoke.ps1` **按用户要求暂停，不要运行**（3.57 的 11/11 仅是历史记录）。
-5. `git add -A && git commit`（不得含 `Co-Authored-By: Claude`）→ annotated tag `v3.92` → 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.92..HEAD` = 0。
+5. 若改了设计内核：先在 `kioku-design` 提交 / push / tag（例 `v0.2.0`），在 ledger `shared/` 切到新 commit；`git add -A && git commit`（不得含 `Co-Authored-By: Claude`）→ annotated tag（当前 `v3.95`）→ 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.95..HEAD` = 0。
 6. **v3.92 schema 16→17** 在真机已迁移一次（`Db.addUidSupport`；`uidMap/uidOf/setUid/ensureUids`）。若 Termux `adb connect localhost:9999` 被拒（设备端 adbd 掉了），先 `su -c "setprop service.adb.tcp.port 9999; stop adbd; start adbd"` 再连；重启 adbd 后系统 IME 可能被切回 Gboard，结束前用 `adb shell ime set com.baidu.input_oppo/.ImeService` 恢复。
 
 ## 8. 关键文件
@@ -121,8 +123,8 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 | 文件 | 职责 |
 | --- | --- |
 | `MainActivity.kt` | 壳：AppBar、导航条 / 轨、FAB、页面切换（fade-through / shared-axis / container scale）、keyboard/insets、`navMotion/fabMotion/pillMotion`；不承载业务 |
-| `Spring.kt` / `Motion.kt` | M3E spring tokens + 闭式曲线（纯 JVM）/ Android 适配、`MotionSpec.runSprings` |
-| `Tokens.kt` / `Type.kt` / `Palette.kt` | Space/Size/Elev；15 个类型角色 + `emphasizedWeight`；Colors / Shape |
+| `shared/src/.../Spring.kt` / `Motion.kt` | 共享库的 M3E spring tokens + 闭式曲线（纯 JVM）/ Android 适配、`MotionSpec.runSprings` |
+| `shared/src/.../{Tokens,Type,Appearance,Colors}.kt` / `Palette.kt` | 共享 token / 15 个类型角色 / 主题预设与 Appearance 规则 / 纯色彩与 ThemeResolver；`Palette.kt` 仅留 Android `AppTheme` 动态色适配 + 账本分类色 |
 | `Components.kt` / `Ui.kt` | M3E 组件工厂（button、connected group、chip、section、card、list、pressScale/pressMorph）/ 通用 View + `DonutView`/`TrendView` + `Font`（Roboto→CJK→CJK fallback、`Font.mincho`、`styledSubstring`） |
 | `HomeView` / `HomeHelpers` / `HomeCalendar` / `HomeDetail` | 首页与记录详情 |
 | `StatsView` / `ReportsPage` | 统计（四口径范围栏 + 自适应趋势 + 全部图元下钻）/ 报表 |
@@ -134,12 +136,12 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 | `SearchPage.kt` / `SearchFacts.kt` | 搜索独立整页（条件 chips / 菜单 / 选择器 / 日期·金额 / 结果行 / 编辑返回） / 搜索事实纯逻辑（entryKind、amountMinor、categoryIds） |
 | `Dialogs` / `MainDialogs` / `DatePicker` / `TimePicker` / `MoreSheet` / `BottomSheet` / `RightPane` | 对话框、选择器、面板、右栏（FilterSheet 已在 3.89 删除） |
 | `Ledger.kt` / `Vouchers.kt` / `SproutsCsv.kt` / `CategoryOrder.kt` / `NoteSearch.kt` / `SearchFacts.kt` / `Currency.kt` / `Holidays.kt` | 纯逻辑（不依赖 Android）；`NoteSearch` = 备注字段 / 分词 / 匹配 / snippet 高亮；`SearchFacts` = 搜索类型 / 金额 / 科目汇总 |
-| `Store.kt` / `Db.kt` / `Sync.kt` / `RateFetch.kt` | 数据门面 / SQLite schema 16 / WebDAV / 汇率拉取 |
+| `Store.kt` / `Db.kt` / `Sync.kt` / `RateFetch.kt` | 数据门面 / SQLite schema 17 / WebDAV / 汇率拉取 |
 | `Widget.kt` + `res/layout/widget_ledger.xml` | 桌面小组件 |
 | `Changelog.kt` / `SelfTest.kt` / `L*.kt` | 更新日志 / 真机自检 / 四语表 |
 | `tools/check_i18n.py` / `check_m3e.py` / `check_fonts.py` / `test_ledger.ps1` / `verify_smoke.ps1` / `fetch_material_icons.py` / `davserver.py` | 守卫（含 CJK 字体覆盖）、测试、图标生成、联调 |
 | `tools/subset_cjk_font.py` / `subset_kioku_mincho.py` / `res/font/kioku_mincho.ttf` | Noto Sans SC 子集重建（GB2312 L1 + 30 现代字）/ Noto Serif JP 5 字 Mincho 子集重建 / About 专用明朝体 |
-| `docs/M3E_NOTES.md` / `COPY_STYLE.md` / `THIRD_PARTY_NOTICES.md` / `licenses/` | 设计规范 / 文案 / 归属 |
+| `shared/docs/M3E_NOTES.md` / `COPY_STYLE.md`（kioku-design submodule）/ `THIRD_PARTY_NOTICES.md` / `licenses/` | 设计规范 / 文案 / 归属 |
 
 ## 9. 坑（踩过的）
 
@@ -189,18 +191,19 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 - **桌面小组件**：`previewImage` 是固定样例（不能真实数字）；改 widget 品牌行 / 版式后要重生成 `widget_preview.png`；RemoteViews 不能用自定义 View，颜色用 `setInt(..., "setColorFilter", ...)` / `setTextColor`。
 - **深色 / 中文切系统**：不要忘记恢复 `cmd uimode night no` 与 `lang=en`；自动截图前看当前页面（语言切换会 `recreate()` 回首页）。
 
-## 10. 验证基线（2026-12-22 · v3.94 实测）
+## 10. 验证基线（2026-12-22 · v3.95 实测）
 
 ```
-纯逻辑                 490 passed, 0 failed（3.94 +8：ColorMode / ThemePreset 7 套 / Dynamic 支持门控 / 深色解析 / AMOLED 规则；3.92 bundle 9 项与 3.91 起全部保留）
+纯逻辑                 490 passed, 0 failed（ledger，包含 shared 5 个设计源；+ 独立 kioku-design 29 passed）
 ImportTableTest        98 passed + 真实样本 SKIP（改名后；改名前的真实样本副本曾 171 passed，已清理）
 check_i18n.py          zh=en=ja=la=626，used=552
 check_m3e.py           hard failures 0；warnings 0
-check_fonts.py         primary zh 556 / en 7 / ja 512 / la 0 缺字 0；fallback Changelog 1307 / hardcoded 317 缺字 0；Mincho 5 字 4,220 bytes（Kioku Mincho）
-SelfTest（真机）       22 项 PASS，schema 17，entries 919，failures=0（3.94 装好后复跑，KiokuLedgerSelfTest）
+check_fonts.py         primary zh 556 / en 7 / ja 512 / la 0 缺字 0；fallback Changelog 1312 / hardcoded 317 缺字 0；Mincho 5 字 4,220 bytes（Kioku Mincho）
+SelfTest（真机）       22 项 PASS，schema 17，entries 919，failures=0（3.95 装好后复跑，KiokuLedgerSelfTest）
 verify_smoke.ps1       按用户要求暂停（未运行；旧 3.57 的 11/11 仅历史）
-build.ps1              KiokuLedger-3.94.apk；79 源文件 / 325 类 / 11,484 KB / 11,759,958 bytes；SHA-256 26262801…4A3DD
+build.ps1              KiokuLedger-3.95.apk；80 源文件（75 ledger + 5 shared）/ 327 类 / 11,484 KB / 11,759,958 bytes；SHA-256 10375ACE…4463437
 设备                   1216×2640，ColorOS / Android 16；浅 / 深色 + 英文 / 中文截图
+3.95 重构（无 UI 改）  kioku-design submodule @ shared/（v0.1.0 / 0f78423）；抽出 Type/Tokens/Appearance/Colors/ThemeResolver/Spring；AppTheme 仅留 Dynamic 资源适配 + 账本分类色；M3E/COPY_STYLE 入 shared/docs；build 80 源 / 327 类；抽前 / 抽后 Home、Appearance（Dynamic）、Sakura 内容区逐像素 diff = 0（跳过状态栏）；490 ledger + 29 design tests；i18n 626/552；m3e 0/0；fonts 过（Changelog 1312 / Mincho 4,220）；安装 3.95 / 109；SelfTest 22 PASS；Home Dec 2026 ¥1,070.79 / ¥200.02 / −¥870.77 / 41；DB 919 / 1838 不变；APK 11,484 KB / 11,759,958 bytes / SHA-256 10375ACE…4463437
 3.94 回归              外观二级页（id 13）：Settings 摘要 Dynamic · Follow system；7 预设色片 / 当前外观卡；默认 Dynamic on、Follow system、Kioku、AMOLED off。点 Sakura → 停留 Appearance，粉调实时生效，dynamic_color=false、theme_preset=sakura；重开 Dynamic → 回系统 Material You（sakura 保留）；Light → 浅色页面 + 深色状态栏图标，Dark → 深色，Follow system → 回系统深色；AMOLED 开 → 背景 (0,0,0) / 容器 (13,13,13)，当前卡 Dark · AMOLED；恢复 Kioku / Dynamic on / Follow system / AMOLED off 后 force-stop 重启仍为默认动态深色；Home Dec 2026 ¥1,070.79 / ¥200.02 / −¥870.77 / 41；DB 919 / 1838 / 32 / 5 / 87 / 1 / 8 / 11 / refs 0 / batches 0；SelfTest 22 PASS；490 passed；i18n 626/552；m3e 0/0；fonts 过（zh 556 / en 7 / ja 512 / la 0；Changelog 1307；Mincho 4,220）；79 源 / 325 类；APK 11,484 KB / 11,759,958 bytes / SHA-256 26262801…4A3DD。恢复 476 / 0.9 / 深色 / en / Baidu IME / Home
 remote 改名（post-3.93，docs-only）  三个远端改为 kioku-ledger：GitHub repo 已 rename；Aliyun bare /home/git/repositories/kioku-ledger.git；Termux ~/workspace/kioku-ledger（含 backup bare）；本地/ Termux remote 与文档/ About URL 均已更新；三端 ls-remote main 270db66、tag v3.93 d6e8e25…；旧 Aliyun / Termux 路径已不存在；v3.93 APK 无需重打（其 About URL 已是新 GitHub 地址）
 3.93 回归              改名 + 设备数据迁移：DB/prefs/books.json → kioku-ledger.*，app 数据目录 grep minamo 空；升级 3.93 后 Home 2026年12月 ¥1,070.79 / ¥200.02 / −¥870.77 / 41 · 本月；DB 919 / 1838 / 32 / 5 / 87 / 1 / 8 / 11 / refs 0 / batches 0；About = Kioku Ledger · 版本 3.93（107）· kioku-no-minamo · 記憶の水面；APK badging application-label = Kioku Ledger；SelfTest 22 项 PASS（KiokuLedgerSelfTest）；482 passed；i18n 600/534；m3e 0/0；fonts 过（Changelog 1301；Mincho 4,220）；table_parser 合成 98 + 样本 SKIP；恢复 476 / 0.9 / 深色 / Baidu IME / Home（当前语言 zh 保留）

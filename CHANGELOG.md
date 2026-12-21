@@ -2,6 +2,17 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [3.95] — 2026-12-22 · versionCode 109 · schema 17（未变）
+
+### 重构：设计内核抽到 `kioku-design` submodule（无界面改动）
+
+- **共享仓库**：[kioku-no-minamo/kioku-design](https://github.com/kioku-no-minamo/kioku-design)（`v0.1.0`），以 **git submodule** 挂在 `shared/`；纯 Kotlin、无 Android import、无 Gradle / 无新依赖。
+- **共享内容**：`Type.kt`（`TypeRole`）、`Tokens.kt`（`Space` / `Size` / `Elev` / `Shape` / `StateLayer`）、`Appearance.kt`（`ColorMode` / 7 套 `ThemePreset` / `AppearanceRules` / `AmoledColors`）、`Colors.kt`（`Colors` 角色、纯 ARGB/HSV/线性光混色/合成色阶、`ThemeResolver.resolve`）、`Spring.kt`（`M3ESpring` / `SpringSpec` / `SpringCurve` / `SpringCurves`）。
+- **Android 侧只留薄适配**：`Palette.kt` 保留 `AppTheme.dynamicRamps(ctx)`（API 31+ 读 system_accent*/system_neutral* 交共享 `Ramps`）、旧的 `AppTheme.of(...)` 签名与账本专属 `categoryColor*`；`MotionSpec` / `SpringValue` / 页面组件不动。`android.graphics.Color` 依赖从共享颜色数学中移除，改为纯 bit/HSV 实现。
+- **风格文档随库走**：`M3E_NOTES.md`、`COPY_STYLE.md` 移到 `shared/docs/`（单一来源）；`README` / `HANDOFF` / `check_m3e.py` 指向该路径。`shared/README.md` 说明共享边界与 submodule 接入方式。
+- **构建 / 测试**：`build.ps1` / `build.sh` 自动编译 `shared/src/**/*.kt`；`test_ledger.ps1` 加共享 5 源（ledger 测试仍 490）；共享仓库独立 `tools/test_design.ps1` → 29 passed（色彩数学 / 色阶 / ThemeResolver / 外观规则 / M3E 弹簧）。
+- **UI 不变的证据**：抽出前与抽出后（同一默认状态：Dynamic / Follow system / Kioku / AMOLED off / English / 深色）的 Home、Appearance 以及 Sakura 预设页面，裁剪状态栏后的 App 内容区逐像素 diff 均为 **0**；schema 17 与设备数据 919 / 1838 不变。
+
 ## [3.94] — 2026-12-22 · versionCode 108 · schema 17（未变）
 
 ### 外观设置：Theme 预设 / Dynamic Color / Color Mode / AMOLED Dark Mode

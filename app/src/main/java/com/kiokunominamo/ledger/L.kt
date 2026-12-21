@@ -3,7 +3,7 @@ package com.kiokunominamo.ledger
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** 极简 i18n：中英双语，运行时切换。文案风格见 docs/COPY_STYLE.md。 */
+/** 极简 i18n：中英双语，运行时切换。文案风格见 shared/docs/COPY_STYLE.md。 */
 object L {
     var lang: String = "zh"
 

@@ -98,10 +98,10 @@ for relp in ("LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/Apache-2.0.txt", "li
     if not (ROOT / relp).exists():
         failures.append(f"missing license file {relp}")
 
-# 12) M3E doc must stay mandatory.
-notes = ROOT / "docs" / "M3E_NOTES.md"
+# 12) M3E doc must stay mandatory (shared design kernel submodule, v3.95+).
+notes = ROOT / "shared" / "docs" / "M3E_NOTES.md"
 if not notes.exists() or "强制" not in notes.read_text(encoding="utf-8"):
-    failures.append("docs/M3E_NOTES.md missing or no longer marked mandatory")
+    failures.append("shared/docs/M3E_NOTES.md missing or no longer marked mandatory")
 
 
 def line_of(text: str, pos: int) -> int:

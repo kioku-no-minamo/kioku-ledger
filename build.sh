@@ -42,10 +42,14 @@ javac -source 17 -target 17 -nowarn -encoding UTF-8 \
   $(find "$OUT/gen" -name '*.java') 2>&1 | grep -Ev 'bootstrap class path|source value 17|target value 17|suppress this warning' || true
 
 echo "==> kotlinc"
+if [ ! -d "$PROJ/shared/src" ]; then
+  echo "!! shared submodule missing: run git submodule update --init --recursive"
+  exit 1
+fi
 if kotlinc -jvm-target 17 -nowarn \
     -classpath "$PLATFORM:$OUT/classes" \
     -d "$OUT/classes" \
-    $(find "$PROJ/app/src/main/java" -name '*.kt') > "$OUT/kotlinc.log" 2>&1; then
+    $(find "$PROJ/app/src/main/java" "$PROJ/shared/src" -name '*.kt') > "$OUT/kotlinc.log" 2>&1; then
   grep -Ev "$FILTER" "$OUT/kotlinc.log" || true
 else
   echo "---- kotlinc 错误 ----"

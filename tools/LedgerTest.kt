@@ -1,5 +1,7 @@
 package com.kiokunominamo.ledger
 
+import com.kiokunominamo.design.*
+
 /**
  * 纯逻辑断言：不依赖 Android，由 `tools/test_ledger.ps1` 用 kotlinc 编译后执行。
  * 覆盖符号约定、平衡、反冲、净资产、月度口径——账务重构必须有这一层。

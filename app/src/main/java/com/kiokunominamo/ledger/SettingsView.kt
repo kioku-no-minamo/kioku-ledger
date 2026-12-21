@@ -1,5 +1,7 @@
 package com.kiokunominamo.ledger
 
+import com.kiokunominamo.design.*
+
 import android.app.Activity
 import android.content.Intent
 import android.graphics.drawable.InsetDrawable

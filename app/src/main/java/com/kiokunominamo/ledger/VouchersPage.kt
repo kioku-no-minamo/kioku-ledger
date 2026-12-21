@@ -1,5 +1,7 @@
 package com.kiokunominamo.ledger
 
+import com.kiokunominamo.design.*
+
 import android.app.Activity
 import android.view.Gravity
 import android.view.View

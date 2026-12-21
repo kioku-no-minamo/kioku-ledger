@@ -10,15 +10,20 @@
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
-![version](https://img.shields.io/badge/version-3.94-6750A4)
+![version](https://img.shields.io/badge/version-3.95-6750A4)
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 ![design](https://img.shields.io/badge/design-M3%20Expressive-6750A4)
 
 ---
 
-## 当前版本 · v3.94
+## 当前版本 · v3.95
 
-**versionCode 108**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+**versionCode 109**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
+
+**3.95（重构：设计内核抽到 `kioku-design` submodule · 无界面改动）**
+- 纯 Kotlin 设计内核移到共享仓库 [kioku-no-minamo/kioku-design](https://github.com/kioku-no-minamo/kioku-design)（`v0.1.0`），以 **git submodule** 挂在 `shared/`：`TypeRole`、`Space / Size / Elev / Shape / StateLayer`、`ColorMode / 7 套 ThemePreset / AppearanceRules / AmoledColors`、纯颜色数学与 `ThemeResolver`、`M3ESpring` 弹簧。
+- Android 侧只留薄适配：`Palette.kt` 的 `AppTheme.dynamicRamps(ctx)`（API 31+ 读 system accent → 共享 `Ramps`）、旧 `AppTheme.of(...)` 签名与账本专属 `categoryColor*`；页面组件 / `MotionSpec` / `SpringValue` 不动。`M3E_NOTES.md`、`COPY_STYLE.md` 移入 `shared/docs/`，作为两个 Kioku App 的单一风格来源。
+- `build.ps1` / `build.sh` 自动编译 `shared/src/**/*.kt`（80 源文件 = 75 ledger + 5 shared）；`tools/test_ledger.ps1` 纳入共享源（仍 490），共享仓库独立 `tools/test_design.ps1` → 29 passed。仍无 Gradle / AndroidX / 新依赖。抽出前后 Home / Appearance（Dynamic）/ Sakura 预设的 App 内容区逐像素 diff **0**；schema 17、设备数据不变。
 
 **3.94（外观设置：Theme 预设 / Dynamic Color / Color Mode / AMOLED Dark Mode）**
 - `设置 → Preferences → Appearance` 新增二级页（id 13）：顶部当前外观预览 + 7 套 **Theme** 预设（Kioku / Sakura / Matcha / Ocean / Amber / Lavender / Graphite；只换 seed，角色结构 / 明度映射 / 版式不变）。
@@ -170,6 +175,8 @@
 - **MIT License**：新增 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与完整第三方许可（Roboto / Material Symbols = Apache-2.0；Noto SC/JP = SIL OFL 1.1）。
 - **文档整理**：README / HANDOFF / M3E_NOTES / COPY_STYLE / CHANGELOG 全部按 3.57 现状重写，移走过时版本表、旧运维信息与不再成立的限制描述。
 
+**3.95 验证**：`shared/` submodule 指向 kioku-design `v0.1.0`（`0f78423`）；`build.ps1` **80 源文件 / 327 类**（75 ledger + 5 shared）；抽出前（v3.94）与抽出后（v3.95）同状态（Dynamic / Follow system / Kioku / AMOLED off / English / 深色）的 **Home、Appearance、Sakura 预设** 页面，跳过状态栏后 App 内容区逐像素 diff **0**；ledger **490 passed** + kioku-design **29 passed**（独立 `tools/test_design.ps1`）；i18n 626/552；m3e 0/0；字体通过（zh 556 / en 7 / ja 512 / la 0；Changelog 1312；Mincho 4,220）；真实样本清理后 `table_parser_test` 合成 98；真机安装 3.95 / 109，Home Dec 2026 ¥1,070.79 / ¥200.02 / −¥870.77 / 41；DB 919 / 1838 / 32 / 5 / 87 / 1 / 8 / 11，refs / batches 0；SelfTest 22 PASS（`KiokuLedgerSelfTest`）；**`KiokuLedger-3.95.apk` 11,484 KB / 11,759,958 bytes**，SHA-256 `10375ACEDA460A79CFC426B6CDD7ABC90F4B4C9F9508CD09E5FFF59C54463437`。
+
 **3.94 验证**：真机 ColorOS / Android 16（API 36），1216×2640，English / 深色 / density 476 / font 0.9 / Baidu IME——Settings → Preferences 新增 Appearance 行（摘要 Dynamic · Follow system）；进入 Appearance 二级页无截断、无 crash；默认 Dynamic Color 开 / Follow system / Kioku / AMOLED 关。点 **Sakura**：停留在 Appearance，实时换粉调、选中卡 / 色片 / 导航更新，`dynamic_color=false`，`theme_preset=sakura`；重新打开 Dynamic Color 即回系统 Material You（预设仍为 sakura）。**Color Mode**：Light → 浅色页面与深色状态栏图标；Dark → 深色；Follow system → 回系统深色。**AMOLED**：开启后背景像素 `(0,0,0)`、分组容器 `(13,13,13)` 仍分层，当前卡显示 Dark · AMOLED；再切回 Kioku / Dynamic on / Follow system / AMOLED off，Settings 摘要恢复 Dynamic · Follow system；force-stop 重启后仍为默认动态深色，DB **919 entries / 1838 postings** 与 `import_refs` / `import_batches` 0 未变；SelfTest **22 项 PASS**（`KiokuLedgerSelfTest`）；**490 passed**（+8 appearance）；i18n **626/552**；m3e **0/0**；字体守卫通过（zh 556 / en 7 / ja 512 / la 0；Changelog 1307；Mincho 4,220）；`table_parser_test` 合成 98 passed；**79 源文件 / 325 类**；`KiokuLedger-3.94.apk`（**11,484 KB / 11,759,958 bytes**，SHA-256 `262628016363B1F1CF465776FA04D993B173B5F2A162F2D9090C0458D2A4A3DD`）。
 
 **3.93 验证**：真机 ColorOS / Android 16，1216×2640，当前语言 中文 / 深色 / Baidu IME / density 476 / font 0.9——数据库、books.json 与 prefs 从 `minamo-*` 迁移为 `kioku-ledger.db` / `kioku-ledger.xml`，app 数据目录 grep 无 `minamo` 残留；升级 3.93 后 Home 2026年12月 **¥1,070.79 / ¥200.02 / −¥870.77 / 41 · 本月**；DB **919 entries / 1838 postings / 32 accounts / 5 tags / 87 merchants / 1 project / 8 rates / 11 rate_history / import_refs 0 / import_batches 0**；About 显示 **Kioku Ledger**、版本 3.93（versionCode 107）、`kioku-no-minamo · 記憶の水面`；APK badging `application-label: Kioku Ledger`；SelfTest **22 项 PASS**（`KiokuLedgerSelfTest`，failures=0）；**482 passed**；i18n **600/534**；`check_m3e.py` 0/0；字体守卫通过（Changelog 1301，Mincho 重新生成为 Kioku Mincho，4,220 bytes）；`table_parser_test` 合成 98 passed（真实样本副本已清理）；**77 源文件 / 316 类**；`KiokuLedger-3.93.apk`（**11,468 KB / 11,743,427 bytes**，SHA-256 `8B3679AAB2A17AD7F1D602F0C871985FD8FFFFAA64DEB72F2534194B7E0BBD77`）。
@@ -220,24 +227,30 @@
 | 桌面小组件 | 3×2：本月支出 + 预算进度（与首页同口径）；跟随主题预设 / Dynamic Color / Color Mode / AMOLED；四语 / 可缩放；点按回 App |
 | 语言 | 中文 / English / 日本語 应用内实时切换；另有 Latina（拉丁语）彩蛋 |
 | 字体 | 正文 Roboto + Noto Sans SC / JP（API 29+ 两套 CJK 互为 fallback；中文子集含 30 个现代常用字）；About「記憶の水面」专用 Noto Serif JP Medium 5 字明朝子集；`tools/check_fonts.py` 守卫 |
-| 设计 | **Material 3 Expressive 是全项目强制规范**，不是只做某一页；见 [docs/M3E_NOTES.md](docs/M3E_NOTES.md) |
+| 设计 | **Material 3 Expressive 是全项目强制规范**，不是只做某一页；规范与文案风格在共享仓库 [shared/docs/M3E_NOTES.md](shared/docs/M3E_NOTES.md) / [shared/docs/COPY_STYLE.md](shared/docs/COPY_STYLE.md) |
 
 ## M3 Expressive 设计系统（强制）
 
-> 改 UI 前先读 [docs/M3E_NOTES.md](docs/M3E_NOTES.md)。它是规范，不是灵感板。
+> 改 UI 前先读 [shared/docs/M3E_NOTES.md](shared/docs/M3E_NOTES.md)。它是规范，不是灵感板。
 
 - **层级**：每屏一个 `primaryContainer` hero（非对称大圆角 48/48/16/48 或 32/16）；辅助结论用 secondary / tertiary tonal 卡；分组用 `surfaceContainerLow` 28dp + 内嵌 `surfaceContainerHigh` 16dp；section = primary 竖条 + `TitleLarge`。
 - **排版**：M3E emphasized —— Display / Headline / TitleLarge 用 500；TitleMedium / TitleSmall / Label* 用 700；Body emphasized = 500。金额自动缩字；无裸字号。
 - **形状**：`Shape` 阶梯 4/8/12/16/20/28/32/48/full；语义角色而不是全局放大：hero 48、组卡 28、tonal 卡 32、内嵌 16、chip 12↔full、dialog 28。
 - **组件**：`m3Button`（40dp / pill / 20dp icon / label 700）、`m3ConnectedButtonGroup`（替代基线 segmented）、M3E chips、分段列表（2dp gap / 外 16 内 4 / 选中 secondaryContainer + 非颜色线索）、full-round fields、M3E picker、弹性 FAB。
 - **颜色**：只用 `Colors` 角色 + `withAlpha` / `mix`；主结论 primaryContainer、支持 / 选中 secondaryContainer、第三结论 tertiaryContainer、中性 surface 阶梯；动态取色 + 深浅色都验证。
-- **动效**：**物理弹簧**，不是时长表。`Spring.kt` 实现闭式阻尼响应；`M3ESpring` 提供 expressive / standard 的 fast / default / slow spatial & effects 令牌；`MotionSpec.runSprings` 同时驱动 spatial（位置 / 尺寸 / 圆角，可过冲）与 effects（alpha / 颜色，不过冲）。见 [§8 of M3E_NOTES](docs/M3E_NOTES.md)。
+- **动效**：**物理弹簧**，不是时长表。`shared/src/com/kiokunominamo/design/Spring.kt` 实现闭式阻尼响应；`M3ESpring` 提供 expressive / standard 的 fast / default / slow spatial & effects 令牌；`MotionSpec.runSprings` 同时驱动 spatial（位置 / 尺寸 / 圆角，可过冲）与 effects（alpha / 颜色，不过冲）。见 [§8 of M3E_NOTES](shared/docs/M3E_NOTES.md)。
 - **图标**：Material Symbols Rounded（weight 500 / 选中 FILL=1）；`cat_*` / `cat_*_line`、`ui_*` / `ui_*_fill`、`ic_*` 由 `tools/fetch_material_icons.py` 生成。
 - **品牌**：Kioku Drop · 一滴 · 二重波；`brand_kioku_mark.xml` 跟随动态色，用于 About 品牌盘、Reports hero orb、空状态与小组件；应用图标为靛蓝→水青渐变 + 浅水圆盘 + 靛蓝 bead / 双涟漪（不含 ¥ 与文字）。
 
 静态守卫：`python tools/check_m3e.py`（禁止旧 motion / 裸 duration / 已废弃 segmented button / 静态 launcher 位图嵌 About 等）。
 
 ## 构建
+
+先拉 submodule（共享设计内核 `shared/` → [kioku-design](https://github.com/kioku-no-minamo/kioku-design)）：
+
+```bash
+git submodule update --init --recursive
+```
 
 ### Termux（设备本地）
 
@@ -263,7 +276,7 @@ Windows 默认工具链：`C:\ProgramData\kioku-ledger-toolchain`（`kotlinc` + 
 - **keystore 必须与已装包一致**：换签名会 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`；Windows 侧用的是从设备复制的调试密钥。
 - `build.sh` 与 `build.ps1` 是同一链路的两份实现（`aapt2 compile --dir` → link → javac(R) → kotlinc → d8 → zipalign → apksigner），改参数时两边同步。
 - `deploy.ps1` 用于本机联调（构建 / 安装 / 启动 / 截图 / logcat）；具体 SSH / adb 地址走本机脚本参数，不写进公开文档。
-- 测试：`tools/test_ledger.ps1`（纯 JVM 逻辑断言，含 spring 曲线与 KiokuBundle 往返校验）、`tools/table_parser_test.ps1`（ImportTable 解析；真实样本副本已清理，当前合成 98 项，清理前真实样本+合成 171 项）、`python tools/check_i18n.py`、`python tools/check_m3e.py`、`python tools/check_fonts.py`（四语 CJK 主字体 + fallback + Mincho 子集守卫）。真机 `tools/verify_smoke.ps1` **按用户要求暂停**（旧 3.57 的 11/11 仅历史记录）；`verify_transfer.ps1` 仍只做过编译级维护、未整跑。
+- 测试：`tools/test_ledger.ps1`（纯 JVM 逻辑断言；含 `shared/src` 的 5 个设计内核源与 spring / appearance 断言，共 490 项）、`shared/tools/test_design.ps1`（共享仓库独立测试，29 项）、`tools/table_parser_test.ps1`（ImportTable 解析；真实样本副本已清理，当前合成 98 项，清理前真实样本+合成 171 项）、`python tools/check_i18n.py`、`python tools/check_m3e.py`、`python tools/check_fonts.py`（四语 CJK 主字体 + fallback + Mincho 子集守卫）。真机 `tools/verify_smoke.ps1` **按用户要求暂停**（旧 3.57 的 11/11 仅历史记录）；`verify_transfer.ps1` 仍只做过编译级维护、未整跑。
 - 快速安装：`adb install -r KiokuLedger-<version>.apk`；或 `.\deploy.ps1 -SkipBuild -NoShot`。
 
 ### 为什么不用 Gradle
@@ -314,17 +327,18 @@ Windows 默认工具链：`C:\ProgramData\kioku-ledger-toolchain`（`kotlinc` + 
 ```
 kioku-ledger/
 ├── LICENSE / THIRD_PARTY_NOTICES.md / licenses/   # MIT + Apache-2.0 + OFL-1.1
-├── README.md / CHANGELOG.md / docs/               # 当前说明、历史、M3E / HANDOFF / COPY_STYLE
+├── README.md / CHANGELOG.md / docs/               # 当前说明、历史、HANDOFF（M3E / COPY_STYLE 已移入 shared/docs）
+├── shared/                                          # git submodule → kioku-design（v0.1.0）：纯 Kotlin 设计内核 + 风格文档
 ├── build.sh / build.ps1 / deploy.ps1               # 无 Gradle 构建 / 本机部署
 ├── tools/                                          # 纯逻辑测试、i18n / M3E / 字体守卫、字体子集、图标生成、真机冒烟、davserver
 ├── preview/                                        # Kioku Drop 启动图标预览（SVG）
 └── app/src/main/
     ├── AndroidManifest.xml
-    ├── java/com/kiokunominamo/ledger/              # 79 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
+    ├── java/com/kiokunominamo/ledger/              # 75 个 Kotlin 文件（MVVM 无、单 Activity + 自绘 View）
     │   ├── MainActivity.kt                         # 壳：AppBar / 导航 / FAB / 页面与容器过渡 / 面板
-    │   ├── Spring.kt / Motion.kt                   # M3E 弹簧曲线 + Android 适配
-    │   ├── Tokens.kt / Type.kt / Palette.kt        # 尺寸 / 字阶 / 动态色与形状 / AppTheme（Dynamic、预设 seed、AMOLED）
-    │   ├── Appearance.kt / AppearancePage.kt      # 外观偏好 / 预设 / 模式 / AMOLED 规则 + 外观二级页（id 13）
+    │   ├── Motion.kt                               # 弹簧的 Android 适配（曲线 / token 在 shared/src/.../Spring.kt）
+    │   ├── Palette.kt                              # AppTheme Android 适配（Dynamic Color 读系统资源）+ 账本分类色
+    │   ├── AppearancePage.kt                       # 外观二级页（id 13；预设 / 模式 / AMOLED 规则在 shared/src）
     │   ├── Components.kt / Ui.kt                   # 组件工厂 / 通用 View 与自绘图表
     │   ├── Ledger.kt / Vouchers.kt / CategoryOrder.kt / Currency.kt / Holidays.kt   # 纯逻辑
     │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 17 / WebDAV / 汇率
@@ -336,6 +350,8 @@ kioku-ledger/
     │   ├── AmountPad.kt / MoreSheet.kt / BottomSheet.kt / Keypad.kt / SearchPage.kt / SearchFacts.kt
     │   ├── Widget.kt / HomeCalendar.kt / HomeDetail.kt / RightPane.kt / SelfTest.kt / Changelog.kt
     │   └── L.kt / LJp.kt / LLa.kt                  # 四语（zh+en / ja / la）
+    ├── shared/src/com/kiokunominamo/design/         # submodule：Type.kt / Tokens.kt / Appearance.kt / Colors.kt / Spring.kt（纯 Kotlin）
+    ├── shared/docs/                                 # submodule：M3E_NOTES.md / COPY_STYLE.md（规范单一来源）
     └── res/
         ├── drawable/                               # Rounded 图标 + Kioku Drop 启动图标 / 品牌 mark
         ├── drawable-nodpi/widget_preview.png       # 小组件预览（固定样例数字）

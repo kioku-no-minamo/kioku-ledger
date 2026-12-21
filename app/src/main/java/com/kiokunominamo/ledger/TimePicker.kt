@@ -1,5 +1,7 @@
 package com.kiokunominamo.ledger
 
+import com.kiokunominamo.design.*
+
 import android.app.Activity
 import android.text.Editable
 import android.text.InputFilter
