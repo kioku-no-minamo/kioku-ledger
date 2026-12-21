@@ -376,4 +376,10 @@ kioku-ledger/
 
 **品牌**：Kioku Ledger / kioku-ledger、Kioku Drop 标记与启动图标为 kioku-no-minamo 的原创作品，随项目按 MIT 发布。
 
-**致谢**：Roboto / Material Symbols / Noto 的 Google、Adobe 与开源字体社区；没有 AndroidX 与 Compose，所有界面都是手写 View。
+## Acknowledgements
+
+开发过程中使用了 DeepSeek 协助；本项目使用了 AI 辅助开发（AI-assisted development），包括代码、测试与文档的编写与审阅。所有设计决策、数据与最终发布由作者负责。
+
+Development was assisted by DeepSeek and used AI-assisted development for code, tests and documentation; all design decisions, data and final releases remain the author's responsibility.
+
+同时感谢 Roboto / Material Symbols / Noto 的 Google、Adobe 与开源字体社区；没有 AndroidX 与 Compose，所有界面都是手写 View。
