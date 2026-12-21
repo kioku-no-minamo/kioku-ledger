@@ -7,6 +7,8 @@
 
 **GitHub**：<https://github.com/kioku-no-minamo/kioku-ledger> · **作者**：kioku-no-minamo（記憶の水面）
 
+> **快速交接**：[HANDOFF.md](HANDOFF.md)（简版） · **详细交接**：[docs/HANDOFF.md](docs/HANDOFF.md)
+
 ![minSdk](https://img.shields.io/badge/minSdk-26-3DDC84)
 ![targetSdk](https://img.shields.io/badge/targetSdk-36-3DDC84)
 ![kotlin](https://img.shields.io/badge/kotlin-2.x-7F52FF)
@@ -21,7 +23,7 @@
 **versionCode 109**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
 
 **3.95（重构：设计内核抽到 `kioku-design` submodule · 无界面改动）**
-- 纯 Kotlin 设计内核移到共享仓库 [kioku-no-minamo/kioku-design](https://github.com/kioku-no-minamo/kioku-design)（`v0.1.0`），以 **git submodule** 挂在 `shared/`：`TypeRole`、`Space / Size / Elev / Shape / StateLayer`、`ColorMode / 7 套 ThemePreset / AppearanceRules / AmoledColors`、纯颜色数学与 `ThemeResolver`、`M3ESpring` 弹簧。
+- 纯 Kotlin 设计内核移到共享仓库 [kioku-no-minamo/kioku-design](https://github.com/kioku-no-minamo/kioku-design)（当前 `v0.1.1`），以 **git submodule** 挂在 `shared/`：`TypeRole`、`Space / Size / Elev / Shape / StateLayer`、`ColorMode / 7 套 ThemePreset / AppearanceRules / AmoledColors`、纯颜色数学与 `ThemeResolver`、`M3ESpring` 弹簧。
 - Android 侧只留薄适配：`Palette.kt` 的 `AppTheme.dynamicRamps(ctx)`（API 31+ 读 system accent → 共享 `Ramps`）、旧 `AppTheme.of(...)` 签名与账本专属 `categoryColor*`；页面组件 / `MotionSpec` / `SpringValue` 不动。`M3E_NOTES.md`、`COPY_STYLE.md` 移入 `shared/docs/`，作为两个 Kioku App 的单一风格来源。
 - `build.ps1` / `build.sh` 自动编译 `shared/src/**/*.kt`（80 源文件 = 75 ledger + 5 shared）；`tools/test_ledger.ps1` 纳入共享源（仍 490），共享仓库独立 `tools/test_design.ps1` → 29 passed。仍无 Gradle / AndroidX / 新依赖。抽出前后 Home / Appearance（Dynamic）/ Sakura 预设的 App 内容区逐像素 diff **0**；schema 17、设备数据不变。
 
@@ -328,7 +330,7 @@ Windows 默认工具链：`C:\ProgramData\kioku-ledger-toolchain`（`kotlinc` + 
 kioku-ledger/
 ├── LICENSE / THIRD_PARTY_NOTICES.md / licenses/   # MIT + Apache-2.0 + OFL-1.1
 ├── README.md / CHANGELOG.md / docs/               # 当前说明、历史、HANDOFF（M3E / COPY_STYLE 已移入 shared/docs）
-├── shared/                                          # git submodule → kioku-design（v0.1.0）：纯 Kotlin 设计内核 + 风格文档
+├── shared/                                          # git submodule → kioku-design（v0.1.1）：纯 Kotlin 设计内核 + 风格文档
 ├── build.sh / build.ps1 / deploy.ps1               # 无 Gradle 构建 / 本机部署
 ├── tools/                                          # 纯逻辑测试、i18n / M3E / 字体守卫、字体子集、图标生成、真机冒烟、davserver
 ├── preview/                                        # Kioku Drop 启动图标预览（SVG）
