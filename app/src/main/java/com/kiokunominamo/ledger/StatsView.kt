@@ -408,7 +408,8 @@ internal class StatsPage(private val act: MainActivity) {
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(inset, 0, inset, 0)
             },
-            FrameLayout.LayoutParams(MATCH, MATCH)
+            // 与 Home 的 monthSwitcher 一致：文字按自身高度测量，在 56dp 胶囊内垂直居中。
+            FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER)
         )
         val prev = with(act) {
             iconButton(R.drawable.ic_chevron_left, tint = c.onSurface) { shiftRange(-1) }
