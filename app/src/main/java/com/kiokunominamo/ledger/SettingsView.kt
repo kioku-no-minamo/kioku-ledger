@@ -22,7 +22,8 @@ private const val GITHUB_URL = "https://github.com/kioku-no-minamo/kioku-ledger"
  * 3.57 起按 M3E 重排列表：四个分组各有一个 primary 竖条 + TitleLarge 的分组标题，
  * 下面是 28dp `surfaceContainerLow` 分组托盘，托盘内每行是 16dp `surfaceContainerHigh`
  * 圆角分段，之间只留 2dp 间隙（没有通栏分隔线）；40dp tonal 图标井 + 标题 / 当前值 / 箭头。
- * 行按压走 fast spatial 弹簧（pressScale）和贴合圆角的 ripple。About 保持 28dp 品牌卡。
+ * 行按压走 fast spatial 弹簧（pressScale）和贴合圆角的 ripple。About 沿用同一套外部
+ * section 标题，下方保持 28dp 品牌卡，版本胶囊作为标题行右侧的 trailing。
  *
  * 页面只负责把分组排出来；具体动作（语言 / 币种 / 预算 / 账本 / 备份 / 同步…）还是调宿主的
  * 对话框与导航入口（`act.askXxx()` / `act.showPage(...)`）。跨页状态 `month` 也仍由 Activity 持有。
@@ -164,7 +165,7 @@ internal class SettingsPage(private val act: MainActivity) {
             )
         )
 
-        val g3 = aboutCard()
+        val g3 = aboutSection()
 
         // 宽屏（≥840dp）：设置页排两列；超宽（≥1200dp）排三列，别让一行拉出 1600dp。
         // 左列是「怎么说 / 怎么记」，中列是「管理 / 同步」，右列是「关于」。
@@ -221,10 +222,21 @@ internal class SettingsPage(private val act: MainActivity) {
      * M3E editorial 分组：共享 [Components.m3SectionHeader]（primary 竖条 + TitleLarge 强调），
      * 下方 12dp 接 28dp 的列表组。组与组之间由调用方给 24–32dp（这里是 [Space.xxl]）。
      */
-    private fun settingsSection(title: String, group: LinearLayout): LinearLayout {
+    private fun settingsSection(
+        title: String,
+        group: LinearLayout,
+        trailingView: View? = null
+    ): LinearLayout {
         val section = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val header = with(Components) { ctx.m3SectionHeader(title, "", c) }
+        if (trailingView != null) {
+            header.addView(
+                trailingView,
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = ctx.dp(Space.s) }
+            )
+        }
         section.addView(
-            with(Components) { ctx.m3SectionHeader(title, "", c) },
+            header,
             LinearLayout.LayoutParams(MATCH, WRAP)
         )
         section.addView(group, LinearLayout.LayoutParams(MATCH, WRAP).apply {
@@ -352,7 +364,8 @@ internal class SettingsPage(private val act: MainActivity) {
     // ---------------------------------------------------------------- 关于
 
     /**
-     * 设置 → 关于：从「一张普通设置卡 + 两行列表项」改成有意图的品牌卡。
+     * 设置 → 关于：与其它设置区块共用外部 section 标题（primary 竖条 + TitleLarge），
+     * 下方承载有意图的品牌卡。版本胶囊是标题行的 trailing，长按仍保留自检入口。
      *
      * M3E 的做法：大圆角容器（XL）承载品牌；版本号变成可长按的 tonal 胶囊（保留自检入口）；
      * Changelog / GitHub 收进同一排 tonal / outlined 按钮，不再把长 URL 当成一行设置值；
@@ -363,43 +376,12 @@ internal class SettingsPage(private val act: MainActivity) {
      * 「版本 x.y」本身（uiautomator / TalkBack 都能直接找到）。其余结构、品牌标记、
      * 署名与所有文案保持原样。
      */
-    private fun aboutCard(): LinearLayout {
+    private fun aboutSection(): LinearLayout {
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ctx.roundBg(c.surfaceContainerHigh, Shape.XL)
             setPadding(ctx.dp(Space.xl), ctx.dp(Space.l), ctx.dp(Space.xl), ctx.dp(Space.l))
         }
-
-        // 顶部：About 小标题 + 版本胶囊（长按版本仍跑 22 项真机自检）。
-        val top = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        top.addView(
-            ctx.txt(L.t("about"), TypeRole.LabelMedium.size, c.primary, heavy = true),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-        val versionText = "${L.t("version")} ${AppInfo.versionName(ctx)}"
-        val versionPill = ctx.txt(versionText, TypeRole.LabelMedium.size, c.onSecondaryContainer, heavy = true).apply {
-            // 48dp 触摸靶 + 32dp 视觉胶囊：底色上下各 inset 8dp，文字仍在 48dp 里居中。
-            background = InsetDrawable(
-                ctx.roundBg(c.secondaryContainer, Shape.FULL),
-                0, ctx.dp(Space.s), 0, ctx.dp(Space.s)
-            )
-            gravity = Gravity.CENTER
-            setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), 0)
-            minimumHeight = ctx.dp(Size.touchMin)
-            maxLines = 1
-            isClickable = true
-            contentDescription = versionText
-            setOnLongClickListener {
-                SelfTest.run(store)
-                act.toast(L.t("saved"))
-                true
-            }
-        }
-        top.addView(versionPill, LinearLayout.LayoutParams(WRAP, ctx.dp(Size.touchMin)))
-        card.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // 品牌行：动态色的 Kioku Drop 标记 + 应用名 + GitHub / 水面署名。
         // 不再把 launcher 位图嵌在设置卡里——品牌标记应该跟随当前动态主题色。
@@ -426,7 +408,7 @@ internal class SettingsPage(private val act: MainActivity) {
             names,
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = ctx.dp(Space.m) }
         )
-        card.addView(brand, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(Space.xs) })
+        card.addView(brand, LinearLayout.LayoutParams(MATCH, WRAP))
 
         card.addView(
             ctx.txt(L.t("about_text"), TypeRole.BodyMedium.size, c.onSurfaceVariant).apply {
@@ -491,7 +473,30 @@ internal class SettingsPage(private val act: MainActivity) {
             gravity = Gravity.CENTER_HORIZONTAL
             topMargin = dp(Space.s)
         })
-        return card
+        return settingsSection(L.t("about"), card, aboutVersionPill())
+    }
+
+    /** About 标题行 trailing：版本胶囊；长按仍跑 22 项真机自检。 */
+    private fun aboutVersionPill(): View {
+        val versionText = "${L.t("version")} ${AppInfo.versionName(ctx)}"
+        return ctx.txt(versionText, TypeRole.LabelMedium.size, c.onSecondaryContainer, heavy = true).apply {
+            // 48dp 触摸靶 + 32dp 视觉胶囊：底色上下各 inset 8dp，文字仍在 48dp 里居中。
+            background = InsetDrawable(
+                ctx.roundBg(c.secondaryContainer, Shape.FULL),
+                0, ctx.dp(Space.s), 0, ctx.dp(Space.s)
+            )
+            gravity = Gravity.CENTER
+            setPadding(ctx.dp(Space.m), 0, ctx.dp(Space.m), 0)
+            minimumHeight = ctx.dp(Size.touchMin)
+            maxLines = 1
+            isClickable = true
+            contentDescription = versionText
+            setOnLongClickListener {
+                SelfTest.run(store)
+                act.toast(L.t("saved"))
+                true
+            }
+        }
     }
 
     /** 品牌标记：primaryContainer 圆 + tint 的 Kioku Drop（bead + 两圈涟漪）；跟随动态色。 */
