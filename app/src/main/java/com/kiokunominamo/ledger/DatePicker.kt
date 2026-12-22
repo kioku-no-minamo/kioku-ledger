@@ -31,7 +31,8 @@ import java.util.Locale
  * - 换月：网格用 spatial（横向 16dp→0，轻微过冲）+ effects（alpha）两条弹簧入场，
  *   旧网格立刻移除，第一帧就是新月份，不会出现旧内容闪回。
  *
- * 对话框一侧（[MdDialog.show]）会识别本控件，为它放宽页边 / 内边距，保证 7 列都 ≥48dp。
+ * 对话框一侧（[MdDialog.show]）会识别本控件：内容贴齐对话框宽度，外侧保留页边；
+ * 窄屏放不下 7 个 48dp 日格时才收窄页边。
  */
 class MiniDatePicker(
     private val act: Activity,

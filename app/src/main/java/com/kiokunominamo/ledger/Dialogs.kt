@@ -202,10 +202,13 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         dismissing = false
         motion?.cancel()
         motion = null
-        // 日期选择器要保证 7 列日格都 ≥48dp 触摸宽度：这一类对话框只把「内容」铺到全宽
-        // （左右只留 8dp 页边），标题 / 正文 / 动作仍然保持 24dp 内边距；普通对话框照常 24dp。
+        // 日期选择器只把「内容」铺到全宽，标题 / 正文 / 动作仍然保持 24dp 内边距。
+        // 外边距先用普通对话框的 24dp；只有窄屏放不下 7 个 48dp 日格时，才逐步收窄到 8dp。
         val picker = contentView is MiniDatePicker && !fullscreen
-        val edgeDp = if (picker) Space.s else Size.dialogEdge / 2f
+        val dm = act.resources.displayMetrics
+        val pickerEdgeDp = ((dm.widthPixels / dm.density - 7f * Size.touchMin) / 2f)
+            .coerceIn(Space.s, Size.dialogEdge / 2f)
+        val edgeDp = if (picker) pickerEdgeDp else Size.dialogEdge / 2f
         val rootSide = if (picker) 0f else Space.xl
         val root = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
@@ -268,7 +271,6 @@ class MdDialog(private val act: Activity, private val c: Colors) {
             if (contentHeightDp == null && !fullscreen) {
                 // 先量再定高：之前用 post 在弹窗显示后才改高度，会导致弹窗「落定后又缩一下」，
                 // 看起来像整块往下移动。这里在 addView 之前就把高度算好。
-                val dm = act.resources.displayMetrics
                 val cap = (dm.heightPixels * 0.72f).toInt()
                 // 量的宽度必须是**内容**的真实宽度：窗口宽（左右各 24dp 边距、最大 400dp）
                 // 再减掉对话框自己的左右内边距。原来拿 88% 屏宽去量，比实际宽了 100 多 px，
