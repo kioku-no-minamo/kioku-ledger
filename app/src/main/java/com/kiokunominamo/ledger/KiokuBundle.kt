@@ -8,7 +8,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * Kioku Ledger 自己的无损 CSV 包（3.92 / schema 17）。
+ * Kioku Ledger 自己的无损 CSV 包（3.92 引入；schema 跟随 Ledger.SCHEMA，当前 18）。
  *
  * 一个 `.zip`，里面是若干 RFC 4180 标准 CSV（UTF-8，不带 BOM）：
  * - manifest.csv：格式版本 / schema / app 版本 / 导出时间 / 账本名 / 本位币；
@@ -27,7 +27,15 @@ data class MAccount(
     val isGroup: Boolean = false, val archived: Boolean = false, val deleted: Boolean = false,
     val sortOrder: Int = 0, val legacyKey: String = "", val channel: String = "",
     val currency: String = BASE_DEFAULT, val groupKey: String = "", val updatedAt: Long = 0L
-)
+) {
+    /** Credit card 组始终按信用方向校验；落库前由 KiokuImport 规范成 LIABILITY。 */
+    val ledgerType: AccType
+        get() = if (!isGroup && AccountGroups.normalize(groupKey) == AccountGroups.CREDIT &&
+            (type == AccType.ASSET || type == AccType.LIABILITY)
+        ) AccType.LIABILITY else type
+
+    val balanceSign: Long get() = ledgerType.balanceSign
+}
 
 data class MEntry(
     val uid: String, val date: String, val time: String = "", val memo: String = "",
@@ -214,7 +222,9 @@ object KiokuBundle {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             for ((name, bytes) in payloads) {
-                zip.putNextEntry(ZipEntry(name))
+                // 固定条目时间：ZipEntry 默认取当前时钟，导出跨过 DOS 2 秒边界时字节会不同，
+                // 既破坏「同一数据导出字节稳定」，也让往返测试偶发失败。
+                zip.putNextEntry(ZipEntry(name).apply { time = 0L })
                 zip.write(bytes)
                 zip.closeEntry()
             }
@@ -420,7 +430,7 @@ object KiokuBundle {
             if (legs.any { acc[it.accountUid]?.isGroup == true }) throw BundleException("group_account:${e.uid}")
             // 复式平衡按账户类型方向：资产 / 费用借记为正，负债 / 权益 / 收入贷记为正。
             // 收入凭证两条腿都是正数（借资产、贷收入），不能用原始 sum==0 判断！
-            val signed = legs.sumOf { p -> (acc[p.accountUid]?.type?.balanceSign ?: 1L) * p.amountMinor }
+            val signed = legs.sumOf { p -> (acc[p.accountUid]?.balanceSign ?: 1L) * p.amountMinor }
             if (signed != 0L) throw BundleException("unbalanced:${e.uid}")
             try {
                 java.time.LocalDate.parse(e.date)

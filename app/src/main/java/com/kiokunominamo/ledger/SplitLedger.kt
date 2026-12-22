@@ -98,7 +98,7 @@ object SplitLedger {
             leg.amountMinor
         }
         if (b <= 0L) return null
-        val sign = (if (leg.debit) 1L else -1L) * a.type.balanceSign
+        val sign = (if (leg.debit) 1L else -1L) * a.balanceSign
         return if (foreign) {
             Posting(
                 a.id, b * sign, projectId, merchantId,
@@ -199,7 +199,7 @@ object SplitLedger {
         val baseU = up(base)
         return e.postings.map { p ->
             val a = accounts[p.accountId]
-            val sign = a?.type?.balanceSign ?: 1L
+            val sign = a?.balanceSign ?: 1L
             val debit = p.amountMinor * sign >= 0L
             val origCur = up(p.origCurrency)
             val foreign = origCur.isNotEmpty() && origCur != baseU
@@ -263,11 +263,11 @@ object SplitLedger {
             if (foreign && rate <= 0L) return null
             val amount = blMag
             val candidate = if (income) {
-                if (foreign) Ledger.incomeFx("", amount, blCur, rate, pa.id, ba.id)
-                else Ledger.income("", amount, pa.id, ba.id)
+                if (foreign) Ledger.incomeFx("", amount, blCur, rate, pa.id, ba.id, accountType = ba.ledgerType)
+                else Ledger.income("", amount, pa.id, ba.id, accountType = ba.ledgerType)
             } else {
-                if (foreign) Ledger.expenseFx("", amount, blCur, rate, pa.id, ba.id)
-                else Ledger.expense("", amount, pa.id, ba.id)
+                if (foreign) Ledger.expenseFx("", amount, blCur, rate, pa.id, ba.id, accountType = ba.ledgerType)
+                else Ledger.expense("", amount, pa.id, ba.id, accountType = ba.ledgerType)
             }
             if (candidate.postings.any { it.amountMinor == 0L }) return null
             if (!samePostings(e, candidate)) return null
@@ -286,7 +286,7 @@ object SplitLedger {
             // 转账：借 = 转入（to），贷 = 转出（from），与 Ledger.transfer 的符号一致。
             val i0 = balIdx[0]
             val i1 = balIdx[1]
-            fun debit(i: Int): Boolean = legs[i].amountMinor * accs[i].type.balanceSign > 0L
+            fun debit(i: Int): Boolean = legs[i].amountMinor * accs[i].balanceSign > 0L
             val toI = when {
                 debit(i0) && !debit(i1) -> i0
                 debit(i1) && !debit(i0) -> i1

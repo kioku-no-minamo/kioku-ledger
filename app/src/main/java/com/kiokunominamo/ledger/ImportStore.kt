@@ -86,8 +86,11 @@ object ImportOps {
             val subj = e.postings.firstOrNull { acc[it.accountId]?.isExpenseSide == true }
             if (subj == null) {
                 // 旧账本的 Sprouts 转账：没有损益腿。按 (日期, 转出, 转入, 原币金额, 币种) 认。
-                val neg = e.postings.firstOrNull { it.amountMinor < 0 } ?: continue
-                val pos = e.postings.firstOrNull { it.amountMinor > 0 } ?: continue
+                // 换成经济方向（转出为负、转入为正），否则信用方向的信用卡会让两条腿同号。
+                fun economic(p: Posting): Long =
+                    p.amountMinor * (acc[p.accountId]?.balanceSign ?: 1L)
+                val neg = e.postings.firstOrNull { economic(it) < 0L } ?: continue
+                val pos = e.postings.firstOrNull { economic(it) > 0L } ?: continue
                 val from = acc[neg.accountId]?.name ?: continue
                 val to = acc[pos.accountId]?.name ?: continue
                 val origLeg = e.postings.firstOrNull { it.origCurrency.isNotEmpty() }
@@ -153,15 +156,16 @@ object ImportOps {
                 if (o.existingId != null) {
                     if (allAccounts.any { it.id == o.existingId }) accountIds[key] = o.existingId
                 } else {
-                    val parent = parentOfType[o.type]
+                    val actualType = AccountGroups.canonicalType(o.type, o.groupKey)
+                    val parent = parentOfType[actualType]
                     val cv = ContentValues().apply {
                         put("name", o.label.trim().ifEmpty { "Imported account" })
-                        put("type", o.type.name)
+                        put("type", actualType.name)
                         if (parent != null) put("parent_id", parent)
                         put("is_group", 0); put("archived", 0); put("deleted", 0); put("sort_order", 99)
                         if (o.channel.isNotEmpty()) put("channel", o.channel) else putNull("channel")
                         put("currency", o.currency.uppercase(Locale.ROOT).ifEmpty { draft.baseCurrency })
-                        put("group_key", if (o.type == AccType.ASSET || o.type == AccType.LIABILITY) AccountGroups.normalize(o.groupKey).takeIf { it != AccountGroups.OTHER } ?: "" else "")
+                        put("group_key", if (actualType == AccType.ASSET || actualType == AccType.LIABILITY) AccountGroups.normalize(o.groupKey).takeIf { it != AccountGroups.OTHER } ?: "" else "")
                         put("updated_at", now)
                     }
                     val id = w.insertOrThrow("accounts", null, cv)
@@ -281,11 +285,23 @@ object ImportOps {
                         val income = r.kind == ImportKind.INCOME
                         if (cur != baseCur && r.rateMicro <= 0L) { errors++; continue }
                         e = if (cur != baseCur) {
-                            if (income) Ledger.incomeFx(date, r.amountMinor, cur, r.rateMicro, catId, acctId, note, proj, merch)
-                            else Ledger.expenseFx(date, r.amountMinor, cur, r.rateMicro, catId, acctId, note, proj, merch)
+                            if (income) Ledger.incomeFx(
+                                date, r.amountMinor, cur, r.rateMicro, catId, acctId, note, proj, merch,
+                                accountType = acct.ledgerType
+                            )
+                            else Ledger.expenseFx(
+                                date, r.amountMinor, cur, r.rateMicro, catId, acctId, note, proj, merch,
+                                accountType = acct.ledgerType
+                            )
                         } else {
-                            if (income) Ledger.income(date, r.amountMinor, catId, acctId, note, proj, merch)
-                            else Ledger.expense(date, r.amountMinor, catId, acctId, note, proj, merch)
+                            if (income) Ledger.income(
+                                date, r.amountMinor, catId, acctId, note, proj, merch,
+                                accountType = acct.ledgerType
+                            )
+                            else Ledger.expense(
+                                date, r.amountMinor, catId, acctId, note, proj, merch,
+                                accountType = acct.ledgerType
+                            )
                         }
                         if (income) incCount++ else expCount++
                     }
@@ -332,7 +348,8 @@ object ImportOps {
                     val memo = r.note.ifEmpty { original.memo }
                     val e = Ledger.refund(
                         original = original, amountMinor = amtBase, accountId = payer.accountId,
-                        categoryId = subj.accountId, date = r.date, income = income, memo = memo
+                        categoryId = subj.accountId, date = r.date, income = income, memo = memo,
+                        accountType = accMap[payer.accountId]?.ledgerType ?: AccType.ASSET
                     ).copy(updatedAt = now, timeMin = r.time, baseCurrency = draft.baseCurrency)
                     val id = store.db.insertEntry(e)
                     if (id <= 0L) { errors++; continue }

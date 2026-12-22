@@ -763,7 +763,7 @@ internal class SearchPage(
             balance.map { name(it) }.distinct()
         } else {
             fun signed(p: Posting): Long =
-                (rc.accs[p.accountId]?.type?.balanceSign ?: 1L) * p.amountMinor
+                (rc.accs[p.accountId]?.balanceSign ?: 1L) * p.amountMinor
             val from = balance.filter { signed(it) < 0 }
             val to = balance.filter { signed(it) > 0 }
             if (from.isNotEmpty() && to.isNotEmpty()) {

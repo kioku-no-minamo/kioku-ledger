@@ -593,14 +593,21 @@ class ImportPage(
         // 重绘 type 文本：直接替换 TextView 引用
         lateinit var typeRow: LinearLayout
         typeRow = fieldRow(L.t("imp_account_type"), typeLabel(type)) {
-            type = if (type == AccType.ASSET) AccType.LIABILITY else AccType.ASSET
-            (typeRow.getChildAt(1) as? TextView)?.text = typeLabel(type)
+            // Credit card 的记账方向固定为信用方向；要改成资产型，先切到其他分组。
+            if (group != AccountGroups.CREDIT) {
+                type = if (type == AccType.ASSET) AccType.LIABILITY else AccType.ASSET
+                (typeRow.getChildAt(1) as? TextView)?.text = typeLabel(type)
+            }
         }
         body.addView(typeRow, act.lpw(top = Space.s))
         lateinit var groupRow: LinearLayout
         groupRow = fieldRow(L.t("imp_account_group"), groupLabel(group)) {
             val idx = AccountGroups.ordered.indexOf(group)
             group = AccountGroups.ordered[(idx + 1) % AccountGroups.ordered.size]
+            if (group == AccountGroups.CREDIT) {
+                type = AccType.LIABILITY
+                (typeRow.getChildAt(1) as? TextView)?.text = typeLabel(type)
+            }
             (groupRow.getChildAt(1) as? TextView)?.text = groupLabel(group)
         }
         body.addView(groupRow, act.lpw(top = Space.s))

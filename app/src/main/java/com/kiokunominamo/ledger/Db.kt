@@ -309,6 +309,49 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             addUidSupport(db)
             db.execSQL("UPDATE meta SET value='17' WHERE key='schema'")
         }
+        if (oldV < 18) {
+            // v18：Credit card 组固定为信用方向。旧版把 credit 组的部分账户建成了 ASSET，
+            // 其分录符号是资产方向；逐账户把历史分录取反，再改为 LIABILITY（信用方向）。
+            normalizeCreditCardAccounts(db)
+            db.execSQL("UPDATE meta SET value='18' WHERE key='schema'")
+        }
+    }
+
+    /**
+     * v18 的信用卡历史数据规范化。
+     *
+     * 旧模型让用户用 ASSET 型账户模拟信用卡（消费时直接减资产），或把信用卡建为
+     * LIABILITY 型。新模型统一为：Credit card 组的叶子账户按信用方向记账（LIABILITY），
+     * 正余额是欠款、负余额是溢缴。迁移只改 Credit card 组的 ASSET 型叶子：
+     * 它的所有 posting（本位币与原币金额）取反，账户 type 改为 LIABILITY。
+     * 已经处于负债方向的历史数据原样保留，可重复执行。
+     */
+    private fun normalizeCreditCardAccounts(db: SQLiteDatabase) {
+        val now = System.currentTimeMillis()
+        val converted = ArrayList<Long>()
+        db.rawQuery(
+            "SELECT id FROM accounts WHERE is_group=0 AND group_key=? AND type='ASSET'",
+            arrayOf(AccountGroups.CREDIT)
+        ).use { c ->
+            while (c.moveToNext()) converted.add(c.getLong(0))
+        }
+        for (id in converted) {
+            val arg = arrayOf(id.toString())
+            db.execSQL(
+                "UPDATE postings SET amount_minor=-amount_minor, orig_minor=-orig_minor WHERE account_id=?",
+                arg
+            )
+            db.execSQL(
+                "UPDATE accounts SET type='LIABILITY', updated_at=? WHERE id=?",
+                arrayOf(now.toString(), id.toString())
+            )
+            // 分录变了但 postings 没有 updated_at；提升所属凭证的更新时间，同步才不会保留旧版本。
+            db.execSQL(
+                "UPDATE entries SET updated_at=? WHERE id IN " +
+                    "(SELECT entry_id FROM postings WHERE account_id=?)",
+                arrayOf(now.toString(), id.toString())
+            )
+        }
     }
 
     /**
@@ -520,7 +563,8 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
             group: Boolean,
             order: Int,
             legacy: String? = null,
-            channel: String? = null
+            channel: String? = null,
+            groupKey: String = ""
         ): Long {
             val cv = ContentValues().apply {
                 put("name", name)
@@ -530,6 +574,7 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
                 put("sort_order", order)
                 if (legacy != null) put("legacy_key", legacy)
                 if (channel != null) put("channel", channel)
+                put("group_key", groupKey)
                 put("updated_at", now)
             }
             return db.insert("accounts", null, cv)
@@ -540,11 +585,20 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         val assetGroup = ins("资产", AccType.ASSET, null, true, 1)
         DEFAULT_ACCOUNTS.forEachIndexed { i, n ->
             val ch = when (i) { 1 -> Ledger.CH_WECHAT; 2 -> Ledger.CH_ALIPAY; 3 -> Ledger.CH_BANK; else -> null }
-            ins(n, AccType.ASSET, assetGroup, false, i, channel = ch)
+            val g = when (n) {
+                "现金" -> AccountGroups.CASH
+                "微信", "支付宝" -> AccountGroups.ONLINE
+                "银行卡" -> AccountGroups.DEBIT
+                else -> ""
+            }
+            ins(n, AccType.ASSET, assetGroup, false, i, channel = ch, groupKey = g)
         }
 
         val liabGroup = ins("负债", AccType.LIABILITY, null, true, 2)
-        DEFAULT_LIABILITIES.forEachIndexed { i, n -> ins(n, AccType.LIABILITY, liabGroup, false, i) }
+        DEFAULT_LIABILITIES.forEachIndexed { i, n ->
+            val g = if (n == "信用卡") AccountGroups.CREDIT else AccountGroups.PAYABLE
+            ins(n, AccType.LIABILITY, liabGroup, false, i, groupKey = g)
+        }
 
         val expenseGroup = ins("支出", AccType.EXPENSE, null, true, 3)
         DEFAULT_CATEGORIES.take(8).forEachIndexed { i, (key, name) ->
@@ -593,14 +647,16 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         groupKey: String = "",
         legacyKey: String? = null
     ): Long {
+        val normalizedGroup = AccountGroups.normalize(groupKey).takeIf { it != AccountGroups.OTHER } ?: ""
+        val actualType = AccountGroups.canonicalType(type, groupKey)
         val cv = ContentValues().apply {
             put("name", name)
-            put("type", type.name)
+            put("type", actualType.name)
             if (parentId != null) put("parent_id", parentId)
             if (legacyKey != null) put("legacy_key", legacyKey)
             put("is_group", 0)
             put("sort_order", 99)
-            put("group_key", AccountGroups.normalize(groupKey).takeIf { it != AccountGroups.OTHER } ?: "")
+            put("group_key", normalizedGroup)
             put("updated_at", System.currentTimeMillis())
         }
         return writableDatabase.insert("accounts", null, cv)
@@ -708,17 +764,50 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
         )
     }
 
-    /** 账户分组（v3.84）：只影响记账页账户 chip 的分组展示；未知 key 归 Other。 */
+    /**
+     * 账户分组。Credit card 组带固定信用方向的语义：
+     * 把资产型账户移入 Credit card 时，将历史分录方向取反并改为 LIABILITY；
+     * 移出 Credit card 时保留现有方向（已成为普通负债账户，不再按余额自动重分类）。
+     */
     fun setAccountGroup(id: Long, key: String) {
         val k = AccountGroups.normalize(key)
-        writableDatabase.update(
-            "accounts",
-            ContentValues().apply {
-                put("group_key", if (k == AccountGroups.OTHER) "" else k)
-                put("updated_at", System.currentTimeMillis())
-            },
-            "id=?", arrayOf(id.toString())
-        )
+        val stored = if (k == AccountGroups.OTHER) "" else k
+        val db = writableDatabase
+        val now = System.currentTimeMillis()
+        db.beginTransaction()
+        try {
+            val a = account(id)
+            val convertToCredit = a != null && !a.isGroup && k == AccountGroups.CREDIT &&
+                a.type == AccType.ASSET
+            if (convertToCredit) {
+                val arg = arrayOf(id.toString())
+                db.execSQL(
+                    "UPDATE postings SET amount_minor=-amount_minor, orig_minor=-orig_minor WHERE account_id=?",
+                    arg
+                )
+                db.execSQL(
+                    "UPDATE entries SET updated_at=? WHERE id IN " +
+                        "(SELECT entry_id FROM postings WHERE account_id=?)",
+                    arrayOf(now.toString(), id.toString())
+                )
+                db.execSQL(
+                    "UPDATE accounts SET group_key=?, type='LIABILITY', updated_at=? WHERE id=?",
+                    arrayOf(stored, now.toString(), id.toString())
+                )
+            } else {
+                db.update(
+                    "accounts",
+                    ContentValues().apply {
+                        put("group_key", stored)
+                        put("updated_at", now)
+                    },
+                    "id=?", arrayOf(id.toString())
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     /** 建一个支出科目（叶子），父节点是支出组；已存在同名就不重复建。 */
@@ -1299,9 +1388,10 @@ class Db(ctx: Context, fileName: String = NAME) : SQLiteOpenHelper(ctx, fileName
     }
 
     fun upsertAccount(a: Account) {
+        val actualType = AccountGroups.canonicalType(a.type, a.groupKey)
         val cv = ContentValues().apply {
             put("name", a.name)
-            put("type", a.type.name)
+            put("type", actualType.name)
             if (a.parentId != null) put("parent_id", a.parentId) else putNull("parent_id")
             put("is_group", if (a.isGroup) 1 else 0)
             put("archived", if (a.archived) 1 else 0)

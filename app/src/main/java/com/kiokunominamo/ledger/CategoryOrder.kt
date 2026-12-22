@@ -169,6 +169,6 @@ object CategoryOrder {
      */
     fun needsSync(local: Account, remote: Account): Boolean =
         local.name != remote.name || local.archived != remote.archived || local.sortOrder != remote.sortOrder ||
-            local.parentId != remote.parentId ||
+            local.parentId != remote.parentId || local.type != remote.type ||
             AccountGroups.normalize(local.groupKey) != AccountGroups.normalize(remote.groupKey)
 }

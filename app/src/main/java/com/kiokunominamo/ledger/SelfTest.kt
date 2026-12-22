@@ -52,8 +52,10 @@ object SelfTest {
         check("reversals point at a live original", brokenReversals.isEmpty(), "bad=${brokenReversals.size}")
 
         val net = store.netAssets()
-        val assets = acc.values.filter { it.type == AccType.ASSET }.sumOf { balances[it.id] ?: 0L } / 100.0
-        val liabs = acc.values.filter { it.type == AccType.LIABILITY }.sumOf { balances[it.id] ?: 0L } / 100.0
+        // 信用卡按余额派生报表性质：欠款进负债，溢缴款进资产。
+        val totals = Ledger.statementTotals(acc.values, balances)
+        val assets = totals.assets / 100.0
+        val liabs = totals.liabilities / 100.0
         check("net assets = assets - liabilities", kotlin.math.abs(net - (assets - liabs)) < 0.005,
             "net=$net assets=$assets liabilities=$liabs")
 

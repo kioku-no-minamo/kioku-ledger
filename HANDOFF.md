@@ -4,28 +4,28 @@
 
 ## 现状（2026-12-22）
 
-- 当前发布 **v3.95 / versionCode 109**（tag `v3.95`，发布提交 `83a0284`）；schema **17**；APK `KiokuLedger-3.95.apk`（11,759,958 bytes，SHA-256 `10375ACE…4463437`）。
-- `github` / `aliyun` / `termux` 三个 remote 的 `main` 与 tag 已推送。
-- 设计内核：[kioku-design](https://github.com/kioku-no-minamo/kioku-design) **v0.1.1**，以 git submodule 挂在 `shared/`；只含纯 Kotlin（`Type.kt` / `Tokens.kt` / `Appearance.kt` / `Colors.kt` / `Spring.kt`）与风格文档，无 Android 依赖、无 Gradle。
-- Ledger 侧只剩 Android 适配：`Palette.kt` 的 `AppTheme`（Dynamic Color 读取 + 分类色）、`MotionSpec` / `SpringValue` 与全部 View。
-- 真机已装 3.95；English / 深色 / 外观默认（Dynamic · Follow system · Kioku · AMOLED off）；数据 919 entries / 1838 postings 未变。
-- 本次只在 `shared/` 增加文档（`INTAKE_STYLE.md`）与更新 submodule 指针，**无代码 / APK 变化**。
+- 最新发布仍是 **v3.95 / versionCode 109**（tag `v3.95`，发布提交 `83a0284`）；已发布包 schema **17**。
+- **当前工作区未发布：信用卡账户模型重构，schema 18。** `groupKey=credit` 定义信用卡工具，叶子账户的落库 `type` 统一为 `LIABILITY`，只是固定信用方向（正余额 = 欠款、负余额 = 溢缴）；报表的当前性质由 `Account.statementType(balance)` 按余额派生：欠款进负债、溢缴款进资产。`Ledger.expense/income/refund/fee`（含 FX）、周期、导入与旧 CSV 已按账户方向处理。
+- schema 17→18 的迁移在 `Db.onUpgrade`：Credit card 组的旧 `ASSET` 型账户，其 postings 的本位币 / 原币金额取反，账户改 `LIABILITY`，并提升所属凭证的 `updated_at`；已有 `LIABILITY` 型的信用卡历史保持不动。账户页增加独立 Credit cards 组，移入该组会把资产型历史转换为信用方向。
+- 旧 JSON 备份 / WebDAV 的 schema `< 18` 快照一律拒绝（`Ledger.MIN_COMPAT = 18`），不会把旧资产方向分录按新语义静默漏掉；Kioku 无损包只接受 schema 18。
+- **WebDAV 首次同步修复（未发版）**：GET 404/409（文件 / 父目录不存在）视为远端为空；PUT 409 后 MKCOL 建缺失父目录再重试；目录 URL 自动补 `kioku-ledger.json`；远端无效 / 旧 schema / 别的账本返回负值，同步中止上传，不能覆盖远端。地址栏使用 URI 输入类型并关闭联想 / 个性化学习 / 自动填充，真机 Gboard 已不再显示电话号码候选；密码字段在 `setSingleLine` 后重新装回 `PasswordTransformationMethod`，恢复掩码。
+- 本次工作区验证：`tools/test_ledger.ps1` **522 passed / 0 failed**（新增 WebDAV URL 规范化、409 → MKCOL → PUT → GET 回归）、`table_parser_test.ps1` 98 passed、`check_i18n.py` / `check_m3e.py` / `check_fonts.py` 通过、Android `build.ps1` 编译成功（81 源文件 / 330 类）。本机 Android 17 模拟器实测信用卡 UI；真机 PLZ110 已覆盖安装最终工作区构建，Home 基线（¥1,070.79 / ¥200.02 / −¥870.77）不变，实际 WebDAV `Sync now` 成功并把 `lastSync` 更新为 12-22 15:53。**尚未发版 / 未提交。**
+- `github` / `aliyun` / `termux` 三个 remote 的 `main` 与 tag 已推送（最新提交以 `git log` 为准；本次改动尚在本 worktree）。
+- 设计内核：[kioku-design](https://github.com/kioku-no-minamo/kioku-design) **v0.1.1**，以 git submodule 挂在 `shared/`；只含纯 Kotlin 与风格文档，无 Android 依赖、无 Gradle。
 
-## 重要未做
+## 已确认暂不处理
 
-1. **kioku-intake 还没接共享内核**（当前环境没有该仓库）。下一步：在 intake 挂同一 `kioku-design` submodule，编译 `shared/src/**/*.kt`，按 [shared/docs/INTAKE_STYLE.md](shared/docs/INTAKE_STYLE.md) 实现界面。
-2. **Android UI 组件层不共享**：按钮、卡片、输入框、对话框、图表等仍要 intake 按同一套 token / 规范自己实现；重复多了再抽 Android UI 库。
-3. **导入体系的两个旧缺口**：
-   - 旧 JSON 备份 / 恢复不携带 schema 17 UID；恢复后再导入 Kioku ZIP，已导入去重可能失效。
-   - Kioku ZIP 预览只能整笔排除，不能逐笔编辑；多腿 / 拆分类凭证需导入后在凭证编辑器修改。
-4. 小尾巴：`Tokens.kt` 仍带少量账本专用图表 / 面板尺寸 token；后续可拆，不影响使用。
+1. Android UI 组件层共享。
+2. 旧格式 / 旧备份兼容（包括旧 JSON 备份的 UID）。
+3. Kioku ZIP 预览逐笔编辑。
+4. `Tokens.kt` 中少量账本专用 token 的拆分。
 
 ## 起步
 
 ```powershell
 git submodule update --init --recursive
 .\build.ps1
-.\tools\test_ledger.ps1            # 490
+.\tools\test_ledger.ps1            # 522
 .\shared\tools\test_design.ps1     # 29
 ```
 

@@ -44,7 +44,7 @@ object SearchFacts {
             return legs.sumOf { kotlin.math.abs(it.amountMinor) }
         }
         fun signed(p: Posting): Long =
-            (acc[p.accountId]?.type?.balanceSign ?: 1L) * p.amountMinor
+            (acc[p.accountId]?.balanceSign ?: 1L) * p.amountMinor
         return e.postings.firstOrNull { signed(it) > 0 }
             ?.let { kotlin.math.abs(it.amountMinor) }
             ?: e.postings.maxOfOrNull { kotlin.math.abs(it.amountMinor) }

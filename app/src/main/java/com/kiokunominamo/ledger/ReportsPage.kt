@@ -82,6 +82,8 @@ class ReportsPage(
         val bal = store.balances()
         val balOrig = store.balancesOrig()
 
+        // 信用卡的"欠款 / 溢缴款"由余额方向派生：欠款计入负债，溢缴款计入资产。
+        // ASSET / LIABILITY 的合计走 Ledger.typeTotal 的报表口径，不能用原始 type 直加。
         val assets = Ledger.typeTotal(accs, bal, AccType.ASSET)
         val liabilities = Ledger.typeTotal(accs, bal, AccType.LIABILITY)
         val equity = Ledger.typeTotal(accs, bal, AccType.EQUITY)
@@ -115,8 +117,12 @@ class ReportsPage(
         }
 
         // 账户余额：按类型分组，组头大号小计 + 下沉明细面板（surfaceContainerHigh）。
+        fun inReportGroup(a: Account, type: AccType): Boolean = when (type) {
+            AccType.ASSET, AccType.LIABILITY -> a.statementType(bal[a.id] ?: 0L) == type
+            else -> a.type == type
+        }
         val groups = listOf(AccType.ASSET, AccType.LIABILITY, AccType.EQUITY)
-            .map { type -> type to accs.filter { it.leaf && it.type == type } }
+            .map { type -> type to accs.filter { it.leaf && inReportGroup(it, type) } }
             .filter { it.second.isNotEmpty() }
         if (groups.isNotEmpty()) {
             section(col, L.t("report_accounts"))
@@ -137,7 +143,9 @@ class ReportsPage(
         // 按币种汇总：跨币种的余额**不能相加**，所以按币种列出来（只有一种币种时不显示）
         val perCur = LinkedHashMap<String, Long>()
         for (a in accs.filter { it.leaf && (it.type == AccType.ASSET || it.type == AccType.LIABILITY) }) {
-            perCur[a.currency] = (perCur[a.currency] ?: 0L) + (balOrig[a.id] ?: 0L)
+            // 按币种的净贡献：资产为正、负债为负；信用卡溢缴（信用方向为负）自然加回。
+            val contribution = (balOrig[a.id] ?: 0L) * a.balanceSign
+            perCur[a.currency] = (perCur[a.currency] ?: 0L) + contribution
         }
         if (perCur.size > 1) {
             section(col, L.t("report_by_currency"))
@@ -802,7 +810,8 @@ class ReportsPage(
 
     /** 账户明细行的金额：外币账户按原币显示，本币账户照旧。 */
     private fun accountAmount(a: Account, balOrig: Map<Long, Long>): String {
-        val v = balOrig[a.id] ?: 0L
+        // 溢缴信用卡在资产组里显示正数金额（信用方向原始余额为负）。
+        val v = a.statementAmount(balOrig[a.id] ?: 0L)
         return if (a.currency != store.baseCurrency) {
             Currencies.format(v, a.currency, L.moneyLocale())
         } else {

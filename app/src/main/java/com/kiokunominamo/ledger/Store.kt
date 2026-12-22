@@ -550,7 +550,7 @@ class Store(ctx: Context) {
         for (e in entriesMatching(filters)) {
             for (p in e.postings) {
                 val a = acc[p.accountId] ?: continue
-                out[a.id] = (out[a.id] ?: 0L) + p.amountMinor * a.type.balanceSign
+                out[a.id] = (out[a.id] ?: 0L) + p.amountMinor * a.balanceSign
             }
         }
         return out
@@ -677,7 +677,7 @@ class Store(ctx: Context) {
      * 所以缩放后要把**带符号的**残差吃掉，不能按 `Σ amount = 0` 算——收入腿两条都是正数。
      */
     private fun signOf(acc: Map<Long, Account>, p: Posting): Long =
-        acc[p.accountId]?.type?.balanceSign ?: 1L
+        acc[p.accountId]?.balanceSign ?: 1L
 
     /**
      * 切换本位币的预演。
@@ -940,7 +940,8 @@ class Store(ctx: Context) {
     /** 记一笔提现手续费（独立凭证，指回转账）。 */
     fun addFee(transfer: Entry, amountMinor: Long, payAccountId: Long, date: String): Long {
         val cat = feeSubject() ?: return 0L
-        val fee = Ledger.fee(transfer, amountMinor, cat.id, payAccountId, date)
+        val payType = accountMap()[payAccountId]?.ledgerType ?: AccType.ASSET
+        val fee = Ledger.fee(transfer, amountMinor, cat.id, payAccountId, date, payAccountType = payType)
         if (Ledger.validate(fee, accountMap()) != null) return 0L
         return addEntry(fee)
     }
@@ -1002,6 +1003,7 @@ class Store(ctx: Context) {
         val payer = original.postings.firstOrNull { acc[it.accountId]?.isExpenseSide != true }
             ?: return 0L
         val memo = note.ifEmpty { original.memo }
+        val payerType = acc[payer.accountId]?.ledgerType ?: AccType.ASSET
         val refund = Ledger.refund(
             original = original,
             amountMinor = amountMinor,
@@ -1009,7 +1011,8 @@ class Store(ctx: Context) {
             categoryId = subject.accountId,
             date = date,
             income = income,
-            memo = memo
+            memo = memo,
+            accountType = payerType
         )
         if (Ledger.validate(refund, acc) != null) return 0L
         return addEntry(refund)
@@ -1181,7 +1184,12 @@ class Store(ctx: Context) {
         memo: String,
         projectId: Long? = null,
         merchantId: Long? = null
-    ): Long = db.insertEntry(tagBase(Ledger.expense(date, amountMinor, categoryId, accountId, memo, projectId, merchantId)))
+    ): Long {
+        val payType = accountMap()[accountId]?.ledgerType ?: AccType.ASSET
+        return db.insertEntry(tagBase(Ledger.expense(
+            date, amountMinor, categoryId, accountId, memo, projectId, merchantId, payType
+        )))
+    }
 
     fun addIncome(
         date: String,
@@ -1191,7 +1199,12 @@ class Store(ctx: Context) {
         memo: String,
         projectId: Long? = null,
         merchantId: Long? = null
-    ): Long = db.insertEntry(tagBase(Ledger.income(date, amountMinor, categoryId, accountId, memo, projectId, merchantId)))
+    ): Long {
+        val payType = accountMap()[accountId]?.ledgerType ?: AccType.ASSET
+        return db.insertEntry(tagBase(Ledger.income(
+            date, amountMinor, categoryId, accountId, memo, projectId, merchantId, payType
+        )))
+    }
 
     fun addEntry(e: Entry): Long = db.insertEntry(tagBase(e))
 
@@ -1388,20 +1401,23 @@ class Store(ctx: Context) {
     /**
      * 合并远端快照：按 id 取 updatedAt 较新者，凭证整体替换。返回变化条数。
      *
-     * 接受 [Ledger.MIN_COMPAT]..[Ledger.SCHEMA] 的包——v2 的旧包没有维度数组，
-     * 导入后分录的维度保持为 null，这是预期行为。
+     * 只接受 [Ledger.MIN_COMPAT]..[Ledger.SCHEMA] 的包。schema 18 改了信用卡记账方向，
+     * 旧 JSON 快照可能带相反方向的历史分录，直接拒绝而不是静默漏账。
+     *
+     * 返回变更条数（≥0）；无法解析 / 版本不符 / 属于别的书返回负值。同步调用方必须
+     * 把负值当作错误并停止上传，不能把「拒绝合并」误当成 0 条变更覆盖远端。
      */
     fun importBundle(text: String): Int {
         val root = try {
             JSONObject(text)
         } catch (e: Exception) {
-            return 0
+            return -2
         }
         val schema = root.optInt("schema", 1)
-        if (schema < Ledger.MIN_COMPAT || schema > Ledger.SCHEMA) return 0   // 版本不匹配：拒绝写入
+        if (schema < Ledger.MIN_COMPAT || schema > Ledger.SCHEMA) return -1   // 版本不匹配：拒绝写入
         // 同一个 WebDAV 端点被多本账共用时，别把别的账合并进来（旧包没有 book 字段，默认放行）
         val remoteBook = root.optString("book", "")
-        if (remoteBook.isNotEmpty() && remoteBook != book.id) return 0
+        if (remoteBook.isNotEmpty() && remoteBook != book.id) return -3
 
         var changed = 0
 
@@ -1672,6 +1688,7 @@ class Store(ctx: Context) {
             if (bookName != null && payAcc == null) unmapped.add(r.account.trim())
             if (bookName == null && r.account.isNotBlank()) unmapped.add(r.account.trim())
             val payId = payAcc?.id ?: cash.id
+            val payType = db.account(payId)?.ledgerType ?: AccType.ASSET
             // 商户 / 项目：按名字找，没有就建一个；空名字不建
             val mName = r.merchant.trim()
             val merchantId = if (mName.isEmpty()) null else merchantByName(mName)
@@ -1679,13 +1696,19 @@ class Store(ctx: Context) {
             val projectId = if (pName.isEmpty()) null else projectByName(pName)
             val e = when {
                 fx && r.income -> Ledger.incomeFx(
-                    r.date, origMinor, r.currency, r.rateMicro, cat.id, payId, r.note, projectId, merchantId
+                    r.date, origMinor, r.currency, r.rateMicro, cat.id, payId, r.note, projectId, merchantId,
+                    payType
                 )
                 fx -> Ledger.expenseFx(
-                    r.date, origMinor, r.currency, r.rateMicro, cat.id, payId, r.note, projectId, merchantId
+                    r.date, origMinor, r.currency, r.rateMicro, cat.id, payId, r.note, projectId, merchantId,
+                    payType
                 )
-                r.income -> Ledger.income(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
-                else -> Ledger.expense(r.date, minor, cat.id, payId, r.note, projectId, merchantId)
+                r.income -> Ledger.income(
+                    r.date, minor, cat.id, payId, r.note, projectId, merchantId, payType
+                )
+                else -> Ledger.expense(
+                    r.date, minor, cat.id, payId, r.note, projectId, merchantId, payType
+                )
             }
             val entryId = db.insertEntry(
                 e.copy(updatedAt = System.currentTimeMillis(), timeMin = r.time, baseCurrency = base)

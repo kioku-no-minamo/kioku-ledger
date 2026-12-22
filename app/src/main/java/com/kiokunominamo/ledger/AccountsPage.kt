@@ -74,7 +74,7 @@ class AccountsPage(
         val twoCol = available - 2 * dp(Space.page) >= dp(Adaptive.accountsTwoColMinDp)
         // 分组行固定在前，其后是可见科目（按自定义顺序），最后是已隐藏科目。
         val subjectList = CategoryOrder.display(accs)
-        val accountList = accs.filter { it.isBalanceSide }
+        val accountList = balanceAccountRows(accs)
         var targetAccountsView: View? = null
         val subjectCount = subjectList.count { it.leaf }
         val accountCount = accountList.count { it.leaf }
@@ -343,6 +343,28 @@ class AccountsPage(
         )
     }
 
+    /**
+     * 账户管理页的账户顺序，不再依赖数据库里 group 行与 leaf 行的 sort_order 巧合：
+     * 先普通资产，再**整组信用卡**，最后其他负债。信用卡无论欠款还是溢缴都留在
+     * Credit cards 组里，不随余额符号穿过零点而换区；当前性质写在行内副标题。
+     */
+    private fun balanceAccountRows(accs: List<Account>): List<Account> {
+        val side = accs.filter { it.isBalanceSide }
+        val order = compareBy<Account>({ it.sortOrder }, { it.id })
+        val assetHeads = side.filter { it.isGroup && it.type == AccType.ASSET }.sortedWith(order)
+        val assetLeaves = side.filter { it.leaf && !it.isCreditCard && it.type == AccType.ASSET }.sortedWith(order)
+        val cards = side.filter { it.isCreditCard }.sortedWith(order)
+        val liabHeads = side.filter { it.isGroup && it.type == AccType.LIABILITY }.sortedWith(order)
+        val otherLiabilities = side.filter { it.leaf && !it.isCreditCard && it.type == AccType.LIABILITY }.sortedWith(order)
+        val cardHeader = Account(
+            CREDIT_CARD_HEADER_ID, "", AccType.LIABILITY, isGroup = true,
+            sortOrder = Int.MAX_VALUE, groupKey = AccountGroups.CREDIT
+        )
+        return assetHeads + assetLeaves +
+            (if (cards.isEmpty()) emptyList() else listOf(cardHeader) + cards) +
+            liabHeads + otherLiabilities
+    }
+
     private fun card(
         rows: List<Account>,
         addTypes: List<AccType>,
@@ -375,8 +397,10 @@ class AccountsPage(
     }
 
     private fun row(a: Account, balances: Map<Long, Long>): LinearLayout {
-        val accent = accentOf(a)
-        val label = accountLabel(a)
+        val virtualHeader = a.id == CREDIT_CARD_HEADER_ID
+        val rawBalance = balances[a.id] ?: 0L
+        val accent = if (virtualHeader) c.secondary else accentOf(a, rawBalance)
+        val label = if (virtualHeader) L.t("credit_cards_title") else accountLabel(a)
         val catParent = if (a.isExpenseSide && a.leaf) {
             CategoryOrder.categoryParent(a, store.accounts())
         } else null
@@ -386,10 +410,12 @@ class AccountsPage(
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(Size.touchMin)
                 setPadding(dp(Space.xs), 0, dp(Space.xs), 0)
-                background = ctx.rippleBg(0x00000000, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
-                isClickable = true
-                setOnClickListener { onAccountTap(a) }
-                with(Components) { pressScale(0.98f) }
+                if (!virtualHeader) {
+                    background = ctx.rippleBg(0x00000000, Shape.L, withAlpha(c.onSurface, StateLayer.PRESSED))
+                    isClickable = true
+                    setOnClickListener { onAccountTap(a) }
+                    with(Components) { pressScale(0.98f) }
+                }
             }
             head.addView(accountOrb(a, accent), orbLp(Size.iconLarge))
             head.addView(
@@ -401,7 +427,9 @@ class AccountsPage(
                 ),
                 LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(Space.m) }
             )
-            head.addView(chevron(), LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)))
+            if (!virtualHeader) {
+                head.addView(chevron(), LinearLayout.LayoutParams(dp(Size.iconSmall), dp(Size.iconSmall)))
+            }
             return head
         }
 
@@ -432,8 +460,15 @@ class AccountsPage(
             )
         }
         if (a.isBalanceSide) {
+            val subtitle = if (a.isCreditCard && rawBalance != 0L) {
+                val nature = a.statementType(rawBalance)
+                val natureLabel = if (nature == AccType.ASSET) L.t("asset") else L.t("liability")
+                accountGroupLabel(a.groupKey) + " · " + natureLabel
+            } else {
+                accountGroupLabel(a.groupKey)
+            }
             mid.addView(
-                ctx.txt(accountGroupLabel(a.groupKey), TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
+                ctx.txt(subtitle, TypeRole.BodySmall.size, c.onSurfaceVariant).apply {
                     setPadding(0, dp(Space.xxs), 0, 0)
                 }
             )
@@ -454,10 +489,13 @@ class AccountsPage(
         if (a.isBalanceSide) {
             // 外币账户：金额按账户币种格式化，并在前面标出币种（CNY 的账户不加，免得每行都挂个 ¥）
             val foreign = a.currency != store.baseCurrency
+            // 信用卡在信用方向下：欠款为正、溢缴为负；账户管理页统一显示为正的欠款 / 溢缴金额，
+            // 当前是负债还是资产已经写在副标题里。
+            val shown = if (a.isCreditCard) a.statementAmount(rawBalance) else rawBalance
             val text = if (foreign) {
-                Currencies.format(balances[a.id] ?: 0L, a.currency, L.moneyLocale())
+                Currencies.format(shown, a.currency, L.moneyLocale())
             } else {
-                money((balances[a.id] ?: 0L) / 100.0)
+                money(shown / 100.0)
             }
             row.addView(
                 ctx.txt(
@@ -761,7 +799,7 @@ class AccountsPage(
         AmountPad.show(
             act, c, store.currency, L.t("opening_balance"), current,
             hint = accountLabel(a) + " · " + String.format(L.t("opening_current"), money(current / 100.0)) +
-                "\n" + L.t("opening_hint"),
+                "\n" + L.t(if (a.isCreditCard) "opening_hint_credit_card" else "opening_hint"),
             allowZero = true, allowNegative = true
         ) { minor, _ ->
             val delta = minor - current
@@ -769,7 +807,7 @@ class AccountsPage(
                 toast(L.t("opening_no_change"))
             } else {
                 val e = Ledger.opening(
-                    java.time.LocalDate.now().toString(), a.id, a.type, delta, equityId,
+                    java.time.LocalDate.now().toString(), a.id, a.ledgerType, delta, equityId,
                     L.t("opening_balance")
                 )
                 if (e != null && Ledger.validate(e, store.accountMap()) == null) {
@@ -799,32 +837,43 @@ class AccountsPage(
     }
 
     private fun askNewType(types: List<AccType>) {
-        val labels = types.map { typeName(it) }
+        // 账户区同时提供资产 / 负债时，再提供直接的「信用卡」入口：
+        // 它落库为信用方向的 LIABILITY + Credit card 组，不要求用户先用资产型模拟。
+        data class Choice(val type: AccType, val createGroup: String?, val label: String)
+        val choices = types.map { Choice(it, null, typeName(it)) }.toMutableList()
+        if (types.contains(AccType.LIABILITY)) {
+            choices.add(Choice(AccType.LIABILITY, AccountGroups.CREDIT, L.t("acct_group_credit")))
+        }
+        val labels = choices.map { it.label }
         MdDialog(act, c)
             .title(L.t("add"))
-            .items(labels, -1) { i -> askNewName(types[i]) }
+            .items(labels, -1) { i ->
+                val choice = choices.getOrNull(i) ?: return@items
+                askNewName(choice.type, choice.createGroup)
+            }
             .negative(L.t("cancel"))
             .show()
     }
 
-    private fun askNewName(type: AccType) {
+    private fun askNewName(type: AccType, createGroup: String? = null) {
         val input = input("")
         var newId = 0L
+        val title = if (createGroup == AccountGroups.CREDIT) L.t("acct_group_credit") else typeName(type)
         val dlg = MdDialog(act, c)
-            .title(typeName(type))
+            .title(title)
             .content(input)
             .negative(L.t("cancel"))
             .positive(L.t("save")) {
                 val v = input.text.toString().trim()
                 if (v.isNotEmpty()) {
-                    newId = store.db.insertAccount(v, type, null)
+                    newId = store.db.insertAccount(v, type, null, groupKey = createGroup ?: "")
                 }
             }
         // 保存名字后：余额账户立即弹分组选择（选完 reload；取消也保留为 Other）。
         dlg.onDismiss {
             if (newId > 0L) {
                 reload()
-                if (type == AccType.ASSET || type == AccType.LIABILITY) {
+                if ((type == AccType.ASSET || type == AccType.LIABILITY) && createGroup == null) {
                     store.accountMap()[newId]?.let { askGroup(it) }
                 }
             }
@@ -919,7 +968,16 @@ class AccountsPage(
         return orb
     }
 
-    private fun accentOf(a: Account): Int = when (a.type) {
+    private fun accentOf(a: Account, balanceMinor: Long): Int = when {
+        a.isBalanceSide -> when (a.statementType(balanceMinor)) {
+            AccType.ASSET -> c.primary
+            AccType.LIABILITY -> c.tertiary
+            else -> c.secondary
+        }
+        else -> accentOfType(a.type)
+    }
+
+    private fun accentOfType(type: AccType): Int = when (type) {
         AccType.EXPENSE -> c.primary
         AccType.INCOME -> c.secondary
         AccType.ASSET -> c.primary
@@ -1079,6 +1137,9 @@ class AccountsPage(
     private fun reload() = onReload()
 
     private companion object {
+        /** 账户页虚拟的 Credit cards 分组行，不是数据库记录。 */
+        const val CREDIT_CARD_HEADER_ID = Long.MIN_VALUE
+
         /** 入场错峰步长 / 上限（ms）；只是错峰，弹簧本身走 MotionSpec。 */
         const val STAGGER_STEP_MS = 28L
         const val STAGGER_CAP_MS = 180L

@@ -37,6 +37,7 @@ $sources = @(
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\Holidays.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\CategoryOrder.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\AccountGroups.kt"),
+    (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\WebDav.kt"),
     (Join-Path $root "shared\src\com\kiokunominamo\design\Type.kt"),
     (Join-Path $root "shared\src\com\kiokunominamo\design\Tokens.kt"),
     (Join-Path $root "shared\src\com\kiokunominamo\design\Appearance.kt"),

@@ -22,7 +22,7 @@ private fun ok(name: String, cond: Boolean, detail: String = "") {
 private fun accounts(): Map<Long, Account> = listOf(
     Account(1, "现金", AccType.ASSET),
     Account(2, "银行卡", AccType.ASSET),
-    Account(3, "信用卡", AccType.LIABILITY),
+    Account(3, "信用卡", AccType.LIABILITY, groupKey = "credit"),
     Account(4, "餐饮", AccType.EXPENSE, legacyKey = "food"),
     Account(5, "工资", AccType.INCOME, legacyKey = "salary"),
     Account(6, "期初余额", AccType.EQUITY),
@@ -1243,7 +1243,7 @@ fun main() {
             8L to Account(8, "零钱", AccType.ASSET),
             9L to Account(9, "货基", AccType.ASSET),
             10L to Account(10, "美元账户", AccType.ASSET, currency = "USD"),
-            3L to Account(3, "信用卡", AccType.LIABILITY),
+            3L to Account(3, "信用卡", AccType.LIABILITY, groupKey = "credit"),
             4L to Account(4, "餐饮", AccType.EXPENSE, legacyKey = "food"),
             11L to Account(11, "交通", AccType.EXPENSE, legacyKey = "transport"),
             12L to Account(12, "投资收益", AccType.INCOME, legacyKey = "invest"),
@@ -1478,6 +1478,319 @@ fun main() {
         ok("account groups: sync sees group change", CategoryOrder.needsSync(base, debit))
         ok("account groups: sync treats '' and 'other' equal", !CategoryOrder.needsSync(base, base.copy(groupKey = "other")))
         ok("account groups: default is ungrouped", base.groupKey == "")
+    }
+
+    // ---- Credit card account model (schema 18) ----
+    run {
+        val cc = Account(30, "Credit card", AccType.LIABILITY, groupKey = AccountGroups.CREDIT)
+        val staleCc = cc.copy(type = AccType.ASSET)
+        val cash = Account(31, "Cash", AccType.ASSET, groupKey = AccountGroups.CASH)
+        val food = Account(32, "Food", AccType.EXPENSE, legacyKey = "food")
+        val salary = Account(33, "Salary", AccType.INCOME, legacyKey = "salary")
+        val opening = Account(34, "Opening", AccType.EQUITY)
+        val m = listOf(cc, cash, food, salary, opening).associateBy { it.id }
+
+        ok(
+            "credit card: group fixes ledger direction even if legacy type is ASSET",
+            staleCc.isCreditCard && staleCc.ledgerType == AccType.LIABILITY && staleCc.balanceSign == -1L &&
+                AccountGroups.canonicalType(AccType.ASSET, AccountGroups.CREDIT) == AccType.LIABILITY
+        )
+        ok(
+            "credit card: sync sees type correction",
+            CategoryOrder.needsSync(cc, staleCc)
+        )
+        val staleBundleAccount = MAccount(
+            "00000000000000000000000000000001", name = "Credit card", type = AccType.ASSET,
+            groupKey = AccountGroups.CREDIT
+        )
+        ok(
+            "credit card: bundle validation uses effective credit-normal sign",
+            staleBundleAccount.balanceSign == -1L && staleBundleAccount.ledgerType == AccType.LIABILITY
+        )
+        ok(
+            "credit card: old JSON snapshots are rejected rather than misread",
+            Ledger.MIN_COMPAT == Ledger.SCHEMA
+        )
+        ok(
+            "credit card: overpayment is an asset",
+            cc.statementType(-50_000L) == AccType.ASSET && cc.statementAmount(-50_000L) == 50_000L
+        )
+        ok(
+            "credit card: owed balance is a liability",
+            cc.statementType(20_000L) == AccType.LIABILITY && cc.statementAmount(20_000L) == 20_000L
+        )
+
+        val openCash = Ledger.opening("2026-12-01", cash.id, AccType.ASSET, 100_000L, opening.id)!!
+        val openCard = Ledger.opening("2026-12-01", cc.id, cc.ledgerType, -50_000L, opening.id)!!
+        val initial = listOf(openCash, openCard)
+        val initialBal = Ledger.balances(initial)
+        val initialTotals = Ledger.statementTotals(m.values, initialBal)
+        ok(
+            "credit card: opening overpayment is asset not negative liability",
+            initialBal[cc.id] == -50_000L && initialTotals.assets == 150_000L &&
+                initialTotals.liabilities == 0L && Ledger.netAssets(m.values, initial) == 150_000L,
+            "totals=$initialTotals"
+        )
+
+        val spend1 = Ledger.expense(
+            "2026-12-02", 10_000L, food.id, cc.id, "lunch", accountType = cc.ledgerType
+        )
+        ok(
+            "credit card: expense increases owed balance",
+            spend1.postings.first { it.accountId == cc.id }.amountMinor == 10_000L &&
+                Ledger.validate(spend1, m) == null && Ledger.balanced(spend1, m),
+            spend1.postings.toString()
+        )
+        val afterSpend1 = initial + spend1
+        val bal1 = Ledger.balances(afterSpend1)
+        val totals1 = Ledger.statementTotals(m.values, bal1)
+        ok(
+            "credit card: spending overpayment reduces assets and net assets",
+            bal1[cc.id] == -40_000L && totals1.assets == 140_000L && totals1.liabilities == 0L &&
+                Ledger.netAssets(m.values, afterSpend1) == 140_000L,
+            "bal=${bal1[cc.id]} totals=$totals1"
+        )
+        ok(
+            "credit card: report totals reclassify the overpayment",
+            Ledger.typeTotal(m.values, bal1, AccType.ASSET) == 140_000L &&
+                Ledger.typeTotal(m.values, bal1, AccType.LIABILITY) == 0L &&
+                Ledger.typeTotal(m.values, bal1, AccType.EXPENSE) == 10_000L
+        )
+
+        // 继续消费 600：先耗尽剩余 400 溢缴，再形成 200 欠款。过零点不应翻转分录方向。
+        val spend2 = Ledger.expense(
+            "2026-12-03", 60_000L, food.id, cc.id, "laptop", accountType = cc.ledgerType
+        )
+        val afterSpend2 = afterSpend1 + spend2
+        val bal2 = Ledger.balances(afterSpend2)
+        val totals2 = Ledger.statementTotals(m.values, bal2)
+        val (debit2, credit2) = Ledger.trialBalance(m.values, afterSpend2)
+        ok(
+            "credit card: spending through zero ends as a liability",
+            bal2[cc.id] == 20_000L && totals2.assets == 100_000L && totals2.liabilities == 20_000L &&
+                Ledger.netAssets(m.values, afterSpend2) == 80_000L,
+            "bal=${bal2[cc.id]} totals=$totals2"
+        )
+        ok(
+            "credit card: crossing zero keeps trial balance and accounting equation",
+            debit2 == credit2 && Ledger.netAssets(m.values, afterSpend2) ==
+                Ledger.typeTotal(m.values, bal2, AccType.EQUITY) +
+                Ledger.typeTotal(m.values, bal2, AccType.INCOME) -
+                Ledger.typeTotal(m.values, bal2, AccType.EXPENSE),
+            "debit=$debit2 credit=$credit2"
+        )
+
+        val income = Ledger.income(
+            "2026-12-04", 5_000L, salary.id, cc.id, "statement credit", accountType = cc.ledgerType
+        )
+        ok(
+            "credit card: income / statement credit reduces the owed balance",
+            income.postings.first { it.accountId == cc.id }.amountMinor == -5_000L &&
+                Ledger.validate(income, m) == null
+        )
+        val afterIncome = afterSpend2 + income
+        ok(
+            "credit card: statement credit lowers liabilities and raises net assets",
+            Ledger.balances(afterIncome)[cc.id] == 15_000L &&
+                Ledger.netAssets(m.values, afterIncome) == 85_000L
+        )
+
+        val refund = Ledger.refund(
+            spend1, 4_000L, cc.id, food.id, "2026-12-05", false, accountType = cc.ledgerType
+        )
+        ok(
+            "credit card: expense refund reverses the liability direction",
+            refund.postings.first { it.accountId == cc.id }.amountMinor == -4_000L &&
+                Ledger.validate(refund, m) == null &&
+                Ledger.balances(afterIncome + refund)[cc.id] == 11_000L
+        )
+
+        val fx = Ledger.expenseFx(
+            "2026-12-06", 1_000L, "USD", 7_000_000L, food.id, cc.id, "coffee",
+            accountType = cc.ledgerType
+        )
+        val fxLeg = fx.postings.first { it.accountId == cc.id }
+        ok(
+            "credit card: fx expense carries positive credit-balance and original-currency amounts",
+            fxLeg.amountMinor == 7_000L && fxLeg.origMinor == 1_000L &&
+                Ledger.validate(fx, m) == null,
+            fxLeg.toString()
+        )
+
+        val fee = Ledger.fee(
+            spend1, 500L, food.id, cc.id, "2026-12-06", payAccountType = cc.ledgerType
+        )
+        ok(
+            "credit card: fee increases the owed balance",
+            fee.postings.first { it.accountId == cc.id }.amountMinor == 500L &&
+                Ledger.validate(fee, m) == null
+        )
+
+        val fxIncome = Ledger.incomeFx(
+            "2026-12-06", 2_000L, "USD", 7_000_000L, salary.id, cc.id, "cashback",
+            accountType = cc.ledgerType
+        )
+        val fxIncomeLeg = fxIncome.postings.first { it.accountId == cc.id }
+        ok(
+            "credit card: fx income reduces owed in both base and original currency",
+            fxIncomeLeg.amountMinor == -14_000L && fxIncomeLeg.origMinor == -2_000L &&
+                Ledger.validate(fxIncome, m) == null,
+            fxIncomeLeg.toString()
+        )
+
+        val rule = RecurringRule(
+            id = 90, name = "Subscription", categoryId = food.id, accountId = cc.id,
+            amountMinor = 3_000L, dayOfMonth = 1, nextDate = "2026-12-01"
+        )
+        val due = Recurring.dueEntries(java.time.LocalDate.of(2026, 12, 31), listOf(rule), m)
+        ok(
+            "credit card: recurring expense increases owed and validates",
+            due.size == 1 && due[0].second.postings.first { it.accountId == cc.id }.amountMinor == 3_000L &&
+                Ledger.validate(due[0].second, m) == null
+        )
+
+        // 旧 schema 17 中 credit 组可能存的是 ASSET 型：消费记在资产方向（信用卡腿为负）。
+        // v18 迁移把该腿取反后，在新信用方向下必须重新平衡。
+        val legacyCharge = Entry(
+            id = 901, date = "2026-12-06",
+            postings = listOf(Posting(food.id, 10_000L), Posting(cc.id, -10_000L))
+        )
+        val migratedCharge = legacyCharge.copy(postings = legacyCharge.postings.map {
+            if (it.accountId == cc.id) it.copy(amountMinor = -it.amountMinor, origMinor = -it.origMinor) else it
+        })
+        ok(
+            "credit card migration: legacy ASSET-direction postings become credit-direction",
+            !Ledger.balanced(legacyCharge, m) && Ledger.balanced(migratedCharge, m) &&
+                Ledger.validate(migratedCharge, m) == null &&
+                Ledger.balances(listOf(openCard, migratedCharge))[cc.id] == -40_000L
+        )
+
+        val simple = SplitLedger.simpleDraft(spend1, m, "CNY")
+        ok(
+            "credit card: canonical card expense stays a single-leg draft",
+            simple != null && !simple.transfer && !simple.income &&
+                simple.accountId == cc.id && simple.amountMinor == 10_000L,
+            simple.toString()
+        )
+
+        val flows = StatsCharts.expenseFlows(listOf(spend1), m)
+        ok(
+            "credit card: stats treats card charge as funding the category",
+            flows.any { it.sourceId == cc.id && it.targetId == food.id && it.amountMinor == 10_000L },
+            flows.toString()
+        )
+
+        val index = Vouchers.accountIndex(m.values) { it.name }
+        val expenseRows = Vouchers.rowsOf(spend1, m, label = { it.name })
+        val expenseBack = Vouchers.entryOf(expenseRows, index, base = "CNY")
+        ok(
+            "credit card CSV: expense is a negative payment row",
+            expenseRows.size == 1 && expenseRows[0].type == "expense" &&
+                expenseRows[0].amountMinor == -10_000L && expenseRows[0].account == "Credit card",
+            expenseRows.toString()
+        )
+        ok(
+            "credit card CSV: expense round-trips to canonical posting sign",
+            expenseBack != null &&
+                expenseBack.postings.first { it.accountId == cc.id }.amountMinor == 10_000L &&
+                Ledger.validate(expenseBack, m) == null,
+            expenseBack?.postings?.toString() ?: "null"
+        )
+
+        val repay = Ledger.transfer("2026-12-07", 5_000L, cash, cc)
+        val transferRows = Vouchers.rowsOf(repay, m, label = { it.name })
+        val transferBack = Vouchers.entryOf(transferRows, index, base = "CNY")
+        ok(
+            "credit card CSV: asset-to-card repayment is a positive transfer",
+            transferRows.size == 1 && transferRows[0].type == "transfer" &&
+                transferRows[0].amountMinor == 5_000L && transferRows[0].baseMinor == 5_000L &&
+                transferRows[0].payAccount == "Cash" && transferRows[0].receivable == "Credit card",
+            transferRows.toString()
+        )
+        ok(
+            "credit card CSV: transfer round-trips and stays balanced",
+            transferBack != null && Ledger.validate(transferBack, m) == null &&
+                transferBack.postings.first { it.accountId == cc.id }.amountMinor == -5_000L,
+            transferBack?.postings?.toString() ?: "null"
+        )
+    }
+
+    // ---- WebDAV URL normalization + missing-parent first sync (schema 18 work) ----
+    run {
+        fun d(raw: String): String? = DavEndpoint.normalize(raw)
+        val file = "https://dav.jianguoyun.com/dav/kioku/kioku-ledger.json"
+        ok(
+            "dav: configured bundle file URL stays unchanged",
+            d("  $file  ") == file
+        )
+        ok(
+            "dav: folder URLs get the default bundle filename",
+            d("https://dav.jianguoyun.com/dav/") == "https://dav.jianguoyun.com/dav/kioku-ledger.json" &&
+                d("https://example.com/dav") == "https://example.com/dav/kioku-ledger.json" &&
+                d("dav.jianguoyun.com/dav/kioku/") == "https://dav.jianguoyun.com/dav/kioku/kioku-ledger.json"
+        )
+        ok("dav: blank or non-http URLs are rejected", d("   ") == null && d("ftp://host/file.json") == null)
+
+        // 本地假 WebDAV：GET / PUT 在父目录不存在时都返回 409（坚果云的行为），
+        // 验证先 GET 409 → PUT → MKCOL → 重试 PUT → GET 回读整条链路。
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        val root = java.nio.file.Files.createTempDirectory("kioku-dav-test").toFile()
+        val mkcolSeen = java.util.Collections.synchronizedList(ArrayList<String>())
+        val putCount = java.util.concurrent.atomic.AtomicInteger(0)
+        server.createContext("/dav/") { ex ->
+            val rel = ex.requestURI.path.removePrefix("/dav/")
+            val f = java.io.File(root, rel)
+            when (ex.requestMethod) {
+                "GET" -> {
+                    if (f.isFile) {
+                        val data = f.readBytes()
+                        ex.responseHeaders.add("Content-Type", "application/json")
+                        ex.sendResponseHeaders(200, data.size.toLong())
+                        ex.responseBody.use { it.write(data) }
+                    } else {
+                        ex.sendResponseHeaders(409, -1)
+                    }
+                }
+                "PUT" -> {
+                    val data = ex.requestBody.use { it.readBytes() }
+                    putCount.incrementAndGet()
+                    if (f.parentFile?.isDirectory == true) {
+                        f.writeBytes(data)
+                        ex.sendResponseHeaders(201, -1)
+                    } else {
+                        ex.sendResponseHeaders(409, -1)
+                    }
+                }
+                "MKCOL" -> {
+                    mkcolSeen.add(rel)
+                    f.mkdirs()
+                    ex.sendResponseHeaders(201, -1)
+                }
+                else -> ex.sendResponseHeaders(405, -1)
+            }
+            ex.close()
+        }
+        val pool = java.util.concurrent.Executors.newCachedThreadPool()
+        server.executor = pool
+        server.start()
+        try {
+            val port = server.address.port
+            val url = "http://127.0.0.1:$port/dav/kioku/kioku-ledger.json"
+            ok("dav: GET 409 for a missing nested file is treated as absent", WebDav.fetch(url, "u", "p") == null)
+            val payload = "{\"schema\":18,\"ok\":true}".toByteArray()
+            val uploaded = WebDav.upload(url, "u", "p", payload)
+            ok(
+                "dav: first upload creates missing folders with MKCOL and retries PUT",
+                uploaded && putCount.get() == 2 && mkcolSeen.contains("kioku/"),
+                "putCount=${putCount.get()} mkcol=$mkcolSeen"
+            )
+            val back = WebDav.fetch(url, "u", "p")
+            ok("dav: uploaded bundle reads back", back != null && back.toByteArray().contentEquals(payload), back ?: "null")
+        } finally {
+            server.stop(0)
+            pool.shutdownNow()
+            root.deleteRecursively()
+        }
     }
 
     // ---- dimension search: pinyin / romaji / typo / no-match ranking ----

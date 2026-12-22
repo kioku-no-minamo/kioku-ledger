@@ -147,10 +147,13 @@ object Vouchers {
             val rows = e.postings.filter { it !== subject }.mapNotNull { leg ->
                 val acc = accounts[leg.accountId] ?: return@mapNotNull null
                 val fx = fxOf(leg, base)
+                // CSV 的 Amount 是付款 / 收款账户视角：支出为负、收入为正。
+                // 信用卡是信用方向记账（刷卡增加欠款），所以要乘账户 balanceSign 换成经济方向。
+                val economicSign = acc.balanceSign
                 VoucherRow(
                     type = if (income) "income" else "expense",
-                    amountMinor = fx?.second ?: leg.amountMinor,
-                    baseMinor = leg.amountMinor,
+                    amountMinor = (fx?.second ?: leg.amountMinor) * economicSign,
+                    baseMinor = leg.amountMinor * economicSign,
                     category = label(cat),
                     account = label(acc),
                     payAccount = "",
@@ -186,8 +189,12 @@ object Vouchers {
         }
         // 转账 / 期初：Sprouts 对转账不填 Account，把转入账户放 Account receivable
         if (e.postings.size < 2) return emptyList()
-        val from = e.postings.firstOrNull { it.amountMinor < 0 } ?: return emptyList()
-        val to = e.postings.firstOrNull { it.amountMinor > 0 } ?: return emptyList()
+        // 原始 posting 是各账户正常方向；先换成统一的经济方向（入账为正、出账为负），
+        // 否则「资产 → 负债信用卡」两条原始金额都为负，会误判成没有转入账户。
+        fun economicMinor(p: Posting): Long =
+            p.amountMinor * (accounts[p.accountId]?.balanceSign ?: 1L)
+        val from = e.postings.firstOrNull { economicMinor(it) < 0L } ?: return emptyList()
+        val to = e.postings.firstOrNull { economicMinor(it) > 0L } ?: return emptyList()
         val fromAcc = accounts[from.accountId] ?: return emptyList()
         val toAcc = accounts[to.accountId] ?: return emptyList()
         // 跨币种转账只有一条腿带原币（`Ledger.transferFx` 把原币记在币种不同的那一侧），
@@ -196,8 +203,8 @@ object Vouchers {
         return listOf(
             VoucherRow(
                 type = "transfer",
-                amountMinor = fx?.second?.let { Math.abs(it) } ?: to.amountMinor,
-                baseMinor = to.amountMinor,
+                amountMinor = fx?.second?.let { Math.abs(it) } ?: economicMinor(to),
+                baseMinor = economicMinor(to),
                 category = "",
                 account = "",
                 payAccount = label(fromAcc),
@@ -457,8 +464,8 @@ object Vouchers {
             val to = pick(index, first.receivable.ifEmpty { first.account }, null) ?: return null
             val from = pick(index, first.payAccount, null) ?: return null
             val baseMinor = baseOfRow(first, base)
-            var toLeg = Posting(to.id, baseMinor * to.type.balanceSign)
-            var fromLeg = Posting(from.id, -baseMinor * from.type.balanceSign)
+            var toLeg = Posting(to.id, baseMinor * to.balanceSign)
+            var fromLeg = Posting(from.id, -baseMinor * from.balanceSign)
             // 跨币种转账：原币记在币种不同的那一侧（与 Ledger.transferFx 的口径一致）
             val cur = currencyOf(first, base)
             if (cur.isNotEmpty()) {
@@ -466,12 +473,12 @@ object Vouchers {
                 val rate = rateOf(first)
                 if (from.currency.equals(cur, ignoreCase = true)) {
                     fromLeg = fromLeg.copy(
-                        origMinor = -orig * from.type.balanceSign,
+                        origMinor = -orig * from.balanceSign,
                         origCurrency = cur, rateMicro = rate
                     )
                 } else if (to.currency.equals(cur, ignoreCase = true)) {
                     toLeg = toLeg.copy(
-                        origMinor = orig * to.type.balanceSign,
+                        origMinor = orig * to.balanceSign,
                         origCurrency = cur, rateMicro = rate
                     )
                 }
@@ -536,12 +543,13 @@ object Vouchers {
     /** CSV 行 → 分录。外币行把原币金额与汇率快照一起留在分录上，导出时才能写回去。 */
     private fun postingOf(r: VoucherRow, a: Account, base: String): Posting {
         val cur = currencyOf(r, base)
+        val raw = r.amountMinor * a.balanceSign
         return if (cur.isEmpty()) {
-            Posting(a.id, r.amountMinor)
+            Posting(a.id, raw)
         } else {
             Posting(
-                a.id, baseOfRow(r, base),
-                origMinor = r.amountMinor, origCurrency = cur, rateMicro = rateOf(r)
+                a.id, baseOfRow(r, base) * a.balanceSign,
+                origMinor = raw, origCurrency = cur, rateMicro = rateOf(r)
             )
         }
     }

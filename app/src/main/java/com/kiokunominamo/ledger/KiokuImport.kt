@@ -4,7 +4,7 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 
 /**
- * Kioku CSV 包 → 当前账本的预演与合并（3.92 / schema 17）。
+ * Kioku CSV 包 → 当前账本的预演与合并（3.92 引入；schema 跟随 Ledger.SCHEMA，当前 18）。
  *
  * 以稳定 uid 为第一身份：
  * - 包里有、账本没有 → 新增；
@@ -194,9 +194,13 @@ object KiokuImport {
             accounts = ePosts.filter { p -> expenseSide.none { it.uid == p.uid } }
                 .mapNotNull { p -> bundle.accounts.firstOrNull { it.uid == p.accountUid }?.name }.distinct()
             val amount = when (kind) {
-                "expense", "income" -> expenseSide.sumOf { kotlin.math.abs(it.amountMinor) }
-                "refund" -> kotlin.math.abs(ePosts.sumOf { it.amountMinor })
-                else -> ePosts.filter { it.amountMinor > 0 }.sumOf { it.amountMinor }
+                "expense", "income", "refund", "reversal" ->
+                    expenseSide.sumOf { kotlin.math.abs(it.amountMinor) }
+                else -> ePosts.map { p ->
+                    // 预览金额取经济方向的借方（转入）腿；信用方向的信用卡原始余额符号相反。
+                    val a = bundle.accounts.firstOrNull { it.uid == p.accountUid }
+                    p.amountMinor * (a?.balanceSign ?: 1L)
+                }.filter { it > 0L }.sum()
             }
             KiokuEntryPlan(
                 uid = e.uid, action = action, date = e.date, time = e.time, memo = e.memo,
@@ -480,7 +484,7 @@ object KiokuImport {
 
     private fun accountValues(a: MAccount, parentId: Long?, uid: String?): ContentValues = ContentValues().apply {
         if (parentId != null) put("parent_id", parentId) else putNull("parent_id")
-        put("name", a.name); put("type", a.type.name)
+        put("name", a.name); put("type", AccountGroups.canonicalType(a.type, a.groupKey).name)
         put("is_group", if (a.isGroup) 1 else 0); put("archived", if (a.archived) 1 else 0)
         put("deleted", if (a.deleted) 1 else 0); put("sort_order", a.sortOrder)
         if (a.legacyKey.isNotEmpty()) put("legacy_key", a.legacyKey) else putNull("legacy_key")

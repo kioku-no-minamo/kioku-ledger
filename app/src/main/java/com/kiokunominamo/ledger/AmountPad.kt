@@ -233,7 +233,7 @@ object AmountPad {
             ctx, c, currency,
             { v -> fmt(v) },
             { key ->
-                expr = applyKey(expr, key)
+                expr = applyKey(expr, key, allowNegative)
                 render()
                 keypad?.refresh(expr)
             },
@@ -279,7 +279,7 @@ object AmountPad {
     fun dismiss() = BottomSheet.dismiss()
 
     /** 与记账页一致的按键规则（连续运算符替换、括号按上下文、小数点去重）。 */
-    internal fun applyKey(current: String, key: String): String {
+    internal fun applyKey(current: String, key: String, allowNegative: Boolean = false): String {
         val last = current.lastOrNull()
         val lastIsOp = last != null && last in "+-*/"
         val lastIsOpen = last == '('
@@ -314,7 +314,10 @@ object AmountPad {
         return when (key) {
             Keypad.CLEAR -> ""
             Keypad.BACKSPACE -> if (current.isEmpty()) current else current.dropLast(1)
-            Keypad.EQUALS -> Calc.eval(current)?.let { Calc.format(Math.abs(it)) } ?: current
+            Keypad.EQUALS -> Calc.eval(current)?.let {
+                // 普通金额面板只收正数；期初余额允许负数（信用卡溢缴款），按等号不能把负号抹掉。
+                Calc.format(if (allowNegative) it else Math.abs(it))
+            } ?: current
             else -> if (last == ')') current else current + key
         }
     }

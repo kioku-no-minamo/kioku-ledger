@@ -57,8 +57,46 @@ data class Account(
     val groupKey: String = ""
 ) {
     val leaf: Boolean get() = !isGroup
-    val isExpenseSide: Boolean get() = type == AccType.EXPENSE || type == AccType.INCOME
-    val isBalanceSide: Boolean get() = type == AccType.ASSET || type == AccType.LIABILITY
+
+    /**
+     * Credit card 是一种账户工具，不是静态的会计性质：同一张卡欠款时是负债，
+     * 溢缴时是对发卡行的资产。只有叶子账户参与记账。
+     */
+    val isCreditCard: Boolean
+        get() = leaf && AccountGroups.normalize(groupKey) == AccountGroups.CREDIT &&
+            (type == AccType.ASSET || type == AccType.LIABILITY)
+
+    /**
+     * 记账时所使用的正常方向。信用卡无论余额正负都固定为信用方向（LIABILITY），
+     * 不随当前是欠款还是溢缴而翻转；否则消费会随着余额穿过零点突然改变分录方向。
+     */
+    val ledgerType: AccType get() = if (isCreditCard) AccType.LIABILITY else type
+
+    /** 记账符号：资产 / 费用借记为正，负债 / 权益 / 收入贷记为正；信用卡固定贷记为正。 */
+    val balanceSign: Long get() = ledgerType.balanceSign
+
+    val isExpenseSide: Boolean get() = ledgerType == AccType.EXPENSE || ledgerType == AccType.INCOME
+    val isBalanceSide: Boolean get() = ledgerType == AccType.ASSET || ledgerType == AccType.LIABILITY
+
+    /**
+     * 余额在当前报表上的性质。
+     *
+     * 一般资产 / 负债保持其静态性质；信用卡按余额方向派生：
+     * 本库按信用方向记余额，正数 = 欠款（LIABILITY），负数 = 溢缴款（ASSET）。
+     * 余额为零的信用卡仍归负债的正常方向，金额为零，不影响报表。
+     */
+    fun statementType(balanceMinor: Long): AccType? = when {
+        !isBalanceSide -> null
+        isCreditCard -> if (balanceMinor < 0L) AccType.ASSET else AccType.LIABILITY
+        else -> ledgerType
+    }
+
+    /** 报表列示的正数金额：溢缴信用卡的负数余额转成资产金额，其他余额账户保持原值。 */
+    fun statementAmount(balanceMinor: Long): Long = when {
+        !isBalanceSide -> 0L
+        isCreditCard -> if (balanceMinor < 0L) -balanceMinor else balanceMinor
+        else -> balanceMinor
+    }
 }
 
 /**
@@ -544,15 +582,19 @@ object Recurring {
                 if (foreign && rate <= 0L) break
                 val entry = if (cat.type == AccType.INCOME) {
                     if (foreign) Ledger.incomeFx(
-                        due.toString(), rule.amountMinor, cur, rate, rule.categoryId, rule.accountId, rule.memo
+                        due.toString(), rule.amountMinor, cur, rate, rule.categoryId, rule.accountId, rule.memo,
+                        accountType = acc.ledgerType
                     ) else Ledger.income(
-                        due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo
+                        due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo,
+                        accountType = acc.ledgerType
                     )
                 } else {
                     if (foreign) Ledger.expenseFx(
-                        due.toString(), rule.amountMinor, cur, rate, rule.categoryId, rule.accountId, rule.memo
+                        due.toString(), rule.amountMinor, cur, rate, rule.categoryId, rule.accountId, rule.memo,
+                        accountType = acc.ledgerType
                     ) else Ledger.expense(
-                        due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo
+                        due.toString(), rule.amountMinor, rule.categoryId, rule.accountId, rule.memo,
+                        accountType = acc.ledgerType
                     )
                 }
                 out.add(r to entry)
@@ -583,12 +625,15 @@ object Ledger {
      *  14 → 汇率历史（rate_history）
      *  15 → 账户分组（accounts.group_key）
      *  16 → 每笔凭证的 Not in budget 属性（entries.not_in_budget）
+     *  17 → 稳定 UID / 导入幂等
+     *  18 → 信用卡固定信用方向：把 Credit card 组的 ASSET 型历史账户迁到 LIABILITY 方向
      *
-     * 同步快照里 `schema` 写成这个值；导入时接受 [MIN_COMPAT]..SCHEMA——
-     * 旧包缺的表结构（维度、预算、周期）导入后为空，属于预期。
+     * 同步快照里 `schema` 写成这个值；JSON 恢复 / 同步只接受 [MIN_COMPAT]..SCHEMA。
+     * schema 18 改了信用卡余额方向，旧 JSON 快照必须先明确迁移；本轮不做旧格式兼容，
+     * 因此 [MIN_COMPAT] 与当前 SCHEMA 相同，旧包会被拒绝而不是按新方向误读。
      */
-const val SCHEMA = 17
-    const val MIN_COMPAT = 2
+const val SCHEMA = 18
+    const val MIN_COMPAT = 18
 
     fun validate(e: Entry, accounts: Map<Long, Account>): String? {
         if (e.postings.size < 2) return "postings<2"
@@ -611,7 +656,7 @@ const val SCHEMA = 17
     fun balanced(e: Entry, accounts: Map<Long, Account>): Boolean =
         e.postings.sumOf { p ->
             val a = accounts[p.accountId] ?: return@sumOf Long.MAX_VALUE / 4
-            a.type.balanceSign * p.amountMinor
+            a.balanceSign * p.amountMinor
         } == 0L
 
     /** 支出：借 科目 / 贷 账户。维度挂在科目那条腿上（它才是「这笔钱花在哪」）。 */
@@ -628,15 +673,18 @@ const val SCHEMA = 17
         categoryId: Long,
         date: String,
         income: Boolean,
-        memo: String = ""
+        memo: String = "",
+        /** 退款原路退回的账户类型；负债型信用卡的资产方向与资产账户相反。 */
+        accountType: AccType = AccType.ASSET
     ): Entry = Entry(
         0, date, memo,
         refundOf = original.id,
         notInBudget = original.notInBudget,
         postings = listOf(
-            // 支出退款：科目 −a / 账户 +a；收入退款：科目 −a / 账户 −a
+            // 退款是原分录的镜像：支出退款冲减费用；账户腿沿该账户的反方向退回。
+            // 资产账户：支出退款 +a、收入退款 −a；负债型信用卡的符号相反。
             Posting(categoryId, -amountMinor),
-            Posting(accountId, if (income) -amountMinor else amountMinor)
+            Posting(accountId, (if (income) -amountMinor else amountMinor) * accountType.balanceSign)
         )
     )
 
@@ -669,13 +717,15 @@ const val SCHEMA = 17
         feeCategoryId: Long,
         payAccountId: Long,
         date: String,
-        memo: String = ""
+        memo: String = "",
+        /** 手续费从哪个类型的账户扣；信用卡手续费增加欠款，不按资产账户处理。 */
+        payAccountType: AccType = AccType.ASSET
     ): Entry = Entry(
         0, date, memo,
         feeOf = original.id,
         postings = listOf(
             Posting(feeCategoryId, amountMinor),
-            Posting(payAccountId, -amountMinor)
+            Posting(payAccountId, -amountMinor * payAccountType.balanceSign)
         )
     )
     fun expense(
@@ -685,10 +735,15 @@ const val SCHEMA = 17
         accountId: Long,
         memo: String = "",
         projectId: Long? = null,
-        merchantId: Long? = null
+        merchantId: Long? = null,
+        /**
+         * 付款账户的**正常记账方向**。默认 ASSET 保持普通付款调用简洁；
+         * 负债型信用卡必须传 LIABILITY：刷卡增加欠款（信用方向为正），不是赊账式还款。
+         */
+        accountType: AccType = AccType.ASSET
     ): Entry = Entry(0, date, memo, postings = listOf(
         Posting(categoryId, amountMinor, projectId, merchantId),
-        Posting(accountId, -amountMinor)
+        Posting(accountId, -amountMinor * accountType.balanceSign)
     ))
 
     /** 收入：借 账户 / 贷 科目。 */
@@ -699,9 +754,11 @@ const val SCHEMA = 17
         accountId: Long,
         memo: String = "",
         projectId: Long? = null,
-        merchantId: Long? = null
+        merchantId: Long? = null,
+        /** 收款账户的正常记账方向；信用卡入账会减少欠款 / 增加溢缴。 */
+        accountType: AccType = AccType.ASSET
     ): Entry = Entry(0, date, memo, postings = listOf(
-        Posting(accountId, amountMinor),                          // 资产 +（借）
+        Posting(accountId, amountMinor * accountType.balanceSign),
         Posting(categoryId, amountMinor, projectId, merchantId)   // 收入 +（贷，该账户的贷方为正）
     ))
 
@@ -725,8 +782,8 @@ const val SCHEMA = 17
         to: Account,
         memo: String = ""
     ): Entry = Entry(0, date, memo, postings = listOf(
-        Posting(to.id, amountMinor * to.type.balanceSign),
-        Posting(from.id, -amountMinor * from.type.balanceSign)
+        Posting(to.id, amountMinor * to.balanceSign),
+        Posting(from.id, -amountMinor * from.balanceSign)
     ))
 
     /** 原币 → 记账本位币，四舍五入到分（HALF_UP）。 */
@@ -765,12 +822,17 @@ const val SCHEMA = 17
         accountId: Long,
         memo: String = "",
         projectId: Long? = null,
-        merchantId: Long? = null
+        merchantId: Long? = null,
+        accountType: AccType = AccType.ASSET
     ): Entry {
         val base = baseOf(origMinor, rateMicro)
         return Entry(0, date, memo, postings = listOf(
             Posting(categoryId, base, projectId, merchantId),
-            Posting(accountId, -base, origMinor = -origMinor, origCurrency = currency, rateMicro = rateMicro)
+            Posting(
+                accountId, -base * accountType.balanceSign,
+                origMinor = -origMinor * accountType.balanceSign,
+                origCurrency = currency, rateMicro = rateMicro
+            )
         ))
     }
 
@@ -784,12 +846,17 @@ const val SCHEMA = 17
         accountId: Long,
         memo: String = "",
         projectId: Long? = null,
-        merchantId: Long? = null
+        merchantId: Long? = null,
+        accountType: AccType = AccType.ASSET
     ): Entry {
         val base = baseOf(origMinor, rateMicro)
-        // 收入科目按「贷方为正」存，所以两条腿都是正数（见 income()）
+        // 资产型收款账户沿借方正方向；信用卡入账在信用方向的反方向（减少欠款）。
         return Entry(0, date, memo, postings = listOf(
-            Posting(accountId, base, origMinor = origMinor, origCurrency = currency, rateMicro = rateMicro),
+            Posting(
+                accountId, base * accountType.balanceSign,
+                origMinor = origMinor * accountType.balanceSign,
+                origCurrency = currency, rateMicro = rateMicro
+            ),
             Posting(categoryId, base, projectId, merchantId)
         ))
     }
@@ -815,21 +882,21 @@ const val SCHEMA = 17
             return Entry(0, date, memo, postings = listOf(
                 Posting(
                     to.id,
-                    origMinor * to.type.balanceSign,
-                    origMinor = toOrig * to.type.balanceSign,
+                    origMinor * to.balanceSign,
+                    origMinor = toOrig * to.balanceSign,
                     origCurrency = currency,
                     rateMicro = rateMicro
                 ),
-                Posting(from.id, -origMinor * from.type.balanceSign)
+                Posting(from.id, -origMinor * from.balanceSign)
             ))
         }
         val base = baseOf(origMinor, rateMicro)
         return Entry(0, date, memo, postings = listOf(
-            Posting(to.id, base * to.type.balanceSign),
+            Posting(to.id, base * to.balanceSign),
             Posting(
                 from.id,
-                -base * from.type.balanceSign,
-                origMinor = -origMinor * from.type.balanceSign,
+                -base * from.balanceSign,
+                origMinor = -origMinor * from.balanceSign,
                 origCurrency = currency,
                 rateMicro = rateMicro
             )
@@ -976,7 +1043,7 @@ const val SCHEMA = 17
             }
         }.toMutableList()
 
-        fun signOf(p: Posting): Long = accounts[p.accountId]?.type?.balanceSign ?: 1L
+        fun signOf(p: Posting): Long = accounts[p.accountId]?.balanceSign ?: 1L
         val resid = legs.sumOf { signOf(it) * it.amountMinor }
         if (resid != 0L && legs.isNotEmpty()) {
             val i = legs.lastIndex
@@ -1008,19 +1075,37 @@ const val SCHEMA = 17
         return out
     }
 
-    fun netAssets(accounts: Collection<Account>, entries: List<Entry>): Long {
-        val bal = balances(entries)
-        val leafOf = accounts.filter { it.leaf }.associateBy { it.id }
+    /**
+     * 报表口径的资产 / 负债合计。
+     *
+     * 和原始余额不同：信用卡是信用方向记账，因此需要逐账户按余额方向分类。
+     *   - 欠款（正数）→ 负债
+     *   - 溢缴（负数）→ 资产，按绝对值列示
+     * 不能先把多张信用卡相加再判断正负。
+     */
+    data class StatementTotals(val assets: Long, val liabilities: Long)
+
+    fun statementTotals(
+        accounts: Collection<Account>,
+        balances: Map<Long, Long>
+    ): StatementTotals {
         var assets = 0L
         var liabilities = 0L
-        for ((id, v) in bal) {
-            when (leafOf[id]?.type) {
-                AccType.ASSET -> assets += v
-                AccType.LIABILITY -> liabilities += v
+        for (a in accounts) {
+            if (!a.leaf) continue
+            val value = balances[a.id] ?: 0L
+            when (a.statementType(value)) {
+                AccType.ASSET -> assets += a.statementAmount(value)
+                AccType.LIABILITY -> liabilities += a.statementAmount(value)
                 else -> Unit
             }
         }
-        return assets - liabilities
+        return StatementTotals(assets, liabilities)
+    }
+
+    fun netAssets(accounts: Collection<Account>, entries: List<Entry>): Long {
+        val total = statementTotals(accounts, balances(entries))
+        return total.assets - total.liabilities
     }
 
     /** 一批凭证在某类账户上的发生额合计（分）。月份/维度筛选后的「合计」都用它。 */
@@ -1037,9 +1122,20 @@ const val SCHEMA = 17
         }
     }
 
-    /** 某类账户的余额合计（分，只算叶子）。报表现金流量以外的「合计」都用它。 */
+    /**
+     * 某类账户在报表口径下的余额合计（分，只算叶子）。
+     * ASSET / LIABILITY 按 [Account.statementType] 分类；其余类型按原类型汇总。
+     */
     fun typeTotal(accounts: Collection<Account>, balances: Map<Long, Long>, type: AccType): Long =
-        accounts.sumOf { if (it.leaf && it.type == type) balances[it.id] ?: 0L else 0L }
+        accounts.sumOf { a ->
+            if (!a.leaf) return@sumOf 0L
+            val value = balances[a.id] ?: 0L
+            if (type == AccType.ASSET || type == AccType.LIABILITY) {
+                if (a.statementType(value) == type) a.statementAmount(value) else 0L
+            } else {
+                if (a.type == type) value else 0L
+            }
+        }
 
     /**
      * 试算平衡：全部凭证的借方合计与贷方合计（分）。
@@ -1054,7 +1150,7 @@ const val SCHEMA = 17
         for (e in entries) {
             for (p in e.postings) {
                 val a = byId[p.accountId] ?: continue
-                val signed = if (a.type.debitPositive) p.amountMinor else -p.amountMinor
+                val signed = if (a.ledgerType.debitPositive) p.amountMinor else -p.amountMinor
                 if (signed >= 0L) debit += signed else credit -= signed
             }
         }

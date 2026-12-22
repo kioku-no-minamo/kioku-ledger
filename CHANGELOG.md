@@ -2,6 +2,17 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
+## [未发布] — schema 18 · 信用卡按余额派生资产负债性质
+
+- **模型**：`groupKey=credit` 表示信用卡工具，不再表示静态资产 / 负债。该组叶子账户统一按信用方向记账（`type=LIABILITY`，正数欠款、负数溢缴）；`Account.statementType(balance)` 逐账户派生报表性质：欠款进负债，溢缴款进资产，零余额金额为 0。`ledgerType` / `balanceSign` 固定，不随余额穿过零点翻转。
+- **分录**：`Ledger.expense` / `income` / `refund` / `fee`（含 FX）加入账户方向；单腿刷卡消费、退款、手续费、周期记账与外部导入按 `ledgerType` 生成账户腿；`Vouchers` 旧 CSV 导出 / 回导先将 postings 换成经济方向再序列化，修复信用方向账户刷卡行变成正数 Expense、转入信用卡被当成没有转入腿的问题。原有资产 / 负债普通账户的调用结果不变。
+- **列报**：`Ledger.statementTotals` / `netAssets` / `typeTotal` 按余额派生性质汇总；Reports 的账户分组与金额把溢缴信用卡列入 Assets、欠款信用卡列入 Liabilities；按币种汇总按账户净贡献符号计算；SelfTest / 拆分编辑器标签同步使用派生性质。
+- **账户页**：新增虚拟的 Credit cards 组，整组信用卡始终放在一起，不随余额正负换区；行副标题根据余额显示 `Credit card · Asset`（溢缴）或 `Credit card · Liability`（欠款），金额显示正数欠款 / 溢缴额。普通资产、信用卡、其他负债分块；新增账户的 Add 菜单直接提供 Credit card（`LIABILITY + credit`）。
+- **期初余额输入**：`AmountPad.applyKey` 在允许负数的期初余额面板按 `=` 时保留负号（普通金额面板仍按正数处理）；溢缴款可直接输入负数并保存，不再被等号归一成欠款。模拟器实测欠款显示 `Credit card · Liability`、溢缴显示 `Credit card · Asset`。
+- **WebDAV 首次同步 / 地址栏**：`WebDav.fetch` 将 GET 的 404 / 409 都视为远端文件不存在（坚果云等在父目录未建时 GET 返回 409），随后 PUT 的 409 走 MKCOL 逐级建目录并重试。`DavEndpoint.normalize` 接受目录地址并自动补默认文件 `kioku-ledger.json`，支持省略 `https://`；`SyncEngine` 不再把无效 / 旧 schema / 别的账本的远端内容当 0 条变化覆盖，而是中止同步。WebDAV 地址框改用 URI 输入类型 + 关闭联想 / 个性化学习 / 自动填充，真机 Gboard 不再出现电话号码候选；密码字段在单行设置后恢复 `PasswordTransformationMethod` 掩码。
+- **迁移（schema 17→18）**：不改表结构。`Db.onUpgrade` 查找 `group_key=credit`、`is_group=0` 且旧 `type=ASSET` 的账户，逐账户把其 postings 的 `amount_minor` / `orig_minor` 取反、`type` 改为 `LIABILITY`，刷新所属 entries 的 `updated_at`（供同步）；已经是 `LIABILITY` 的信用账户历史保持不动。把资产型账户从账户页加入 Credit card 组时执行同类转换。旧版 JSON 备份 / WebDAV 快照（schema `<18`）与旧同步端直接拒绝；Kioku 无损包在读取 / 校验前拒绝旧 schema，并对有效信用卡账户统一按信用方向校验、导入时规范化 type，不做旧格式兼容。
+- **验证**：`tools/test_ledger.ps1` 522 passed（新增信用卡模型 26 项 + WebDAV URL / GET 409 / PUT 409 → MKCOL → 重试 → 回读 6 项）；`tools/table_parser_test.ps1` 98 passed + 真实样本 SKIP；i18n / M3E / 字体守卫通过；Android `build.ps1` 编译成功（81 源文件 / 330 类）。真机 PLZ110 已覆盖安装当前工作区构建：Home 余额基线不变，实际点击 WebDAV Sync now 成功并更新最后同步时间；Gboard 地址栏为 URL 键盘且无电话号码候选，密码已掩码。**尚未发版、尚未提交。**
+
 ## [3.95] — 2026-12-22 · versionCode 109 · schema 17（未变）
 
 ### 重构：设计内核抽到 `kioku-design` submodule（无界面改动）

@@ -55,7 +55,7 @@ object StatsCharts {
                     bad = true
                     break
                 }
-                val signed = p.amountMinor * a.type.balanceSign
+                val signed = p.amountMinor * a.balanceSign
                 if (signed > 0L) {
                     // 借方：纯支出凭证里只能是费用科目。
                     if (a.type != AccType.EXPENSE) {

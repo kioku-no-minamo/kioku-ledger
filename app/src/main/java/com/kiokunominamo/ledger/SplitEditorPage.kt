@@ -42,10 +42,12 @@ internal class SplitEditorPage(private val act: MainActivity) {
     private var backSingleButton: LinearLayout? = null
 
     private var accountsMap: Map<Long, Account> = emptyMap()
+    private var balances: Map<Long, Long> = emptyMap()
     private var baseCurrency: String = BASE_DEFAULT
 
     fun build(): View {
         accountsMap = act.store.accountMap()
+        balances = act.store.balances()
         baseCurrency = act.store.baseCurrency
         return act.run {
             val (sv, col) = pageScroll()
@@ -292,7 +294,7 @@ internal class SplitEditorPage(private val act: MainActivity) {
 
         // 科目 / 账户
         val accText = if (a == null) L.t("split_pick_account")
-        else accountLabel(a) + " · " + typeLabel(a.type)
+        else accountLabel(a) + " · " + typeLabel(natureOf(a))
         card.addView(
             pickerRow(L.t("split_account"), accText, if (a == null) c.onSurfaceVariant else c.onSurface) {
                 pickAccount(index)
@@ -370,6 +372,10 @@ internal class SplitEditorPage(private val act: MainActivity) {
         AccType.EQUITY -> L.t("equity")
     }
 
+    /** 账户此刻在报表上的性质：信用卡欠款为负债、溢缴为资产。 */
+    private fun natureOf(a: Account): AccType =
+        a.statementType(balances[a.id] ?: 0L) ?: a.ledgerType
+
     // ---------------------------------------------------------------- 编辑动作
 
     private fun updateLeg(index: Int, leg: SplitLeg) {
@@ -406,8 +412,8 @@ internal class SplitEditorPage(private val act: MainActivity) {
         val order = listOf(AccType.ASSET, AccType.LIABILITY, AccType.EQUITY, AccType.INCOME, AccType.EXPENSE)
         val all = store.accounts()
             .filter { it.leaf && (!it.archived || it.id == old.accountId) }
-            .sortedWith(compareBy({ order.indexOf(it.type) }, { it.sortOrder }, { it.name }))
-        val labels = all.map { accountLabel(it) + " · " + typeLabel(it.type) }
+            .sortedWith(compareBy({ order.indexOf(natureOf(it)) }, { it.sortOrder }, { it.name }))
+        val labels = all.map { accountLabel(it) + " · " + typeLabel(natureOf(it)) }
         val selected = all.indexOfFirst { it.id == old.accountId }
         MdDialog(this, c)
             .title(L.t("split_choose_account"))

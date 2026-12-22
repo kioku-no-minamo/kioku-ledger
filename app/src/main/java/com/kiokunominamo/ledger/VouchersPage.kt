@@ -356,7 +356,7 @@ class VouchersPage(
      * 用「类型符号」判方向，而不是金额正负——期初是两腿同为正（借资产 / 贷权益）。
      */
     private fun route(e: Entry, accs: Map<Long, Account>): String {
-        fun signed(p: Posting): Long = (accs[p.accountId]?.type?.balanceSign ?: 1L) * p.amountMinor
+        fun signed(p: Posting): Long = (accs[p.accountId]?.balanceSign ?: 1L) * p.amountMinor
         val debit = e.postings.firstOrNull { signed(it) > 0 }?.accountId?.let { accs[it] }
         val credit = e.postings.firstOrNull { signed(it) < 0 }?.accountId?.let { accs[it] }
         val from = credit?.let { accountLabel(it) } ?: "—"
@@ -368,7 +368,7 @@ class VouchersPage(
         val subject = e.postings.firstOrNull { accs[it.accountId]?.isExpenseSide == true }
         if (subject != null) return subject.amountMinor
         // 转账/期初：取借方那条腿的绝对值（期初两腿同号，取 max 也行，但借方更准）
-        fun signed(p: Posting): Long = (accs[p.accountId]?.type?.balanceSign ?: 1L) * p.amountMinor
+        fun signed(p: Posting): Long = (accs[p.accountId]?.balanceSign ?: 1L) * p.amountMinor
         return e.postings.firstOrNull { signed(it) > 0 }?.let { Math.abs(it.amountMinor) }
             ?: e.postings.maxOfOrNull { Math.abs(it.amountMinor) }
     }

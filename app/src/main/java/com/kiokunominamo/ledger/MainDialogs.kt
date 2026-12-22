@@ -18,11 +18,13 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.method.PasswordTransformationMethod
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -142,14 +144,23 @@ internal class MainDialogs(private val act: MainActivity) {
         initial: String,
         numeric: Boolean = true,
         password: Boolean = false,
-        hint: String = ""
+        hint: String = "",
+        uri: Boolean = false
     ): EditText = act.run {
         EditText(this).apply {
         setText(initial)
         inputType = when {
             password -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            uri -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             numeric -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             else -> InputType.TYPE_CLASS_TEXT
+        }
+        if (uri) {
+            // Gboard 对普通文本框会推联系人 / 电话号码；URL 专用键盘 + 关闭联想 /
+            // 个性化学习 / 自动填充，避免在 WebDAV 地址栏出现电话号码候选。
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
         setHint(hint)
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TypeRole.BodyLarge.size)
@@ -163,6 +174,9 @@ internal class MainDialogs(private val act: MainActivity) {
         setPadding(dp(Space.l), 0, dp(Space.l), 0)
         includeFontPadding = false
         setSingleLine(true)
+        // setSingleLine(true) 会换成单行 TransformationMethod，覆盖 inputType=password 自带的掩码；
+        // 这里显式装回，避免已保存的 WebDAV 密码在对话框里明文显示。
+        if (password) transformationMethod = PasswordTransformationMethod.getInstance()
         // 坑：TextView.setSingleLine(true) 内部 setLines(1) 会把 minHeight 切回 LINES 模式，
         // 之前先设的 56dp 会被丢掉 → 输入框塌成一行（3.57 用户截图）。必须在 setSingleLine 之后设。
         minHeight = dp(Size.textField)
@@ -421,7 +435,9 @@ internal class MainDialogs(private val act: MainActivity) {
     fun askDav() {
         act.run {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val urlField = fieldInput(store.davUrl, numeric = false, hint = "https://host/dav/kioku-ledger.json")
+        val urlField = fieldInput(
+            store.davUrl, numeric = false, hint = "https://host/dav/kioku-ledger.json", uri = true
+        )
         val userField = fieldInput(store.davUser, numeric = false, hint = L.t("dav_user"))
         val passField = fieldInput(store.davPass, numeric = false, password = true, hint = L.t("dav_pass"))
         box.addView(urlField, lpw(bottom = Space.xs))
@@ -438,8 +454,16 @@ internal class MainDialogs(private val act: MainActivity) {
             .title(L.t("dav_section"))
             .content(box)
             .negative(L.t("cancel"))
+            .positiveGuard {
+                val raw = urlField.text.toString().trim()
+                if (raw.isNotEmpty() && DavEndpoint.normalize(raw) == null) {
+                    toast(L.t("dav_url_invalid"))
+                    false
+                } else true
+            }
             .positive(L.t("save")) {
-                store.davUrl = urlField.text.toString().trim()
+                val raw = urlField.text.toString().trim()
+                store.davUrl = DavEndpoint.normalize(raw) ?: ""
                 store.davUser = userField.text.toString().trim()
                 store.davPass = passField.text.toString()
                 showPage(page)

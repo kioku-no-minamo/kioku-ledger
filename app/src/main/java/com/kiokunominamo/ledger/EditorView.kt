@@ -1896,6 +1896,7 @@ internal class EditorPage(private val act: MainActivity) {
         }
         // 编辑 = 整条凭证原地替换（保证仍然平衡）；新增 = 两腿凭证
         val accMap = store.accountMap()
+        val payType = accMap[draftAccountId]?.ledgerType ?: AccType.ASSET
         // 外币：必须先有汇率。缺汇率宁可不记，也不按 1:1 把美元当人民币记进去
         if (draftIsForeign() && draftRateMicro <= 0L) {
             toast(L.t("rate_required"))
@@ -1925,23 +1926,23 @@ internal class EditorPage(private val act: MainActivity) {
             draftIncome -> if (foreign) {
                 Ledger.incomeFx(
                     draftDate.toString(), minor, cur, draftRateMicro, draftCatId, draftAccountId,
-                    draftNote.trim(), draftProjectId, draftMerchantId
+                    draftNote.trim(), draftProjectId, draftMerchantId, payType
                 )
             } else {
                 Ledger.income(
                     draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
-                    draftProjectId, draftMerchantId
+                    draftProjectId, draftMerchantId, payType
                 )
             }
             else -> if (foreign) {
                 Ledger.expenseFx(
                     draftDate.toString(), minor, cur, draftRateMicro, draftCatId, draftAccountId,
-                    draftNote.trim(), draftProjectId, draftMerchantId
+                    draftNote.trim(), draftProjectId, draftMerchantId, payType
                 )
             } else {
                 Ledger.expense(
                     draftDate.toString(), minor, draftCatId, draftAccountId, draftNote.trim(),
-                    draftProjectId, draftMerchantId
+                    draftProjectId, draftMerchantId, payType
                 )
             }
         }

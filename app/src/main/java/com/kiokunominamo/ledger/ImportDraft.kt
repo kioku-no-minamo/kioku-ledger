@@ -182,8 +182,9 @@ object ImportDraftBuilder {
     /** 修改某个账户选项（名称 / 类型 / 币种 / 分组 / 汇率）。 */
     fun editAccount(draft: ImportDraft, key: String, label: String, type: AccType, groupKey: String, currency: String, rateMicro: Long): ImportDraft {
         val old = draft.account(key) ?: return draft
+        val actualType = AccountGroups.canonicalType(type, groupKey)
         var d = draft.copy(accounts = draft.accounts.map {
-            if (it.key == key) it.copy(label = label, type = type, groupKey = groupKey, currency = currency, rateMicro = rateMicro) else it
+            if (it.key == key) it.copy(label = label, type = actualType, groupKey = groupKey, currency = currency, rateMicro = rateMicro) else it
         })
         if (d.source != ImportSource.SPROUTS && (currency != old.currency || rateMicro != old.rateMicro)) {
             d = d.copy(rows = d.rows.map { r ->

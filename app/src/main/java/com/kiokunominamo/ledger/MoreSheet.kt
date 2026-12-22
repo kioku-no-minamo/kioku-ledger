@@ -373,14 +373,14 @@ object MoreSheet {
                     act, c, store.currency, L.t("opening_balance"), cur,
                     hint = accountLabel(a) + " · " +
                         String.format(L.t("opening_current"), moneyText(cur, store.currency)) +
-                        "\n" + L.t("opening_hint"),
+                        "\n" + L.t(if (a.isCreditCard) "opening_hint_credit_card" else "opening_hint"),
                     allowZero = true, allowNegative = true
                 ) { minor, _ ->
                     val delta = minor - cur
                     if (delta == 0L) {
                         toast(act, L.t("opening_no_change"))
                     } else {
-                        val e = Ledger.opening(today(), a.id, a.type, delta, equityId, L.t("opening_balance"))
+                        val e = Ledger.opening(today(), a.id, a.ledgerType, delta, equityId, L.t("opening_balance"))
                         if (e != null && Ledger.validate(e, store.accountMap()) == null) {
                             store.addEntry(e)
                             onDone()

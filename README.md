@@ -18,6 +18,10 @@
 
 ---
 
+## 未发布工作区 · schema 18
+
+**信用卡账户模型重构（尚未发版 / 尚未真机升级）。** `Credit card` 是支付工具分组，不是静态会计性质：该组叶子账户统一以信用方向记账（落库 `type=LIABILITY`，正余额为欠款、负余额为溢缴款），报表按每个账户的余额派生性质——欠款进 Liabilities，溢缴款按资产列示。单腿消费、退款、收入、手续费、周期、导入与 CSV 已按账户方向处理；账户页把全部信用卡放在独立 Credit cards 组并标注当前性质。schema **18** 的迁移会把 `credit` 组旧 `ASSET` 型账户的历史 postings 金额取反并改为 `LIABILITY`。详见 [CHANGELOG.md](CHANGELOG.md) 顶部条目。
+
 ## 当前版本 · v3.95
 
 **versionCode 109**。完整历史见 [CHANGELOG.md](CHANGELOG.md)，App 内「设置 → 关于 → Changelog」也有。
@@ -291,8 +295,9 @@ Windows 默认工具链：`C:\ProgramData\kioku-ledger-toolchain`（`kotlinc` + 
 ## 数据与隐私
 
 - 默认完全离线；只有主动配置 WebDAV 同步才联网；Manifest 只申请 `INTERNET`，无存储权限、无统计 / 广告 SDK。
-- 每个账本一个 SQLite 库（`files/books/…` + `files/books.json` 注册表）；schema **17**：
+- 每个账本一个 SQLite 库（`files/books/…` + `files/books.json` 注册表）；当前 schema **18**：
   `meta / accounts / entries / postings / projects / merchants / tags / entry_tags / budgets / recurring_rules / rates / rate_history / import_refs / import_batches`。accounts / entries / postings / projects / merchants / tags / budgets / recurring_rules / rate_history 有稳定 32 位 hex UID（旧行自动回填；INSERT 触发器补空值），供 Kioku 包按 UID 合并与导入去重。
+- **信用卡的记账方向与列报（schema 18）**：`groupKey=credit` 的叶子账户按信用方向记账（`type=LIABILITY`，正数欠款、负数溢缴）；`Account.statementType(balance)` 逐账户派生当前性质，溢缴款列作资产，不改变其固定记账方向。消费 / 退款 / 收入 / 手续费 / 周期 / 导入都按付款账户方向生成分录；旧 `ASSET` 型信用卡历史在打开数据库时由 schema 18 迁移取反并转为信用方向。
 - 旧版 `records.json` 首次启动迁移为凭证，保留 `records.v1.json` 快照。
 - 设置（语言、旧预算、WebDAV、外观 `theme_preset` / `dynamic_color` / `color_mode` / `amoled_dark`）在 `SharedPreferences("kioku-ledger")`；密码明文保存（本机私有目录）。外观偏好是设备级设置，不进账本、同步 JSON 或导出包。
 - **删除 = 红字冲销**：原件保留，回收站可撤回；WebDAV 删除用 90 天墓碑防旧设备复活。
@@ -303,7 +308,7 @@ Windows 默认工具链：`C:\ProgramData\kioku-ledger-toolchain`（`kotlinc` + 
 
 ### 导出 / 导入
 
-**Kioku 无损 CSV 包**（`设置 → Export CSV → Kioku CSV bundle (.zip)`）：`manifest.csv`（format / format_version=1 / schema=17 / app_version / exported_at / base_currency）+ `files.csv`（行数与 SHA-256）+ 13 张 UTF-8 RFC4180 CSV（accounts / entries / postings / tags / entry_tags / posting_tags / projects / merchants / budgets / recurring_rules / rates / rate_history / settings）。包含归档 / 隐藏账户、隐藏与冲销凭证、标签关联、退款 / 冲销 / 手续费链接、预算、周期规则、汇率历史与旧预算；不含 WebDAV 凭据、语言、主题、多账本等设备偏好。读取时校验格式版本、行数 / SHA-256、UID、外键与按账户类型的复式平衡。回导按 UID 合并：内容相同的凭证跳过、包侧较新才更新、本地较新保留本地；空账本会清空种子数据后完整恢复；本位币不一致直接拦截。包内按整张凭证合并，预览可排除整笔；多腿 / 拆分类凭证需导入后在凭证编辑器修改。
+**Kioku 无损 CSV 包**（`设置 → Export CSV → Kioku CSV bundle (.zip)`）：`manifest.csv`（format / format_version=1 / schema=18 / app_version / exported_at / base_currency）+ `files.csv`（行数与 SHA-256）+ 13 张 UTF-8 RFC4180 CSV（accounts / entries / postings / tags / entry_tags / posting_tags / projects / merchants / budgets / recurring_rules / rates / rate_history / settings）。包含归档 / 隐藏账户、隐藏与冲销凭证、标签关联、退款 / 冲销 / 手续费链接、预算、周期规则、汇率历史与旧预算；不含 WebDAV 凭据、语言、主题、多账本等设备偏好。读取时校验格式版本、行数 / SHA-256、UID、外键与按账户类型的复式平衡。回导按 UID 合并：内容相同的凭证跳过、包侧较新才更新、本地较新保留本地；空账本会清空种子数据后完整恢复；本位币不一致直接拦截。包内按整张凭证合并，预览可排除整笔；多腿 / 拆分类凭证需导入后在凭证编辑器修改。
 
 **Sprouts 兼容 CSV**：UTF-16LE + BOM、Tab 分隔、CRLF，19 列（Type / Currency / Amount / Currency rate / Project / Category / Parent Category / Account / Payment account / Account receivable / Merchant / Address / Date time / Tags / Author / Note / Image 1~3）；不再输出旧 `Entry ID` / `Base amount` / `Base currency` 私有列。转账写 `Payment account → Account receivable`；折扣单独 `Transfer / Discount` 行；退款是正数 Expense；原币与汇率逐笔保留。旧 3.91 hybrid CSV 导入路径继续保留。
 
@@ -318,9 +323,10 @@ Windows 默认工具链：`C:\ProgramData\kioku-ledger-toolchain`（`kotlinc` + 
 
 ### WebDAV
 
-`设置 → WebDAV 同步`：填 bundle 文件地址（如 `https://dav.example.com/kioku-ledger.json`）、账号、密码。
+`设置 → WebDAV 同步`：填 bundle 文件地址或 WebDAV 目录（如 `https://dav.example.com/kioku-ledger.json` 或 `https://dav.example.com/dav/`；目录会自动落为其中的 `kioku-ledger.json`），以及账号、密码。
 
 - 整包 JSON（含墓碑）单文件同步，非增量；目录缺失自动 `MKCOL`。
+- 首次同步时 GET 的 404 / 409 视为文件尚不存在（坚果云等对缺少父目录的 GET 返回 409），随后 PUT 遇 404 / 409 会逐级 `MKCOL` 再重试。远端为不兼容 schema、无法解析或属于别的账本时中止同步，不覆盖远端；地址栏使用 URI 输入类型并关闭联想，密码在设置后恢复掩码。
 - 合并按 `updatedAt` 取新（同时间墓碑优先）；冲突会弹提示并保留双方条数，但只做「时间新者胜」，没有逐字段合并，也不保留被覆盖副本——同步前可导出 CSV。
 - 本地联调：`python tools/davserver.py 8765`（只实现 GET/PUT/MKCOL/PROPFIND + Basic）。公网请用 HTTPS。
 
@@ -343,7 +349,7 @@ kioku-ledger/
     │   ├── AppearancePage.kt                       # 外观二级页（id 13；预设 / 模式 / AMOLED 规则在 shared/src）
     │   ├── Components.kt / Ui.kt                   # 组件工厂 / 通用 View 与自绘图表
     │   ├── Ledger.kt / Vouchers.kt / CategoryOrder.kt / Currency.kt / Holidays.kt   # 纯逻辑
-    │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 17 / WebDAV / 汇率
+    │   ├── Store.kt / Db.kt / Sync.kt / RateFetch.kt  # 数据门面 / SQLite schema 18 / WebDAV / 汇率
     │   ├── HomeView.kt / StatsView.kt / StatsDrillPage.kt / StatsDrill.kt / ReportsPage.kt / SettingsView.kt / EditorView.kt
     │   ├── AccountsPage.kt / RecurringPage.kt / VouchersPage.kt / RatesPage.kt / BackupsPage.kt
     │   ├── ImportPage.kt / ImportDraft.kt / ImportStore.kt / ImportTable.kt   # 导入 UI / 统一草稿模型 / 提交与去重 / 表格解析
@@ -371,6 +377,7 @@ kioku-ledger/
 - 账户分组只有固定的 6 组 + Other，暂不支持自定义组名；只适用于资产 / 负债叶子账户；Split entry 的账户选择器与转账 To 行仍是平铺 chips（To 行是为了避免被数字键盘遮住）。
 - **搜索**：关键字只搜备注文本（主备注 / 折扣备注 / 关联退款备注；原文子串，空白分词 AND、`"引号短语"`、大小写 / 全角半角归一，不做拼音 / 模糊匹配）。项目 / 商户 / 标签 / 账户 / 科目通过各自条件选择器搜索（拼音 / 罗马字 / typo）。所有条件 AND；日期 / 金额 range、Type、Keyword 各只保留一个，项目 / 商户 / 账户 / 科目可各加多个（AND），标签一次多选；日期 / 金额 range 可只填一边；金额按**本位币**、支出与收入绝对额都参与（只看支出请再加 Type = Expense）；转账 / 期初金额取借方腿。结果跨全部月份、最多渲染 80 条；条件同时作用于 Home 当月 / 日历 / Stats 区间 / Reports / Vouchers；Home 回退时若日期 range 生效会跳到其起始月。
 - **CJK 字体**：正文主字体：中日文用 Noto Sans SC 子集 / Noto Sans JP（400/500），拉丁用 Roboto；API 29+ fallback 链为 Roboto → 主 CJK → 另一套 CJK，所以中 / 英文界面里的日文汉字、日文界面里的简体中文店名都尽量留在打包字体（API 26–28 无多家族 fallback，只能用主 CJK）。Noto Sans SC 只覆盖 GB2312 level-1 + 30 个现代常用字（不是全量汉字）；用户输入的更生僻字、emoji 仍按 Android 规则逐字回退系统字体。About「記憶の水面」用仅含 5 字的 Noto Serif JP Medium 子集（Kioku Mincho，4,220 bytes），**只用于这个品牌署名**，不能拿来排正文。桌面小组件走 RemoteViews，仍是系统 sans-serif 字体。
+- **信用卡（schema 18）**：仅 `groupKey=credit` 的叶子账户使用固定信用方向与按余额派生的列报；其他资产 / 负债仍按静态 `type`。零余额信用卡按正常信用方向归入负债（金额为 0）。迁移只处理已经归类为 Credit card 的账户；名似信用卡但分组不是 `credit` 的账户不会自动迁移。schema 18 不兼容未升级的旧同步端；旧 JSON 备份 / WebDAV 快照（schema `<18`）直接拒绝，本轮未做真机升级验证。
 - **外观（3.94）**：Theme 7 套预设只换 primary / secondary / tertiary 的 seed 色相与彩度（neutral 随 primary 色相低彩度合成），不提供自定义 seed / 取色器；分类固定色、错误红、图表色不随主题变。Dynamic Color 依赖 Android 12+ 的 system accent / neutral 资源；Android 11 及以下该开关禁用并只用预设（未在 API<31 真机复验，纯逻辑已测回退分支）。预设与 Color Mode / AMOLED 修改会 `recreate()` Activity 并回到 Appearance 页（滚动位置回到顶部）；外观偏好只在本机 prefs，不随同步 / 备份 / 导出迁移，也不含 per-book 主题。AMOLED 只替换深色 surface / 容器五个层级，浅色下无效；小组件随下次刷新（App 退到后台 / 前台 / 30 分钟周期）更新，未做单独的 widget 截图审计。
 - **Stats 联动 / 下钻**：所有下钻都只列**支出**凭证，范围 / 筛选与当前图表相同；拆分类凭证按费用腿计图表，但下钻列表展示整张凭证（可在分类下出现一次）。Chord/Sankey 的 Other 聚合项、Heatmap `Other +N` 行点开时展开为底层账户 / 科目；丝带按 `StatsCharts.expenseFlows` 的精确配对，一张多来源凭证可能出现在多条相关丝带的结果里。下钻页最多渲染 `VouchersPage.LIMIT = 400` 条；趋势分桶阈值固定（14 / 62 / 400 天）；自定义范围不保存为预设，每次切回 Range 默认带当前范围；周 / 年切回时按锚点重置（不记忆上次浏览）；Stats 页没有筛选 chip（通过范围栏右侧搜索图标进 SearchPage，返回仍回 Stats）。
 - **Not in budget** 目前只在支出凭证显示（收入 / 转账本来不算预算）；只随同步 / 备份 JSON 走，CSV 导出 / 导入暂时不携带该属性；周期规则自动生成的凭证默认计入预算。

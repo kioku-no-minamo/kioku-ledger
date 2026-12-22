@@ -99,9 +99,9 @@ object Migration {
             val updated = o.optLong("updatedAt", id).takeIf { it > 0 } ?: id
 
             val e = if (income) {
-                Ledger.income(date, minor, cat.id, cash.id, note)
+                Ledger.income(date, minor, cat.id, cash.id, note, accountType = cash.ledgerType)
             } else {
-                Ledger.expense(date, minor, cat.id, cash.id, note)
+                Ledger.expense(date, minor, cat.id, cash.id, note, accountType = cash.ledgerType)
             }.copy(id = id, updatedAt = updated)
 
             if (Ledger.validate(e, accounts.associateBy { it.id }) != null) continue

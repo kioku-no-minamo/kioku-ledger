@@ -193,7 +193,7 @@ object HomeDetail {
             entry.postings.forEachIndexed { idx, p ->
                 if (idx > 0) sb.append("\n")
                 val a = acc[p.accountId]
-                val debit = a != null && p.amountMinor * a.type.balanceSign > 0L
+                val debit = a != null && p.amountMinor * a.balanceSign > 0L
                 sb.append(if (debit) L.t("split_debit") else L.t("split_credit")).append("  ")
                     .append(a?.let { accountLabel(it) } ?: "—").append("  ")
                     .append(moneyText(abs(p.amountMinor), store.currency))
