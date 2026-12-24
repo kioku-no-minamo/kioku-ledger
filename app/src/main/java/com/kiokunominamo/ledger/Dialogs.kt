@@ -465,6 +465,11 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         /** 正在显示的对话框，后面的是更上层的。 */
         private val shown = ArrayList<MdDialog>()
 
+        /** 新的系统分享到达时，旧对话框（错误提示 / 选择器等）不应继续压在新草稿上。 */
+        fun dismissAllForIncoming() {
+            shown.toList().forEach { it.dismissAnimated() }
+        }
+
         /**
          * [AmountPad] 该挂到哪个 ViewGroup：全屏对话框是一个独立的全屏窗口，
          * 面板挂在 Activity 的 content 上会被它整块盖住，所以挂进它的 decorView。

@@ -25,7 +25,7 @@ construitur.
 
 > **`main` hodiernus** complectitur exemplar chartarum crediticiarum schematis 18
 > nondum editum, emendationes primae synchronizationis WebDAV, sustentationem
-> regressus praedictivi, interfaciem Hispanicam integram et documenta multilingua
+> regressus praedictivi, interfaciem Hispanicam integram, importationem experimentalem syngrapharum per AI sine rete et documenta multilingua
 > renovata. Ultima editio signata est **v3.95** (versionCode 109, schema 17). Vide
 > [CHANGELOG.md](CHANGELOG.md).
 
@@ -43,6 +43,7 @@ construitur.
 | Relationes | Bona netta, ratio probativa, probationes aequationis rationum, reliqua per genus arcae et monetam, series plena syngrapharum et corbis |
 | Provisa et syngraphae periodicae | Provisa menstrua pro singulis nominibus; regulae menstruae / hebdomadales / singulis duabus hebdomadibus / annuae / dierum operis (feriae Sinenses), intermissio, numerus vicium et scriptura suppletoria |
 | Importatio et exportatio | Fasciculus Kioku CSV sine iactura (`.zip`), CSV cum Sprouts congruens, CSV Alipay et XLSX WeChat cum praevia recensione emendabili, adscriptione arcarum, omissione duplicatorum et exemplari ante importationem |
+| Importatio syngrapharum per AI (experimentalis) | Praeceptum cum contextu locali electo ad exemplar externum copia, dein JSON eius per communicationem, scrinium aut fasciculum `.json` / `.txt` refer. Singulae lineae stricte probantur et adumbrantur: lineae validae emendantur et una transactione importantur; invalidae rationem ostendunt et `New record` campis legitimis praecompletam aperiunt. Tantum moneta principalis, nullae res novae automatice creantur |
 | Exemplaria et WebDAV | Exemplaria localia cum praevisione / restitutione; synchronizatio WebDAV totius fasciculi JSON cum monumentis deletionum 90 dierum, creatione directorii parentis MKCOL iterabili et sine ulla caeca supercriptione datorum in servo exstantium non congruentium |
 | Facies | Septem semina thematis, color dynamicus Material You, modi Lux / Tenebrae / Systema sequi et superficies obscurae AMOLED; praeferentiae in ipso instrumento positae |
 | Widget paginae primae | Widget 3×2 impensarum menstruarum + progressus provisi, quod thema, modum coloris et linguam applicationis sequitur |
@@ -81,6 +82,7 @@ Sinica simplici scripta sunt.
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Status ingeniarius hodiernus, architectura, conditiones invariabiles rationum, tabula modulorum et errores cavendi |
 | [docs/BUILDING.md](docs/BUILDING.md) | Aedificationes Windows / Termux, necessitates catenae instrumentorum, signatio APK, probationes et instauratio in instrumentum |
 | [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md) | Schema 18, exemplar chartarum crediticiarum, regulae rationis duplicis, importatio / exportatio, WebDAV, secretum et limites |
+| [docs/AI_IMPORT.md](docs/AI_IMPORT.md) | Importatio experimentalis syngrapharum per AI sine rete: praeceptum, protocollum JSON strictum, probatio singularum linearum, adumbratio, supplementum manuale et limites |
 | [docs/READING_TABLES.md](docs/READING_TABLES.md) | Tabulae lectionis pinyin / romaji sine rete ad quaestionem dimensionum adhibitae, cum fontibus et licentiis |
 | [CHANGELOG.md](CHANGELOG.md) | Historia editionum et opera nondum edita de schema 18 / WebDAV / clave regressus / lingua Hispanica |
 | [shared/docs/M3E_NOTES.md](shared/docs/M3E_NOTES.md) | Norma designationis M3 Expressive communis |

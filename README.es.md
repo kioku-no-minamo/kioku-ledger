@@ -24,7 +24,8 @@ mediante un proceso pequeño y transparente con `build.sh` / `build.ps1`.
 
 > **La `main` actual** incluye el modelo de tarjetas de crédito de esquema 18 aún sin
 > publicar, las correcciones de la primera sincronización WebDAV, la compatibilidad con
-> el gesto de volver predictivo, la interfaz completa en español y la documentación
+> el gesto de volver predictivo, la interfaz completa en español, la importación
+> experimental de facturas con IA sin conexión y la documentación
 > multilingüe renovada. La última versión etiquetada es la **v3.95** (versionCode 109,
 > esquema 17). Consulta [CHANGELOG.md](CHANGELOG.md).
 
@@ -42,6 +43,7 @@ mediante un proceso pequeño y transparente con `build.sh` / `build.ps1`.
 | Informes | Patrimonio neto, balance de sumas y saldos, comprobaciones de la ecuación contable, saldos por tipo de cuenta y moneda, flujo completo de asientos y papelera de reciclaje |
 | Presupuestos y recurrencias | Presupuestos mensuales por categoría; reglas mensuales / semanales / quincenales / anuales / por día laborable (festivos de China), pausa, número de cuotas y contabilización de los períodos atrasados |
 | Importación y exportación | Paquete CSV sin pérdidas de Kioku (`.zip`), CSV compatible con Sprouts, CSV de Alipay y XLSX de WeChat con vista previa editable, asignación de cuentas, deduplicación y copia de seguridad previa a la importación |
+| Importación de facturas con IA (experimental) | Copia un prompt con el contexto local que elijas para un modelo externo y trae su JSON mediante compartir, portapapeles o un archivo `.json` / `.txt`. Validación estricta fila a fila y vista previa: las filas válidas se ajustan y se importan en una transacción; las rechazadas muestran el motivo y abren `New record` con los campos válidos precargados. Solo moneda base, sin crear entidades automáticamente |
 | Copias de seguridad y WebDAV | Instantáneas locales con vista previa / restauración; sincronización WebDAV de archivos JSON completos con marcas de borrado de 90 días, creación de directorios superiores con MKCOL reintentable y sin sobrescritura ciega de datos remotos incompatibles |
 | Apariencia | Siete semillas de tema, color dinámico de Material You, modos claro / oscuro / seguir al sistema y superficies oscuras AMOLED; preferencias locales en el dispositivo |
 | Widget de pantalla de inicio | Widget de 3×2 de gasto mensual + progreso del presupuesto que sigue el tema, el modo de color y el idioma de la aplicación |
@@ -81,6 +83,7 @@ están escritos actualmente en chino simplificado.
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Estado actual de la ingeniería, arquitectura, invariantes contables, mapa de módulos y escollos |
 | [docs/BUILDING.md](docs/BUILDING.md) | Compilación en Windows / Termux, requisitos de la cadena de herramientas, firma del APK, pruebas y despliegue en el dispositivo |
 | [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md) | Esquema 18, modelo de tarjetas de crédito, reglas de partida doble, importación / exportación, WebDAV, privacidad y limitaciones |
+| [docs/AI_IMPORT.md](docs/AI_IMPORT.md) | Importación experimental de facturas con IA sin conexión: creación de prompt, protocolo JSON estricto, validación por fila, vista previa, completado manual y límites |
 | [docs/READING_TABLES.md](docs/READING_TABLES.md) | Tablas de lectura de pinyin / romaji sin conexión que usa la búsqueda por dimensiones, con fuentes y licencias |
 | [CHANGELOG.md](CHANGELOG.md) | Historial de versiones y el trabajo sin publicar sobre esquema 18 / WebDAV / tecla Atrás / español |
 | [shared/docs/M3E_NOTES.md](shared/docs/M3E_NOTES.md) | La especificación de diseño compartida de M3 Expressive |

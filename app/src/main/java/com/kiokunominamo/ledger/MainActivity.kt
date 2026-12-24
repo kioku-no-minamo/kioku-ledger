@@ -265,6 +265,8 @@ class MainActivity : Activity() {
     internal var importPick: String = ""
     /** 导入预览会话（Activity 持有，切页 / 旋转不丢草稿与选择）。 */
     internal var importSession: ImportSession? = null
+    /** 实验性 AI 账单导入会话（与旧 ImportSession 分开；页 id 12 的 AI 分支）。 */
+    internal var aiImportSession: AiImportSession? = null
 
     /** 维度选择里的「新增」哨兵（id 不会为负）。 */
     internal val NEW_DIM = -1L
@@ -274,6 +276,8 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         registerSystemBack()
+        // 只在新启动且尚未恢复状态时消费分享；recreate（换语言 / 主题）不重复导入。
+        val sharedText = if (b == null) consumeSharedText(intent) else null
         store = Store(this)
         val migrated = store.migrateIfNeeded()
         migrationReport = migrated
@@ -293,7 +297,18 @@ class MainActivity : Activity() {
         } else {
             showPage(0)
         }
+        if (sharedText != null) AiImportPage.startFromText(this, sharedText, "share")
         if (posted > 0) toast(String.format(L.t("recurring_posted"), posted))
+    }
+
+    /** 系统分享的 text/plain 只作为 AI 草稿输入；消费后清掉 action，避免复用同一 Intent。 */
+    private fun consumeSharedText(i: Intent?): String? {
+        if (i?.action != Intent.ACTION_SEND) return null
+        if (i.type?.startsWith("text/") != true) return null
+        val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+        i.action = null
+        i.removeExtra(Intent.EXTRA_TEXT)
+        return text
     }
 
     /**
@@ -364,6 +379,23 @@ class MainActivity : Activity() {
             try { store.db.close() } catch (e: Exception) { }
         }
         super.onDestroy()
+    }
+
+    /** singleTop：App 已在前台 / 后台任务里时收到系统分享，不叠加第二个 MainActivity。 */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val shared = consumeSharedText(intent) ?: return
+        MdDialog.dismissAllForIncoming()
+        BottomSheet.dismiss()
+        if (editorOpen || page == 3) {
+            editorOpen = false
+            editingInPane = false
+            editId = -1L
+            panes.dismissEditorPane()
+        }
+        showPage(0, PageAnim.NONE)
+        AiImportPage.startFromText(this, shared, "share")
     }
 
     /**

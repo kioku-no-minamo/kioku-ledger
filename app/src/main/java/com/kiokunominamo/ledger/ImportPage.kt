@@ -99,6 +99,11 @@ class ImportPage(
                 act.toast(L.t("import_fail"))
                 return
             }
+            // 实验性 AI 导入：.json / .txt 文件先解码为文本，再走严格信封提取与草稿预览。
+            if (kind == "ai") {
+                AiImportPage.startFromText(act, bytes.toString(Charsets.UTF_8), name)
+                return
+            }
             val session = ImportSession()
             try {
                 if (kind == "kioku") {
@@ -126,6 +131,8 @@ class ImportPage(
     }
 
     fun build(): View {
+        // AI 草稿是独立会话；旧 importSession 保持原样，清空后回到普通导入中心。
+        act.aiImportSession?.let { return AiImportPage(act, c, store).build(it) }
         val (sv, col) = act.pageScroll()
         sv.setOnScrollChangeListener { _, _, y, _, _ -> act.importSession?.scrollY = y }
         val session = act.importSession
@@ -167,6 +174,36 @@ class ImportPage(
             )
             col.addView(card, act.lpw(top = Space.m))
         }
+        // 实验性 AI 账单导入。App 不调用模型：只生成提示词、接收 JSON 信封并做确定性校验。
+        col.addView(section(L.t("ai_import_section"), top = Space.xl))
+        col.addView(hint(L.t("ai_import_hint")))
+        val aiCard = with(Components) { ctx.m3Card(c.surfaceContainerLow) }
+        aiCard.addView(
+            with(Components) {
+                ctx.m3Button(
+                    L.t("ai_copy_prompt"), Components.ButtonStyle.FILLED, c
+                ) { AiImportPage.openPromptBuilder(act) }
+            },
+            act.lpw(top = Space.s)
+        )
+        aiCard.addView(
+            with(Components) {
+                ctx.m3Button(
+                    L.t("ai_import_clipboard"), Components.ButtonStyle.TONAL, c,
+                    iconRes = R.drawable.ui_import
+                ) { AiImportPage.importFromClipboard(act) }
+            },
+            act.lpw(top = Space.s)
+        )
+        aiCard.addView(
+            with(Components) {
+                ctx.m3Button(
+                    L.t("ai_import_file"), Components.ButtonStyle.TEXT, c
+                ) { openPicker(act, "ai") }
+            },
+            act.lpw(top = Space.s)
+        )
+        col.addView(aiCard, act.lpw(top = Space.m))
         col.addView(hint(L.t("import_choose_source_footer")), act.lpw(top = Space.m))
     }
 

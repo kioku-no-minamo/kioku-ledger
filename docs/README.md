@@ -12,6 +12,7 @@
 | [HANDOFF.md](HANDOFF.md) | 当前工程交接：状态、架构、不变量、验证基线、已知差距与发布流程 |
 | [BUILDING.md](BUILDING.md) | Windows / Termux 构建链、测试与静态守卫、签名、设备安装 |
 | [DATA_AND_PRIVACY.md](DATA_AND_PRIVACY.md) | schema 18、信用卡模型、导入 / 导出、WebDAV、隐私与限制 |
+| [AI_IMPORT.md](AI_IMPORT.md) | 实验性离线 AI 账单导入：Prompt、JSON 协议、逐条校验、草稿预览、手动补全、隐私与限制 |
 | [READING_TABLES.md](READING_TABLES.md) | 离线拼音 / 罗马字读音表的数据来源、许可与检索算法 |
 
 ## 相关入口
@@ -27,6 +28,7 @@
 
 - **第一次接手**：根 README → HANDOFF → BUILDING → 运行测试
 - **改账务 / 数据 / 导入导出**：DATA_AND_PRIVACY → HANDOFF 的账务不变量 → 对应纯逻辑测试
+- **改 / 验收 AI 账单导入**：AI_IMPORT → HANDOFF §3.1 → `AiImport.kt` / `AiImportPage.kt` → `LedgerTest.kt` 的 AI 断言
 - **改界面 / 动效 / 图标**：shared/docs/M3E_NOTES → COPY_STYLE → `tools/check_m3e.py`
 - **改语言 / 文案**：`L.kt` / `LJp.kt` / `LEspanol.kt` / `LLa.kt` → `tools/check_i18n.py` / `check_fonts.py`
 - **准备发布**：HANDOFF 的发版流程 → CHANGELOG → 全量守卫 → 真机验证

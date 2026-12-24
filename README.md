@@ -20,8 +20,8 @@ and the whole app is built by a small, transparent `build.sh` / `build.ps1` pipe
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 
 > **Current `main`** includes the unreleased schema 18 credit-card model, WebDAV
-> first-sync fixes, predictive-back support, complete Spanish UI and refreshed
-> multilingual documentation. The latest tagged release is **v3.95**
+> first-sync fixes, predictive-back support, complete Spanish UI, experimental
+> offline AI bill import and refreshed multilingual documentation. The latest tagged release is **v3.95**
 > (versionCode 109, schema 17). See [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
@@ -38,6 +38,7 @@ and the whole app is built by a small, transparent `build.sh` / `build.ps1` pipe
 | Reports | Net assets, trial balance, accounting equation checks, balances by account type and currency, full voucher stream and recycle bin |
 | Budgets & recurring | Per-category monthly budgets; monthly / weekly / bi-weekly / yearly / workday rules (CN holidays), pause, installment count and catch-up posting |
 | Import & export | Lossless Kioku CSV bundle (`.zip`), Sprouts-compatible CSV, Alipay CSV and WeChat XLSX with editable preview, account mapping, dedupe and a pre-import backup |
+| AI bill import (experimental) | Copy a context-aware prompt to an external model, then bring its JSON back by share, clipboard or `.json` / `.txt` file. Strict per-row validation and preview: valid rows can be adjusted and import in one transaction; rejected rows show their reasons and open `New record` prefilled with the legal fields. v1 is base-currency only and never creates entities automatically |
 | Backups & WebDAV | Local snapshots with preview / restore; whole-file JSON WebDAV sync with 90-day tombstones, retryable MKCOL parent creation and no blind overwrite of incompatible remote data |
 | Appearance | Seven theme seeds, Material You dynamic colour, Light / Dark / Follow-system modes and AMOLED dark surfaces; device-local preferences |
 | Home-screen widget | 3×2 monthly spending + budget progress widget following theme, colour mode and app language |
@@ -75,6 +76,7 @@ written in Simplified Chinese.
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Current engineering state, architecture, accounting invariants, module map and pitfalls |
 | [docs/BUILDING.md](docs/BUILDING.md) | Windows / Termux builds, toolchain requirements, APK signing, tests and device deployment |
 | [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md) | Schema 18, credit-card model, double-entry rules, import / export, WebDAV, privacy and limitations |
+| [docs/AI_IMPORT.md](docs/AI_IMPORT.md) | Experimental offline AI bill import: prompt builder, strict JSON protocol, per-row validation, preview, manual prefill and limits |
 | [docs/READING_TABLES.md](docs/READING_TABLES.md) | Offline pinyin / romaji reading tables used by dimension search, with sources and licences |
 | [CHANGELOG.md](CHANGELOG.md) | Release history and the unreleased schema 18 / WebDAV / back-key / Spanish work |
 | [shared/docs/M3E_NOTES.md](shared/docs/M3E_NOTES.md) | The shared M3 Expressive design specification |

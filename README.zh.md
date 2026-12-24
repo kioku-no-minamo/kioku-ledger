@@ -19,7 +19,7 @@ Kioku Ledger 是一款本地优先、**严格复式记账**的 Android 账本应
 ![license](https://img.shields.io/badge/license-MIT-2EA44F)
 
 > **当前 `main`** 包含尚未发布的 schema 18 信用卡模型、WebDAV 首次同步修复、预测性返回支持、
-> 完整的西班牙文界面和焕新的多语言文档。最新标记版本为 **v3.95**（versionCode 109，schema 17）。
+> 完整的西班牙文界面、实验性离线 AI 账单导入和焕新的多语言文档。最新标记版本为 **v3.95**（versionCode 109，schema 17）。
 > 详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
@@ -36,6 +36,7 @@ Kioku Ledger 是一款本地优先、**严格复式记账**的 Android 账本应
 | 报表 | 净资产、试算平衡、会计等式校验、按账户类型与币种的余额、完整凭证流水与回收站 |
 | 预算与周期记账 | 按分类设置月度预算；按月 / 周 / 双周 / 年 / 工作日规则（中国节假日），支持暂停、分期次数与补记入账 |
 | 导入与导出 | 无损 Kioku CSV 包（`.zip`）、兼容 Sprouts 的 CSV、支付宝 CSV 与微信 XLSX；支持可编辑预览、账户映射、去重与导入前备份 |
+| AI 账单导入（实验性） | 复制按需注入本地上下文的提示词给外部模型，再通过分享、剪贴板或 `.json` / `.txt` 文件带回 JSON。严格逐条校验与草稿预览：合法记录可微调并一次性导入；被拒记录显示原因，可「去手动填写」并预填合法字段。v1 仅本位币，不自动新建实体 |
 | 备份与 WebDAV | 本地快照，可预览 / 恢复；整文件 JSON WebDAV 同步，含 90 天墓碑记录、可重试的 MKCOL 父目录创建，且不会盲目覆盖不兼容的远端数据 |
 | 外观 | 七种主题种子色、Material You 动态取色、浅色 / 深色 / 跟随系统模式与 AMOLED 深色表面；偏好设置仅保存在设备本地 |
 | 主屏幕小组件 | 3×2 月度支出 + 预算进度小组件，跟随主题、颜色模式与应用语言 |
@@ -71,6 +72,7 @@ adb install -r KiokuLedger-3.95.apk
 | [docs/HANDOFF.md](docs/HANDOFF.md) | 当前工程状态、架构、会计不变量、模块地图与常见陷阱 |
 | [docs/BUILDING.md](docs/BUILDING.md) | Windows / Termux 构建、工具链要求、APK 签名、测试与设备部署 |
 | [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md) | schema 18、信用卡模型、复式记账规则、导入 / 导出、WebDAV、隐私与局限 |
+| [docs/AI_IMPORT.md](docs/AI_IMPORT.md) | 实验性离线 AI 账单导入：提示词构建、严格 JSON 协议、逐条校验、草稿预览、手动补全与限制 |
 | [docs/READING_TABLES.md](docs/READING_TABLES.md) | 维度搜索使用的离线拼音 / 罗马字读音表，附来源与许可 |
 | [CHANGELOG.md](CHANGELOG.md) | 发布历史，以及未发布的 schema 18 / WebDAV / 返回键 / 西班牙文工作 |
 | [shared/docs/M3E_NOTES.md](shared/docs/M3E_NOTES.md) | 共享的 M3 Expressive 设计规范 |

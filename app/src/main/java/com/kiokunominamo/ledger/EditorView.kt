@@ -2038,6 +2038,7 @@ internal class EditorPage(private val act: MainActivity) {
         draftLegs = emptyList()
         editorOpen = false
         val returnPage = editorReturnPage
+        if (returnPage == ImportPage.PAGE_ID) aiImportSession?.markManualSaved()
         editorReturnPage = 0
         val wasPane = editingInPane
         if (wasPane) {

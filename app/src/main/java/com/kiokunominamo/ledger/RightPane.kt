@@ -54,7 +54,9 @@ internal class RightPane(private val act: MainActivity) {
         r: Record?,
         origin: View? = act.fab,
         entryId: Long = -1L,
-        returnPage: Int = 0
+        returnPage: Int = 0,
+        prefill: (() -> Unit)? = null,
+        viaTransform: Boolean = true
     ) {
         act.run {
         // 从搜索页 / 带 IME 的页面打开时，先收系统键盘，避免 IME inset 残留把编辑页压扁。
@@ -135,11 +137,18 @@ internal class RightPane(private val act: MainActivity) {
             amountText = editor.numText(simple.amountMinor / 100.0)
             if (simple.rateMicro > 0L) draftRateMicro = simple.rateMicro
         }
+        // AI 草稿 / 已有合法字段的预填在默认值之后统一覆盖；普通编辑 / FAB 新建不传。
+        prefill?.invoke()
         // 平板：编辑是贴着右边缘的面板（正好盖住首页右栏），列表继续可见/可滚。
         // 手机仍然是 FAB → 全屏的 container transform。
         if (isExpandedWindow()) {
             editingInPane = true
             showEditorPane()
+            return
+        }
+        // 从导入预览等非 Home 页面手工补全时没有 FAB 来源，用普通滑入，不伪造容器起点。
+        if (!viaTransform) {
+            showPage(3, PageAnim.SLIDE_FORWARD)
             return
         }
         // 记住 Home 的滚动位置：返回 / 保存后重建 Home 时恢复；编辑行的 morph 落点
@@ -186,6 +195,7 @@ internal class RightPane(private val act: MainActivity) {
         // 面板是独立 overlay，收页时必须一起收掉，否则会浮在首页上
         AmountPad.dismiss()
         val returnPage = editorReturnPage
+        if (returnPage == ImportPage.PAGE_ID) aiImportSession?.manualOpenKey = null
         editorReturnPage = 0
         editorOpen = false
         editId = -1L

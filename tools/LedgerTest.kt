@@ -2191,6 +2191,287 @@ fun main() {
                 unsigned(AmoledColors.CONTAINER_LOW) < unsigned(AmoledColors.CONTAINER_HIGH) &&
                 unsigned(AmoledColors.CONTAINER_HIGH) < unsigned(AmoledColors.CONTAINER_HIGHEST))
     }
+    // ---- experimental offline AI bill import (pure parser / prompt / validation) ----
+    run {
+        val ctx = AiContext(
+            baseCurrency = "CNY", currencyDecimals = 2,
+            expenseCategories = listOf(
+                AiItem(4, "餐饮", "Food"), AiItem(8, "其他", "Other"),
+                AiItem(9, "咖啡", "Food · Coffee")
+            ),
+            incomeCategories = listOf(AiItem(5, "工资", "Salary"), AiItem(12, "其他", "Other")),
+            accounts = listOf(
+                AiAccountItem(1, "现金", "Cash", "cash", "Cash"),
+                AiAccountItem(2, "银行卡", "Debit card", "debit", "Debit card"),
+                AiAccountItem(3, "信用卡", "Credit card", "credit", "Credit card")
+            ),
+            projects = listOf(AiItem(20, "项目A", "Project A")),
+            merchants = listOf(AiItem(30, "便利店", "Corner Store")),
+            tags = listOf(AiItem(40, "午餐", "Lunch"))
+        )
+        fun parsed(raw: String, c: AiContext = ctx, ex: List<AiExistingRecord> = emptyList()) =
+            (AiImport.parse(raw, c, ex) as? AiParseResult.Success)?.envelope
+        fun failure(raw: String, c: AiContext = ctx): AiParseResult.Failure? =
+            AiImport.parse(raw, c) as? AiParseResult.Failure
+        fun recJson(i: Int, type: String = "expense", amount: String = "18.00",
+                    category: String? = "Food", account: String? = "Cash",
+                    date: String? = "2026-12-24", extra: String = ""): String {
+            val fields = ArrayList<String>()
+            fields.add("\"type\":\"$type\"")
+            fields.add("\"amount\":\"$amount\"")
+            if (category != null) fields.add("\"category\":\"$category\"")
+            if (account != null) fields.add("\"account\":\"$account\"")
+            if (date != null) fields.add("\"date\":\"$date\"")
+            if (extra.isNotEmpty()) fields.add(extra)
+            return "{" + fields.joinToString(",") + "}"
+        }
+        fun envelope(vararg recs: String, expected: String? = null, source: String = "alipay"): String =
+            "{\"schema_version\":1,\"source\":\"$source\"," +
+                (if (expected != null) "\"expected_total\":\"$expected\"," else "") +
+                "\"records\":[" + recs.joinToString(",") + "]}"
+
+        // prompt builder
+        val promptDefault = AiPrompt.build(ctx)
+        ok(
+            "ai prompt: protocol + default context (categories/accounts only)",
+            promptDefault.contains("账单结构化提取器") &&
+                promptDefault.contains("schema_version") &&
+                promptDefault.contains("支出科目 (expense category): Food、Other、Food · Coffee") &&
+                promptDefault.contains("收入科目 (income category): Salary、Other") &&
+                promptDefault.contains("账户列表 (account): Cash、Debit card、Credit card") &&
+                promptDefault.contains("项目列表 (project): 未提供列表，无法确定时填 null") &&
+                promptDefault.contains("常用商户 (merchant): 未提供列表，无法确定时填 null") &&
+                promptDefault.contains("本位币: CNY")
+        )
+        val promptAll = AiPrompt.build(
+            ctx, AiPromptSelection(projects = true, tags = true, merchants = true)
+        )
+        ok(
+            "ai prompt: opt-in projects/tags/merchants are injected",
+            promptAll.contains("项目列表 (project): Project A") &&
+                promptAll.contains("标签列表 (tags): Lunch") &&
+                promptAll.contains("常用商户 (merchant): Corner Store")
+        )
+        val dupCtx = ctx.copy(
+            accounts = listOf(
+                AiAccountItem(1, "现金", "Cash", "cash", "Cash"),
+                AiAccountItem(21, "备用金", "Cash", "other", "Other")
+            )
+        )
+        val promptDup = AiPrompt.build(dupCtx)
+        ok(
+            "ai prompt: duplicate account names carry group prefix",
+            promptDup.contains("账户列表 (account): Cash / Cash、Other / Cash")
+        )
+
+        // extraction: fences + surrounding prose + braces inside strings
+        val fenced = """
+            Here is the result:
+            ```json
+            {
+              "schema_version": 1,
+              "source": "alipay",
+              "expected_total": "18.00",
+              "records": [
+                {"type":"expense","amount":"18.00","category":"Food","account":"Cash","date":"2026-12-24",
+                 "time":"12:30","project":"Project A","merchant":"Corner Store","tags":["Lunch","unknown"],
+                 "not_in_budget":true,"discount":{"amount":"4.00","note":"promo"},"note":"  sandwich {x}  "}
+              ]
+            }
+            ```
+            Thanks!
+        """.trimIndent()
+        val env = parsed(fenced)
+        val r0 = env?.records?.firstOrNull()
+        ok(
+            "ai parse: fenced JSON with prose is extracted",
+            env != null && env.source == "alipay" && env.expectedTotalMinor == 1800L &&
+                env.records.size == 1 && env.expectedMismatch.not()
+        )
+        ok(
+            "ai parse: valid expense maps all fields",
+            r0 != null && r0.valid && r0.kind == AiKind.EXPENSE && r0.amountMinor == 1800L &&
+                r0.date?.toString() == "2026-12-24" && r0.time == "12:30" &&
+                r0.categoryId == 4L && r0.accountId == 1L && r0.projectId == 20L &&
+                r0.merchantId == 30L && r0.tagIds == listOf(40L) && r0.notInBudget &&
+                r0.discountMinor == 400L && r0.discountNote == "promo" && r0.note == "sandwich {x}"
+        )
+        ok(
+            "ai parse: unknown tag is ignored, not rejected",
+            r0 != null && r0.ignored.any { it.field == "tags" && it.value == "unknown" }
+        )
+        ok(
+            "ai parse: empty / non-JSON inputs fail cleanly",
+            failure("  ")?.code == AiParseCode.EMPTY &&
+                failure("这只是一段普通文字，不是 JSON。")?.code == AiParseCode.NO_JSON &&
+                failure("```json\n{\"schema_version\":1,}\n```")?.code == AiParseCode.NO_JSON
+        )
+
+        // schema / envelope gates
+        ok(
+            "ai parse: missing/unsupported schema_version is a batch error",
+            failure("{\"records\":[]}")?.code == AiParseCode.SCHEMA_MISSING &&
+                failure("{\"schema_version\":\"1\",\"records\":[]}")?.code == AiParseCode.SCHEMA_UNSUPPORTED &&
+                failure("{\"schema_version\":2,\"records\":[]}")?.let {
+                    it.code == AiParseCode.SCHEMA_UNSUPPORTED && it.detail == "2"
+                } == true
+        )
+        ok(
+            "ai parse: records shape errors are rejected",
+            failure("{\"schema_version\":1}")?.code == AiParseCode.RECORDS_MISSING &&
+                failure("{\"schema_version\":1,\"records\":{}}")?.code == AiParseCode.RECORDS_NOT_ARRAY &&
+                failure("{\"schema_version\":1,\"records\":[]}")?.code == AiParseCode.RECORDS_EMPTY
+        )
+
+        // per-record required validation; a bad row must not reject the batch
+        val mixed = envelope(
+            recJson(0, amount = "10.00"),
+            recJson(1, type = "income", amount = "120.00", category = "Salary", account = "Debit card"),
+            recJson(2, type = "transfer", amount = "500.00", category = null, account = null,
+                extra = "\"from_account\":\"Debit card\",\"to_account\":\"Cash\""),
+            recJson(3, amount = "12.00", account = null, date = null),
+            "{\"type\":\"expense\",\"amount\":\"5.00\",\"category\":\"Food\",\"account\":\"Cash\",\"date\":\"2026-12-24\"}"
+        )
+        val mixedEnv = parsed(mixed)
+        val bad = mixedEnv?.records?.getOrNull(3)
+        ok(
+            "ai parse: one bad row leaves other four valid",
+            mixedEnv != null && mixedEnv.validCount == 4 && mixedEnv.rejectedCount == 1 &&
+                mixedEnv.records[3].reasons.any { it.code == AiIssueCode.MISSING && it.field == "account" } &&
+                mixedEnv.records[3].reasons.any { it.code == AiIssueCode.MISSING && it.field == "date" }
+        )
+        ok(
+            "ai parse: rejected row keeps its legal fields for manual prefill",
+            bad != null && bad.amountMinor == 1200L && bad.categoryId == 4L &&
+                bad.date == null && bad.accountId == null && bad.kind == AiKind.EXPENSE
+        )
+        ok(
+            "ai parse: expense with income category is rejected",
+            parsed(envelope(recJson(0, category = "Salary")))?.records?.firstOrNull()?.let {
+                !it.valid && it.reasons.any { x -> x.code == AiIssueCode.UNMATCHED && x.field == "category" }
+            } == true
+        )
+        ok(
+            "ai parse: unknown account is rejected, missing date is not defaulted",
+            parsed(envelope(recJson(0, account = "Imaginary")))?.records?.firstOrNull()?.let {
+                !it.valid && it.reasons.any { x -> x.code == AiIssueCode.UNMATCHED && x.field == "account" }
+            } == true &&
+                parsed(envelope(recJson(0, date = "2026-02-30")))?.records?.firstOrNull()?.let {
+                    !it.valid && it.reasons.any { x -> x.code == AiIssueCode.INVALID && x.field == "date" } &&
+                        it.date == null
+                } == true
+        )
+        val dupAccCtx = ctx.copy(accounts = dupCtx.accounts)
+        ok(
+            "ai parse: duplicate account requires Group / Name; same transfer accounts rejected",
+            parsed(envelope(recJson(0, account = "Cash")), dupAccCtx)?.records?.firstOrNull()?.let {
+                !it.valid && it.reasons.any { x -> x.code == AiIssueCode.AMBIGUOUS && x.field == "account" }
+            } == true &&
+                parsed(envelope(recJson(0, account = "Other / Cash")), dupAccCtx)?.records?.firstOrNull()?.let {
+                    it.valid && it.accountId == 21L
+                } == true &&
+                parsed(envelope(recJson(0, type = "transfer", category = null, account = null,
+                    extra = "\"from_account\":\"Cash\",\"to_account\":\"Cash\"")))?.records?.firstOrNull()?.let {
+                    !it.valid && it.reasons.any { x -> x.code == AiIssueCode.SAME_ACCOUNTS }
+                } == true
+        )
+
+        // amount precision / numeric JSON / discount / optional fields
+        ok(
+            "ai parse: decimal precision and JSON number amounts",
+            AiImport.parseMajor("18", 2) == 1800L && AiImport.parseMajor("18.0", 2) == 1800L &&
+                AiImport.parseMajor("18.001", 2) == null && AiImport.parseMajor("100", 0) == 100L &&
+                AiImport.parseMajor("100.0", 0) == 100L && AiImport.parseMajor("0.01", 0) == null &&
+                AiImport.parseMajor("abc", 2) == null
+        )
+        val numeric = parsed(
+            "{\"schema_version\":1,\"records\":[{\"type\":\"expense\",\"amount\":18.5,\"category\":\"Food\",\"account\":\"Cash\",\"date\":\"2026-12-24\"}]}"
+        )
+        ok("ai parse: JSON number amount accepted", numeric?.records?.firstOrNull()?.amountMinor == 1850L)
+        val badAmounts = envelope(
+            recJson(0, amount = "0"), recJson(1, amount = "-1"), recJson(2, amount = "18.001"),
+            recJson(3, amount = "abc")
+        )
+        ok(
+            "ai parse: amount must be >0 and fit base-currency precision",
+            parsed(badAmounts)?.records?.all { !it.valid && it.reasons.any { x -> x.field == "amount" } } == true
+        )
+        val badDiscounts = envelope(
+            recJson(0, extra = "\"discount\":{\"amount\":\"0\",\"note\":\"zero\"}"),
+            recJson(1, extra = "\"discount\":{\"amount\":\"-1\"}"),
+            recJson(2, extra = "\"discount\":{\"amount\":\"oops\"}"),
+            recJson(3, extra = "\"discount\":\"not-an-object\"")
+        )
+        ok(
+            "ai parse: invalid discounts are ignored without rejecting rows",
+            parsed(badDiscounts)?.records?.let { rs ->
+                rs.size == 4 && rs.all { it.valid && it.discountMinor == 0L } &&
+                    rs.all { r -> r.ignored.any { it.field == "discount" } }
+            } == true
+        )
+        val ignored = parsed(
+            envelope(recJson(0,
+                extra = "\"time\":\"25:61\",\"project\":\"Nope\",\"merchant\":\"Nope\",\"tags\":[\"Nope\"]," +
+                    "\"not_in_budget\":\"true\",\"discount\":{\"amount\":\"0\"},\"note\":12"))
+        )?.records?.firstOrNull()
+        ok(
+            "ai parse: bad optional fields are ignored; legal fields stay valid",
+            ignored != null && ignored.valid && ignored.time.isEmpty() && ignored.projectId == null &&
+                ignored.merchantId == null && ignored.tagIds.isEmpty() && !ignored.notInBudget &&
+                ignored.discountMinor == 0L && ignored.note.isEmpty() &&
+                listOf("time", "project", "merchant", "tags", "not_in_budget", "discount", "note")
+                    .all { f -> ignored.ignored.any { it.field == f } }
+        )
+
+        // expected_total is a non-blocking warning
+        ok(
+            "ai parse: expected_total mismatch is a warning, not a rejection",
+            parsed(envelope(recJson(0, amount = "18.00"), recJson(1, amount = "26.99"), expected = "45.00"))?.let {
+                it.expectedMismatch && it.validCount == 2 && it.totalMinor == 4499L
+            } == true &&
+                parsed(envelope(recJson(0, amount = "18.00"), expected = "18.00"))?.expectedMismatch == false
+        )
+
+        // suspicious duplicates against local vouchers
+        val local = accounts()
+        val existing = AiImport.existingRecords(
+            Ledger.visible(listOf(
+                Ledger.expense("2026-12-24", 1800, 4, 1, "existing expense"),
+                Ledger.income("2026-12-23", 12000, 5, 2, "existing income"),
+                Ledger.transfer("2026-12-22", 50000, local[2]!!, local[1]!!, "from Debit card to Cash")
+            )),
+            local
+        )
+        val dupEnv = parsed(
+            envelope(
+                recJson(0, amount = "18.00", date = "2026-12-24"),
+                recJson(1, amount = "18.00", account = "Debit card", date = "2026-12-24"),
+                recJson(2, type = "income", amount = "120.00", category = "Salary", account = "Debit card", date = "2026-12-23"),
+                recJson(3, type = "transfer", amount = "500.00", category = null, account = null,
+                    date = "2026-12-22", extra = "\"from_account\":\"Debit card\",\"to_account\":\"Cash\""),
+                recJson(4, type = "transfer", amount = "500.00", category = null, account = null,
+                    date = "2026-12-22", extra = "\"from_account\":\"Cash\",\"to_account\":\"Debit card\"")
+            ),
+            c = AiContext("CNY", 2, listOf(AiItem(4, "餐饮", "Food")), listOf(AiItem(5, "工资", "Salary")),
+                listOf(
+                    AiAccountItem(1, "现金", "Cash", "cash", "Cash"),
+                    AiAccountItem(2, "银行卡", "Debit card", "debit", "Debit card")
+                ), emptyList(), emptyList(), emptyList()),
+            ex = existing
+        )
+        ok(
+            "ai parse: suspected duplicate badge follows date/type/amount/account or from-account",
+            dupEnv?.records?.map { it.suspectedDuplicate } == listOf(true, false, true, true, false)
+        )
+
+        // pure time normalizer used by UI too
+        ok(
+            "ai parse: time accepts strict 24h HH:mm only",
+            AiImport.normalizeTime("00:00") == "00:00" && AiImport.normalizeTime("23:59") == "23:59" &&
+                AiImport.normalizeTime("24:00") == null && AiImport.normalizeTime("9:30") == null
+        )
+    }
+
     println("\n$passed passed, $failed failed")
     if (failed > 0) throw IllegalStateException("$failed assertion(s) failed")
 }

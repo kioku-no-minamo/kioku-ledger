@@ -5,7 +5,8 @@
 > [archive/HANDOFF-v3.95.md](archive/HANDOFF-v3.95.md)（其中路径与数字只代表当时）。
 >
 > 当前 `main` 的主要未发布改动：schema **18** 信用卡模型、WebDAV 首次同步修复、
-> Android 预测式返回、完整 App **西班牙语**、五语 README、文档与许可元数据整理。
+> Android 预测式返回、完整 App **西班牙语**、实验性离线 **AI 账单导入**、五语 README、
+> 文档与许可元数据整理。
 
 ## 0. 30 秒确认
 
@@ -16,13 +17,13 @@
   git submodule 在 `shared/`；Android 侧无 Gradle / AndroidX / Compose。
 - 三个远端：`github` / `aliyun` / `termux`；发布时三端 `main` 必须同一提交。
 - 当前验证基线（2026-12-24，本工作树）：
-  - `tools/test_ledger.ps1`：**533 passed / 0 failed**
+  - `tools/test_ledger.ps1`：**555 passed / 0 failed**
   - `tools/table_parser_test.ps1`：**98 passed**
   - `shared/tools/test_design.ps1`：**29 passed**
-  - `tools/check_i18n.py`：五表各 **629** key，代码使用 553，0 缺口 / 0 占位符差异
+  - `tools/check_i18n.py`：五表各 **682** key，代码使用 606，0 缺口 / 0 占位符差异
   - `tools/check_m3e.py`：0 hard failures / 0 warnings
   - `tools/check_fonts.py`：五语主表 + fallback + Mincho 全部通过
-  - `build.ps1`：**84 源文件 / 334 类**，`KiokuLedger-3.95.apk` 约 11.5 MiB
+  - `build.ps1`：**86 源文件 / 375 类**，`KiokuLedger-3.95.apk` 约 11.6 MiB
 
 ## 1. 架构速览
 
@@ -67,10 +68,40 @@
 - `BottomSheet` 的 `isShowing()` 含退场动画中的 `hiding`，连按返回不会穿透退页。
 - 二级页来路非法 / 缺失时安全回 Home；`pageOrigin` 只记一层来源。
 
+## 3.1 实验性 AI 账单导入
+
+完整协议 / 流程 / 验收清单见 [AI_IMPORT.md](AI_IMPORT.md)。
+
+- **纯逻辑**：[`AiImport.kt`](../app/src/main/java/com/kiokunominamo/ledger/AiImport.kt)
+  手写严格 JSON parser + 宽松信封提取 + `BigDecimal` 金额精度 + 日期 / 时间 +
+  本地实体精确匹配 + `AiPrompt` + `expected_total` + 疑似重复。
+  `LedgerTest.kt` 有 22 项 AI 断言（`test_ledger.ps1` 533 → 555）。
+- **UI / 状态**：[`AiImportPage.kt`](../app/src/main/java/com/kiokunominamo/ledger/AiImportPage.kt)
+  管理 `AiImportSession`（与旧 `ImportSession` 分开）。入口在 `ImportPage` 的
+  「AI 账单导入 · 实验性」区块：复制 Prompt（6 个上下文开关）、剪贴板、SAF `.json`
+  / `.txt`；`MainActivity.onCreate` 消费 `ACTION_SEND` text/plain，`onNewIntent` +
+  `singleTop` 覆盖 App 已在前台 / 后台任务时的分享，会关闭旧弹窗再开新草稿。
+- **数据边界**：v1 仅当前本位币；只注入 / 匹配本位币叶子账户与活动实体；
+  不自动新建账户 / 科目 / 项目 / 商户 / 标签；不生成多腿 / 退款 / 手续费。
+  `discount` 只记录展示，`amount` 是实付；`time` / `discount` / `not_in_budget` /
+  维度非法或未命中只进入 `ignored`，不影响该行合法性。
+- **逐条拒绝**：`AiRecord.reasons` 用枚举而不是裸字符串；UI 按当前语言格式化。
+  缺 date / account 等均保留已合法字段，可「去手动填写」→ `RightPane.openEditor`
+  的 `prefill` + `viaTransform=false` 打开现有 New record（`returnPage=12`），
+  不绕过原表单校验。合法行可点开微调后重新计算疑似重复。
+- **批量入库**：确认弹窗 → `backupJson("import")` → 单事务逐条 `Ledger` 构造 +
+  `Ledger.validate` → `store.addEntry` + tags；任何异常回滚。成功后清 session，
+  结果弹窗无论 OK / 返回都在 dismiss 时离开失效预览页。
+- **疑似重复**：`(date, type, amount, accountId)`；transfer 用 from；不阻断。
+  `expected_total` 对账也是非阻断顶部警告（sum 包含所有可解析金额）。
+- **Changelog / 文案**：新增 53 条 `ai_*` 五语 key（总计 682）。Prompt 模板固定
+  中文（模型输入协议）；UI / 错误 / 理由五语。历史 App Changelog 的 es / la
+  仍回落英文。
+
 ## 4. 本地化（中文 / English / 日本語 / Español / Latina）
 
 - 表：`L.kt` 的 `zh`（约 55%）与 `eng`；`LJp.kt`（jp）、`LEspanol.kt`（es）、
-  `LLa.kt`（拉丁语彩蛋）。五表必须 629 key 全齐；缺 key 会直接露出 key 字符串。
+  `LLa.kt`（拉丁语彩蛋）。五表必须 682 key 全齐；缺 key 会直接露出 key 字符串。
 - `L.t`：zh / en / ja / es / la；`ES` 与 `LA` 缺条目时回落英文。`L.account` 同理读
   `ES_ACCOUNTS`（11 个内置账户名）。`L.cat` 走 `cat_*` key。
 - `resolveLanguage(pref, systemLanguage)`（`LocaleRules.kt`）：显式偏好优先；跟随
