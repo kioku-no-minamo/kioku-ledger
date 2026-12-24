@@ -7,10 +7,10 @@
 > [../DATA_AND_PRIVACY.md](../DATA_AND_PRIVACY.md) 和代码 / 守卫输出为准。
 
 > 给下一个接手的人 / AI：现状、命令、不能破的不变量、坑、下一步。
-> 动手前先读 [README](../README.md) 的 UI 规范、[M3E_NOTES](../shared/docs/M3E_NOTES.md)（强制）和 [COPY_STYLE](../shared/docs/COPY_STYLE.md)。
-> 历史细节看 [CHANGELOG](../CHANGELOG.md)；本文件只保留 **HEAD 仍然成立的事实**，不写逐版本流水账。
+> 动手前先读 [README](../../README.md) 的 UI 规范、[M3E_NOTES](../../shared/docs/M3E_NOTES.md)（强制）和 [COPY_STYLE](../../shared/docs/COPY_STYLE.md)。
+> 历史细节看 [CHANGELOG](../../CHANGELOG.md)；本文件只保留 **HEAD 仍然成立的事实**，不写逐版本流水账。
 >
-> **当前工作区未发布：schema 18 信用卡模型 + WebDAV 首次同步修复。** 发布基线 v3.95 仍是 schema 17；本工作树把 `groupKey=credit` 的叶子账户统一为固定信用方向（落库 `type=LIABILITY`），并按余额派生当前会计性质（欠款→负债、溢缴→资产）。WebDAV 首次同步接受 GET 409（缺父目录）并由 PUT 409 触发 MKCOL 重试；目录 URL 自动补文件；旧 JSON / 别的账本不再被当 0 变更覆盖。详细说明见 §4 / §5 与 [CHANGELOG](../CHANGELOG.md) 顶部。
+> **当前工作区未发布：schema 18 信用卡模型 + WebDAV 首次同步修复。** 发布基线 v3.95 仍是 schema 17；本工作树把 `groupKey=credit` 的叶子账户统一为固定信用方向（落库 `type=LIABILITY`），并按余额派生当前会计性质（欠款→负债、溢缴→资产）。WebDAV 首次同步接受 GET 409（缺父目录）并由 PUT 409 触发 MKCOL 重试；目录 URL 自动补文件；旧 JSON / 别的账本不再被当 0 变更覆盖。详细说明见 §4 / §5 与 [CHANGELOG](../../CHANGELOG.md) 顶部。
 
 ## 0. 30 秒确认
 
@@ -106,7 +106,7 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 ## 6. M3E、动效、图标、品牌（3.57 重点）
 
 - **CJK 字体链（3.90）**：`Ui.kt` 的 `Font.of` — API 29+ `CustomFallbackBuilder` = Roboto → 主 CJK → 另一套打包 CJK（`jp = L.lang == "ja"`；日语 JP→SC，其余 SC→JP）。主 CJK 权重映射 400/500（请求 700 时 CJK 仍落 500）；拉丁 400/500/700 = Roboto regular/medium/bold。API 26–28 没有多家族 fallback，只加载主 CJK 单字体。Noto Sans SC 子集由 `tools/subset_cjk_font.py`（源 `NotoSansSC[wght].ttf`，不提交）生成：GB2312 level-1 + 符号 + `MODERN_EXTRA` 30 字（来自当前账本真实备注与 Changelog；加字前先跑 `check_fonts.py`）。Noto Sans JP 是完整 OTF（~4.5 MB/weight）。**About「記憶の水面」**：`AppInfo.BRAND_JP` 5 字由 `tools/subset_kioku_mincho.py`（源 `NotoSerifJP[wght].ttf`，不提交；wght=500；改名 Kioku Mincho）生成 `res/font/kioku_mincho.ttf`；`Font.mincho(ctx)` 加载；`SettingsView` 用 `styledSubstring(L.t("about_credit"), AppInfo.BRAND_JP, Font.mincho(ctx))` 仅对该 span 换字体（`TypefaceOnlySpan`）。**Mincho 子集只含 5 字，不能用于正文**；brand string 改动要同步 `AppInfo.BRAND_JP` + 重跑字体脚本 + `check_fonts.py`。About 牌面在中文 / 英文 / 日文界面渲染像素一致（都是同一 span，拉丁前缀 Roboto）；拉丁语界面仍是 `facies memoriae`（无品牌日文，不换字体）。`tools/check_fonts.py` 是这项改动的回归守卫，发版必跑。
-- **规范**：[M3E_NOTES](../shared/docs/M3E_NOTES.md) 是强制的。一屏一个 primaryContainer hero；组卡 28 / tonal 卡 32 / 嵌面板 16 / hero 48 非对称；section = primary 竖条 + TitleLarge；M3E emphasized 字重（≥22sp→500，<22sp→700；body emphasized 用 `medium=true`）；connected button group 取代 segmented；M3E chip（12↔FULL）；full-round fields；expressive list（2dp gap / 外 16 内 4 / 选中 secondaryContainer + 非颜色线索）。
+- **规范**：[M3E_NOTES](../../shared/docs/M3E_NOTES.md) 是强制的。一屏一个 primaryContainer hero；组卡 28 / tonal 卡 32 / 嵌面板 16 / hero 48 非对称；section = primary 竖条 + TitleLarge；M3E emphasized 字重（≥22sp→500，<22sp→700；body emphasized 用 `medium=true`）；connected button group 取代 segmented；M3E chip（12↔FULL）；full-round fields；expressive list（2dp gap / 外 16 内 4 / 选中 secondaryContainer + 非颜色线索）。
 - **Motion**：`Spring.kt`（纯 JVM，13 项断言：token、过冲、effects 不过冲、settle、缓存）→ `Motion.kt`（`SpringInterpolator`、`MotionSpec`、`runSprings/spatial/effects`）。旧 `Motion.emphasized* / standard* / SHORT/MEDIUM/LONG / PathInterpolator` **已删除**，不要再加回来；`check_m3e.py` 会拦。
   - spatial = 位置 / scale / rotation / 圆角 / 高度；允许过冲；effects = alpha / color；ζ=1 永不过冲。`runSprings` 同时驱动两种曲线。
   - **不要双倍缩放系统动画倍率**：`Motion.scaled` 不再乘 `ANIMATOR_DURATION_SCALE`；framework 自己做。`Motion.enabled` = `ValueAnimator.areAnimatorsEnabled()`；减少动态效果直接落终态。
@@ -267,7 +267,7 @@ remote 改名（post-3.93，docs-only）  三个远端改为 kioku-ledger：GitH
 - **Recurring 多币种（3.85）**：使用记账时**最新汇率**，不是规则创建时快照，也无 per-rule 汇率编辑；缺汇率时整条规则不记、不推进，行内提示，补齐后下次启动补记；规则没有币种字段，金额跟随账户币种；到期自动生成凭证的 `notInBudget` 为 false。旧的跨币种规则金额以前被当本位币数字、现在按账户币种解释（与历史上写进外币账户的数字一致）。
 - **账户分组（3.84）**：固定 6 组 + Other，暂无自定义组名 / 组排序 / 组拖拽；只给资产 / 负债叶子账户；转账 To 行与 Split entry 的账户选择器保持平铺（To 为避数字键盘；Split entry 为保持原布局）；分组只影响展示，不改余额 / 分录 / 报表。改组后编辑器打开时会跟随当前账户组（draftAccountGroup 在 openEditor 重置）。
 
-- **维度搜索（3.82）**：只做 per-character 读音，不做日文汉字词 / 店名词级读音；不收 Kanjidic2 nanori；中文限 8105 常用字（扩展 B / 生僻字只可原文搜）；DP + 编辑距离 + 常用度是启发式排序，不是输入法级；读音表来源 / 哈希 / 许可 / 算法见 [READING_TABLES.md](READING_TABLES.md)。搜索聚焦时说明文字会收起且列表压到 14% 屏高（给 IME 让位）；360dp + 1.3、411dp + 1.5 已验 Done 完整，但超宽 / 横屏 picker 未逐项复验。
+- **维度搜索（3.82）**：只做 per-character 读音，不做日文汉字词 / 店名词级读音；不收 Kanjidic2 nanori；中文限 8105 常用字（扩展 B / 生僻字只可原文搜）；DP + 编辑距离 + 常用度是启发式排序，不是输入法级；读音表来源 / 哈希 / 许可 / 算法见 [READING_TABLES.md](../READING_TABLES.md)。搜索聚焦时说明文字会收起且列表压到 14% 屏高（给 IME 让位）；360dp + 1.3、411dp + 1.5 已验 Done 完整，但超宽 / 横屏 picker 未逐项复验。
 
 - **container transform 的边界**：已用 `MorphContainer` 实现 clip-rect + 圆角 morph，但不是 Compose 的完整共享元素（无 elevation 动画 / 跨 Activity / 手势中断）；快速点返回时 `transforming` 锁会忽略（和之前一致）。改布局后要真机看首帧、关闭落点、行位置变化。
 - **完整 TalkBack / 大字模式审计**：本轮给 FAB / 返回 / 月份 / 图标按钮补了主要 contentDescription 与 48dp 触达，但手写 dialog / sheet / picker 的焦点顺序与语义仍不完整；未做逐页 TalkBack。
