@@ -1793,6 +1793,63 @@ fun main() {
         }
     }
 
+    // ---- Android back priority ----
+    run {
+        fun decide(
+            sheet: Boolean = false,
+            transforming: Boolean = false,
+            editor: Boolean = false,
+            page: Int = 0,
+            split: Boolean = false,
+            fromSimple: Boolean = false,
+            keypad: Boolean = false,
+            pane: Boolean = false,
+            selected: Boolean = false
+        ) = BackPolicy.decide(
+            sheetActive = sheet, transforming = transforming, editorOpen = editor, page = page,
+            draftSplit = split, splitFromSimple = fromSimple, keypadShown = keypad,
+            secondaryPaneOpen = pane, homeHasSelection = selected
+        )
+        val secondary = setOf(4, 6, 7, 8, 9, 10, 11, 12, 13)
+
+        ok(
+            "back: bottom sheet is always the first layer",
+            decide(sheet = true, transforming = true, editor = true, keypad = true) == BackAction.DISMISS_SHEET
+        )
+        ok("back: running editor transform is consumed, not an exit", decide(transforming = true, editor = true) == BackAction.WAIT_TRANSITION)
+        ok(
+            "back: editor keypad hides before leaving the form",
+            decide(editor = true, keypad = true) == BackAction.HIDE_KEYPAD &&
+                decide(editor = true, keypad = false) == BackAction.CLOSE_EDITOR
+        )
+        ok(
+            "back: split entered from simple steps back to original single form, direct complex split closes",
+            decide(editor = true, split = true, fromSimple = true) == BackAction.EDITOR_TO_SINGLE &&
+                decide(editor = true, split = true, fromSimple = false) == BackAction.CLOSE_EDITOR
+        )
+        ok(
+            "back: wide secondary pane closes before home selection",
+            decide(editor = false, page = 0, pane = true, selected = true) == BackAction.CLOSE_SECONDARY_PANE
+        )
+        ok("back: wide home selection clears before app exit", decide(selected = true) == BackAction.CLEAR_HOME_SELECTION)
+        ok(
+            "back: top-level tabs return home, secondary pages return their origin",
+            decide(page = 1) == BackAction.NAVIGATE_BACK && decide(page = 2) == BackAction.NAVIGATE_BACK &&
+                decide(page = 5) == BackAction.NAVIGATE_BACK &&
+                BackPolicy.backDestination(10, 0, secondary) == 0 &&
+                BackPolicy.backDestination(4, 2, secondary) == 2 &&
+                BackPolicy.backDestination(11, 1, secondary) == 1 &&
+                BackPolicy.backDestination(12, 2, secondary) == 2
+        )
+        ok(
+            "back: invalid secondary origin falls back home, never self-loops",
+            BackPolicy.backDestination(10, 10, secondary) == 0 &&
+                BackPolicy.backDestination(4, -1, secondary) == 0 &&
+                BackPolicy.backDestination(4, 7, secondary) == 0
+        )
+        ok("back: root home asks host to finish", decide() == BackAction.FINISH)
+    }
+
     // ---- dimension search: pinyin / romaji / typo / no-match ranking ----
     run {
         val zhFile = java.io.File("app/src/main/assets/dim_zh.tsv")

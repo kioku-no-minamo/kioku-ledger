@@ -33,22 +33,29 @@ import android.widget.LinearLayout
 object BottomSheet {
 
     private var current: View? = null
+    /** 退场弹簧还没结束：期间仍算「返回被面板消费」，连按返回不能继续关页面 / 退 App。 */
+    private var hiding = false
     private var motion: ValueAnimator? = null
     /** B：sheet 的位移 / scrim 用带速度的实时弹簧；拖拽释放时把 vy 作为初速度交给它。 */
     private val ySpring = SpringValue(0f)
     private val scrimSpring = SpringValue(0f)
 
-    fun isShowing(): Boolean = current != null
+    fun isShowing(): Boolean = current != null || hiding
 
     /** 收起并移除（幂等）。从当前位移滑出，所以拖到一半时也不会「跳回原位再滑走」。 */
     fun dismiss(fromVelocity: Float? = null) {
         val v = current ?: return
         current = null
-        val parent = v.parent as? ViewGroup ?: return
+        hiding = true
+        val parent = v.parent as? ViewGroup ?: run {
+            hiding = false
+            return
+        }
         val holder = (v as ViewGroup).getChildAt(1)
         val scrim = (v as ViewGroup).getChildAt(0)
         if (holder == null) {
             parent.removeView(v)
+            hiding = false
             return
         }
         val h = if (holder.height > 0) holder.height else holder.measuredHeight
@@ -61,6 +68,7 @@ object BottomSheet {
             onEnd = {
                 if (motion === handle) motion = null
                 parent.removeView(v)
+                if (current == null) hiding = false
             }
         )
         motion = handle
@@ -155,6 +163,7 @@ object BottomSheet {
         root.addView(overlay)
         if (Build.VERSION.SDK_INT >= 35) overlay.requestApplyInsets()
         current = overlay
+        hiding = false
 
         ySpring.snap(h.toFloat())
         scrimSpring.snap(0f)

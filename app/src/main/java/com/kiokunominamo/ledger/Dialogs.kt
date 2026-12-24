@@ -9,6 +9,7 @@ import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +19,8 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 
 /**
  * M3E 全圆角输入框背景（对话框 / 筛选面板共用）。
@@ -86,6 +89,7 @@ class MdDialog(private val act: Activity, private val c: Colors) {
     /** 入场 / 退场 spring 的唯一持有者；新动画开始前 cancel 旧的，避免两条 spring 抢同一属性。 */
     private var motion: ValueAnimator? = null
     private var dismissing = false
+    private var backInvokedCallback: OnBackInvokedCallback? = null
 
     /**
      * 全屏对话框（M3 的 full-screen dialog）：给「字段多 + 要弹金额面板」的表单用。
@@ -341,6 +345,10 @@ class MdDialog(private val act: Activity, private val c: Colors) {
         shown.add(this)
         d.setOnDismissListener {
             shown.remove(this)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                backInvokedCallback?.let { d.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+            }
+            backInvokedCallback = null
             motion?.cancel()
             motion = null
             // 面板挂在这个窗口里，窗口没了它也得一起收，否则 current 会一直挂着
@@ -360,12 +368,25 @@ class MdDialog(private val act: Activity, private val c: Colors) {
                     if (AmountPad.isShowing()) AmountPad.dismiss() else dismissAnimated()
                     true
                 }
-                keyCode == android.view.KeyEvent.KEYCODE_BACK && up && AmountPad.isShowing() -> {
-                    AmountPad.dismiss()
+                // Android 12 及以下：系统把 Back 当普通按键；先收嵌套金额面板，再关对话框。
+                // Android 13+ 走下面的 OnBackInvokedCallback（嵌套面板在键盘事件到达前就被系统接管）。
+                keyCode == android.view.KeyEvent.KEYCODE_BACK && up &&
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> {
+                    if (AmountPad.isShowing()) AmountPad.dismiss() else dismissAnimated()
                     true
                 }
                 else -> false
             }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val cb = OnBackInvokedCallback {
+                if (AmountPad.isShowing()) AmountPad.dismiss() else dismissAnimated()
+            }
+            backInvokedCallback = cb
+            // OVERLAY：这个对话框窗口在 Activity 的默认返回回调之上，必须优先消费。
+            d.onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_OVERLAY, cb
+            )
         }
 
         if (fullscreen) {

@@ -20,7 +20,9 @@
 
 ## 未发布工作区 · schema 18
 
-**信用卡账户模型重构（尚未发版 / 尚未真机升级）。** `Credit card` 是支付工具分组，不是静态会计性质：该组叶子账户统一以信用方向记账（落库 `type=LIABILITY`，正余额为欠款、负余额为溢缴款），报表按每个账户的余额派生性质——欠款进 Liabilities，溢缴款按资产列示。单腿消费、退款、收入、手续费、周期、导入与 CSV 已按账户方向处理；账户页把全部信用卡放在独立 Credit cards 组并标注当前性质。schema **18** 的迁移会把 `credit` 组旧 `ASSET` 型账户的历史 postings 金额取反并改为 `LIABILITY`。详见 [CHANGELOG.md](CHANGELOG.md) 顶部条目。
+**信用卡账户模型重构（尚未发版）。** `Credit card` 是支付工具分组，不是静态会计性质：该组叶子账户统一以信用方向记账（落库 `type=LIABILITY`，正余额为欠款、负余额为溢缴款），报表按每个账户的余额派生性质——欠款进 Liabilities，溢缴款按资产列示。单腿消费、退款、收入、手续费、周期、导入与 CSV 已按账户方向处理；账户页把全部信用卡放在独立 Credit cards 组并标注当前性质。schema **18** 的迁移会把 `credit` 组旧 `ASSET` 型账户的历史 postings 金额取反并改为 `LIABILITY`。详见 [CHANGELOG.md](CHANGELOG.md) 顶部条目。
+
+同一工作区还包括 WebDAV 首次同步 / 地址栏修复，以及 Android 系统返回键修复：API 33+ 通过 `OnBackInvokedDispatcher` 接入统一返回优先级；底部面板、对话框嵌套金额面板、编辑页内置键盘与拆分回单腿、二级页来路都能逐层返回，连按不会穿透。
 
 ## 当前版本 · v3.95
 

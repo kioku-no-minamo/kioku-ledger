@@ -537,33 +537,11 @@ internal class SplitEditorPage(private val act: MainActivity) {
 
     private fun canConvertToSingle(ck: SplitCheck): Boolean {
         if (!ck.ok) return false
-        val built = SplitLedger.buildEntry(
-            act.draftLegs, accountsMap, baseCurrency, act.draftDate.toString(), act.draftNote.trim()
-        ) ?: return false
-        return SplitLedger.simpleDraft(built, accountsMap, baseCurrency) != null
+        return act.editor.canRestoreSimpleDraft()
     }
 
     private fun backToSingle() {
-        val ck = currentCheck()
-        if (!ck.ok) return
-        val built = SplitLedger.buildEntry(
-            act.draftLegs, accountsMap, baseCurrency, act.draftDate.toString(), act.draftNote.trim()
-        ) ?: return
-        val sd = SplitLedger.simpleDraft(built, accountsMap, baseCurrency) ?: return
-        act.draftSplit = false
-        act.draftLegs = emptyList()
-        act.draftIncome = sd.income
-        act.draftTransfer = sd.transfer
-        if (sd.transfer) {
-            act.draftAccountId = sd.accountId
-            act.draftToAccountId = sd.toAccountId
-        } else {
-            act.draftCatId = sd.categoryId
-            act.draftAccountId = sd.accountId
-        }
-        act.amountText = Calc.format(sd.amountMinor / 100.0)
-        act.draftRateMicro = sd.rateMicro
-        act.showPage(3, PageAnim.NONE)
+        if (act.editor.restoreSimpleDraft()) act.showPage(3, PageAnim.NONE)
     }
 
     // ---------------------------------------------------------------- 保存
@@ -614,6 +592,7 @@ internal class SplitEditorPage(private val act: MainActivity) {
         draftDiscountNote = ""
         draftNotInBudget = false
         draftSplit = false
+        draftSplitFromSimple = false
         draftLegs = emptyList()
         draftTransfer = false
         editId = -1L

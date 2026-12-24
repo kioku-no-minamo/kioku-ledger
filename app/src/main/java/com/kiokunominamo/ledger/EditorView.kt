@@ -677,7 +677,7 @@ internal class EditorPage(private val act: MainActivity) {
     }
 
     /** 当前内置键盘是否真的在屏幕上（收起动画中仍算可见）。 */
-    private fun keypadIsShown(): Boolean = act.keypadView?.visibility == View.VISIBLE
+    fun isKeypadShown(): Boolean = act.keypadView?.visibility == View.VISIBLE
 
     /**
      * 打开会弹系统输入法的对话框前，**立刻**让内置键盘让位。
@@ -1287,7 +1287,7 @@ internal class EditorPage(private val act: MainActivity) {
      */
     fun askDimension(isProject: Boolean) {
         act.run {
-            val wasPad = keypadIsShown()
+            val wasPad = isKeypadShown()
             val keepScroll = editorScroll?.scrollY ?: 0
             hideKeypadForDialog()
             val opts = if (isProject) {
@@ -1324,7 +1324,7 @@ internal class EditorPage(private val act: MainActivity) {
     /** 标签多选：原地勾选，不重建页面 / 不重开弹窗；Done 或关闭时刷新标签行。 */
     fun askTags() {
         act.run {
-            val wasPad = keypadIsShown()
+            val wasPad = isKeypadShown()
             val keepScroll = editorScroll?.scrollY ?: 0
             hideKeypadForDialog()
             lateinit var picker: DimensionPickerDialog
@@ -1553,7 +1553,7 @@ internal class EditorPage(private val act: MainActivity) {
      */
     fun pickTime() {
         act.run {
-        val wasPad = keypadIsShown()
+        val wasPad = isKeypadShown()
         hideKeypadForDialog()
         var chosen = draftTime
         val picker = MiniTimePicker(this, c, draftTime) { v -> chosen = v }
@@ -1600,7 +1600,7 @@ internal class EditorPage(private val act: MainActivity) {
         val cur = draftCurrency()
         val base = store.baseCurrency
         if (cur == base) return@run
-        val wasPad = keypadIsShown()
+        val wasPad = isKeypadShown()
         hideKeypadForDialog()
 
         val symCur = Currencies.symbol(cur)
@@ -1869,8 +1869,58 @@ internal class EditorPage(private val act: MainActivity) {
             hideKeyboard()
             draftLegs = SplitEditorPage.seedFromSimple(this)
             draftSplit = true
+            draftSplitFromSimple = true
             showPage(3, PageAnim.NONE)
         }
+    }
+
+    /**
+     * 拆分为多腿的草稿能不能无损还原成单腿表单（与 [SplitEditorPage] 的「切回单腿」同一判据）。
+     * 只读，供返回键决定：能回就回单腿，不能回才关闭整张表单。
+     */
+    fun canRestoreSimpleDraft(): Boolean = act.run {
+        val accs = store.accountMap()
+        val base = store.baseCurrency
+        if (!SplitLedger.check(draftLegs, accs, base).ok) return@run false
+        val built = SplitLedger.buildEntry(
+            draftLegs, accs, base, draftDate.toString(), draftNote.trim()
+        ) ?: return@run false
+        SplitLedger.simpleDraft(built, accs, base) != null
+    }
+
+    /** 把多腿草稿无损还原到单腿表单字段；返回 false 表示这份复杂凭证不能降成单腿。 */
+    fun restoreSimpleDraft(): Boolean = act.run {
+        val accs = store.accountMap()
+        val base = store.baseCurrency
+        if (!SplitLedger.check(draftLegs, accs, base).ok) return@run false
+        val built = SplitLedger.buildEntry(
+            draftLegs, accs, base, draftDate.toString(), draftNote.trim()
+        ) ?: return@run false
+        val sd = SplitLedger.simpleDraft(built, accs, base) ?: return@run false
+        draftSplit = false
+        draftSplitFromSimple = false
+        draftLegs = emptyList()
+        draftIncome = sd.income
+        draftTransfer = sd.transfer
+        if (sd.transfer) {
+            draftAccountId = sd.accountId
+            draftToAccountId = sd.toAccountId
+        } else {
+            draftCatId = sd.categoryId
+            draftAccountId = sd.accountId
+        }
+        amountText = Calc.format(sd.amountMinor / 100.0)
+        draftRateMicro = sd.rateMicro
+        true
+    }
+
+    /** 从单腿进入拆分后按返回：撤销拆分，回到进入前保留在宿主字段里的原单腿草稿。 */
+    fun returnToSimpleDraft(): Boolean = act.run {
+        if (!draftSplit || !draftSplitFromSimple) return@run false
+        draftSplit = false
+        draftSplitFromSimple = false
+        draftLegs = emptyList()
+        true
     }
 
     fun saveEntry() {
@@ -1984,6 +2034,7 @@ internal class EditorPage(private val act: MainActivity) {
         draftNotInBudget = false
         editId = -1L
         draftSplit = false
+        draftSplitFromSimple = false
         draftLegs = emptyList()
         editorOpen = false
         val returnPage = editorReturnPage

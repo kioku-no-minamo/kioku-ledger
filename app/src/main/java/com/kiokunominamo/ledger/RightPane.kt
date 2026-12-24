@@ -84,6 +84,7 @@ internal class RightPane(private val act: MainActivity) {
         draftTime = discEntry?.timeMin ?: ""
         draftTransfer = false
         draftSplit = false
+        draftSplitFromSimple = false
         draftLegs = emptyList()
         draftAccountGroup = null
         // 外币：优先用凭证上的汇率快照，否则带出该币种上次手工填的值
@@ -189,6 +190,7 @@ internal class RightPane(private val act: MainActivity) {
         editorOpen = false
         editId = -1L
         draftSplit = false
+        draftSplitFromSimple = false
         draftLegs = emptyList()
         // 平板：把右侧面板摘掉，底下的首页原样回来（滚动位置与选中都保留）
         if (editingInPane) {

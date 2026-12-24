@@ -324,6 +324,9 @@ internal class MainDialogs(private val act: MainActivity) {
                 editorReturnPage = 0
                 editId = -1L
                 editorOpen = false
+                draftSplit = false
+                draftSplitFromSimple = false
+                draftLegs = emptyList()
                 showPage(returnPage, if (returnPage != 0) PageAnim.SLIDE_BACK else PageAnim.NONE)
             }
             .show()

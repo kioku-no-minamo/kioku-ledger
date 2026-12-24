@@ -26,6 +26,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -100,6 +102,7 @@ class MainActivity : Activity() {
     private var pageFadeMotion: ValueAnimator? = null
     private var pageAppBarMotion: ValueAnimator? = null
     private var appBarHideMotion: ValueAnimator? = null
+    private var backInvokedCallback: OnBackInvokedCallback? = null
 
     internal var editId: Long = -1L
     /** 编辑页是否正在显示。page 是在过渡动画结束时才置 3 的，动画中途按返回会误判成首页。 */
@@ -142,6 +145,8 @@ class MainActivity : Activity() {
     internal var draftToAccountId: Long = 0L
     /** 多腿分录（高级 / 拆分）草稿。默认 false = 现有单腿表单，不让日常记账变复杂。 */
     internal var draftSplit = false
+    /** 本次多腿是从单腿表单点「拆分」进入的：返回键应撤销拆分回到原单腿草稿。 */
+    internal var draftSplitFromSimple = false
     internal var draftLegs: List<SplitLeg> = emptyList()
     /** 原凭证 → 已退金额；首页整页取一次，记录行用它做标注。 */
     internal var refundMarks: Map<Long, Long> = emptyMap()
@@ -268,6 +273,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        registerSystemBack()
         store = Store(this)
         val migrated = store.migrateIfNeeded()
         migrationReport = migrated
@@ -348,6 +354,10 @@ class MainActivity : Activity() {
         "${cfg.screenWidthDp}x${cfg.screenHeightDp}@${cfg.orientation}"
 
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backInvokedCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        }
+        backInvokedCallback = null
         Adaptive.reserveWidthDp = 0
         // 切账本会重建 Activity：先把当前库关掉，别让旧连接挂着文件
         if (::store.isInitialized) {
@@ -363,6 +373,22 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         try { LedgerWidgetProvider.requestRefresh(applicationContext) } catch (_: Throwable) { }
+    }
+
+    /**
+     * Android 13+ 的系统返回（按键与手势）走 OnBackInvokedDispatcher。
+     * 只覆写已废弃的 onBackPressed() 在 Android 16/17 上不会再被系统调用，结果就是
+     * 任意页面按返回都直接 finish；这里显式把新回调接到同一份 handleBack()。
+     */
+    private fun registerSystemBack() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val callback = OnBackInvokedCallback {
+            if (!handleBack()) finishAfterTransition()
+        }
+        backInvokedCallback = callback
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback
+        )
     }
 
     /** 回到前台时也刷一次：跨月 / 改过系统日期后，不必等到下一次 30 分钟周期。 */
@@ -1544,36 +1570,52 @@ class MainActivity : Activity() {
             )
         }
     }
+    @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        // 底部面板（金额 / 维度筛选 / 更多）是叠在内容之上的 View，不属于页面栈：
-        // 返回键必须先收面板，否则会直接退出页面、面板却还留在屏幕上。
-        // 三个面板共用 BottomSheet，这里一次判掉（以前只判了 AmountPad，筛选面板漏了）。
-        if (BottomSheet.isShowing()) {
-            BottomSheet.dismiss()
-            return
+        // Android 12 及以下走这里；13+ 的系统返回由 registerSystemBack() 的 OnBackInvokedCallback 驱动。
+        if (!handleBack()) {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
         }
-        // 过渡动画进行中不响应返回：否则编辑页正在展开时按返回会把 App 关掉
-        if (transforming) return
-        if (editorOpen || page == 3) {
-            panes.closeEditor()
-            return
+    }
+
+    /**
+     * 系统返回 / 手势返回 / Esc 的唯一入口。返回 true 表示已消费。
+     *
+     * 优先级由纯逻辑 [BackPolicy] 决定：底部面板 → 过渡动画 → 编辑页（拆分回单腿 /
+     * 收起内置键盘 / 关闭）→ 右栏二级页 → 宽屏首页选中 → 页面来路 → 退出。
+     */
+    internal fun handleBack(): Boolean {
+        val editing = editorOpen || page == 3
+        val splitFromSimple = editing && draftSplit && draftSplitFromSimple
+        val action = BackPolicy.decide(
+            sheetActive = BottomSheet.isShowing(),
+            transforming = transforming,
+            editorOpen = editorOpen,
+            page = page,
+            draftSplit = draftSplit,
+            splitFromSimple = splitFromSimple,
+            keypadShown = editing && !draftSplit && editor.isKeypadShown(),
+            secondaryPaneOpen = secondaryPane != null,
+            homeHasSelection = page == 0 && selectedEntryId != -1L
+        )
+        when (action) {
+            BackAction.DISMISS_SHEET -> BottomSheet.dismiss()
+            BackAction.WAIT_TRANSITION -> Unit
+            BackAction.EDITOR_TO_SINGLE -> {
+                if (editor.returnToSimpleDraft()) showPage(3, PageAnim.NONE)
+            }
+            BackAction.HIDE_KEYPAD -> editor.setKeypadShown(false)
+            BackAction.CLOSE_EDITOR -> panes.closeEditor()
+            BackAction.CLOSE_SECONDARY_PANE -> panes.closeSecondaryPane(rebuild = true)
+            BackAction.CLEAR_HOME_SELECTION -> home.clearSelection()
+            BackAction.NAVIGATE_BACK -> {
+                val dest = BackPolicy.backDestination(page, pageOrigin, SECONDARY_PAGES.toSet())
+                showPage(dest, PageAnim.SLIDE_BACK)
+            }
+            BackAction.FINISH -> return false
         }
-        // 平板右栏的二级页：返回先收它，再回到设置
-        if (secondaryPane != null) {
-            panes.closeSecondaryPane(rebuild = true)
-            return
-        }
-        // 宽屏首页：返回先取消选中、回到概况，再按才退出 App
-        if (page == 0 && selectedEntryId != -1L) {
-            home.clearSelection()
-            return
-        }
-        if (page != 0) {
-            showPage(if (page in SECONDARY_PAGES) pageOrigin else 0, PageAnim.SLIDE_BACK)
-            return
-        }
-        @Suppress("DEPRECATION")
-        super.onBackPressed()
+        return true
     }
 
     /**
@@ -1587,7 +1629,7 @@ class MainActivity : Activity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_UP) {
-            onBackPressed()
+            if (!handleBack()) finishAfterTransition()
             return true
         }
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
