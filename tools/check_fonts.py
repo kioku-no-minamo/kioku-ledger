@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CJK 字体覆盖体检 (3.90).
 
-检查四语 UI 文案里实际会显示的 CJK 字符是否被对应语言的主字体覆盖；并检查
+检查五语 UI 文案里实际会显示的 CJK 字符是否被对应语言的主字体覆盖；并检查
 品牌 Mincho 子集只包了「記憶の水面」5 个字、About 确实只在 span 上用这个子集。
 
     python tools/check_fonts.py        # 退出码 0 = 通过，1 = 有缺口
@@ -70,6 +70,7 @@ def main() -> int:
     zh_pairs = pairs(l_text[l_text.index("private val zh ="):i_eng])
     en_pairs = pairs(l_text[i_eng:i_acc])
     ja_pairs = pairs((SRC / "LJp.kt").read_text(encoding="utf-8"))
+    es_pairs = pairs((SRC / "LEspanol.kt").read_text(encoding="utf-8"))
     la_pairs = pairs((SRC / "LLa.kt").read_text(encoding="utf-8"))
 
     app_info = (SRC / "AppInfo.kt").read_text(encoding="utf-8")
@@ -105,13 +106,14 @@ def main() -> int:
     check_primary("zh", zh_pairs, sc)
     check_primary("en", en_pairs, sc)
     check_primary("ja", ja_pairs, jp)
+    check_primary("es", es_pairs, sc)
     check_primary("la", la_pairs, sc)
 
     # Changelog / 其它源码字符串：中英日混排，按打包 fallback 链(SC+JP)检查。
     changelog = literals((SRC / "Changelog.kt").read_text(encoding="utf-8"))
     others = []
     for path in sorted(SRC.glob("*.kt")):
-        if path.name in ("L.kt", "LJp.kt", "LLa.kt", "Changelog.kt"):
+        if path.name in ("L.kt", "LJp.kt", "LLa.kt", "LEspanol.kt", "Changelog.kt"):
             continue
         others.extend(literals(path.read_text(encoding="utf-8")))
     for label, vals in (("Changelog", changelog), ("hardcoded", others)):

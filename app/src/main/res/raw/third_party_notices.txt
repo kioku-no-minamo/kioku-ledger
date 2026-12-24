@@ -29,10 +29,19 @@ font was instantiated at Medium (500), subset to five glyphs (記憶の水面) a
 renamed "Kioku Mincho" for the About brand credit only.
 https://github.com/google/fonts/tree/main/ofl/notoserifjp
 
+— Offline reading tables —
+dim_ja.tsv is derived from Kanjidic2 (database_version 2026-353).
+Kanjidic2 © Electronic Dictionary Research and Development Group (EDRDG),
+used under CC BY-SA 4.0. https://www.edrdg.org/kanjidic/kanjidic2.xml.gz
+dim_zh.tsv is derived from pinyin-data (mozillazg/pinyin-data) and jieba
+(fxsjy/jieba) single-character frequency data, both MIT.
+See docs/READING_TABLES.md for sources, hashes and transformations, and
+legal/CC-BY-SA-4.0.txt for the full CC BY-SA 4.0 text.
+
 — Brand —
 The Kioku Drop mark (bead + two ripples) and launcher icon are original works
 for Kioku Ledger / kioku-no-minamo, licensed under the MIT License.
 
-Full license texts: LICENSE, THIRD_PARTY_NOTICES.md, licenses/Apache-2.0.txt,
-licenses/OFL-1.1.txt and licenses/NotoSerifJP-OFL.txt in the source repository.
+Full license texts: LICENSE, THIRD_PARTY_NOTICES.md, legal/Apache-2.0.txt,
+legal/OFL-1.1.txt and legal/NotoSerifJP-OFL.txt in the source repository.
 https://github.com/kioku-no-minamo/kioku-ledger

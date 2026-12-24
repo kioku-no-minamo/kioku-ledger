@@ -2,7 +2,7 @@
 
 版本号规则：`versionName` 采用 `MAJOR.MINOR`，每次发布 `versionCode` +1。
 
-## [未发布] — schema 18 · 信用卡按余额派生资产负债性质
+## [未发布] — schema 18 · 信用卡模型 · 返回键 · 西班牙语 · 许可/文档整理
 
 - **模型**：`groupKey=credit` 表示信用卡工具，不再表示静态资产 / 负债。该组叶子账户统一按信用方向记账（`type=LIABILITY`，正数欠款、负数溢缴）；`Account.statementType(balance)` 逐账户派生报表性质：欠款进负债，溢缴款进资产，零余额金额为 0。`ledgerType` / `balanceSign` 固定，不随余额穿过零点翻转。
 - **分录**：`Ledger.expense` / `income` / `refund` / `fee`（含 FX）加入账户方向；单腿刷卡消费、退款、手续费、周期记账与外部导入按 `ledgerType` 生成账户腿；`Vouchers` 旧 CSV 导出 / 回导先将 postings 换成经济方向再序列化，修复信用方向账户刷卡行变成正数 Expense、转入信用卡被当成没有转入腿的问题。原有资产 / 负债普通账户的调用结果不变。
@@ -11,8 +11,10 @@
 - **期初余额输入**：`AmountPad.applyKey` 在允许负数的期初余额面板按 `=` 时保留负号（普通金额面板仍按正数处理）；溢缴款可直接输入负数并保存，不再被等号归一成欠款。模拟器实测欠款显示 `Credit card · Liability`、溢缴显示 `Credit card · Asset`。
 - **WebDAV 首次同步 / 地址栏**：`WebDav.fetch` 将 GET 的 404 / 409 都视为远端文件不存在（坚果云等在父目录未建时 GET 返回 409），随后 PUT 的 409 走 MKCOL 逐级建目录并重试。`DavEndpoint.normalize` 接受目录地址并自动补默认文件 `kioku-ledger.json`，支持省略 `https://`；`SyncEngine` 不再把无效 / 旧 schema / 别的账本的远端内容当 0 条变化覆盖，而是中止同步。WebDAV 地址框改用 URI 输入类型 + 关闭联想 / 个性化学习 / 自动填充，真机 Gboard 不再出现电话号码候选；密码字段在单行设置后恢复 `PasswordTransformationMethod` 掩码。
 - **Android 返回键**：API 33+ 的系统返回 / 手势改由 `OnBackInvokedDispatcher` 接入统一 `handleBack()`，不再被系统默认 finish 绕过（旧代码只覆盖已废弃的 `onBackPressed()`，Android 17 上各页一按返回就退 App）。新增纯逻辑 `BackPolicy`：底部面板→过渡动画→编辑页→右栏→首页选中→二级页来路→退出。编辑页内置键盘先收起、再按才关闭表单；从单腿进入拆分后返回会撤销回进入前的单腿草稿（即使拆分当前不平衡），直接打开的复杂多腿凭证才关闭；嵌套 `AmountPad` 在 `MdDialog` 中先收面板，`BottomSheet` 退场中也持续消费返回，连按不穿透；二级页来路缺失时安全回 Home。
+- **西班牙语 / 五语界面**：新增 `LEspanol.kt`（629 key，与 zh/en/ja/la 齐平）与 `ES_ACCOUNTS`；`LocaleRules.resolveLanguage` 支持跟随系统 zh / ja / es（否则 en），语言菜单加入 Español，Settings 显示当前语言。月份 / 短月 / 短日期 / 星期与 `DatePicker` 一周起点、星期表头按界面语言本地化；`moneyLocale` 使用 `es-ES`（1.070,79 ¥）。`values-es/strings.xml` 提供小组件 / launcher 文案；`RecurringPage` 的西语周期摘要用独立语序分支。拉丁语仍是应用内彩蛋。App 内**历史 Changelog 的 es / la 回落英文**（新增 `Changelog.kt` 条目仍只写 zh/en/ja）。
+- **文档 / 许可元数据整理**：根 README 改为简洁英文主文档，新增 `README.zh.md` / `README.ja.md` / `README.es.md` / `README.la.md`（结构对齐 kioku-hotspot 的英文主 + 四语镜像，不再把整本 CHANGELOG 塞进 README）。新增 `docs/README.md` 索引、`docs/BUILDING.md`、`docs/DATA_AND_PRIVACY.md`；重写当前 `docs/HANDOFF.md` 与根 `HANDOFF.md`，旧 97 KB 详细交接归档到 `docs/archive/HANDOFF-v3.95.md`。修正过时网络说明（用户主动拉取汇率也会联网，不只 WebDAV）、credit 分组会计语义、小组件语言、`posting_tags` 与测试 / 源文件数字。第三方许可目录 `licenses/` → **`legal/`**，删除与 `legal/Apache-2.0.txt` 重复的根 `Roboto-LICENSE.txt`，避免 GitHub 把 Apache-2.0 识别成仓库级第二许可证；同步 `THIRD_PARTY_NOTICES.md`、App raw notices、`check_m3e.py` 与字体 / 图标脚本。新增 `legal/CC-BY-SA-4.0.txt` 并把 Kanjidic2 / pinyin-data / jieba 读音表归属写入 `THIRD_PARTY_NOTICES.md` 与 App 内 Licenses。
 - **迁移（schema 17→18）**：不改表结构。`Db.onUpgrade` 查找 `group_key=credit`、`is_group=0` 且旧 `type=ASSET` 的账户，逐账户把其 postings 的 `amount_minor` / `orig_minor` 取反、`type` 改为 `LIABILITY`，刷新所属 entries 的 `updated_at`（供同步）；已经是 `LIABILITY` 的信用账户历史保持不动。把资产型账户从账户页加入 Credit card 组时执行同类转换。旧版 JSON 备份 / WebDAV 快照（schema `<18`）与旧同步端直接拒绝；Kioku 无损包在读取 / 校验前拒绝旧 schema，并对有效信用卡账户统一按信用方向校验、导入时规范化 type，不做旧格式兼容。
-- **验证**：`tools/test_ledger.ps1` 531 passed（信用卡模型 26 + WebDAV 6 + 返回优先级 9 项）；`tools/table_parser_test.ps1` 98 passed + 真实样本 SKIP；i18n / M3E / 字体守卫通过；Android `build.ps1` 编译成功（82 源文件 / 332 类）。本机 Android 17 模拟器实测返回链、键盘先收、拆分为单腿撤销、嵌套弹层、连按不穿透与根退出；真机 PLZ110（Android 16）实测 Settings 返回 Home、编辑器先收键盘再关闭、根 Home 退到上一应用，余额基线不变；此前真机实测信用卡 UI 与 WebDAV 同步成功。**尚未发版、尚未提交。**
+- **验证**：`tools/test_ledger.ps1` **533 passed**（信用卡模型 26 + WebDAV 6 + 返回优先级 9 + locale 解析 2 项）；`tools/table_parser_test.ps1` **98 passed** + 真实样本 SKIP；`shared/tools/test_design.ps1` **29 passed**；`check_i18n.py` 五表各 **629** key / used 553、占位符一致；`check_fonts.py` 五语主表 + fallback + Mincho 通过；`check_m3e.py` 0/0；Android `build.ps1` 成功（**84 源文件 / 334 类**，`KiokuLedger-3.95.apk` 11,788,630 bytes / SHA-256 `6C2C06A5…06F996`）。真机 PLZ110（Android 16）安装并用原有数据验证：Home 支出 ¥1,070.79 / 收入 ¥200.02 / 结余 −¥870.77 基线不变；设置 → Idioma 选择 Español 后 Home / Settings / 日期 / 货币格式与语言摘要正常，再切回系统语言。此前 Android 17 模拟器实测返回链、键盘先收、拆分回退、嵌套弹层、连按不穿透与根退出；真机实测返回键、信用卡 UI 与 WebDAV 同步成功。**未发新 tag（main 在 v3.95 之后继续开发）；已对齐三端 main 并部署候选构建到真机。**
 
 ## [3.95] — 2026-12-22 · versionCode 109 · schema 17（未变）
 
@@ -166,7 +168,7 @@
     `styledSubstring(AppInfo.BRAND_JP, Font.mincho(ctx))`；当前输出：
     `primary zh 514 / en 7 / ja 469 / la 0 missing=0`，`Changelog 1282 / hardcoded 243 missing=0`，
     `Mincho chars=5 size=4228`。
-  - `THIRD_PARTY_NOTICES.md` / `res/raw/third_party_notices.txt` / `licenses/NotoSerifJP-OFL.txt`
+  - `THIRD_PARTY_NOTICES.md` / `res/raw/third_party_notices.txt` / `legal/NotoSerifJP-OFL.txt`
     补齐 Noto Serif JP 署名与 OFL；README / HANDOFF 同步。
 - **无 schema / 数据变更**；纯逻辑 / i18n 不变。
 
@@ -940,7 +942,7 @@
 - **Minamo Drop · 一滴 · 二重波**：新应用图标（靛蓝→水青渐变 + 浅水圆盘 + 靛蓝 bead / 双涟漪；无 ¥、无文字；monochrome 同几何）；`brand_minamo_mark.xml` 动态色 mark 用于 About 品牌圆盘、Reports hero orb、空状态水印、小组件品牌行；About 写 `kioku-no-minamo · 記憶の水面`；`AppInfo.AUTHOR = "kioku-no-minamo"`；preview SVG 更新。
 
 ### License / 文档 / 品牌归属
-- 新增 MIT `LICENSE`（© 2026 kioku-no-minamo）；`licenses/Apache-2.0.txt`、`licenses/OFL-1.1.txt`、`THIRD_PARTY_NOTICES.md`、`res/raw/third_party_notices.txt`；App 内「关于 → Licenses」可查看；About caption 改 `Open source · MIT License · Licenses`（可点开）。
+- 新增 MIT `LICENSE`（© 2026 kioku-no-minamo）；`legal/Apache-2.0.txt`、`legal/OFL-1.1.txt`、`THIRD_PARTY_NOTICES.md`、`res/raw/third_party_notices.txt`；App 内「关于 → Licenses」可查看；About caption 改 `Open source · MIT License · Licenses`（可点开）。
 - README / HANDOFF 重写：删除过时 44 行版本表、失效 remote / SSH 运维信息、旧图标 / 旧字体 / 旧构建数字与不再成立的限制；HANDOFF 从 66KB 压到可交接的现状版；`M3E_NOTES` 重写为强制设计规范（含 spring 令牌表与反模式）；`COPY_STYLE` 明确 record/entry 分工、品牌名不翻译、法务文本例外，并清掉英文 you/your 三处。
 - `Changelog.kt` 注释修正（中 / 英 / 日 + 拉丁回落英文）；版本 3.57 / versionCode 71。
 

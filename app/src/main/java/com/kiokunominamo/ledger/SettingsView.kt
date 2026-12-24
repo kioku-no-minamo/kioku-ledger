@@ -73,6 +73,7 @@ internal class SettingsPage(private val act: MainActivity) {
                         null -> L.t("lang_system")
                         "en" -> "English"
                         "ja" -> "日本語"
+                        "es" -> "Español"
                         "la" -> "Latina"
                         else -> "中文"
                     },

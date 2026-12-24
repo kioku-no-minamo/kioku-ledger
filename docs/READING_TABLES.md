@@ -29,7 +29,8 @@ Windows 工作区如果 checkout 成 CRLF，表会大约多 8 KB，但不影响�
   构建时用假名→Hepburn 转成 ASCII，再做归一化（见下）。派生表 `dim_ja.tsv`
   按 EDRDG 的 CC BY-SA 4.0 提供；使用时保留本说明与 EDRDG attribution：
   **Kanjidic2 © Electronic Dictionary Research and Development Group (EDRDG),
-  used under CC BY-SA 4.0.**
+  used under CC BY-SA 4.0.** 完整许可原文见 [legal/CC-BY-SA-4.0.txt](../legal/CC-BY-SA-4.0.txt)；
+  组件级归属见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 - 中文表来自 pinyin-data 的 8105 常用字（`kMandarin_8105`）并合并
   `kHanyuPinyin` 的多音字读音；`jieba` 的单字频次只用于 **同名分时的常用度排序**。
   这两项是 MIT；派生表 `dim_zh.tsv` 保留该许可与 attribution。

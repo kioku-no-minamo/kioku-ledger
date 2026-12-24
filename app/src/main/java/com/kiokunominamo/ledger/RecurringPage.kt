@@ -278,13 +278,24 @@ class RecurringPage(
     }
 
     /** 一句话描述周期：每月 N 日 / 每周周X / 每年 M 月 D 日。 */
-    private fun scheduleText(r: RecurringRule): String = when (r.freq) {
-        Recurring.WEEKLY -> L.t("recurring_weekly") + " " + weekdayName(r.weekday)
-        Recurring.BIWEEKLY -> L.t("recurring_biweekly") + " " + weekdayName(r.weekday)
-        Recurring.WEEKDAY -> L.t("recurring_workday")
-        Recurring.YEARLY -> L.t("recurring_yearly") + " " + r.monthOfYear + " " +
-            L.t("recurring_month_unit") + " " + r.dayOfMonth + " " + L.t("day")
-        else -> L.t("recurring_monthly") + " " + r.dayOfMonth + " " + L.t("day")
+    private fun scheduleText(r: RecurringRule): String {
+        // 西班牙语需要介词 / 冠词（Mensual · día 5），不能照搬英文的逐词拼接顺序。
+        if (L.lang == "es") return when (r.freq) {
+            Recurring.WEEKLY -> L.t("recurring_weekly") + " · " + weekdayName(r.weekday)
+            Recurring.BIWEEKLY -> L.t("recurring_biweekly") + " · " + weekdayName(r.weekday)
+            Recurring.WEEKDAY -> L.t("recurring_workday")
+            Recurring.YEARLY -> L.t("recurring_yearly") + " · " + r.dayOfMonth + " de " +
+                ES_MONTHS[(r.monthOfYear - 1).coerceIn(0, 11)]
+            else -> L.t("recurring_monthly") + " · " + L.t("day") + " " + r.dayOfMonth
+        }
+        return when (r.freq) {
+            Recurring.WEEKLY -> L.t("recurring_weekly") + " " + weekdayName(r.weekday)
+            Recurring.BIWEEKLY -> L.t("recurring_biweekly") + " " + weekdayName(r.weekday)
+            Recurring.WEEKDAY -> L.t("recurring_workday")
+            Recurring.YEARLY -> L.t("recurring_yearly") + " " + r.monthOfYear + " " +
+                L.t("recurring_month_unit") + " " + r.dayOfMonth + " " + L.t("day")
+            else -> L.t("recurring_monthly") + " " + r.dayOfMonth + " " + L.t("day")
+        }
     }
 
     /** 星期几：直接取文案表（zh 周一 / en Mon / ja 月 / la Lun），不再在这里拼字符串。 */

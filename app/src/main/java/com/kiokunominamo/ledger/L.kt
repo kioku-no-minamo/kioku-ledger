@@ -3,7 +3,7 @@ package com.kiokunominamo.ledger
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** 极简 i18n：中英双语，运行时切换。文案风格见 shared/docs/COPY_STYLE.md。 */
+/** 极简 i18n：中文 / English / 日本語 / Español，另有拉丁语彩蛋；运行时切换。文案风格见 shared/docs/COPY_STYLE.md。 */
 object L {
     var lang: String = "zh"
 
@@ -13,6 +13,7 @@ object L {
 
     private fun en() = lang == "en"
     private fun ja() = lang == "ja"
+    private fun es() = lang == "es"
 
     /** 拉丁语：彩蛋语言，表在 `LLa.kt`。缺条目时回落英文，不会露出 key。 */
     private fun la() = lang == "la"
@@ -1260,6 +1261,7 @@ object L {
     fun t(k: String): String = when {
         en() -> eng[k]
         ja() -> JP[k]
+        es() -> ES[k] ?: eng[k]
         la() -> LA[k] ?: eng[k]
         else -> zh[k]
     } ?: k
@@ -1281,6 +1283,7 @@ object L {
     fun account(name: String): String = when {
         en() -> engAccounts[name] ?: name
         ja() -> JP_ACCOUNTS[name] ?: name
+        es() -> ES_ACCOUNTS[name] ?: name
         la() -> LA_ACCOUNTS[name] ?: name
         else -> name
     }
@@ -1300,6 +1303,7 @@ object L {
             "zh" -> java.util.Locale.SIMPLIFIED_CHINESE
             "en" -> java.util.Locale.ENGLISH
             "ja" -> java.util.Locale.JAPAN
+            "es" -> java.util.Locale.forLanguageTag("es-ES")
             // 拉丁语：Android 的 ICU 没有 la，货币格式化会回落到「点作小数点」的通用形态
             "la" -> java.util.Locale.forLanguageTag("la")
             else -> java.util.Locale.getDefault()
@@ -1308,11 +1312,13 @@ object L {
 
     fun monthLabel(ym: YearMonth): String = when {
         la() -> "${LA_MONTHS[ym.monthValue - 1]} ${ym.year}"
+        es() -> "${ES_MONTHS[ym.monthValue - 1]} de ${ym.year}"
         en() -> "${enMonths[ym.monthValue - 1]} ${ym.year}"
         else -> "${ym.year}年${ym.monthValue}月"
     }
 
     fun shortMonth(ym: YearMonth): String = when {
+        es() -> ES_MONTHS_SHORT[ym.monthValue - 1]
         // 取 4 个字母：三字母缩写会跟英文同形（Oct / Nov / Dec），看不出是拉丁语
         la() -> LA_MONTHS[ym.monthValue - 1].take(4)
         en() -> enMonths[ym.monthValue - 1]
@@ -1321,6 +1327,7 @@ object L {
 
     /** 短日期（不带星期）：日历的「某一天」chip 与选了某天时的数字抬头用。 */
     fun dateShort(d: LocalDate): String = when {
+        es() -> "${d.dayOfMonth} ${ES_MONTHS[d.monthValue - 1].take(3)}"
         la() -> "${d.dayOfMonth} ${LA_MONTHS[d.monthValue - 1]}"
         en() -> "${enMonths[d.monthValue - 1]} ${d.dayOfMonth}"
         else -> "${d.monthValue}月${d.dayOfMonth}日"
@@ -1331,6 +1338,7 @@ object L {
         return when {
             d == today -> t("today")
             d == today.minusDays(1) -> t("yesterday")
+            es() -> "${d.dayOfMonth} ${ES_MONTHS[d.monthValue - 1].take(3)}, ${t("week_${d.dayOfWeek.value}")}"
             la() -> "${d.dayOfMonth} ${LA_MONTHS[d.monthValue - 1]}, ${t("week_${d.dayOfWeek.value}")}"
             en() -> "${enMonths[d.monthValue - 1]} ${d.dayOfMonth}, ${t("week_${d.dayOfWeek.value}")}"
             else -> "${d.monthValue}月${d.dayOfMonth}日 ${t("week_${d.dayOfWeek.value}")}"

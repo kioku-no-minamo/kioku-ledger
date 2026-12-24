@@ -12,7 +12,7 @@ subset is renamed "Kioku Mincho" so the modified font does not reuse the
 upstream family name.  Output: app/src/main/res/font/kioku_mincho.ttf (~4 KB).
 
 Noto Serif JP is Copyright 2012 Google Inc. / (c) 2017-2024 Adobe, licensed
-under the SIL Open Font License 1.1 (see licenses/OFL-1.1.txt and
+under the SIL Open Font License 1.1 (see legal/OFL-1.1.txt and
 THIRD_PARTY_NOTICES.md).
 """
 import os

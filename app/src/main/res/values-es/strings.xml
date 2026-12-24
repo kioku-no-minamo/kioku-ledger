@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kioku Ledger</string>
+    <string name="widget_name">Gasto del mes</string>
+    <string name="widget_description">Gasto de este mes y progreso del presupuesto</string>
+    <string name="widget_month_placeholder">Este mes</string>
+    <string name="widget_expense_placeholder">Gasto de este mes</string>
+    <string name="widget_budget_placeholder">Presupuesto</string>
+    <string name="widget_budget_state_placeholder">Toca para ajustar</string>
+    <string name="widget_budget_unset">Sin presupuesto mensual</string>
+</resources>

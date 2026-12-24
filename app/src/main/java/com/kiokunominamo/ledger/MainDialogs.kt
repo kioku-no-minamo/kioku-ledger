@@ -53,10 +53,24 @@ internal class MainDialogs(private val act: MainActivity) {
         MdDialog(this, c)
             .title(L.t("language"))
             .items(
-                listOf(L.t("lang_system"), "中文", "English", "日本語", "Latina"),
-                when (store.langPref) { null -> 0; "zh" -> 1; "en" -> 2; "ja" -> 3; else -> 4 }
+                listOf(L.t("lang_system"), "中文", "English", "日本語", "Español", "Latina"),
+                when (store.langPref) {
+                    null -> 0
+                    "zh" -> 1
+                    "en" -> 2
+                    "ja" -> 3
+                    "es" -> 4
+                    else -> 5
+                }
             ) { i ->
-                store.langPref = when (i) { 0 -> null; 1 -> "zh"; 2 -> "en"; 3 -> "ja"; else -> "la" }
+                store.langPref = when (i) {
+                    0 -> null
+                    1 -> "zh"
+                    2 -> "en"
+                    3 -> "ja"
+                    4 -> "es"
+                    else -> "la"
+                }
                 L.lang = store.lang
         L.langPrefProvider = { store.langPref }
                 recreate()

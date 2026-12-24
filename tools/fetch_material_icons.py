@@ -15,7 +15,7 @@ Sets generated:
 
 Requires network access to raw.githubusercontent.com. Run it only when the icon
 set changes; the generated XML is committed. License: Apache-2.0; see
-THIRD_PARTY_NOTICES.md and licenses/Apache-2.0.txt.
+THIRD_PARTY_NOTICES.md and legal/Apache-2.0.txt.
 """
 import os
 import re

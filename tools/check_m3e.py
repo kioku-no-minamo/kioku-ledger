@@ -94,7 +94,10 @@ for stem in ("brand_kioku_mark", "ic_launcher_foreground", "ic_launcher_backgrou
         failures.append(f"missing brand asset res/drawable/{stem}.xml")
 
 # 11) License / notices must be in place.
-for relp in ("LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/Apache-2.0.txt", "licenses/OFL-1.1.txt"):
+for relp in (
+    "LICENSE", "THIRD_PARTY_NOTICES.md", "legal/Apache-2.0.txt",
+    "legal/OFL-1.1.txt", "legal/CC-BY-SA-4.0.txt",
+):
     if not (ROOT / relp).exists():
         failures.append(f"missing license file {relp}")
 

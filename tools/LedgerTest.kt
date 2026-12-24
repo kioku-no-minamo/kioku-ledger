@@ -1850,6 +1850,22 @@ fun main() {
         ok("back: root home asks host to finish", decide() == BackAction.FINISH)
     }
 
+    // ---- locale resolution (explicit preference + system language) ----
+    run {
+        ok(
+            "locale: explicit preference wins",
+            resolveLanguage("es", "en") == "es" && resolveLanguage("zh", "es") == "zh" &&
+                resolveLanguage("la", "ja") == "la"
+        )
+        ok(
+            "locale: follow-system maps zh / ja / es, falls back to English",
+            resolveLanguage(null, "zh") == "zh" && resolveLanguage(null, "zh-Hans") == "zh" &&
+                resolveLanguage(null, "ja") == "ja" && resolveLanguage(null, "es") == "es" &&
+                resolveLanguage(null, "es-MX") == "es" && resolveLanguage(null, "de") == "en" &&
+                resolveLanguage(null, "en") == "en"
+        )
+    }
+
     // ---- dimension search: pinyin / romaji / typo / no-match ranking ----
     run {
         val zhFile = java.io.File("app/src/main/assets/dim_zh.tsv")

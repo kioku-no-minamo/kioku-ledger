@@ -33,7 +33,7 @@ class Store(ctx: Context) {
     fun migrateIfNeeded(): Migration.Result? =
         if (book.id == Books.DEFAULT_ID) Migration.run(app, db) else null
 
-    /** 语言偏好："zh" / "en"；null = 跟随系统语言。 */
+    /** 语言偏好："zh" / "en" / "ja" / "es" / "la"；null = 跟随系统语言。 */
     var langPref: String?
         get() = prefs.getString("lang", null)
         set(v) {
@@ -42,9 +42,9 @@ class Store(ctx: Context) {
             e.apply()
         }
 
-    /** 实际生效的语言（跟随系统时按系统 locale 推导）。 */
+    /** 实际生效的语言（跟随系统时按系统 locale 推导：中文 / 日本語 / Español / English）。 */
     var lang: String
-        get() = langPref ?: if (Locale.getDefault().language.startsWith("zh")) "zh" else "en"
+        get() = resolveLanguage(langPref, Locale.getDefault().language)
         set(v) = run { langPref = v }
 
     // ---------------------------------------------------------------- 外观（3.94）

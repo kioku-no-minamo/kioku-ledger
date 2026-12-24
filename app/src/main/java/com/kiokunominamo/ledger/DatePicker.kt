@@ -141,7 +141,14 @@ class MiniDatePicker(
 
     private fun buildGrid() {
         gridBox.removeAllViews()
-        val locale = Locale.getDefault()
+        // 星期表头和一周起点跟随界面语言，而不是只跟系统 locale（西班牙语周一开头）。
+        val locale = when (L.lang) {
+            "zh" -> Locale.SIMPLIFIED_CHINESE
+            "en" -> Locale.ENGLISH
+            "ja" -> Locale.JAPAN
+            "es" -> Locale.forLanguageTag("es-ES")
+            else -> Locale.getDefault()
+        }
         val firstDow: DayOfWeek = WeekFields.of(locale).firstDayOfWeek
 
         // 星期表头（窄名，跟随系统语言的第一天）：LabelMedium 500，周末用 tertiary
@@ -152,8 +159,11 @@ class MiniDatePicker(
                 // 系统 locale 里没有 la（拉丁语是应用内彩蛋），NARROW 会给出英文的 S M T W T F S；
                 // 拉丁语从文案表的星期名取首字母（Lun → L、Mer → M …）
                 act.txt(
-                    if (L.lang == "la") L.t("week_${d.value}").take(1)
-                    else d.getDisplayName(TextStyle.NARROW, locale),
+                    when (L.lang) {
+                        "la" -> L.t("week_${d.value}").take(1)
+                        "es" -> ES_WEEK_NARROW[d.value - 1]
+                        else -> d.getDisplayName(TextStyle.NARROW, locale)
+                    },
                     TypeRole.LabelMedium.size,
                     // 周末与工作日分开，和首页日历同一个口径
                     if (d == DayOfWeek.SUNDAY || d == DayOfWeek.SATURDAY) c.tertiary

@@ -38,6 +38,7 @@ $sources = @(
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\CategoryOrder.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\AccountGroups.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\BackPolicy.kt"),
+    (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\LocaleRules.kt"),
     (Join-Path $root "app\src\main\java\com\kiokunominamo\ledger\WebDav.kt"),
     (Join-Path $root "shared\src\com\kiokunominamo\design\Type.kt"),
     (Join-Path $root "shared\src\com\kiokunominamo\design\Tokens.kt"),

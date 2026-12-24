@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""i18n key 体检：zh / eng / ja / la 四张文案表必须齐平，且代码里用到的 key 都得在表里。
+"""i18n key 体检：zh / eng / ja / es / la 五张文案表必须齐平，且代码里用到的 key 都得在表里。
 
     python tools/check_i18n.py        # 退出码 0 = 齐平，1 = 有缺口
 
@@ -23,6 +23,7 @@ def main() -> int:
     l_kt = (SRC / "L.kt").read_text(encoding="utf-8")
     jp_kt = (SRC / "LJp.kt").read_text(encoding="utf-8")
     la_kt = (SRC / "LLa.kt").read_text(encoding="utf-8")
+    es_kt = (SRC / "LEspanol.kt").read_text(encoding="utf-8")
 
     i_eng = l_kt.index("private val eng =")
     i_acc = l_kt.index("private val engAccounts")
@@ -30,6 +31,7 @@ def main() -> int:
     en = set(re.findall(KEY_PAT, l_kt[i_eng:i_acc]))
     ja = set(re.findall(KEY_PAT, jp_kt))
     la = set(re.findall(KEY_PAT, la_kt))
+    es = set(re.findall(KEY_PAT, es_kt))
 
     used = {}
     # 动态拼接的 key（如 "week_" + n）只记前缀：下面检查该前缀下至少有一个条目
@@ -44,10 +46,10 @@ def main() -> int:
         for k in re.findall(r'L\.cat\(\s*"([A-Za-z0-9_]+)"', f.read_text(encoding="utf-8")):
             used.setdefault("cat_" + k, set()).add(f.name)
 
-    print(f"keys: zh={len(zh)} en={len(en)} ja={len(ja)} la={len(la)} used={len(used)}")
+    print(f"keys: zh={len(zh)} en={len(en)} ja={len(ja)} es={len(es)} la={len(la)} used={len(used)}")
     ok = True
 
-    for name, table in (("zh", zh), ("en", en), ("ja", ja), ("la", la)):
+    for name, table in (("zh", zh), ("en", en), ("ja", ja), ("es", es), ("la", la)):
         miss = sorted(k for k in used if k not in table)
         miss += sorted(p + "*" for p in prefixes if not any(k.startswith(p) for k in table))
         if miss:
@@ -59,6 +61,7 @@ def main() -> int:
     for left, right, lname, rname in (
         (zh, en, "zh", "en"),
         (zh, ja, "zh", "ja"),
+        (zh, es, "zh", "es"),
         (zh, la, "zh", "la"),
     ):
         diff = sorted(left - right)
@@ -76,7 +79,10 @@ def main() -> int:
         }
 
     h_zh = holders(l_kt[:i_eng])
-    for name, text, tables in (("en", l_kt[i_eng:i_acc], en), ("ja", jp_kt, ja), ("la", la_kt, la)):
+    for name, text, tables in (
+        ("en", l_kt[i_eng:i_acc], en), ("ja", jp_kt, ja),
+        ("es", es_kt, es), ("la", la_kt, la),
+    ):
         h = holders(text)
         bad = []
         for k in sorted(zh):
@@ -91,7 +97,7 @@ def main() -> int:
                 print(f"  {k}: {a} -> {b}")
 
     if ok:
-        print("\nAll four tables are level, every key used in code exists, placeholders match.")
+        print("\nAll five tables are level, every key used in code exists, placeholders match.")
         return 0
     return 1
 
