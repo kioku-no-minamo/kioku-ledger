@@ -118,7 +118,7 @@ python tools\check_fonts.py     # 四语 CJK 主字体 / fallback / Mincho 子�
 2. `CHANGELOG.md` 顶部 + `Changelog.kt` 顶部 Entry（中 / 英 / 日；la 回落英文）同版本同日期。
 3. 更新 README（当前版本 / 功能 / 限制 / 许可）与 HANDOFF §0/§3/§10–§12 的数字；`shared/docs/M3E_NOTES.md` 只在规范变化时改。
 4. 全量验证：`test_ledger.ps1`、`check_i18n.py`、`check_m3e.py`、`check_fonts.py`、`build.ps1`、装机、SelfTest、截图、`git diff --check`。`verify_smoke.ps1` **按用户要求暂停，不要运行**（3.57 的 11/11 仅是历史记录）。
-5. 若改了设计内核：先在 `kioku-design` 提交 / push / tag（例 `v0.2.0`），在 ledger `shared/` 切到新 commit；`git add -A && git commit`（不得含 `Co-Authored-By: Claude`）→ annotated tag（当前 `v3.95`）→ 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.95..HEAD` = 0。
+5. 若改了设计内核：先在 `kioku-design` 提交 / push / tag（例 `v0.2.0`），在 ledger `shared/` 切到新 commit；`git add -A && git commit`（提交作者与提交者只能是作者本人，不追加任何 AI / 工具 / 模型的 `Co-Authored-By` 或其他 trailer）→ annotated tag（当前 `v3.95`）→ 推 `aliyun` / `termux` / `github`（三个 remote 都要 `main` + `--tags`；remote 地址 / SSH 细节走本机，不写进公开文档）。推完 `git status`、`git rev-list --count v3.95..HEAD` = 0。
 6. **v3.92 schema 16→17** 在真机已迁移一次（`Db.addUidSupport`；`uidMap/uidOf/setUid/ensureUids`）。若 Termux `adb connect localhost:9999` 被拒（设备端 adbd 掉了），先 `su -c "setprop service.adb.tcp.port 9999; stop adbd; start adbd"` 再连；重启 adbd 后系统 IME 可能被切回 Gboard，结束前用 `adb shell ime set com.baidu.input_oppo/.ImeService` 恢复。
 
 ## 8. 关键文件
